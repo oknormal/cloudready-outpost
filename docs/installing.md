@@ -300,7 +300,7 @@ Without `gh`, only the checksum can be checked, which doesn't show who made the 
 
 ## Update
 
-Outpost can update itself while no agent works, from the version after 0.5 on. The setup asks whether it may, and [Updates](../README.md#updates) says how that goes. `outpost status` and the settings say whether it is out of date. To update right away, run `outpost update`, or press "Update" in the settings under General.
+Outpost can update itself while no agent works, from the version after 0.6 on. The setup asks whether it may, and [Updates](../README.md#updates) says how that goes. `outpost status` and the settings say whether it is out of date. To update right away, run `outpost update`, or press "Update" in the settings under General.
 
 To see which releases there are, it asks github.com, without any data about you or your computer.
 
