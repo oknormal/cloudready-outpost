@@ -63,3 +63,34 @@ func getBrowser(release, install, arch string) string {
 }
 
 func capital(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
+
+// LacksForAgents says what is in the way of a browser that agents use, for the person, or nothing. window is for one that the person sees.
+func LacksForAgents(window bool, screen func() []string) string {
+	if _, err := find("linux", exists); err != nil {
+		said := err.Error()
+		if !strings.HasPrefix(said, "the browser") {
+			said = "there is no Chrome on this computer that Outpost can use. " + wanted
+		}
+		return strings.TrimSuffix(capital(said), ".") + "."
+	}
+	if _, err := exec.LookPath("bwrap"); err != nil && !exists("/usr/bin/bwrap") {
+		return "Bubblewrap is missing, which makes the sandbox of the browser."
+	}
+	if !window {
+		return ""
+	}
+	var env []string
+	if screen != nil {
+		env = screen()
+	}
+	switch {
+	case value(env, "WAYLAND_DISPLAY") != "":
+	case value(env, "DISPLAY") == "":
+		return "There is no screen for the window of the browser."
+	default:
+		if _, err := exec.LookPath("xauth"); err != nil {
+			return "Xauth is missing, which gives the window of the browser its own access to the screen."
+		}
+	}
+	return ""
+}

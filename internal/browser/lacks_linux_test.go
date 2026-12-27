@@ -7,7 +7,7 @@ import (
 
 func TestUnboxed(t *testing.T) {
 	for said, want := range map[string]string{
-		"bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted\n": "sandbox of the window (bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted)",
+		"bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted\n": "sandbox of the browser (bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted)",
 		"[9:9:FATAL:setuid_sandbox_host.cc:172] The SUID sandbox helper binary was found, but is not configured correctly. Rather than run without sandboxing I'm aborting now.": "its own sandbox",
 		"[9:9:FATAL:zygote_host_impl_linux.cc:128] No usable sandbox! If you are running on Ubuntu 23.10+":                                                                       "its own sandbox",
 		"[9:9:WARNING:chrome_main_linux.cc:84] Read channel stable":                                                                                                              "",

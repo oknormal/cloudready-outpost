@@ -9,6 +9,7 @@
 //	run.go        starts and ends the sandbox
 //	policy.go     arguments and settings of the browser
 //	inside.go     the part that runs in the sandbox
+//	agent.go      the browser that an agent uses itself, with what it can say to it in devtools.go, and how it connects in socket.go
 //
 // An agent gives the number of a port, and nothing else. All that counts is in Config, which comes from the settings on this computer.
 //
@@ -33,6 +34,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
@@ -51,6 +53,16 @@ type Config struct {
 	Closed []string
 	// Helper is this program, and Program a browser. Only tests set them.
 	Helper, Program string
+
+	sites *filter.Config // for the browser of an agent: what the agent can reach, in place of Internet
+}
+
+// name says what this is in a text.
+func (c Config) name(the string) string {
+	if c.sites != nil {
+		return the + " browser"
+	}
+	return the + " window"
 }
 
 // Server has the ports of an agent, and connects to them. It is a sandbox.Box.

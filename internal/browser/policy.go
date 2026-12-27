@@ -33,7 +33,7 @@ func policies() []byte {
 		// The page never gets what the person copied elsewhere without them pasting it, nor any device
 		"DefaultClipboardSetting": 2, "DefaultGeolocationSetting": 2, "DefaultNotificationsSetting": 2, "DefaultWebUsbGuardSetting": 2, "DefaultSerialGuardSetting": 2,
 		"DefaultWebHidGuardSetting": 2, "DefaultWebBluetoothGuardSetting": 2, "AudioCaptureAllowed": false, "VideoCaptureAllowed": false, "ScreenCaptureAllowed": false,
-		"PrintingEnabled": false, "ExtensionInstallBlocklist": []string{"*"}, "URLBlocklist": []string{"*"},
+		"DownloadRestrictions": 3, "PrintingEnabled": false, "ExtensionInstallBlocklist": []string{"*"}, "URLBlocklist": []string{"*"},
 		// Everything else is closed: files, and links that open another program, such as mailto, tel, ssh and those that nobody knows
 		"URLAllowlist":      []string{"http://*", "https://*", "ws://*", "wss://*", "about:*", "data:*", "blob:*"},
 		"BrowserThemeColor": "#2f6bff",

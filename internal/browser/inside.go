@@ -62,7 +62,7 @@ func inside(file string, told *os.File) error {
 		return err
 	}
 	if err := p.check(); err != nil {
-		return fmt.Errorf("the sandbox of the window doesn't hold, so it isn't opened: %w", err)
+		return fmt.Errorf("the sandbox of the browser doesn't hold, so it isn't opened: %w", err)
 	}
 	if p.Gate != "" {
 		l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", p.Port))

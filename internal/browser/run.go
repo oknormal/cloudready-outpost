@@ -1,5 +1,3 @@
-//go:build linux || darwin
-
 package browser
 
 import (
@@ -27,6 +25,7 @@ type guarded struct {
 	once    sync.Once
 	last    bytes.Buffer  // what the browser said first
 	ended   chan struct{} // the sandbox is gone, with all that was in it
+	in, out *os.File      // to and from the DevTools of the browser
 }
 
 // starter starts programs from one thread that stays: Pdeathsig counts for a thread, and Go ends those.
@@ -104,9 +103,15 @@ func (w *guarded) run(ctx context.Context, cmd *exec.Cmd) error {
 		if p := unboxed(w.last.String()); p != "" {
 			return p
 		}
-		return fmt.Errorf("the sandbox of the window doesn't work: %s (%v)", strings.TrimSpace(w.last.String()), err)
+		return fmt.Errorf("the sandbox of the browser doesn't work: %s (%v)", strings.TrimSpace(w.last.String()), err)
 	}
-	w.pages = newPages(us, ours)
+	w.in, w.out = us, ours
+	return nil
+}
+
+// follow is for a window that shows a page: it is over when its last page is.
+func (w *guarded) follow() {
+	w.pages = newPages(w.in, w.out)
 	go func() {
 		select {
 		case <-w.pages.empty: // the person closed the last one
@@ -116,15 +121,18 @@ func (w *guarded) run(ctx context.Context, cmd *exec.Cmd) error {
 		}
 		w.kill()
 	}()
-	return nil
 }
 
 // opened is for the first page. When that fails, what the browser said is worth more: it doesn't start without a sandbox of its own, for example.
 func (w *guarded) opened(port int) error {
-	err := w.open(port)
-	if err == nil {
-		return nil
+	if err := w.open(port); err != nil {
+		return w.why(err)
 	}
+	return nil
+}
+
+// why is for a browser that started and doesn't answer. It ends it.
+func (w *guarded) why(err error) error {
 	w.kill()
 	<-w.ended
 	if p := unboxed(w.last.String()); p != "" {
@@ -133,15 +141,30 @@ func (w *guarded) opened(port int) error {
 	return fmt.Errorf("%w. The browser said: %q", err, strings.TrimSpace(w.last.String()))
 }
 
+// appears brings a new window to where the person sees it, without the keyboard.
+func (w *guarded) appears() {
+	if w.raise == nil {
+		return
+	}
+	go func() { // once, when it appears: it isn't there yet
+		for range 20 {
+			if there, err := w.raise(false); there || err != nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
+}
+
 // unboxed finds out from what was said whether the system doesn't let bwrap or the browser make a sandbox. The browser ends by itself then.
 func unboxed(said string) Problem {
 	const status = ". \"outpost status\" says what is missing"
 	switch {
 	case strings.HasPrefix(said, "bwrap: "):
 		said, _, _ = strings.Cut(said, "\n")
-		return Problem("the system doesn't let Outpost make the sandbox of the window (" + said + ")" + status)
+		return Problem("the system doesn't let Outpost make the sandbox of the browser (" + said + ")" + status)
 	case strings.Contains(said, "No usable sandbox"), strings.Contains(said, "run without sandboxing"):
-		return Problem("the system doesn't let the browser make its own sandbox, and without that no window opens" + status)
+		return Problem("the system doesn't let the browser make its own sandbox, and without that it isn't started" + status)
 	}
 	return ""
 }

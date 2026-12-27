@@ -18,3 +18,5 @@ func Problems([]string) []sandbox.Problem { return nil }
 
 // Hook has nothing to do here.
 func Hook() {}
+
+func (*guarded) kill() {}

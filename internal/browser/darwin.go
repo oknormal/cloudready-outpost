@@ -105,6 +105,7 @@ func start(ctx context.Context, c Config, s Server, port int) (_ window, err err
 	if err := w.run(ctx, cmd); err != nil {
 		return nil, err
 	}
+	w.follow()
 	if err := w.opened(port); err != nil {
 		return nil, err
 	}

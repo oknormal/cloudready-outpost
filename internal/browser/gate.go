@@ -42,18 +42,7 @@ type gate struct {
 func newGate(c Config, s Server) *gate {
 	g := &gate{config: c, server: s, refused: map[string]bool{}}
 	g.ctx, g.end = context.WithCancel(context.Background())
-	f := filter.Config{Say: say, Refused: func(r filter.Refusal) {
-		if !filter.On(itself, r.Name) {
-			g.note(refusal(r))
-		}
-	}}
-	switch c.Internet {
-	case protocol.Allow:
-		f.Allowed = func(string) bool { return true }
-	case protocol.Ask:
-		f.Ask = g.ask
-	}
-	g.filter = filter.New(f)
+	g.filter = filter.New(g.websites())
 	quiet := log.New(io.Discard, "", 0)
 	g.plain = &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
@@ -77,6 +66,25 @@ func newGate(c Config, s Server) *gate {
 	g.http = &http.Server{Handler: g, ReadHeaderTimeout: time.Minute, IdleTimeout: 5 * time.Minute, ErrorLog: quiet,
 		BaseContext: func(net.Listener) context.Context { return g.ctx }}
 	return g
+}
+
+// websites are those that a window can reach. The browser of an agent has those of the agent.
+func (g *gate) websites() filter.Config {
+	if g.config.sites != nil {
+		return *g.config.sites
+	}
+	f := filter.Config{Say: say, Refused: func(r filter.Refusal) {
+		if !filter.On(itself, r.Name) {
+			g.note(refusal(r))
+		}
+	}}
+	switch g.config.Internet {
+	case protocol.Allow:
+		f.Allowed = func(string) bool { return true }
+	case protocol.Ask:
+		f.Ask = g.ask
+	}
+	return f
 }
 
 // close ends all connections, and takes open questions back.
@@ -104,7 +112,7 @@ func (g *gate) note(text string) {
 	g.refused[text] = true
 	g.mu.Unlock()
 	if !told {
-		g.config.Log("Refused for the window: %s", text)
+		g.config.Log("Refused for %s: %s", g.config.name("the"), text)
 	}
 }
 
@@ -187,7 +195,7 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	number, err := strconv.Atoi(port)
 	if err != nil || !g.open(number) {
 		g.note(fmt.Sprintf("port %.10q of this computer, which isn't one of the agent", port))
-		http.Error(w, "Outpost doesn't let this window open port "+port+" of this computer, because it isn't one of the agent.", http.StatusForbidden)
+		http.Error(w, "Outpost doesn't let "+g.config.name("this")+" open port "+port+" of this computer, because it isn't one of the agent.", http.StatusForbidden)
 		return
 	}
 	if r.Method != http.MethodConnect {

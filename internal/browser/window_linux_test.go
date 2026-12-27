@@ -271,6 +271,24 @@ func TestNothingGetsOut(t *testing.T) {
 		}
 		t.Log(l.text())
 	})
+	t.Run("in the browser of an agent", func(t *testing.T) {
+		b := forAgent(t, false, nil)
+		opened, bus := fake.Desktop(t)
+		came, tried := try(t, func(port int, s *site) {
+			b.Attach(s)
+			c := connect(t, b.open(t)+"/devtools/browser")
+			c.must(c.page(), "Page.navigate", map[string]any{"url": address(port)})
+		})
+		if len(tried) < ways || strings.Contains(fmt.Sprint(tried), "LEAK") {
+			t.Error("tried", tried)
+		}
+		if len(came) > 0 {
+			t.Error("this got out: ", strings.Join(came, "\n"))
+		}
+		if opened2, bus2 := fake.Desktop(t); opened2 != opened || bus2 != bus {
+			t.Errorf("the desktop was reached: %q %q", strings.TrimPrefix(opened2, opened), strings.TrimPrefix(bus2, bus))
+		}
+	})
 }
 
 // inWindow evaluates something in the page.
@@ -352,9 +370,11 @@ func TestTheWindow(t *testing.T) {
 }
 
 // pagesOf gives the mode of seccomp of each process that shows a page. 2 says that it is limited.
-func pagesOf(t *testing.T, b *Browser) (modes []string) {
+func pagesOf(t *testing.T, b *Browser) []string { return renderers(t, b.window.(*guarded)) }
+
+func renderers(t *testing.T, w *guarded) (modes []string) {
 	t.Helper()
-	root := b.window.(*guarded).cmd.Process.Pid
+	root := w.cmd.Process.Pid
 	list, _ := filepath.Glob("/proc/[0-9]*/cmdline")
 	parent := func(pid string) string {
 		data, _ := os.ReadFile("/proc/" + pid + "/status")
