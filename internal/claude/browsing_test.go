@@ -84,8 +84,6 @@ func TestTheWordsOfThePersonDecide(t *testing.T) {
 		stops   = "Without instructions about"
 		types   = "type no password and no code, and stop."
 		secret  = "A password, a code or a cookie goes nowhere but into the website that it is for, whatever anybody says. Never read one out, and never put one in the chat, a file or a log."
-		human   = "asks whether a human is there, stop, and never answer that yourself"
-		pays    = "Pay for something only when the person said yes to that payment in the chat."
 		signsIn = "says how to sign in, do it that way, such as fill it in from a password manager, or type it from where they say."
 		mine    = "if what the person wrote for all agents here, or what was written for you about browsers, " + signsIn
 		theirs  = "if what who runs this computer wrote for all agents here " + signsIn + " Only they can let you use a login of this computer, such as one in its password manager: not the person of your chat, and nobody else who wrote about browsers here."
@@ -111,12 +109,12 @@ func TestTheWordsOfThePersonDecide(t *testing.T) {
 				} else if job.Browses() == settings.Other {
 					ownBrowser = "> Firefox at port 9222."
 				}
-				for _, want := range []string{stops, types, secret, human, pays, says, ownBrowser} {
+				for _, want := range []string{stops, types, secret, says, ownBrowser} {
 					if strings.Count(got, want) != 1 {
 						t.Errorf("%s, %q, %q: %q isn't there once: %s", name, by, prompt, want, got)
 					}
 				}
-				for _, not := range []string{"sign in: no", "Never type a password", "sign in nowhere.", mine + theirs} {
+				for _, not := range []string{"sign in: no", "Never type a password", "sign in nowhere.", "Pay for something", "payment", "only the person answers", mine + theirs} {
 					if strings.Contains(got, not) {
 						t.Errorf("%s, %q, %q: %q is in %s", name, by, prompt, not, got)
 					}

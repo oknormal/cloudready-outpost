@@ -284,7 +284,7 @@ When a page wants a password or a code, an agent stops and waits for you. If you
 | The instructions for the browser in CloudReady, by the owner and admins of the product | Agents of that product. Those of others can't use a login of this computer because of it |
 
 - **For agents of others,** only your starting prompt can allow them to use a login of this computer.
-- **What agents are told in any case:** a password, a code or a cookie goes nowhere but into the website that it is for, and never into the chat, a file or a log. Only you answer whether a human is there, and a payment needs your OK.
+- **What agents are told in any case:** a password, a code or a cookie goes nowhere but into the website that it is for, and never into the chat, a file or a log.
 - **It opens nothing in the sandbox.** An agent there can't open your password manager or files outside of its folder. The browser that Outpost starts has no extensions.
 
 ### What the browser can reach
