@@ -40,6 +40,7 @@ const (
 	AddSite      Do = "add-site"      // ID is one of the refused websites
 	Rename       Do = "rename"        // opens where CloudReady has the name of this computer, and its starting prompt
 	UpdateIt     Do = "update"        // asks whether to install the newer version now
+	CheckNow     Do = "check-now"     // looks for a newer version, and installs nothing
 	KeepFolders  Do = "keep-folders"  // products go on sharing a folder, and nobody is asked about that again
 )
 
@@ -213,6 +214,11 @@ func (h Hands) do(a Action) error {
 			return errGone
 		}
 		c.AskUpdate()
+	case CheckNow:
+		if u := updateOf(now); u == nil || !u.Checks || u.Checking {
+			return errGone
+		}
+		go c.CheckUpdate()
 	default:
 		return fmt.Errorf("Outpost can't do %q", a.Do)
 	}

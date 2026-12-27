@@ -69,6 +69,9 @@ type world struct {
 	*Updater
 	*host
 	latest func() (string, error)
+	young  string // one that hasn't been out for a day
+	looks  int
+	slow   time.Duration // how long a look takes
 	get    func() error
 	gets   int
 	over   chan struct{}
@@ -82,8 +85,11 @@ func start(t *testing.T, h *host, change ...func(*world)) *world {
 	program := filepath.Join(folder, name())
 	os.WriteFile(program, []byte("0.6.0"), 0o755)
 	w.Updater = New(Updater{Version: "0.6.0", Program: program, File: filepath.Join(folder, "update.json"), Host: h, Times: Usual,
-		Find: func(context.Context, string, time.Time) (string, error) {
-			return with(h, func() func() (string, error) { return w.latest })()
+		Find: func(context.Context, string, time.Time) (string, string, error) {
+			h.set(func() { w.looks++ })
+			time.Sleep(with(h, func() time.Duration { return w.slow }))
+			rested, err := with(h, func() func() (string, error) { return w.latest })()
+			return rested, first(with(h, func() string { return w.young }), rested), err
 		},
 		Get: func(_ context.Context, version, to string, _ bool) (map[string]string, error) {
 			h.set(func() { w.gets++ })
@@ -217,7 +223,7 @@ func TestOff(t *testing.T) {
 		if len(w.questions) != 1 {
 			t.Errorf("asked %d times about one version", len(w.questions))
 		}
-		w.Press(true)
+		w.Press(true, "")
 		w.pass(2 * time.Minute)
 		if w.restarted != 1 {
 			t.Error("pressing it did nothing")
@@ -258,13 +264,13 @@ func TestPressAsksFirst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := start(t, &host{may: "on", busy: true, working: 1, answer: ask.No})
 		w.pass(time.Hour)
-		w.Press(false)
+		w.Press(false, "")
 		w.pass(time.Minute)
 		if len(w.questions) != 1 || w.restarted != 0 {
 			t.Fatalf("asked %+v, restarted %d", w.questions, w.restarted)
 		}
 		w.set(func() { w.answer = ask.Yes })
-		w.Press(false)
+		w.Press(false, "")
 		w.pass(time.Minute)
 		if w.restarted != 1 {
 			t.Error("yes did nothing")
@@ -367,10 +373,206 @@ func TestNotConnectedOrOffline(t *testing.T) {
 		if w.shown.Kind != Current || w.shown.Looked || w.restarted != 0 {
 			t.Errorf("%+v", w.shown)
 		}
-		w.Press(true)
+		w.Press(true, "")
 		w.pass(time.Minute)
 		if len(w.told) != 1 || !strings.Contains(w.told[0], "couldn’t reach github.com") {
 			t.Errorf("told %v", w.told)
+		}
+	})
+}
+
+func none() (string, error) { return "", nil }
+
+// A release of today is found when the person has it checked, and only they can have it installed.
+func TestCheckFindsOneOfToday(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on", answer: ask.Yes}, func(w *world) { w.latest, w.young = none, "0.7.0" })
+		w.pass(3 * day)
+		if w.shown.Offer() != "" || w.gets != 0 || w.restarted != 0 {
+			t.Fatalf("it took a young one by itself: %+v", w.shown)
+		}
+		next, looks := Read(w.File).Next, w.looks
+		w.Check()
+		if w.shown.Offer() != "0.7.0" || w.shown.Latest != "" || !w.shown.Since.IsZero() || w.shown.Kind != Current || w.shown.Check != "" || w.looks != looks+1 {
+			t.Fatalf("after %d more looks: %+v", w.looks-looks, w.shown)
+		}
+		if !Read(w.File).Next.Equal(next) {
+			t.Error("the next look by itself is at another time")
+		}
+		w.pass(3 * day) // it stays young here for as long as the test says so
+		if w.gets != 0 || w.restarted != 0 || len(w.questions) != 0 || w.shown.Young != "0.7.0" {
+			t.Fatalf("fetched %d times, restarted %d times, asked %+v: %+v", w.gets, w.restarted, w.questions, w.shown)
+		}
+		w.Press(false, "")
+		w.pass(time.Minute)
+		if len(w.questions) != 1 || !strings.Contains(w.questions[0].Text, "Version 0.7.0 is there") || w.restarted != 1 || Read(w.File).Ready.Version != "0.7.0" {
+			t.Errorf("asked %+v, restarted %d times", w.questions, w.restarted)
+		}
+	})
+}
+
+// Once it has been out for a day, it is one like all others.
+func TestAYoungOneGetsOlder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.latest, w.young = none, "0.7.0" })
+		w.pass(time.Hour)
+		w.Check()
+		w.set(func() { w.latest, w.young = func() (string, error) { return "0.7.0", nil }, "" })
+		before := time.Now()
+		w.pass(30 * time.Hour)
+		r := Read(w.File)
+		if w.restarted != 1 || r.Latest != "0.7.0" || r.Young != "" || !r.Since.After(before) {
+			t.Errorf("restarted %d times: %+v", w.restarted, r)
+		}
+	})
+}
+
+// What was fetched because the person wanted a young one isn't installed by itself when that didn't work out.
+func TestAYoungOneThatIsReady(t *testing.T) {
+	for _, latest := range []string{"", "0.7.0"} {
+		synctest.Test(t, func(t *testing.T) {
+			w := start(t, &host{may: "on", away: true}, func(w *world) { w.latest, w.young = func() (string, error) { return latest, nil }, "0.8.0" })
+			w.pass(time.Hour)
+			w.Check()
+			w.Press(true, "0.8.0")
+			w.pass(time.Minute)
+			if r := Read(w.File); r.Ready == nil || len(w.told) != 1 || !strings.Contains(w.told[0], "isn’t connected") {
+				t.Fatalf("%+v, told %v", r, w.told)
+			}
+			w.set(func() { w.away = false })
+			w.pass(5 * day)
+			r := Read(w.File)
+			if latest == "" && w.restarted != 0 {
+				t.Error("a young one was installed by itself")
+			}
+			if latest != "" && (w.restarted != 1 || r.Ready.Version != latest) {
+				t.Errorf("restarted %d times for %+v", w.restarted, r.Ready)
+			}
+		})
+	}
+}
+
+// A check beside a version that waits changes nothing about that one.
+func TestCheckWhileOneWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on", busy: true}, func(w *world) { w.young = "0.8.0" })
+		w.pass(time.Hour)
+		since := w.shown.Since
+		w.Check()
+		if is := w.shown; is.Kind != Waiting || is.Latest != "0.7.0" || !is.Since.Equal(since) || is.Young != "0.8.0" {
+			t.Fatalf("%+v", is)
+		}
+		w.set(func() { w.busy = false })
+		w.pass(5 * time.Minute)
+		if r := Read(w.File); w.restarted != 1 || r.Ready.Version != "0.7.0" || w.gets != 1 {
+			t.Errorf("restarted %d times for %+v", w.restarted, r.Ready)
+		}
+	})
+}
+
+// The person gets the version that they said yes to, also when a younger one was found since they were asked.
+func TestYesIsForOneVersion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "off", busy: true}, func(w *world) { w.young = "0.8.0" })
+		w.pass(time.Hour)
+		w.Check()
+		w.Press(true, "0.7.0")
+		w.pass(time.Minute)
+		if r := Read(w.File); w.restarted != 1 || r.Ready.Version != "0.7.0" {
+			t.Errorf("restarted %d times for %+v", w.restarted, r.Ready)
+		}
+	})
+}
+
+func TestCheckFindsNone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.latest = none })
+		w.pass(time.Hour)
+		if w.shown.Check != "" {
+			t.Errorf("it says something about a check that nobody wanted: %+v", w.shown)
+		}
+		w.Check()
+		if w.shown.Check != None || w.shown.Offer() != "" {
+			t.Errorf("%+v", w.shown)
+		}
+		next := Read(w.File).Next
+		w.set(func() { w.latest = func() (string, error) { return "", errors.New("offline") } })
+		w.Check()
+		if w.shown.Check != Unknown || !Read(w.File).Next.Equal(next) || len(w.told) != 0 {
+			t.Errorf("%+v, told %v", w.shown, w.told)
+		}
+		w.set(func() { w.latest, w.young = none, "0.7.0" })
+		w.Check()
+		w.set(func() { w.young = "" }) // it was taken back
+		w.Check()
+		if w.shown.Check != None || w.shown.Young != "" {
+			t.Errorf("%+v", w.shown)
+		}
+	})
+}
+
+func TestCheckTwice(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.latest = none })
+		w.pass(time.Hour)
+		w.set(func() { w.slow = 10 * time.Second })
+		looks := w.looks
+		var both sync.WaitGroup
+		both.Go(w.Check)
+		w.pass(time.Second)
+		if w.shown.Check != Checking {
+			t.Errorf("%+v", w.shown)
+		}
+		both.Go(w.Check)
+		w.pass(time.Minute)
+		both.Wait()
+		if w.looks != looks+1 || w.shown.Check != None {
+			t.Errorf("it looked %d times: %+v", w.looks-looks, w.shown)
+		}
+	})
+}
+
+// While it installs what the person wants, a check looks for nothing else.
+func TestCheckWhileItUpdates(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "off"}, func(w *world) { w.get = func() error { time.Sleep(time.Minute); return nil } })
+		w.pass(time.Hour)
+		w.Press(true, "0.7.0")
+		w.pass(time.Second)
+		looks := w.looks
+		w.set(func() { w.young = "0.8.0" })
+		w.Check()
+		if w.shown.Installing != "0.7.0" || w.looks != looks || w.shown.Young != "" {
+			t.Errorf("it looked %d times: %+v", w.looks-looks, w.shown)
+		}
+		w.pass(2 * time.Minute)
+		if w.restarted != 1 || w.gets != 1 || Read(w.File).Ready.Version != "0.7.0" {
+			t.Errorf("restarted %d times, fetched %d times", w.restarted, w.gets)
+		}
+		w.Check() // it has ended, so nobody waits for an answer
+	})
+}
+
+// A young one goes through the same checks.
+func TestAYoungOneIsRefused(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.latest, w.young, w.get = none, "0.7.0", func() error { return ErrRefused } })
+		w.pass(time.Hour)
+		w.Check()
+		w.Press(true, "0.7.0")
+		w.pass(time.Minute)
+		if w.restarted != 0 || w.shown.Installing != "" || !strings.Contains(w.shown.YoungWhy, "didn’t pass the check") || len(w.told) != 1 {
+			t.Errorf("restarted %d times, told %v: %+v", w.restarted, w.told, w.shown)
+		}
+	})
+}
+
+func TestCheckOfABuildFromSource(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.Version, w.Cannot = "0.6.0-dev", "It can’t." })
+		w.Check()
+		if w.looks != 0 || w.shown.Kind != Cannot {
+			t.Errorf("it looked %d times: %+v", w.looks, w.shown)
 		}
 	})
 }

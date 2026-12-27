@@ -112,7 +112,7 @@ func (s Settings) window() window.Settings {
 		w.Own = append(w.Own, set.window())
 	}
 	if u := s.Update; u != nil {
-		w.Update = &window.Update{Version: u.Version, Text: u.Text, Late: u.Late, Offered: u.Offered}
+		w.Update = &window.Update{Version: u.Version, Text: u.Text, Late: u.Late, Offered: u.Offered, Checks: u.Checks, Checking: u.Checking}
 		if u.Itself != nil {
 			one := u.Itself.window()
 			w.Update.Itself = &one

@@ -104,7 +104,7 @@ It closes with Escape or a click beside it, and all of it works with the keyboar
 
 They are a normal window, which you can move, resize and minimize. It stays open when you click elsewhere, and a click on the icon still opens the small one.
 
-- **General** has the agent limit, and the version with [whether it is out of date](#updates). There you can also rename this Outpost, stop all agents, log out and quit.
+- **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents, log out and quit.
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
 - **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
@@ -124,7 +124,8 @@ It then waits until no agent works. An agent that only waits for your next messa
 
 - **After 3 days out of date,** it asks you on your desktop whether to update now, also when it may not update itself. It doesn't ask when the update failed or isn't possible here.
 - **After 7 days,** CloudReady sends you an email if the only reason is that agents are still working. There is at most one for each version.
-- **"Update" in the settings, or `outpost update`,** updates right away. It first asks you and says how many agents that interrupts. They come back in their chats.
+- **"Check now" in the settings** looks for a newer release right away, and also finds one that came out today. It only looks: to install what it found, press "Update". Outpost doesn't install such a release by itself before it has been out for a day.
+- **"Update" in the settings, or `outpost update`,** updates right away. It first asks you and says how many agents that interrupts. They come back in their chats. `outpost update` checks first, so it finds a release from today too. The checks of the files are the same as when Outpost updates itself.
 
 An Outpost that you compiled from source, or whose program your user can't write, doesn't update itself. The settings say why.
 

@@ -38,6 +38,19 @@ func All() []Example {
 		{"out-of-date", window.Open{Settings: true}, with(Well(), func(s *window.State) {
 			s.Settings.Update.Text, s.Settings.Update.Late, s.Settings.Update.Offered = "Out of date for 4 days. Version 0.7.0 is installed when no agent works", true, true
 		})},
+		{"checking", window.Open{Settings: true}, with(Well(), func(s *window.State) {
+			s.Settings.Update.Text, s.Settings.Update.Checking = "Looking for a newer version …", true
+		})},
+		{"no-newer", window.Open{Settings: true}, with(Well(), func(s *window.State) { s.Settings.Update.Text = "There is no newer version" })},
+		{"not-checked", window.Open{Settings: true}, with(Well(), func(s *window.State) {
+			s.Settings.Update.Text = "Outpost couldn’t ask github.com for a newer version. Try again later"
+		})},
+		{"new-today", window.Open{Settings: true}, with(Well(), func(s *window.State) {
+			s.Settings.Update.Text, s.Settings.Update.Late, s.Settings.Update.Offered = "Out of date. Version 0.7.0 is there. It is new, so it isn’t installed by itself yet", true, true
+		})},
+		{"updating", window.Open{Settings: true}, with(Well(), func(s *window.State) {
+			s.Settings.Update.Text, s.Settings.Update.Checks = "Version 0.7.0 is fetched and checked, and then it runs", false
+		})},
 		{"no-updates", window.Open{Settings: true}, with(Well(), func(s *window.State) {
 			s.Settings.Update = &window.Update{Version: "0.6.0-dev", Text: "This Outpost was built from its source, so it doesn’t update itself."}
 		})},
@@ -186,7 +199,7 @@ func Settings() window.Settings {
 			{ID: "deploy", Label: "Deploy or publish", Values: others},
 		},
 		Folders: Split().Folders, Shared: "2 products share one", Account: "sam@example.com",
-		Update: &window.Update{Version: "0.6.0", Text: "Up to date",
+		Update: &window.Update{Version: "0.6.0", Text: "Up to date", Checks: true,
 			Itself: &window.Setting{ID: "updates", Label: "Update by itself", Value: "on", Values: []window.Value{{Value: "on", Label: "On"}, {Value: "off", Label: "Off"}}}},
 		Moves:   []window.Moved{{ID: "moved_1", Name: "Photo prints", About: "2 projects, from ~/dev to ~/products/photo-prints"}},
 		Refused: []string{"registry.npmjs.org", "fonts.example.com", "xn--80ak6aa92e.com"},

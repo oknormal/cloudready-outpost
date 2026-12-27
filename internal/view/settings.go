@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/control"
+	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 	"github.com/oknormal/cloudready-outpost/internal/update"
@@ -50,6 +51,8 @@ type Update struct {
 	Late bool
 	// Offered says that Update can be pressed.
 	Offered bool
+	// Checks says that Check now is there, and Checking that it can't be pressed because Outpost looks already.
+	Checks, Checking bool
 	// Itself is the setting whether Outpost updates itself, or nil when it can't.
 	Itself *Setting
 }
@@ -265,7 +268,8 @@ func updateOf(s control.State) *Update {
 	if is.Kind == "" {
 		return nil
 	}
-	u := &Update{Version: is.Version, Late: is.Latest != "", Offered: is.Latest != "" && is.Kind != update.Cannot, Text: UpdateText(is)}
+	u := &Update{Version: is.Version, Late: is.Offer() != "" && is.Check != update.Checking && is.Installing == "", Offered: UpdateOffered(is), Text: UpdateText(is),
+		Checks: is.Installing == "" && !newest.FromSource(is.Version), Checking: is.Check == update.Checking}
 	if is.Kind != update.Cannot {
 		u.Itself = &Setting{ID: theUpdates, Label: "Update by itself", Value: cmp.Or(s.Settings.Updates, settings.Off), Word: "Off", Values: []Value{{settings.On, "On"}, {settings.Off, "Off"}}}
 		if u.Itself.Value == settings.On {
@@ -275,10 +279,30 @@ func updateOf(s control.State) *Update {
 	return u
 }
 
+// UpdateOffered says whether the person can have a newer version installed now.
+func UpdateOffered(is update.State) bool {
+	return is.Offer() != "" && is.Kind != update.Cannot && is.Installing == ""
+}
+
 // UpdateText says whether this version is out of date, and why the newer one isn't installed.
 func UpdateText(is update.State) string {
-	if is.Latest == "" {
+	const unknown = "Outpost couldn’t ask github.com for a newer version. Try again later"
+	switch {
+	case is.Installing != "":
+		return "Version " + is.Installing + " is fetched and checked, and then it runs"
+	case is.Check == update.Checking:
+		return "Looking for a newer version …"
+	case is.Check == update.Unknown:
+		is.Check = ""
+		if is.Offer() == "" {
+			return unknown
+		}
+		return strings.TrimSuffix(UpdateText(is), ".") + ". " + unknown
+	}
+	if is.Offer() == "" {
 		switch {
+		case is.Check == update.None:
+			return strings.TrimSuffix("There is no newer version. "+is.Why, ". ")
 		case is.Why != "":
 			return is.Why
 		case is.Looked:
@@ -289,6 +313,15 @@ func UpdateText(is update.State) string {
 	text := "Out of date. "
 	if is.Days > 0 {
 		text = "Out of date for " + Number(is.Days, "day") + ". "
+	}
+	if is.Young != "" {
+		switch {
+		case is.YoungWhy != "":
+			return text + is.YoungWhy
+		case is.Kind == update.Cannot:
+			return text + "Version " + is.Young + " is there. " + is.Why
+		}
+		return text + "Version " + is.Young + " is there. It is new, so it isn’t installed by itself yet"
 	}
 	switch is.Kind {
 	case update.Soon:

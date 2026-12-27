@@ -28,11 +28,14 @@ func (c *Control) Busy() (busy bool, working, agents int) {
 func (c *Control) SetUpdate(is update.State) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if was := c.update; was == is {
+	was := c.update
+	if was == is {
 		return
 	}
 	c.update = is
-	c.tellUpdate()
+	if was.Kind != is.Kind || was.Latest != is.Latest || !was.Since.Equal(is.Since) || was.Days != is.Days { // the rest is only for the person here
+		c.tellUpdate()
+	}
 	c.tell()
 }
 
@@ -52,13 +55,20 @@ func (c *Control) tellUpdate() {
 // AskUpdate is the button "Update". The person is asked before anything is interrupted.
 func (c *Control) AskUpdate() {
 	if c.config.Update != nil {
-		c.config.Update(false)
+		c.config.Update(false, "")
 	}
 }
 
-// UpdateNow is for someone who was asked already.
-func (c *Control) UpdateNow() {
+// UpdateNow is for someone who was asked already, about this version.
+func (c *Control) UpdateNow(version string) {
 	if c.config.Update != nil {
-		c.config.Update(true)
+		c.config.Update(true, version)
+	}
+}
+
+// CheckUpdate is the button "Check now". It comes back when State.Update says what came of it, which can take a minute.
+func (c *Control) CheckUpdate() {
+	if c.config.Check != nil {
+		c.config.Check()
 	}
 }
