@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // LeaveOut skips a test that can't run here, or fails with OUTPOST_TEST_REQUIRE=1.
@@ -34,7 +35,19 @@ func Screen(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := filepath.Join(t.TempDir(), "key")
+	folder, err := os.MkdirTemp("", "op-screen-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for range 100 { // xauth puts its locks next to the key, and one that raises a window can still run for a moment
+			if os.RemoveAll(folder) == nil {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+	key := filepath.Join(folder, "key")
 	// The number isn't known yet. The server takes a key for any, and the clients look for theirs
 	const secret = "00112233445566778899aabbccddeeff"
 	add := func(display string) {
