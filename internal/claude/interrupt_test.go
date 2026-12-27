@@ -37,6 +37,17 @@ func (r *try) neverInterrupted(what string) {
 	fake.Never(r.T, what, func() bool { return r.interrupted() > was })
 }
 
+// reads waits until Outpost has read whether the agent works. What was only said can still be on its way, and a message would overtake it.
+func (r *try) reads(works bool) {
+	r.Helper()
+	r.eventually("Outpost has read it", func() bool {
+		r.host.mu.Lock()
+		defer r.host.mu.Unlock()
+		n := len(r.working)
+		return n > 0 && r.working[n-1] == works
+	})
+}
+
 func TestAMessageToReadNow(t *testing.T) {
 	r := needing(t)
 	r.calls("b1", "Bash")
@@ -70,6 +81,7 @@ func TestAMessageToReadNow(t *testing.T) {
 	r.neverInterrupted("it is interrupted while it listens")
 	r.gets("l1", "<message>Use the other branch</message>")
 	r.calls("b2", "Bash")
+	r.reads(true)
 	r.now <- struct{}{}
 	r.wantInterrupted(2)
 	lines := strings.Split(strings.TrimSpace(r.file("now")), "\n")
@@ -101,6 +113,7 @@ func TestAMessageToReadNowBetweenTwoTurns(t *testing.T) {
 	r.runner.Pauses = slices.Repeat([]time.Duration{time.Hour}, 4)
 	r.start()
 	r.ended(nil)
+	r.reads(false)
 	r.now <- struct{}{}
 	r.eventually("it is told to listen at once", func() bool { return r.told("Call listen again.") == 1 })
 	r.now <- struct{}{}
