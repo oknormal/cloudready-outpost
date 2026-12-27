@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/update"
 )
@@ -41,6 +42,8 @@ func TestAChatThatWaitsIsNotBusy(t *testing.T) {
 func TestCloudReadyHearsOfUpdates(t *testing.T) {
 	r := set(t, nil)
 	r.server.Connected(1)
+	// The server knows of the connection first. What is set in between is told right away, and again as the connection opens
+	fake.Eventually(t, "connected", func() bool { return r.Look().Link.State == link.Connected })
 	since := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 	is := update.State{Version: "0.1.0", Kind: update.Waiting, Latest: "0.2.0", Since: since, Days: 1, Looked: true}
 	told := protocol.Update{State: protocol.UpdateWaits, Latest: "0.2.0", Since: protocol.Moment(since)}
