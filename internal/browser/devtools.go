@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -30,11 +29,11 @@ type devtools struct {
 	targets  map[string]string   // of sessions with a page or a part of one
 	kinds    map[string]string   // of targets, also of those that are gone
 	pages    map[string]bool     // that are there
-	clients  int
-	waits    atomic.Int64  // bytes that they are behind
-	quiet    time.Time     // since when nobody is connected
-	enough   chan struct{} // closes when the last page is gone, or the browser was given back
+	clients  int                 // also those that are about to be connected
+	quiet    time.Time           // since when nobody is connected, or asked for the address
+	enough   chan struct{}       // closes when the last page is gone, or the browser was given back
 	over     chan struct{}
+	crowd    crowd
 }
 
 // asked is a call that has no answer yet: of a client, or of Outpost.
@@ -232,10 +231,17 @@ func (d *devtools) counted(method string, info page, id string) {
 func (d *devtools) finish() { d.mu.Lock(); defer d.mu.Unlock(); d.ends() }
 
 func (d *devtools) ends() {
+	if !d.isEnough() {
+		close(d.enough)
+	}
+}
+
+func (d *devtools) isEnough() bool {
 	select {
 	case <-d.enough:
+		return true
 	default:
-		close(d.enough)
+		return false
 	}
 }
 
@@ -323,13 +329,17 @@ func (d *devtools) begin() error {
 }
 
 // join gives a new client its session: with the browser, or with one page.
-func (d *devtools) join(c *visitor, target string) error {
-	d.mu.Lock()
-	full := d.clients >= mostAtOnce
-	d.mu.Unlock()
-	if full {
-		return errors.New("too many programs are connected to this browser. Disconnect one of them first")
+func (d *devtools) join(c *visitor, target string) (err error) {
+	if err := d.place(); err != nil {
+		return err
 	}
+	defer func() {
+		if err != nil {
+			d.mu.Lock()
+			defer d.mu.Unlock()
+			d.clients--
+		}
+	}()
 	var made struct {
 		Session string `json:"sessionId"`
 	}
@@ -350,6 +360,19 @@ func (d *devtools) join(c *visitor, target string) error {
 		d.targets[made.Session] = target
 	}
 	d.sessions[made.Session] = c
+	return nil
+}
+
+// place keeps one for a client before the browser is asked, because many can come at once. With it, nobody takes the browser away any more.
+func (d *devtools) place() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	switch {
+	case d.isEnough():
+		return errors.New("this browser is being closed")
+	case d.clients >= mostAtOnce:
+		return errors.New("too many programs are connected to this browser. Disconnect one of them first")
+	}
 	d.clients++
 	return nil
 }
@@ -369,14 +392,26 @@ func (d *devtools) leave(c *visitor) {
 	d.tell("", "Target.detachFromTarget", map[string]any{"sessionId": c.base})
 }
 
-// alone says how long nobody was connected.
-func (d *devtools) alone() time.Duration {
+// unused ends the browser when nobody was connected for that long, and says whether it did.
+func (d *devtools) unused(most time.Duration) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.clients > 0 {
-		return 0
+	if d.isEnough() || d.clients > 0 || time.Since(d.quiet) < most {
+		return false
 	}
-	return time.Since(d.quiet)
+	d.ends()
+	return true
+}
+
+// wanted says whether the browser stays, for an agent that asks for it again and is about to connect.
+func (d *devtools) wanted() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.isEnough() {
+		return false
+	}
+	d.quiet = time.Now()
+	return true
 }
 
 func problem(code int, text string) jsontext.Value {

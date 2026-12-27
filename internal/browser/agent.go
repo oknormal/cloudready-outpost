@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -42,9 +43,11 @@ type AgentConfig struct {
 	Helper, Program string
 	// May says whether the agent may still have it. It is asked again and again while the browser is open.
 	May func() bool
-	// Begins is asked before each start, and can refuse it. Ended hears that the browser is gone, after all of it is: because of Close, because nobody used it, or because the person closed its window.
+	// Begins is asked before each start, and can refuse it. Ended hears that the browser is gone, after all of it is: because of Close or Yield, because nobody used it, or because the person closed its window.
 	Begins func() error
 	Ended  func()
+	// Rests is how long nobody has to be connected before Yield gives it up. It is only for tests: without it, that is `idle`.
+	Rests time.Duration
 }
 
 // ForAgent is that browser. It is a sandbox.Way: Serve answers what the agent sends to its address, also while no browser is open.
@@ -59,6 +62,7 @@ type ForAgent struct {
 	tools   *devtools
 	guarded *guarded
 	cleared chan struct{}
+	yielded bool // and the agent wasn't told yet
 	life    context.Context
 	end     context.CancelFunc
 }
@@ -72,7 +76,8 @@ type kind struct {
 // idle is how long a browser stays without a client. Another agent may be waiting for it.
 var idle = 30 * time.Minute
 
-// idleWindow is the same for a window. An agent disconnects and waits there until the person signed in, and that can take them a while.
+// idleWindow is the same for a window that no other agent asks for. An agent disconnects and waits there until the person signed in, and that can take them a
+// while.
 var idleWindow = 12 * time.Hour
 
 func NewForAgent(c AgentConfig) *ForAgent {
@@ -120,14 +125,14 @@ func (b *ForAgent) Open(ctx context.Context) (path string, was bool, err error) 
 	if w != nil {
 		select {
 		case <-w.gone():
-			<-cleared
-		case <-tools.enough:
-			<-cleared
 		default:
-			b.mu.Lock()
-			defer b.mu.Unlock()
-			return "/" + b.secret, true, nil
+			if tools.wanted() {
+				b.mu.Lock()
+				defer b.mu.Unlock()
+				return "/" + b.secret, true, nil
+			}
 		}
+		<-cleared
 	}
 	if b.config.Begins != nil {
 		if err := b.config.Begins(); err != nil {
@@ -223,7 +228,7 @@ func (b *ForAgent) start(ctx context.Context) (err error) {
 			case <-tools.over:
 				break open
 			case <-look.C:
-				if tools.alone() >= most {
+				if tools.unused(most) {
 					c.Log("The browser of the agent wasn't used for a while")
 					break open
 				}
@@ -273,6 +278,36 @@ func (b *ForAgent) Close() bool {
 	tools.finish()
 	<-cleared
 	return true
+}
+
+// Yield is for another agent that wants the browser: it closes this one when nobody was connected to it for a while. It says whether it did, and returns when
+// nothing of it is left. It never waits for an agent that opens or closes the browser right now, which is using it then.
+func (b *ForAgent) Yield() bool {
+	if !b.opening.TryLock() {
+		return false
+	}
+	defer b.opening.Unlock()
+	b.mu.Lock()
+	w, tools, cleared := b.guarded, b.tools, b.cleared
+	b.mu.Unlock()
+	if w == nil || !tools.unused(cmp.Or(b.config.Rests, idle)) {
+		return false
+	}
+	b.mu.Lock()
+	b.secret, b.yielded = "", true
+	b.mu.Unlock()
+	b.config.Log("Another agent needs the browser, and nobody used that of this one for a while")
+	<-cleared
+	return true
+}
+
+// Yielded says once that the browser of this agent went to another one since the last time.
+func (b *ForAgent) Yielded() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	was := b.yielded
+	b.yielded = false
+	return was
 }
 
 // End is Close for good, because the agent ended.

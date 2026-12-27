@@ -59,7 +59,7 @@ func checkOther(text string) error {
 		return err
 	}
 	if key.MatchString(text) {
-		return errors.New("there is something like a password or a key in the text about the other browser. Take it out: agents never get one")
+		return errors.New("there is something like a password or a key in the text about the other browser. Take it out, and write where agents find it instead")
 	}
 	return nil
 }

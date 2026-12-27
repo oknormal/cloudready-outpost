@@ -64,6 +64,7 @@ Chrome has no debugging port. It speaks over a pipe with Outpost, which speaks W
 - **`Host` has to be `127.0.0.1` or `localhost`** with the port, and an `Origin` of a web page is refused. So neither a page in some browser nor a name that leads to this computer can connect.
 - `/json/version`, `/json/list`, `/devtools/browser` and `/devtools/page/<id>` are there below the secret, for clients that look for them.
 - Each client has a session of its own, and can't use those of another.
+- There are at most 32 clients, and a message of one has at most 32 MB. What they didn't read yet and what they sent half has at most 256 MB together. Above that, the client with the most is dropped, and the others go on.
 
 ### What is passed on
 
@@ -84,6 +85,8 @@ These rules are for what is in the profile. Files and the network are closed by 
 ### Its end
 
 It ends when the agent gives it back, ends or may not use it any more, when no client was connected for 30 minutes (12 hours for a window, because an agent waits there for the person), and when the person closes the window. A profile that stays is written to the disk first.
+
+When another agent of the product asks for a window, `Yield` closes it after 30 minutes without a client. With a client, or with one that is about to connect, it stays.
 
 ## Ubuntu
 

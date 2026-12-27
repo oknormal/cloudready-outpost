@@ -58,6 +58,8 @@ type Runner struct {
 	Pauses []time.Duration
 	// Grace is how long something unknown has to last before the person is told, and Again how long until a usage limit is tried again.
 	Grace, Again time.Duration
+	// Rests is how long an agent doesn't use its browser before another one gets it.
+	Rests time.Duration
 
 	cleaned  sync.Once
 	docker   dockers

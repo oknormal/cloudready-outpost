@@ -1,11 +1,14 @@
 package control_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -133,6 +136,37 @@ func TestTheProfileGoesWithItsProduct(t *testing.T) {
 	r.server.Has()
 	r.server.Drop()
 	fake.Eventually(t, "it is gone", func() bool { _, err := os.Stat(profile); return err != nil })
+}
+
+// One that is connected again while its last agent still ends keeps its profile: the next agent can have it open.
+func TestTheProfileOfAProductThatIsBack(t *testing.T) {
+	r, end := set(t, nil), make(chan struct{})
+	r.server.Connected(1)
+	r.server.Has(shop)
+	r.runner.Before(func(ctx context.Context, _ agents.Job) error { // it takes a while to end
+		<-ctx.Done()
+		<-end
+		return ctx.Err()
+	})
+	r.server.Send(start(1))
+	r.states("start_1", "starting")
+	profile := r.store.BrowserOf(shop.ID)
+	if err := os.MkdirAll(filepath.Join(profile, "Default"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r.server.Has()
+	fake.Eventually(t, "it is disconnected", func() bool { return r.product(shop.ID).ID == "" })
+	r.server.Has(shop)
+	r.asks(1)
+	r.person.Answers <- ask.Yes
+	r.asks(2)
+	r.person.Answers <- ask.Yes
+	fake.Eventually(t, "it is connected again", func() bool { return r.product(shop.ID).ID != "" })
+	close(end)
+	r.states("start_1", "starting stopped")
+	fake.Never(t, "the profile is deleted", func() bool { _, err := os.Stat(profile); return err != nil })
+	r.server.Has()
+	fake.Eventually(t, "nothing of it is left", func() bool { left, _ := os.ReadDir(r.store.Browser()); return len(left) == 0 })
 }
 
 // One that was left, because Outpost ended before it was deleted.

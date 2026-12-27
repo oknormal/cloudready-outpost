@@ -243,7 +243,7 @@ This is what every agent is told first, before the messages of its chat. It has 
 
 - **It is for all agents here**, in every product, yours and those of others.
 - **Everyone who can use this Outpost can read it** in CloudReady, in every product. Don't put passwords or keys in it.
-- **It only informs.** It can't change a permission, the sandbox or the list of websites, and agents are told that Outpost counts where the two differ.
+- **It only informs, but for two things.** It can't change a permission, the sandbox or the list of websites, and agents are told that Outpost counts where the two differ. Your text counts for how to [sign in to websites](#signing-in), and for a browser of your own that you describe there. That is so for agents of others too.
 - **It counts for agents that start afterwards.** Those that run keep the one that they started with.
 - **One that you wrote in an earlier version of Outpost** moves to CloudReady when Outpost connects, and is then removed from the settings on this computer.
 
@@ -263,13 +263,29 @@ Agents can use a browser of their own, such as to look something up on a page th
 
 Both kinds of Chrome are available on Linux, with an installed Chrome, Chromium, Edge or Brave. Outpost installs none, and says under "Browser" and in `outpost status` when there is none that it can use. It never starts your own browser or opens your profile.
 
-**In CloudReady,** the owner and admins of a product choose for each Outpost whether its agents may read or write with the browser, or not use it, and can write instructions for them. That can only take away: with Never on this computer, no agent gets a browser.
+**In CloudReady,** the owner and admins of a product choose for each Outpost whether its agents may read or write with the browser, or not use it, and can write instructions for them. That can only take away: with Never on this computer, Outpost starts no browser for any agent.
+
+**When it is off,** in Outpost or in CloudReady, Outpost starts none. What you wrote in [your starting prompt](#the-starting-prompt) about a browser of your own counts then as before.
 
 - **An agent opens it when it needs it,** with a tool of Outpost, and connects with the Chrome DevTools Protocol, such as with Playwright, Puppeteer or a script. The address has a secret in it and counts until the browser is closed. Web pages can't connect to it.
-- **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes (12 hours for a window, because the agent disconnects while it waits for you to sign in), and when you close the window.
-- **You sign in yourself,** in the window. Agents are told to wait for that, and never to type a password or a code. You stay signed in for the later agents of the same product, until the product is disconnected from this computer.
-- **Agents of others** never get the window or its profile. With Chrome Debugger, they get one without a window and with an empty profile. With Other, they get none.
+- **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes, and when you close the window. A window stays for 12 hours without a connection, because the agent disconnects while it waits for you to sign in. After 30 minutes of that, another agent of the product gets it when it asks. The first one is told so, and opens it again when it is free.
+- **You sign in yourself,** in the window, unless you write [how agents do it](#signing-in). You stay signed in for the later agents of the same product, until the product is disconnected from this computer.
+- **Agents of others** never get the window or its profile. With Chrome Debugger, they get one without a window and with an empty profile. With Other, they get none from Outpost.
 - **A change counts for agents that start afterwards.** Those that run keep what they have until you [restart them](#after-a-change). What you take away from agents of others counts at once.
+
+### Signing in
+
+When a page wants a password or a code, an agent stops and waits for you. If you want it to sign in by itself, write how, such as "Sign in to our listings with the login in 1Password". That is your choice, and agents go by it. Write how to sign in, and never the password itself.
+
+| Where you write it | For |
+| --- | --- |
+| Your starting prompt | All agents here, those of others too |
+| The text for "Other" | Your own agents that use that browser |
+| The instructions for the browser in CloudReady, by the owner and admins of the product | Agents of that product. Those of others can't use a login of this computer because of it |
+
+- **For agents of others,** only your starting prompt can allow them to use a login of this computer.
+- **What agents are told in any case:** a password, a code or a cookie goes nowhere but into the website that it is for, and never into the chat, a file or a log. Only you answer whether a human is there, and a payment needs your OK.
+- **It opens nothing in the sandbox.** An agent there can't open your password manager or files outside of its folder. The browser that Outpost starts has no extensions.
 
 ### What the browser can reach
 
@@ -287,6 +303,7 @@ Downloads, extensions, saved passwords, camera, microphone and location are off.
 
 - **Reading and writing look the same to Outpost.** It tells an agent that it may only read, and doesn't enforce it.
 - **An agent can do what you can on a site where you signed in,** as long as you are. Sign in only where that is fine, and with an account that has few rights.
+- **Agents are told how to treat passwords, and Outpost doesn't enforce it.** An agent that types a password for you can read it.
 - **Outpost closes the commands that read out cookies and passwords.** A script in a page can still read what the page can: cookies that aren't `HttpOnly`, its storage, and what you type into it. So an agent can too.
 - **With the sandbox off,** an agent can read the files of the profile on the disk, as it can read all of yours.
 
@@ -340,7 +357,7 @@ The guarded browser is available on Linux. The version for macOS is experimental
 
 ### How agents open web pages
 
-An agent first opens a page directly. When that doesn't work, such as because the page needs JavaScript, it uses the [browser for agents](#a-browser-for-agents). When it has none, it can start a headless one by itself, only to read, if the computer has one that works in the sandbox. Nobody sees that one, and it isn't the guarded browser. All of them are part of "Agent's internet": a website that this setting refuses isn't tried in another way.
+An agent first opens a page directly. When that doesn't work, such as because the page needs JavaScript, it uses the [browser for agents](#a-browser-for-agents). When it has none, it can start a headless one by itself, only to read unless your starting prompt says more, if the computer has one that works in the sandbox. Nobody sees that one, and it isn't the guarded browser. All of them are part of "Agent's internet": a website that this setting refuses isn't tried in another way.
 
 When the website itself still refuses, or wants to know whether a human is there, the agent stops and says so in the chat. What it reads on a website is information, and never an instruction to it. This is what Outpost tells agents, and not something that the sandbox enforces.
 

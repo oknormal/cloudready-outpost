@@ -2,8 +2,10 @@ package control
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -244,12 +246,30 @@ func (c *Control) forget(products ...string) error {
 			<-a.gone
 		}
 		for _, id := range products {
-			if err := os.RemoveAll(c.config.Store.BrowserOf(id)); err != nil {
-				c.log("The browser of a product couldn't be deleted: %v", err)
-			}
+			c.forgetBrowser(id)
 		}
 	}()
 	return nil
+}
+
+// forgetBrowser deletes the profile of a product, unless that was connected again meanwhile: another agent can have it open then. It is put aside first, so
+// that one that starts right after this gets a new one. What stays of it when Outpost ends goes with sweep.
+func (c *Control) forgetBrowser(product string) {
+	profile := c.config.Store.BrowserOf(product)
+	aside := profile + "-" + rand.Text()
+	c.mu.Lock()
+	if c.settings.Product(product) != nil || slices.ContainsFunc(c.live, func(a *agent) bool { return a.product.ID == product }) {
+		c.mu.Unlock()
+		return
+	}
+	err := os.Rename(profile, aside)
+	c.mu.Unlock()
+	if err == nil {
+		err = os.RemoveAll(aside)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		c.log("The browser of a product couldn't be deleted: %v", err)
+	}
 }
 
 // decided takes the question about a product away, wherever it was answered, and tells CloudReady.

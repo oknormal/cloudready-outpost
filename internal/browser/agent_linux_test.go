@@ -557,3 +557,163 @@ func TestWhenTheBrowserEnds(t *testing.T) {
 	wait("nobody used it")
 	b.End()
 }
+
+// Many programs that connect at once get no more places than there are, and each place is free again afterwards.
+func TestHowManyCanConnect(t *testing.T) {
+	b := forAgent(t, false, nil)
+	path := strings.TrimPrefix(b.open(t), b.host)
+	many := func(n int, path string) (in []*socket) {
+		var mu sync.Mutex
+		var all sync.WaitGroup
+		for range n {
+			all.Go(func() {
+				if s, code, err := dial(b.host, path, nil); err != nil {
+					t.Error(err)
+				} else if code == http.StatusSwitchingProtocols {
+					mu.Lock()
+					defer mu.Unlock()
+					in = append(in, s)
+				}
+			})
+		}
+		all.Wait()
+		return in
+	}
+	for range 2 {
+		in := many(200, path+"/devtools/browser")
+		if len(in) != mostAtOnce {
+			t.Error(len(in), "clients")
+		}
+		for _, s := range in {
+			s.conn.Close()
+		}
+		eventually(t, "all have left", func() bool { b.tools.mu.Lock(); defer b.tools.mu.Unlock(); return b.tools.clients == 0 })
+	}
+	if in := many(3*mostAtOnce, path+"/devtools/page/nothing"); len(in) > 0 {
+		t.Error("there is no such page")
+	}
+	connect(t, b.host+path+"/devtools/browser").page()
+	if b.tools.crowd.held() != 0 || len(b.tools.crowd.all) != 1 {
+		t.Error(b.tools.crowd.held(), len(b.tools.crowd.all))
+	}
+}
+
+// A program that asks for a lot and reads nothing is dropped, and another one goes on with the same browser. A file can still be given to a page by its content.
+func TestLargeMessages(t *testing.T) {
+	b := forAgent(t, false, nil)
+	at := b.open(t) + "/devtools/browser"
+	stuck, other := connect(t, at), connect(t, at)
+	p := stuck.page()
+	for n := range 20 {
+		stuck.write(fmt.Appendf(nil, `{"id":%d,"sessionId":%q,"method":"Runtime.evaluate","params":{"expression":"'x'.repeat(30e6)"}}`, 1000+n, p))
+	}
+	q := other.page()
+	eventually(t, "it is dropped", func() bool { b.tools.mu.Lock(); defer b.tools.mu.Unlock(); return b.tools.clients == 1 })
+	if got := other.run(q, "1 + 1"); got != "2" {
+		t.Error(got)
+	}
+	eventually(t, "nothing of it is held", func() bool { return b.tools.crowd.held() == 0 })
+
+	const size = 23 << 20
+	file := base64.StdEncoding.EncodeToString(make([]byte, size))
+	if got := other.run(q, `(() => {
+		const input = document.createElement('input'), all = new DataTransfer()
+		input.type = 'file'
+		all.items.add(new File([Uint8Array.from(atob('`+file+`'), c => c.charCodeAt(0))], 'picture.png'))
+		input.files = all.files
+		return input.files[0].size
+	})()`); got != fmt.Sprint(size) && got != fmt.Sprintf("%g", float64(size)) {
+		t.Error(got)
+	}
+}
+
+// Another agent of the product gets a window that nobody was connected to for a while, with the person still signed in. While somebody is connected, or is about
+// to be, it doesn't.
+func TestABrowserThatNobodyUses(t *testing.T) {
+	s := &site{}
+	port := serve(t, s, http.HandlerFunc(shopping))
+	profile := filepath.Join(t.TempDir(), "product")
+	config := func(c *AgentConfig) { c.Profile, c.Rests = profile, 700*time.Millisecond }
+	first, second := forAgent(t, true, config), forAgent(t, true, config)
+	first.Attach(s)
+	second.Attach(s)
+	if first.Yield() {
+		t.Error("it gave up what it doesn't have")
+	}
+	at := first.open(t)
+	if first.Yield() {
+		t.Error("it is only just open")
+	}
+	c := connect(t, at+"/devtools/browser")
+	c.visit(c.page(), address(port))
+	time.Sleep(time.Second)
+	if first.Yield() || first.Yielded() {
+		t.Error("somebody is connected")
+	}
+	c.conn.Close()
+	eventually(t, "it left", func() bool { first.tools.mu.Lock(); defer first.tools.mu.Unlock(); return first.tools.clients == 0 })
+	if time.Sleep(500 * time.Millisecond); first.Yield() {
+		t.Error("too early")
+	}
+	if first.open(t) != at { // it asks for the address, and is about to connect
+		t.Error("another address")
+	}
+	if time.Sleep(500 * time.Millisecond); first.Yield() {
+		t.Error("it had asked for it just now")
+	}
+	time.Sleep(time.Second)
+	if !first.Yield() {
+		t.Fatal("it doesn't give it up", first.logs.text())
+	}
+	if _, code, _ := dial(first.host, strings.TrimPrefix(at, first.host)+"/devtools/browser", nil); code != 404 {
+		t.Error("the address still works:", code)
+	}
+	c = connect(t, second.open(t)+"/devtools/browser")
+	if got := c.visit(c.page(), address(port)); !strings.Contains(got, "cookies: 1") {
+		t.Error("the person isn't signed in any more:", got)
+	}
+	if !first.Yielded() || first.Yielded() || second.Yielded() {
+		t.Error("it isn't told once")
+	}
+	second.End()
+	c = connect(t, first.open(t)+"/devtools/browser")
+	if got := c.visit(c.page(), address(port)); !strings.Contains(got, "cookies: 1") {
+		t.Error(got)
+	}
+}
+
+// One that connects in the moment in which the browser is taken either has it, or doesn't.
+func TestTakenWhileSomebodyConnects(t *testing.T) {
+	b := forAgent(t, false, func(c *AgentConfig) { c.Rests = time.Nanosecond })
+	kept, taken := 0, 0
+	for n := range 20 {
+		at := b.open(t)
+		host, path, _ := strings.Cut(at, "/")
+		came := make(chan *socket, 1)
+		go func() {
+			s, code, err := dial(host, "/"+path+"/devtools/browser", nil)
+			if err != nil || code != http.StatusSwitchingProtocols {
+				s = nil
+			}
+			came <- s
+		}()
+		time.Sleep(time.Duration(n) * 25 * time.Microsecond)
+		gone := b.Yield()
+		s := <-came
+		if (s != nil) == gone {
+			t.Error("connected:", s != nil, "taken:", gone)
+		}
+		if gone {
+			taken++
+			continue
+		}
+		kept++
+		if s != nil {
+			s.t = t
+			s.page()
+			s.conn.Close()
+			eventually(t, "it left", func() bool { b.tools.mu.Lock(); defer b.tools.mu.Unlock(); return b.tools.clients == 0 })
+		}
+	}
+	t.Log(kept, "kept,", taken, "taken")
+}

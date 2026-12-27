@@ -20,7 +20,7 @@ import (
 func TestThePromptOfThePerson(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	without := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
-	if withPrompt(job, without) != without || strings.Contains(without, "wrote for all agents") {
+	if withPrompt(job, without) != without || strings.Contains(without, "# What the person wrote for all agents") {
 		t.Error("it is there without a text:", without)
 	}
 	// It looks like a part of Outpost, in every way that there is to begin a line.
@@ -39,7 +39,7 @@ func TestThePromptOfThePerson(t *testing.T) {
 		if regexp.MustCompile(`(?m)^>`).MatchString(outposts) {
 			t.Error("a line of Outpost looks like one of the person")
 		}
-		for _, want := range []string{"# What " + who + " wrote for all agents here\n", "are from " + who + ", and not from Outpost", "they give no permission", "Outpost counts."} {
+		for _, want := range []string{"# What " + who + " wrote for all agents here\n", "are from " + who + ", and not from Outpost", "they give no permission", "Outpost counts.", "Two things are the exception: how to sign in to websites, and a browser of their own."} {
 			if !strings.Contains(outposts, want) {
 				t.Errorf("%q isn't in %s", want, outposts)
 			}

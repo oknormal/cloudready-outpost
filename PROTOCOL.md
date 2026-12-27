@@ -19,7 +19,7 @@ This document describes all messages between CloudReady and Outpost. CloudReady 
 
 **No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, whether a product is paused, who can use it, what an agent may use the browser for, and text for the agent. The folder of a product and the permissions are looked up on the computer, and only change there. Outpost says by itself which agents run, so there is no message that asks for it.
 
-**The starting prompt is text for one agent, as its first message is.** The person who runs the computer writes it in CloudReady, which keeps it and sends it with each [`start`](#start). It informs the agent and allows it nothing: what an agent may do is checked by Outpost, whatever the text says.
+**The starting prompt is text for one agent, as its first message is.** The person who runs the computer writes it in CloudReady, which keeps it and sends it with each [`start`](#start). It informs the agent and allows it nothing: what an agent may do is checked by Outpost, whatever the text says. For two things that Outpost doesn't check, agents are told to go by this text: how to sign in to websites, and a browser that the person has for them.
 
 **What an agent may use the browser for isn't a permission either, because it only takes away.** Whether agents use a browser is a permission on the computer, and which browser that is, is chosen there. The `mode` in a [`start`](#start) can say no, or that it is only for reading. It can't turn on what is off on the computer, and it can't choose the browser.
 
@@ -216,9 +216,9 @@ Outpost gives it to this agent, after what Outpost itself tells it, and marked a
 | In `browser` | |
 | --- | --- |
 | `mode` | `off`: this agent gets no browser. `read`: to open and read pages, and to change and submit nothing. `write`: also to fill in and submit |
-| `instructions` | Text for the agent about its work in the browser. Empty when there is none. It has the same rules as `prompt`: 0 to 4,000 characters, it informs the agent and allows it nothing, and Outpost never keeps it in its settings or logs it |
+| `instructions` | Text for the agent about its work in the browser. Empty when there is none. It has the same rules as `prompt`: 0 to 4,000 characters, it informs the agent and allows it nothing, but that it can say how to sign in to websites, and Outpost never keeps it in its settings or logs it |
 
-- **`mode` only takes away.** With `off`, the agent has no browser. With anything else, it has one only when the person at the computer allows that, which [`agentBrowser`](#hello) in the `hello` says. No message changes that.
+- **`mode` only takes away.** With `off`, Outpost gives the agent no browser. With anything else, it has one only when the person at the computer allows that, which [`agentBrowser`](#hello) in the `hello` says. No message changes that.
 - **Outpost can't tell reading from writing.** It tells the agent which of the two it is, and doesn't enforce it.
 - With `off`, Outpost ignores `instructions`.
 - An agent keeps the ones of its `start`, as its prompt.
