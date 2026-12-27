@@ -31,6 +31,8 @@ type Job struct {
 	By string
 	// Product that the chat is about. Its id is what the project is remembered under.
 	Product protocol.Product
+	// Name is that of the chat, for other agents of the product. It is empty while nothing was said there, and for an agent of someone else.
+	Name string
 	// Address is that of the MCP server for this chat. It has the key in it, which connects one agent, once. It never goes in a log, nor in the
 	// arguments of a program, where others on this computer can see it.
 	Address string
@@ -52,6 +54,8 @@ type Job struct {
 	// Browser is what CloudReady lets this agent use a browser for, and what the person wrote about that. It gives no browser: see Browses. Without a mode, this
 	// is only to show what an agent would be told.
 	Browser protocol.ForBrowser
+	// NoBrowser is what is in the way of that browser on this computer. The Runner sets it.
+	NoBrowser string
 	// Sandbox is SandboxNone on a system that has none, whatever the settings say.
 	Sandbox protocol.Sandbox
 }

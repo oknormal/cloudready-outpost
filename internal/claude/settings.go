@@ -275,10 +275,16 @@ func instructions(job agents.Job, found repositories.Found, at string, box sandb
 	if job.By != "" {
 		chose = "Who runs this computer"
 	}
+	if browser := browserRule(job); browser != "no" || job.Settings.Browser.Use == protocol.Allow {
+		say("- Use a browser: %s", browser)
+	} else {
+		say("- Do something on a website with a browser, such as fill in a form or sign in: no")
+	}
 	say("\n" + chose + " chose this, and it can only be changed in Outpost on this computer. When something is refused, don't look for another way: say in the chat what you couldn't do. Never put a push or a deploy in a script to get around this.")
 	if internet(job) {
 		openingPages(say, job)
 	}
+	withBrowser(say, job)
 	if box != nil && p.Deploy != protocol.Never {
 		deploying(say, job)
 	}
@@ -301,7 +307,11 @@ func openingPages(say func(string, ...any), job agents.Job) {
 		say("- Open a page directly, with WebFetch. When the website refuses that, stop and say so in the chat.")
 	} else {
 		say("- First open a page directly, such as with WebFetch or curl.")
-		say("- Only when that didn't work, such as because the page needs JavaScript or the website doesn't answer a program like that, open it with a headless browser, which nobody sees. That is no way around a permission, so it is fine.")
+		if noBrowser(job) == "" {
+			say("- Only when that didn't work, such as because the page needs JavaScript or the website doesn't answer a program like that, open it with your browser. See below.")
+		} else {
+			say("- Only when that didn't work, such as because the page needs JavaScript or the website doesn't answer a program like that, open it with a headless browser, which nobody sees. That is no way around a permission, so it is fine. Only read with it: submit nothing, and sign in nowhere.")
+		}
 		say("- When the website still refuses, or asks whether a human is there, stop and say so in the chat. Never answer that yourself, and never pretend to be a person or another program.")
 	}
 	if job.Sandbox == protocol.SandboxOn && job.Settings.Permissions.Internet == protocol.Listed {
@@ -327,8 +337,12 @@ func withPrompt(job agents.Job, instructions string) string {
 	if job.Settings.Prompt == "" {
 		return instructions
 	}
-	// The two others are line breaks of Unicode
-	return instructions + "> " + strings.NewReplacer("\n", "\n> ", "\u2028", "\n> ", "\u2029", "\n> ").Replace(job.Settings.Prompt) + "\n"
+	return instructions + marked(job.Settings.Prompt)
+}
+
+// marked puts ">" before each line. The two others are line breaks of Unicode.
+func marked(text string) string {
+	return "> " + strings.NewReplacer("\n", "\n> ", "\u2028", "\n> ", "\u2029", "\n> ").Replace(text) + "\n"
 }
 
 // restarted is what an agent hears that goes on with its session and other settings. Claude Code keeps the instructions that a session began with, whatever it
@@ -338,11 +352,15 @@ func restarted(job agents.Job, instructions string) string {
 	if job.By != "" {
 		who = "who runs this computer"
 	}
+	stays := "What " + who + " wrote for all agents here and the instructions of the project stay."
+	if job.Browser.Instructions != "" {
+		stays = "What " + who + " wrote for all agents here, what the owner and admins of the product wrote about browsers, and the instructions of the project stay."
+	}
 	return "Outpost started you again, because " + who + " changed what agents may do on this computer. You have a new connection to CloudReady.\n\n" +
 		"All of your commands that ran were stopped, also those in the background and in containers, and so were the agents that you had started. A question that was open is gone. " +
 		"If you were in the middle of something, look at how far it got, start again what you still need, and continue: what has to be asked is asked again then. " +
 		"If you only waited for the person, there is nothing to say about this. Then call listen again.\n\n" +
-		"This is where you are and what you may do now. It counts in place of all that you were told about that at the start: what isn't below any more is over. What " + who + " wrote for all agents here and the instructions of the project stay.\n\n" + instructions
+		"This is where you are and what you may do now. It counts in place of all that you were told about that at the start: what isn't below any more is over. " + stays + "\n\n" + instructions
 }
 
 // withDocker says what is different from the Docker that everybody knows.

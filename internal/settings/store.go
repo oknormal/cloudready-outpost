@@ -1,6 +1,8 @@
 package settings
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -89,6 +91,12 @@ func (s Store) Agents() string { return s.path("agents") }
 
 // Browser has a profile for each product, of the browser that Outpost starts for agents in a window. The person is signed in to websites there.
 func (s Store) Browser() string { return s.path("browser") }
+
+// BrowserOf is the profile of one product. An id comes from CloudReady, so it is no name for a folder.
+func (s Store) BrowserOf(product string) string {
+	sum := sha256.Sum256([]byte(product))
+	return filepath.Join(s.Browser(), hex.EncodeToString(sum[:16]))
+}
 
 func (s Store) credential() string { return s.path("credential") }
 func (s Store) lock() string       { return s.path("settings.lock") }

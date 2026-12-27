@@ -59,8 +59,9 @@ type Runner struct {
 	// Grace is how long something unknown has to last before the person is told, and Again how long until a usage limit is tried again.
 	Grace, Again time.Duration
 
-	cleaned sync.Once
-	docker  dockers
+	cleaned  sync.Once
+	docker   dockers
+	browsers inUse
 }
 
 // Folder has one folder for each agent that runs now. Nothing of them stays.
@@ -108,9 +109,14 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 	at := &project{path: job.Project}
 	page := r.newPage(job, host, work, at)
+	job.NoBrowser = r.lacksBrowser(job)
+	browsing := r.newBrowsing(job, host, work)
+	if browsing != nil {
+		defer browsing.browser.End()
+	}
 	resume, restarted := job.Resume, job.Resume != ""
 	for again := false; ; {
-		s := &session{runner: r, job: job, host: host, page: page, found: found, project: at, remotes: remotes, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
+		s := &session{runner: r, job: job, host: host, page: page, browsing: browsing, found: found, project: at, remotes: remotes, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
 			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
 		err := s.run(ctx, work)
 		if ctx.Err() != nil {
@@ -169,6 +175,7 @@ func (r *Runner) Told(ctx context.Context, job agents.Job) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	job.NoBrowser = r.lacksBrowser(job)
 	var box sandbox.Box
 	if job.Sandbox == protocol.SandboxOn {
 		box = ahead{}
@@ -266,10 +273,17 @@ func (s *session) start(work string, cmd **exec.Cmd, said *tail) (end func(), er
 			}
 		}
 	}
+	if s.browsing != nil {
+		detach, err := s.browsing.attach(s.box)
+		if err != nil {
+			return nil, err
+		}
+		closing = append(closing, detach)
+	}
 	s.job.Address = s.reachable(s.job.Address)
 	outposts := func(job agents.Job) string { return instructions(job, s.found, s.project.now(), s.box, s.page != nil) }
 	text, bare := withPrompt(s.job, outposts(s.job)), s.job
-	bare.Settings.Prompt = "" // Claude Code writes down what is said to it, and the starting prompt is kept on no disk
+	bare.Settings.Prompt, bare.Browser.Instructions = "", "" // Claude Code writes down what is said to it, and what CloudReady keeps is on no disk
 	s.about = outposts(bare)
 	if of := s.ofProject(s.project.now()); of != "" {
 		text += "\n" + of + "\n"
@@ -412,6 +426,9 @@ func (s *session) makeBox(dir, self string) (sandbox.Box, error) {
 		c.Open.Read = s.job.Logins
 	case protocol.Ask:
 		c.Once.Read = s.job.Logins
+	}
+	if s.browsing != nil {
+		c.Browser = s.browsing.browser
 	}
 	if c.Docker, err = s.runner.docker.of(s.job); err != nil {
 		s.host.Log("The agent has no Docker: %v", err)

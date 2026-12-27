@@ -123,6 +123,12 @@ func (s *session) allowTool(ctx context.Context, name string, input jsontext.Val
 		}
 		return verdict{allow: true} // the agent can open all of it anyway
 	}
+	if isBrowserTool(name) {
+		if err := s.wantedBrowser(input); err != nil {
+			return no("%v", err)
+		}
+		return verdict{allow: true} // the settings and the mode in CloudReady say whether there is one
+	}
 	_, a, err := s.check(ctx, name, input)
 	if err != nil {
 		return no("%v", err)
@@ -148,6 +154,9 @@ func (s *session) use(ctx context.Context, name string, input jsontext.Value) (s
 	}
 	if name == projectTool.Name {
 		return s.goTo(input)
+	}
+	if isBrowserTool(name) {
+		return s.browse(ctx, name, input)
 	}
 	w, a, err := s.check(ctx, name, input)
 	if err != nil {
@@ -251,6 +260,9 @@ func (s *session) serve(ctx context.Context, message jsontext.Value) any {
 		list := ownTools
 		if s.page != nil {
 			list = append(slices.Clone(list), pageTool)
+		}
+		if s.browsing != nil {
+			list = append(slices.Clone(list), openTool, closeTool)
 		}
 		return result(map[string]any{"tools": list})
 	case "tools/call":

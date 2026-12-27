@@ -27,15 +27,16 @@ import (
 
 // session is Claude Code while it runs. It writes a line of JSON for each thing that happens, and gets lines back.
 type session struct {
-	runner  *Runner
-	job     agents.Job
-	host    agents.Host
-	page    *page // nil when it can't show one
-	found   repositories.Found
-	project *project
-	remotes *remote.Remotes
-	program string
-	resume  string
+	runner   *Runner
+	job      agents.Job
+	host     agents.Host
+	page     *page     // nil when it can't show one
+	browsing *browsing // nil when it has no browser
+	found    repositories.Found
+	project  *project
+	remotes  *remote.Remotes
+	program  string
+	resume   string
 	// It goes on with the session of an earlier Job, and hears what is different: `about` are its instructions, without those of its project.
 	restarted bool
 	about     string
