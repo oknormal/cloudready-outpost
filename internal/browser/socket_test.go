@@ -129,11 +129,19 @@ func TestMessagesThatNeverEnd(t *testing.T) {
 		c.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		c.Write(part) // some are dropped meanwhile
 	}
-	time.Sleep(200 * time.Millisecond)
-	if now, held := memory(), w.held(); held > mostHeld || now > before+2*mostHeld {
-		t.Error((now-before)>>20, "MB", held>>20)
-	} else {
-		t.Log((now-before)>>20, "MB for", held>>20, "MB")
+	// What was sent is still read for a while, and what grows is there twice until it is copied
+	for stop := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		now, held := memory(), w.held()
+		if held > mostHeld {
+			t.Fatal(held>>20, "MB are held")
+		}
+		if now <= before+2*mostHeld {
+			t.Log((now-before)>>20, "MB for", held>>20, "MB")
+			break
+		}
+		if time.Now().After(stop) {
+			t.Fatal((now-before)>>20, "MB for", held>>20, "MB")
+		}
 	}
 	// One that ends its message is heard all the same
 	heard := make(chan int, 1)

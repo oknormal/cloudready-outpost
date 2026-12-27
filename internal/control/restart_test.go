@@ -51,6 +51,10 @@ func (r *trial) earlier(want string) {
 
 func TestRestart(t *testing.T) {
 	r := set(t, nil)
+	// Which one it is isn't sure: Outpost asks again when it connects anew before the answer is there
+	newKey := func(now, before *fake.Agent) bool {
+		return strings.HasPrefix(now.Job.Address, r.server.URL+"/mcp/0") && now.Job.Address != before.Job.Address
+	}
 	r.server.Connected(1)
 	r.server.GiveKeys()
 	a := running(t, r)
@@ -76,7 +80,7 @@ func TestRestart(t *testing.T) {
 	if a.Ctx.Err() == nil {
 		t.Error("the program of before is still there")
 	}
-	if b.Job.Start != "start_1" || b.Job.Resume != "session-1" || b.Job.Settings.Permissions.Deploy != protocol.Never || b.Job.Address != r.server.URL+"/mcp/"+fake.KeyNumber(1) {
+	if b.Job.Start != "start_1" || b.Job.Resume != "session-1" || b.Job.Settings.Permissions.Deploy != protocol.Never || !newKey(b, a) {
 		t.Errorf("%+v", b.Job)
 	}
 	r.earlier("")
@@ -94,7 +98,7 @@ func TestRestart(t *testing.T) {
 	a.Host.Page(nil)
 	r.deploys(protocol.Allow)
 	r.restarts(1)
-	if c := r.runner.Agent(t, 3); c.Job.Resume != "session-1" || c.Job.Address != r.server.URL+"/mcp/"+fake.KeyNumber(2) {
+	if c := r.runner.Agent(t, 3); c.Job.Resume != "session-1" || !newKey(c, b) {
 		t.Errorf("%+v", c.Job)
 	}
 	r.server.Send(protocol.Stop{Start: "start_1"})

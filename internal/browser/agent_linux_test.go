@@ -183,13 +183,23 @@ func (s *socket) must(session, method string, params any) fields {
 // page attaches to the first page.
 func (s *socket) page() string {
 	s.t.Helper()
-	var all []page
-	json.Unmarshal(s.must("", "Target.getTargets", nil)["targetInfos"], &all)
-	i := slices.IndexFunc(all, func(p page) bool { return p.Type == "page" })
-	if i < 0 {
-		s.t.Fatal("no page", all)
+	for tries := 0; ; tries++ {
+		var all []page
+		json.Unmarshal(s.must("", "Target.getTargets", nil)["targetInfos"], &all)
+		wrong := "no page"
+		if i := slices.IndexFunc(all, func(p page) bool { return p.Type == "page" }); i >= 0 {
+			var got []byte
+			if got, wrong = s.ask("", "Target.attachToTarget", map[string]any{"targetId": all[i].ID, "flatten": true}); wrong == "" {
+				f := fields{}
+				json.Unmarshal(got, &f, loose)
+				return f.text("sessionId")
+			}
+		}
+		if tries == 100 {
+			s.t.Fatal(wrong, all)
+		}
+		time.Sleep(50 * time.Millisecond) // a page that was just closed can still be in the list
 	}
-	return s.must("", "Target.attachToTarget", map[string]any{"targetId": all[i].ID, "flatten": true}).text("sessionId")
 }
 
 func (s *socket) run(session, script string) string {
@@ -241,10 +251,19 @@ func TestAnAgentUsesABrowser(t *testing.T) {
 			}
 			var box [4]float64
 			json.Unmarshal([]byte(c.run(p, "JSON.stringify((r => [r.x, r.y, r.width, r.height])(b.getBoundingClientRect()))")), &box)
-			for _, kind := range []string{"mousePressed", "mouseReleased"} {
-				c.must(p, "Input.dispatchMouseEvent", map[string]any{"type": kind, "x": box[0] + box[2]/2, "y": box[1] + box[3]/2, "button": "left", "clickCount": 1})
+			// Chrome ignores the mouse until it has shown the page, which takes a while in a new window on a slow computer
+			c.run(p, "new Promise(shown => requestAnimationFrame(() => requestAnimationFrame(shown)))")
+			got := ""
+			for range 20 {
+				for _, kind := range []string{"mousePressed", "mouseReleased"} {
+					c.must(p, "Input.dispatchMouseEvent", map[string]any{"type": kind, "x": box[0] + box[2]/2, "y": box[1] + box[3]/2, "button": "left", "clickCount": 1})
+				}
+				if got = c.run(p, "document.title"); got == "clicked" {
+					break
+				}
+				time.Sleep(100 * time.Millisecond)
 			}
-			if got := c.run(p, "document.title"); got != "clicked" {
+			if got != "clicked" {
 				t.Error("the button wasn't clicked:", got)
 			}
 			picture, err := base64.StdEncoding.DecodeString(c.must(p, "Page.captureScreenshot", nil).text("data"))
