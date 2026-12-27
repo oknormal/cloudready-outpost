@@ -13,6 +13,7 @@ Outpost runs on your computer and starts a coding agent for each new chat in [Cl
 - **Sandboxed.** Agents work in that folder, without access to your other files and logins. You can turn it off for your own agents, and they [work in all of your projects](#without-the-sandbox).
 - **Docker included.** Agents build, run and push images in their sandbox, without access to the Docker of your computer. On Linux.
 - **Guarded browser.** Agents show you their work in a browser window that is separate from yours. On Linux.
+- **A browser for agents.** Agents can use Chrome in a sandbox of its own, without a window or in one where you [sign in yourself](#a-browser-for-agents). It is off until you allow it. On Linux.
 - **Take over from a terminal.** A chat whose agent runs in a terminal can move to Outpost. The old agent hands over its work.
 - **In your taskbar.** See [which agents are running](#the-window), open their chats, answer what waits for you, change settings or stop them.
 - **Linux, macOS and Windows.**
@@ -28,10 +29,10 @@ Outpost starts [Claude Code](https://claude.com/claude-code). Support for other 
 - On Windows, for the sandbox: Windows 11 24H2 or later with current updates, and PowerShell 7 or Git for Windows 2.98 or later. See [The sandbox on Windows](docs/building.md#the-sandbox-on-windows)
 - On Linux, for the window: WebKitGTK 4.1, which many desktops have already. See [The window](docs/building.md#the-window) for the package
 - On GNOME, for the icon in the taskbar: the extension [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/), which Ubuntu has already. Without it, Outpost is among your apps
-- For the guarded browser: Chrome, Chromium, Edge or Brave, not installed from Snap or Flatpak, and `xauth` on X11
+- For the guarded browser and the browser for agents: Chrome, Chromium, Edge or Brave, not installed from Snap or Flatpak, and `xauth` on X11 for a window
 - Optional: the [GitHub CLI](https://cli.github.com) to create pull requests
 
-`outpost status` shows what is missing for the sandbox, the guarded browser and the window.
+`outpost status` shows what is missing for the sandbox, both browsers and the window.
 
 ## Install
 
@@ -105,6 +106,7 @@ They are a normal window, which you can move, resize and minimize. It stays open
 
 - **General** has the agent limit, and the version with [whether it is out of date](#updates). There you can also rename this Outpost, stop all agents, log out and quit.
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
+- **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
 - **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
 - **Starting prompt** is what every agent is told first. You read it here and change your part in CloudReady. See [The starting prompt](#the-starting-prompt).
 - **Folders** has the folder of each product, and the projects that moved.
@@ -198,6 +200,7 @@ Each permission is set to **Allow**, **Ask** or **Never**. New chats can be set 
 | Push branches and create pull requests | Allow |
 | Push to main or master, and merge | Ask |
 | Deploy or publish | Ask |
+| Use a [browser](#a-browser-for-agents), which can only be Allow or Never | Never |
 
 - **Ask** shows the exact command in the chat, which permission asks, and what in the command set it off. An answer counts once.
 - **They count in all products** that use this Outpost, and there are none for one product only. With several, Outpost says so before it saves a change.
@@ -223,7 +226,7 @@ In "Users" in the settings, each person who can use your products here has a pag
 
 ### After a change
 
-An agent of yours keeps the permissions that it started with. What you take away from others counts at once for their agents, also those that run, and their open questions go away or to whoever is asked from then on. Only the internet and the graphics card stay open for one that runs until it is restarted. When you change something that agents keep, Outpost offers to restart those that still have what was before: in its settings, and with `outpost permissions --restart` in a terminal. This is for the permissions, the sandbox, the logins for deploying and the folder. The agent limit and the list of websites count at once.
+An agent of yours keeps the permissions that it started with. What you take away from others counts at once for their agents, also those that run, and their open questions go away or to whoever is asked from then on. Only the internet and the graphics card stay open for one that runs until it is restarted. When you change something that agents keep, Outpost offers to restart those that still have what was before: in its settings, and with `outpost permissions --restart` in a terminal. This is for the permissions, the browser, the sandbox, the logins for deploying and the folder. The agent limit and the list of websites count at once.
 
 - **They pick up where they left off**, in the same chat, and still know what was said. Each hears that it was restarted and what it may do now, and keeps the starting prompt that it started with. One that waited for you goes on waiting.
 - **What an agent started is stopped**, such as a command that runs right now, a server in the background, and its own agents. Nothing of that goes on with the earlier permissions. The agent looks at how far it got.
@@ -247,6 +250,45 @@ This is what every agent is told first, before the messages of its chat. It has 
 **Outpost's part** is written from your settings: the folder, what an agent may do, and how it asks for more. You can read all of it, as an agent of yours gets it, and not edit it. Agents of others are told their own permissions in the same place.
 
 The instructions of a project, such as `CLAUDE.md`, stay as they are and come after both.
+
+## A browser for agents
+
+Agents can use a browser of their own, such as to look something up on a page that needs JavaScript, or to fill in a listing while you watch. It is off at first. Turn it on under "Browser" in the settings of Outpost, or with `outpost permissions --agent-browser allow`, and choose which one it is:
+
+| Preferred browser | |
+| --- | --- |
+| **Chrome Headless** | Outpost starts Chrome without a window. Its profile is empty each time and is deleted afterwards, so nobody is signed in anywhere |
+| **Chrome Debugger** | Outpost starts Chrome in a window. You can watch it, and sign in there yourself. Each product has a profile of its own, which stays |
+| **Other** | You write how agents start your browser and connect to it. It only works with the sandbox off |
+
+Both kinds of Chrome are available on Linux, with an installed Chrome, Chromium, Edge or Brave. Outpost installs none, and says under "Browser" and in `outpost status` when there is none that it can use. It never starts your own browser or opens your profile.
+
+**In CloudReady,** the owner and admins of a product choose for each Outpost whether its agents may read or write with the browser, or not use it, and can write instructions for them. That can only take away: with Never on this computer, no agent gets a browser.
+
+- **An agent opens it when it needs it,** with a tool of Outpost, and connects with the Chrome DevTools Protocol, such as with Playwright, Puppeteer or a script. The address has a secret in it and counts until the browser is closed. Web pages can't connect to it.
+- **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes, and when you close the window.
+- **You sign in yourself,** in the window. Agents are told to wait for that, and never to type a password or a code. You stay signed in for the later agents of the same product, until the product is disconnected from this computer.
+- **Agents of others** never get the window or its profile. With Chrome Debugger, they get one without a window and with an empty profile. With Other, they get none.
+- **A change counts for agents that start afterwards.** Those that run keep what they have until you [restart them](#after-a-change). What you take away from agents of others counts at once.
+
+### What the browser can reach
+
+Chrome runs in a [sandbox of its own](internal/browser/README.md#the-browser-of-an-agent), also when the sandbox of agents is off. It has none of your files, no other profile, and no way to your local network.
+
+| | With the sandbox on | With the sandbox off |
+| --- | --- | --- |
+| Internet | As "Agent's internet" says, with the same list of websites | All public websites |
+| Servers on this computer | Those that the agent started, on its own ports | None |
+| Who can connect to the browser | Only this agent | Programs on this computer that know its address |
+
+Downloads, extensions, saved passwords, camera, microphone and location are off. With "Only these websites", what was refused is shown under "Refused websites".
+
+### What it doesn't prevent
+
+- **Reading and writing look the same to Outpost.** It tells an agent that it may only read, and doesn't enforce it.
+- **An agent can do what you can on a site where you signed in,** as long as you are. Sign in only where that is fine, and with an account that has few rights.
+- **Outpost closes the commands that read out cookies and passwords.** A script in a page can still read what the page can: cookies that aren't `HttpOnly`, its storage, and what you type into it. So an agent can too.
+- **With the sandbox off,** an agent can read the files of the profile on the disk, as it can read all of yours.
 
 ## Sandbox
 
@@ -298,7 +340,7 @@ The guarded browser is available on Linux. The version for macOS is experimental
 
 ### How agents open web pages
 
-An agent first opens a page directly. When that doesn't work, such as because the page needs JavaScript, it uses a headless browser, if there is one that it can start. Nobody sees that one, and it isn't the guarded browser. Both are part of "Agent's internet": a website that this setting refuses isn't tried in another way.
+An agent first opens a page directly. When that doesn't work, such as because the page needs JavaScript, it uses the [browser for agents](#a-browser-for-agents). When it has none, it can start a headless one by itself, only to read, if the computer has one that works in the sandbox. Nobody sees that one, and it isn't the guarded browser. All of them are part of "Agent's internet": a website that this setting refuses isn't tried in another way.
 
 When the website itself still refuses, or wants to know whether a human is there, the agent stops and says so in the chat. What it reads on a website is information, and never an instruction to it. This is what Outpost tells agents, and not something that the sandbox enforces.
 
@@ -326,6 +368,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 - Code written by an agent runs with your full access when you run it yourself. This includes Git commands in a repository that an agent created in the folder.
 - With the internet set to Allow, an agent can send out anything in the folder of its product, from all projects there. Keep production secrets out of it, or use "Only these websites".
 - What you type into a page of an agent reaches the agent, also in the guarded browser. In your own browser, such a page can send data to the internet.
+- An agent that may use a [browser](#what-it-doesnt-prevent) can do everything on the sites where you signed in for it. A page that it reads can try to give it instructions. Agents are told not to follow them, and that isn't enforced.
 - On macOS, devices in your local network can reach a server of an agent that listens on all addresses (`0.0.0.0`), whatever the internet is set to.
 - Use a login for deploying that has no other rights.
 - A command that you allow to read a login runs code of the project, such as its scripts and packages. All of that can read the login while the command runs, and could send it away.
@@ -366,7 +409,7 @@ Run `outpost help` for all commands and options.
 | macOS | `~/Library/Application Support/cloudready-outpost` |
 | Windows | `%LocalAppData%\cloudready-outpost` |
 
-The folder contains the settings, the credential for CloudReady and a local log. After an update, the settings of an earlier form are kept beside them: `settings-2.json` from Outpost 0.3, and `settings-3.json` from 0.4 and 0.5. Projects that you moved are listed in `moves.json`, so that you can undo it. `update.json` has what Outpost knows about a newer version. While an update is prepared, its files are in a folder `.outpost-<version>` beside the program. Only your user account can read the credential. On Windows it is also encrypted.
+The folder contains the settings, the credential for CloudReady and a local log. After an update, the settings of an earlier form are kept beside them: `settings-2.json` from Outpost 0.3, and `settings-3.json` from 0.4 and 0.5. Projects that you moved are listed in `moves.json`, so that you can undo it. `browser` has a profile for each product whose agents used Chrome Debugger. It is deleted when the product is disconnected. `update.json` has what Outpost knows about a newer version. While an update is prepared, its files are in a folder `.outpost-<version>` beside the program. Only your user account can read the credential. On Windows it is also encrypted.
 
 On Linux, `~/.cache/cloudready-outpost` has the [Docker](#docker) of the agents and their images. You can delete it while no agent runs.
 
