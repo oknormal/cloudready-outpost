@@ -215,14 +215,16 @@ type About struct {
 	Cant  bool   `json:"cant,omitempty"`
 }
 
-// Update is the version, and Text says whether it is the newest. Late says that it isn't, and Offered that the newer one can be installed. Itself is the setting
-// whether Outpost does that by itself. It isn't there when it can't.
+// Update is the version, and Text says whether it is the newest. Late says that it isn't, and Offered that the newer one can be installed. Checks says that
+// Check now is there, and Checking that Outpost looks already. Itself is the setting whether Outpost updates by itself. It isn't there when it can't.
 type Update struct {
-	Version string   `json:"version"`
-	Text    string   `json:"text"`
-	Late    bool     `json:"late,omitempty"`
-	Offered bool     `json:"offered,omitempty"`
-	Itself  *Setting `json:"itself,omitempty"`
+	Version  string   `json:"version"`
+	Text     string   `json:"text"`
+	Late     bool     `json:"late,omitempty"`
+	Offered  bool     `json:"offered,omitempty"`
+	Checks   bool     `json:"checks,omitempty"`
+	Checking bool     `json:"checking,omitempty"`
+	Itself   *Setting `json:"itself,omitempty"`
 }
 
 // Prompt is the starting prompt. It has two parts: what the person wrote, which is changed in CloudReady, and what Outpost tells agents, which can only be

@@ -1,7 +1,8 @@
 // Package update keeps Outpost up to date. It looks for a new release about once a day, has its files checked, and has them ready. When no agent works, Outpost
 // ends, and a Keeper tries the new version and only then puts it in the place of this one: see keep.go.
 //
-// It does nothing unless the person said that it may, or presses it. When something can't be checked, nothing is installed.
+// It does nothing unless the person said that it may, or presses it. When something can't be checked, nothing is installed. By itself it only takes a release
+// that has been out for newest.Rests. When the person has it check, it also finds a younger one, which is only installed when they say so.
 package update
 
 import (
@@ -41,7 +42,18 @@ const (
 	Failed Kind = "failed"
 )
 
-// State is what people see of it.
+// Check is what came of the last look for a newer version, as far as there is something to say about it.
+type Check string
+
+const (
+	// Checking: it looks right now.
+	Checking Check = "checking"
+	// None and Unknown are only for a look that the person wanted: there is no newer version, or that couldn't be seen.
+	None    Check = "none"
+	Unknown Check = "unknown"
+)
+
+// State is what people see of it. CloudReady only hears of Kind, Latest and Since.
 type State struct {
 	Version string `json:"version"`
 	Kind    Kind   `json:"kind"`
@@ -53,7 +65,16 @@ type State struct {
 	Why    string    `json:"why"`
 	// Looked says that it knows whether there is a newer one.
 	Looked bool `json:"looked"`
+	// Young is a version after Latest that hasn't been out for newest.Rests, once the person had it checked. YoungWhy is why it couldn't be installed.
+	Young    string `json:"young"`
+	YoungWhy string `json:"youngWhy"`
+	Check    Check  `json:"check"`
+	// Installing is the version that the person said yes to, until it runs or can't be installed.
+	Installing string `json:"installing"`
 }
+
+// Offer is the version that the person can have now, or nothing.
+func (s State) Offer() string { return first(s.Young, s.Latest) }
 
 // Record is what is kept about it, in a file of its own beside the settings.
 type Record struct {
@@ -62,6 +83,8 @@ type Record struct {
 	Next   time.Time `json:"next"` // when it looks again
 	Latest string    `json:"latest"`
 	Since  time.Time `json:"since"`
+	// Young is that of the State. Nothing installs it but a yes of the person.
+	Young string `json:"young"`
 	// Ready is what was fetched and checked.
 	Ready *Ready `json:"ready"`
 	// Try says that a Keeper has to try Ready, and Tried that one began to.
@@ -159,20 +182,26 @@ type Updater struct {
 	File    string // the Record
 	Host    Host
 	Times   Times
-	Find    func(ctx context.Context, own string, now time.Time) (string, error)
+	Find    func(ctx context.Context, own string, now time.Time) (rested, latest string, err error) // see newest.Find
 	Get     func(ctx context.Context, version, folder string, window bool) (map[string]string, error)
 	// Cannot is why this Outpost can't update itself, or empty. See Why.
 	Cannot string
 	Now    func() time.Time
 
-	pressed  chan bool // true: go on, the person said yes already
+	pressed  chan press
+	checks   chan chan struct{} // each is closed once that is known
+	over     chan struct{}      // Run has ended
 	record   Record
 	began    time.Time
 	idle     time.Time // since when no agent works, or zero
-	now      bool      // the person wants it now
+	now      bool      // the person wants it now, and said yes to agreed
+	agreed   string    // empty for the one that is offered
 	wants    bool      // the person pressed Update, and has to be asked
 	nobody   time.Time // when nobody could be asked
 	asked    time.Time // when it asked GitHub last
+	looks    bool      // it does so right now
+	came     Check     // None or Unknown
+	waiting  []chan struct{}
 	got      chan got
 	getting  bool
 	answered chan func()
@@ -181,8 +210,14 @@ type Updater struct {
 }
 
 type got struct {
-	ready *Ready
-	err   error
+	version string
+	ready   *Ready
+	err     error
+}
+
+type press struct {
+	agreed  bool
+	version string
 }
 
 // New needs all fields that others can see, but Now.
@@ -190,15 +225,39 @@ func New(u Updater) *Updater {
 	if u.Now == nil {
 		u.Now = time.Now
 	}
-	u.pressed, u.got, u.answered = make(chan bool, 4), make(chan got, 1), make(chan func(), 1)
+	u.pressed, u.got, u.answered = make(chan press, 4), make(chan got, 1), make(chan func(), 1)
+	u.checks, u.over = make(chan chan struct{}), make(chan struct{})
 	return &u
 }
 
-// Press is the button "Update". With agreed, the person has already said yes to what it interrupts. Otherwise they are asked.
-func (u *Updater) Press(agreed bool) {
+// Press is the button "Update". With agreed, the person has already said yes to this version and to what it interrupts. Otherwise they are asked. The version can
+// be empty for the one that is offered.
+func (u *Updater) Press(agreed bool, version string) {
 	select {
-	case u.pressed <- agreed:
+	case u.pressed <- press{agreed, version}:
 	default:
+	}
+}
+
+// CheckTakes is how long Check can take: GitHub can be asked already, and then it is asked once more.
+const CheckTakes = 65 * time.Second
+
+// Check is the button "Check now". It looks for a newer version right away, also for one that came out today, and installs nothing. It comes back when the State
+// says what came of it. Whoever calls it while it looks gets the same answer.
+func (u *Updater) Check() {
+	end := time.After(CheckTakes)
+	known := make(chan struct{})
+	select {
+	case u.checks <- known:
+	case <-u.over:
+		return
+	case <-end:
+		return
+	}
+	select {
+	case <-known:
+	case <-u.over:
+	case <-end:
 	}
 }
 
@@ -213,6 +272,7 @@ func (u *Updater) Run(ctx context.Context) {
 		if u.getting {
 			<-u.got
 		}
+		close(u.over)
 	}()
 	u.record, u.began = Read(u.File), u.Now()
 	if own := u.record; own.Own != u.Version {
@@ -242,11 +302,21 @@ func (u *Updater) Run(ctx context.Context) {
 		case do := <-u.answered:
 			u.asking = false
 			do()
-		case agreed := <-u.pressed:
-			u.now, u.wants = u.now || agreed, !agreed
+		case p := <-u.pressed:
+			if p.agreed {
+				u.agree(p.version)
+			}
+			u.wants = !p.agreed
+		case known := <-u.checks:
+			u.waiting = append(u.waiting, known)
 		}
 	}
 }
+
+func (u *Updater) agree(version string) { u.now, u.agreed = true, version }
+
+// offer is that of the State.
+func (u *Updater) offer() string { return first(u.record.Young, u.record.Latest) }
 
 func some(most time.Duration) time.Duration { return time.Duration(rand.Int64N(int64(most) + 1)) }
 
@@ -268,12 +338,17 @@ func (u *Updater) step(ctx context.Context) {
 	if newest.FromSource(u.Version) {
 		u.now, u.wants = false, false
 		u.Host.Show(u.state(now))
+		u.known()
 		return
 	}
 	may, said := u.Host.May()
 	r := &u.record
+	byHand := len(u.waiting) > 0
+	if byHand && !u.now { // while it updates, there is nothing to look for
+		u.look(ctx, now, true)
+	}
 	if !now.Before(r.Next) || (u.now || u.wants) && now.Sub(r.Looked) > u.Times.Fresh {
-		if !u.look(ctx, now) && (u.now || u.wants) {
+		if !u.look(ctx, now, false) && (u.now || u.wants) {
 			u.now, u.wants = false, false
 			u.Host.Tell("Outpost wasn’t updated", "It couldn’t reach github.com. Try again later.")
 		}
@@ -281,18 +356,45 @@ func (u *Updater) step(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	if r.Latest == "" || u.Cannot != "" {
+	if u.offer() == "" || u.Cannot != "" {
 		if u.now || u.wants {
 			u.Host.Tell("Outpost wasn’t updated", first(u.Cannot, "There is no newer version than "+u.Version+"."))
 		}
 		u.now, u.wants = false, false
 	} else {
+		if u.now && (u.agreed == "" || u.agreed != r.Latest && u.agreed != r.Young) { // another one came, or it was taken back
+			if newest.Newer(r.Latest, u.agreed) {
+				u.agreed = r.Latest
+			} else {
+				u.agreed = u.offer()
+			}
+		}
 		u.install(ctx, now, may)
 	}
 	if !u.ended {
 		u.ask(ctx, now, may, said)
 		u.Host.Show(u.state(now))
 	}
+	if byHand {
+		u.known()
+	}
+}
+
+// known answers all that wait for a Check, also those that came while it looked.
+func (u *Updater) known() {
+	for {
+		select {
+		case one := <-u.checks:
+			u.waiting = append(u.waiting, one)
+			continue
+		default:
+		}
+		break
+	}
+	for _, one := range u.waiting {
+		close(one)
+	}
+	u.waiting = nil
 }
 
 func first(a, b string) string {
@@ -302,26 +404,51 @@ func first(a, b string) string {
 	return b
 }
 
-// look asks which releases there are.
-func (u *Updater) look(ctx context.Context, now time.Time) bool {
+// look asks which releases there are. byHand is a Check: it also finds one that is younger than newest.Rests, and leaves it to the others when they come, unless one
+// is due anyway.
+func (u *Updater) look(ctx context.Context, now time.Time, byHand bool) bool {
 	r := &u.record
-	u.asked = now
-	latest, err := u.Find(ctx, u.Version, now)
+	next := !byHand || !now.Before(r.Next)
+	u.asked, u.looks, u.came = now, true, ""
+	u.Host.Show(u.state(now))
+	latest, youngest, err := u.Find(ctx, u.Version, now)
+	u.looks = false
 	if ctx.Err() != nil {
 		return false
 	}
 	if err != nil {
-		r.Next = now.Add(u.Times.Again + some(u.Times.Again))
-		u.save()
+		if byHand {
+			u.came = Unknown
+		}
+		if next {
+			r.Next = now.Add(u.Times.Again + some(u.Times.Again))
+			u.save()
+		}
 		u.Host.Log("It couldn't be seen whether there is a newer version: %v", err)
 		return false
 	}
-	r.Looked, r.Next = now, now.Add(u.Times.Look+some(u.Times.Spread))
+	r.Looked = now
+	if next {
+		r.Next = now.Add(u.Times.Look + some(u.Times.Spread))
+	}
 	if latest != r.Latest {
 		if latest != "" {
 			u.Host.Log("There is a newer version: %s", latest)
 		}
 		r.Latest = latest
+	}
+	young := ""
+	if (byHand || r.Young != "") && youngest != latest { // what a Check found stays for as long as it is there
+		young = youngest
+	}
+	if young != r.Young {
+		if young != "" {
+			u.Host.Log("There is a newer version that hasn't been out for a day: %s", young)
+		}
+		r.Young = young
+	}
+	if byHand && u.offer() == "" {
+		u.came = None
 	}
 	switch {
 	case latest == "":
@@ -329,7 +456,7 @@ func (u *Updater) look(ctx context.Context, now time.Time) bool {
 	case r.Since.IsZero():
 		r.Since = now
 	}
-	if r.Ready != nil && r.Ready.Version != latest { // there is a newer one by now, or it was taken back
+	if r.Ready != nil && r.Ready.Version != latest && r.Ready.Version != young { // there is a newer one by now, or it was taken back
 		remove(r.Ready.Folder)
 		r.Ready = nil
 	}
@@ -337,21 +464,28 @@ func (u *Updater) look(ctx context.Context, now time.Time) bool {
 	return true
 }
 
-// install has the new version ready, and installs it when that interrupts nothing or the person wants it now.
+// install has the new version ready, and installs it when that interrupts nothing or the person wants it now. Only then it can be Young.
 func (u *Updater) install(ctx context.Context, now time.Time, may bool) {
 	r := &u.record
-	if !may && !u.now || u.getting {
+	version := r.Latest
+	if u.now {
+		version = u.agreed
+	}
+	if version == "" || !may && !u.now || u.getting {
 		return
 	}
-	if f := r.Failed; f != nil && f.Version == r.Latest && !u.now && (now.Sub(f.At) < u.Times.Retry || f.Started && f.Times >= tries) {
+	if f := r.Failed; f != nil && f.Version == version && !u.now && (now.Sub(f.At) < u.Times.Retry || f.Started && f.Times >= tries) {
 		return
+	}
+	if r.Ready != nil && r.Ready.Version != version {
+		remove(r.Ready.Folder)
+		r.Ready = nil
 	}
 	if r.Ready == nil {
 		u.getting = true
-		version := r.Latest
 		go func() { // it can take minutes
 			ready, err := u.fetch(ctx, version)
-			u.got <- got{ready, err}
+			u.got <- got{version, ready, err}
 		}()
 		return
 	}
@@ -383,6 +517,10 @@ func (u *Updater) install(ctx context.Context, now time.Time, may bool) {
 	if err := write(u.File, *r); err != nil {
 		r.Try = false
 		u.Host.Log("Outpost can't be updated: %v", err)
+		if u.now {
+			u.now = false
+			u.Host.Tell("Outpost wasn’t updated", "Its settings can’t be written.")
+		}
 		return
 	}
 	u.Host.Log("Updating from %s to %s", u.Version, r.Ready.Version)
@@ -419,7 +557,7 @@ func (u *Updater) has(ctx context.Context, g got) {
 	if g.err == nil {
 		u.Host.Log("Version %s is ready. Its checksum and its attestation are right", g.ready.Version)
 		r.Ready = g.ready
-		if r.Failed != nil && !(r.Failed.Started && r.Failed.Version == g.ready.Version) {
+		if r.Failed != nil && r.Failed.Version == g.version && !r.Failed.Started {
 			r.Failed = nil
 		}
 		u.save()
@@ -429,10 +567,10 @@ func (u *Updater) has(ctx context.Context, g got) {
 	if errors.Is(g.err, ErrRefused) {
 		why = "didn’t pass the check that it comes from CloudReady"
 	}
-	u.Host.Log("Version %s isn't installed: %v", r.Latest, g.err)
-	r.Failed = failed(r.Failed, r.Latest, "Version "+r.Latest+" "+why+", so it wasn’t installed.", false, now)
+	u.Host.Log("Version %s isn't installed: %v", g.version, g.err)
+	r.Failed = failed(r.Failed, g.version, "Version "+g.version+" "+why+", so it wasn’t installed.", false, now)
 	u.save()
-	if u.now {
+	if u.now && u.agreed == g.version { // and not one that it was fetching by itself
 		u.now = false
 		u.Host.Tell("Outpost wasn’t updated", r.Failed.Why)
 	}
@@ -448,7 +586,16 @@ func failed(before *Failure, version, why string, started bool, now time.Time) *
 
 func (u *Updater) state(now time.Time) State {
 	r := u.record
-	s := State{Version: u.Version, Kind: Current, Latest: r.Latest, Since: r.Since, Looked: !r.Looked.IsZero(), Why: u.Cannot}
+	s := State{Version: u.Version, Kind: Current, Latest: r.Latest, Since: r.Since, Looked: !r.Looked.IsZero(), Why: u.Cannot, Young: r.Young, Check: u.came}
+	if u.looks {
+		s.Check = Checking
+	}
+	if u.now {
+		s.Installing = u.agreed
+	}
+	if r.Young != "" && r.Failed != nil && r.Failed.Version == r.Young {
+		s.YoungWhy = r.Failed.Why
+	}
 	may, _ := u.Host.May()
 	if r.Latest != "" {
 		s.Days = max(0, int(now.Sub(r.Since)/day))
@@ -461,7 +608,7 @@ func (u *Updater) state(now time.Time) State {
 		s.Kind, s.Why = Failed, f.Why
 	case !may:
 		s.Kind = Off
-	case r.Ready != nil && u.idle.IsZero() && now.Sub(u.began) >= u.Times.Settled:
+	case r.Ready != nil && r.Ready.Version == r.Latest && u.idle.IsZero() && now.Sub(u.began) >= u.Times.Settled:
 		s.Kind = Waiting
 	default:
 		s.Kind = Soon
@@ -477,7 +624,15 @@ func (u *Updater) ask(ctx context.Context, now time.Time, may, said bool) {
 	}
 	if u.wants {
 		u.wants = false
-		u.put(ctx, u.question("Update Outpost?"), func(a ask.Answer, err error) { u.now = u.now || a == ask.Yes })
+		if u.now { // they said yes already
+			return
+		}
+		version := u.offer()
+		u.put(ctx, u.question("Update Outpost?", version), func(a ask.Answer, err error) {
+			if a == ask.Yes {
+				u.agree(version)
+			}
+		})
 		return
 	}
 	if u.Cannot != "" || !u.nobody.IsZero() && now.Sub(u.nobody) < u.Times.Again {
@@ -510,7 +665,7 @@ func (u *Updater) ask(ctx context.Context, now time.Time, may, said bool) {
 		return
 	}
 	version := r.Latest
-	u.put(ctx, u.question("Outpost is out of date"), func(a ask.Answer, err error) {
+	u.put(ctx, u.question("Outpost is out of date", version), func(a ask.Answer, err error) {
 		if errors.Is(err, ask.ErrNobody) {
 			u.nobody = u.Now()
 			return
@@ -520,7 +675,9 @@ func (u *Updater) ask(ctx context.Context, now time.Time, may, said bool) {
 		}
 		r.Asked, r.AskedVersion = u.Now(), version
 		u.save()
-		u.now = u.now || a == ask.Yes
+		if a == ask.Yes {
+			u.agree(version)
+		}
 	})
 }
 
@@ -536,9 +693,9 @@ func (u *Updater) put(ctx context.Context, q ask.Question, then func(ask.Answer,
 var MayIt = ask.Question{Title: "Should Outpost update itself?", Yes: "Yes, update itself", No: "No",
 	Text: "It looks for a new version once a day, checks that it comes from CloudReady, and installs it while no agent works. You can change this in the settings."}
 
-func (u *Updater) question(title string) ask.Question {
+func (u *Updater) question(title, version string) ask.Question {
 	_, working, agents := u.Host.Busy()
-	return Question(title, u.Version, u.record.Latest, working, agents)
+	return Question(title, u.Version, version, working, agents)
 }
 
 // Question asks whether to update now, and says first what that interrupts.

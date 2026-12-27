@@ -604,7 +604,7 @@ Whether there is a newer version of Outpost for this computer, and why it isn't 
 | `cannot` | Outpost can't replace its own program there. `latest` and `since` can be empty |
 | `failed` | It couldn't be fetched, a check failed, or it didn't start there. Outpost says why in its own window |
 
-It comes after each [`connected`](#connected), each time that it changes, and once a day while there is a newer version. CloudReady shows it to who runs the computer. When it is `waiting` for 7 days, CloudReady sends them an email, once for each version. **There is no message that starts an update**, or that says what a newer version is: Outpost looks at GitHub for that.
+It comes after each [`connected`](#connected), each time that it changes, and once a day while there is a newer version. CloudReady shows it to who runs the computer. When it is `waiting` for 7 days, CloudReady sends them an email, once for each version. A release that the person found with "Check now" isn't in it before it has been out for a day. **There is no message that starts an update**, or that says what a newer version is: Outpost looks at GitHub for that.
 
 ### `leave`
 

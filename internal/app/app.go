@@ -988,8 +988,11 @@ func (a App) status(ctx context.Context, arguments []string) error {
 		}
 		a.sayEarlier(said.State)
 		if is := said.State.Update; is.Kind != "" {
+			if is.Check == update.Checking { // what is known is enough here
+				is.Check = ""
+			}
 			line := "\n" + strings.TrimSuffix(view.UpdateText(is), ".") + "."
-			if is.Latest != "" && is.Kind != update.Cannot {
+			if view.UpdateOffered(is) {
 				line += " To update now, run: outpost update"
 			}
 			fmt.Fprintln(a.Out, line)
@@ -1160,9 +1163,9 @@ func (a App) run(ctx context.Context, arguments []string) error {
 	defer unlock()
 	var c *control.Control
 	var updater *update.Updater
-	press := func(agreed bool) { updater.Press(agreed) }
+	press, check := func(agreed bool, version string) { updater.Press(agreed, version) }, func() { updater.Check() }
 	if a.Updates == nil {
-		press = nil
+		press, check = nil, nil
 	} else if !a.Updates.Kept {
 		update.Clean(a.installed(), a.Store.Update())
 	}
@@ -1174,7 +1177,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 	c, err = control.New(control.Config{
 		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner,
 		Desktop: a.Desktop, Times: a.Times, Programs: a.programs(), Repositories: a.Repositories, Terminals: a.Terminals, Machine: a.Machine, Open: a.Open,
-		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press,
+		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press, Check: check,
 	})
 	if err != nil {
 		return err

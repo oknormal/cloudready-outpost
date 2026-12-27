@@ -58,6 +58,13 @@ func TestAllows(t *testing.T) {
 		{state("out-of-date"), window.Action{Do: window.UpdateIt}, true},
 		{state("well"), window.Action{Do: window.UpdateIt}, false},
 		{state("no-updates"), window.Action{Do: window.UpdateIt}, false},
+		{state("well"), window.Action{Do: window.CheckNow}, true},
+		{state("out-of-date"), window.Action{Do: window.CheckNow}, true},
+		{state("new-today"), window.Action{Do: window.UpdateIt}, true},
+		{state("checking"), window.Action{Do: window.CheckNow}, false}, // pressed twice
+		{state("updating"), window.Action{Do: window.CheckNow}, false},
+		{state("no-updates"), window.Action{Do: window.CheckNow}, false},
+		{state("well"), window.Action{Do: window.CheckNow, ID: "0.7.0"}, false},
 		{state("well"), window.Action{Do: window.Set, ID: "updates", Value: "off"}, true},
 		{state("well"), window.Action{Do: window.Set, ID: "updates", Value: "sometimes"}, false},
 		{state("no-updates"), window.Action{Do: window.Set, ID: "updates", Value: "on"}, false},

@@ -62,7 +62,10 @@ type Config struct {
 	// Show opens a setting for the person, because they pressed something in CloudReady. It has to come back soon.
 	Show func(protocol.Shown)
 	// Update has the person asked whether to update Outpost now, or updates it when they agreed already. Without it, this one doesn't update itself.
-	Update func(agreed bool)
+	// The version is the one that they agreed to.
+	Update func(agreed bool, version string)
+	// Check looks for a newer version now, and comes back when SetUpdate was told. It installs nothing.
+	Check func()
 }
 
 // Control is Outpost while it runs.

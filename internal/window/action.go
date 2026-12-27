@@ -37,6 +37,7 @@ const (
 	AskProducts  Do = "ask-products"  // brings the questions of Joining back
 	AddSite      Do = "add-site"      // ID is one of the refused websites
 	UpdateIt     Do = "update"        // the newer version of Settings.Update. The person is asked first
+	CheckNow     Do = "check-now"     // looks for a newer version than that of Settings.Update
 	ReadPrompt   Do = "read-prompt"   // brings Told, and keeps it as it is now until the window of the settings closes. ID is the product
 )
 
@@ -53,7 +54,7 @@ type Action struct {
 var has = map[Do]string{
 	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", LogOut: "", Quit: "",
 	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", Rename: "", AskProducts: "", AddSite: "id",
-	ReadPrompt: "id", UpdateIt: "",
+	ReadPrompt: "id", UpdateIt: "", CheckNow: "",
 }
 
 func (a Action) check() error {
@@ -128,6 +129,8 @@ func (s State) Allows(a Action) error {
 		}
 	case UpdateIt:
 		ok = s.Settings.Update != nil && s.Settings.Update.Offered
+	case CheckNow:
+		ok = s.Settings.Update != nil && s.Settings.Update.Checks && !s.Settings.Update.Checking
 	case SetFor:
 		ok = s.user(a.Who) != nil && takes(s.Settings.Own, a) && !s.Settings.Locked
 	case AsOthers:

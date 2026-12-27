@@ -15,6 +15,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
+	"github.com/oknormal/cloudready-outpost/internal/update"
 )
 
 // What a command can ask for.
@@ -35,7 +36,9 @@ const (
 	FinishMove = "finish-move"
 	// Update updates Outpost now, after the person said yes to that in a terminal or on the desktop.
 	Update = "update"
-	Quit   = "quit"
+	// Check looks for a newer version now, and installs nothing.
+	Check = "check"
+	Quit  = "quit"
 	// Front opens the window, or brings it to the front. That is all it does: it is for whoever starts Outpost from the apps while it runs, and it never
 	// answers anything.
 	Front = "front"
@@ -43,7 +46,7 @@ const (
 
 type asks struct {
 	Do    string `json:"do"`
-	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, and the id for Move and UndoMove
+	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, the version for Update, and the id for Move and UndoMove
 	Yes   bool   `json:"yes"`
 	// Agreed is for Connect.
 	Agreed control.Agreed `json:"agreed"`
@@ -89,6 +92,9 @@ const moving = 15 * time.Minute
 
 // opening is how long the window can take, also when Outpost has just started.
 const opening = 50 * time.Second
+
+// checking is how long a look for a newer version can take.
+const checking = update.CheckTakes + patience
 
 // Serve answers until ctx ends. Only one program can do that, so Outpost needs the lock before.
 func Serve(ctx context.Context, path string, r Running) error {
@@ -159,7 +165,10 @@ func serve(line net.Conn, r Running) {
 		}
 		said.Failed, said.Reasons = failed(err), moves.Reasons(err)
 	case Update:
-		c.UpdateNow()
+		c.UpdateNow(asked.About)
+	case Check:
+		line.SetDeadline(time.Now().Add(checking))
+		c.CheckUpdate()
 	case Quit:
 		defer r.Quit()
 	case Front:
@@ -183,7 +192,7 @@ func failed(err error) string {
 	return err.Error()
 }
 
-// Ask asks the one that runs. about and yes are only for Decide, Answer and Leave.
+// Ask asks the one that runs. about and yes are only for Decide, Answer, Leave and Update.
 func Ask(path, do, about string, yes bool) (Said, error) {
 	return send(path, asks{Do: do, About: about, Yes: yes})
 }
@@ -220,6 +229,8 @@ func send(path string, what asks) (Said, error) {
 		line.SetDeadline(time.Now().Add(moving))
 	} else if what.Do == Front {
 		line.SetDeadline(time.Now().Add(opening))
+	} else if what.Do == Check {
+		line.SetDeadline(time.Now().Add(checking))
 	}
 	if err := json.MarshalWrite(line, what); err != nil {
 		return said, err

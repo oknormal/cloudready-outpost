@@ -24,7 +24,7 @@ Nothing is published if a step fails. When the cause was passing, such as a runn
 
 ## What comes to people by itself
 
-Outposts that update themselves take a release once it has been out for a day. **Until then, a bad one can be taken back:** delete the release, or mark it as a pre-release. After that, only a newer release helps. An Outpost goes back by itself only when the new version doesn't start or doesn't connect.
+Outposts that update themselves take a release once it has been out for a day. **Until then, a bad one can be taken back:** delete the release, or mark it as a pre-release. Only people who press "Check now" in the settings, or run `outpost update`, can have it before, and they are asked first. After that day, only a newer release helps. An Outpost goes back by itself only when the new version doesn't start or doesn't connect.
 
 - A new version has to start with the settings of the version before, and has to end with code 0 on SIGTERM.
 - The earlier version asks a new one with `outpost version`, and with `{"do":"look"}` on its socket, where `state.link.state` has to become `connected`. Neither can change.

@@ -71,7 +71,7 @@ func run() error {
 	kept := os.Getenv(update.Kept) != ""
 	os.Unsetenv(update.Kept)
 	updates := &app.Updates{
-		Find: func(ctx context.Context, own string, now time.Time) (string, error) {
+		Find: func(ctx context.Context, own string, now time.Time) (rested, latest string, err error) {
 			return newest.Find(ctx, list, own, now)
 		},
 		Get:   update.Release{Downloads: downloads}.Get,

@@ -2,9 +2,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,7 +24,7 @@ func updates(t *testing.T) *trial {
 	os.WriteFile(r.Program, nil, 0o755)
 	times := update.Usual
 	times.Tick, times.First = 20*time.Millisecond, time.Millisecond
-	r.Updates = &Updates{Times: times, Find: func(context.Context, string, time.Time) (string, error) { return "0.2.0", nil },
+	r.Updates = &Updates{Times: times, Find: func(context.Context, string, time.Time) (string, string, error) { return "0.2.0", "0.2.0", nil },
 		Get: func(context.Context, string, string, bool) (map[string]string, error) { return nil, update.ErrRefused }}
 	r.service.app = r.App
 	r.service.app.Out = r.out
@@ -91,6 +93,41 @@ func TestUpdateCommand(t *testing.T) {
 	r.person.Answers <- ask.Yes
 	r.must("update", "--by-itself", "on")
 	r.may(settings.On)
+}
+
+// "outpost update" looks right away, and also finds a release of today.
+func TestUpdateCommandLooks(t *testing.T) {
+	r := updates(t)
+	var mu sync.Mutex
+	latest, fails := "", error(nil)
+	set := func(version string, err error) { mu.Lock(); defer mu.Unlock(); latest, fails = version, err }
+	r.Updates.Find = func(context.Context, string, time.Time) (string, string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return "", latest, fails
+	}
+	r.person.Answers <- ask.Yes
+	if _, err := r.install("--updates", "on"); err != nil {
+		t.Fatal(err)
+	}
+	fake.Eventually(t, "it has looked", func() bool { return strings.Contains(r.must("status"), "Up to date") })
+	has(t, r.must("update"), "There is no newer version.")
+	set("", errors.New("offline"))
+	if _, err := r.do("update"); err == nil || !strings.Contains(err.Error(), "couldn't ask github.com") {
+		t.Error(err)
+	}
+	set("0.2.0", nil)
+	r.person.Answers <- ask.No
+	if _, err := r.do("update"); err == nil {
+		t.Error("it was updated without a yes")
+	}
+	if asked := r.person.Asked(); !strings.Contains(asked[len(asked)-1].Text, "Version 0.2.0 is there") {
+		t.Errorf("asked %+v", asked)
+	}
+	has(t, r.must("status"), "It is new, so it isn’t installed by itself yet", "outpost update")
+	r.person.Answers <- ask.Yes
+	has(t, r.must("update"), "Version 0.2.0 is fetched")
+	fake.Eventually(t, "it says why not", func() bool { return strings.Contains(r.must("status"), "didn’t pass the check") })
 }
 
 func TestUpdateOfABuildFromSource(t *testing.T) {

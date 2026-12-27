@@ -50,24 +50,25 @@ const List = "https://api.github.com/repos/oknormal/cloudready-outpost/releases?
 // Rests is how long a release has to be out before an Outpost takes it by itself, so that a bad one can be taken back before most have it.
 const Rests = 24 * time.Hour
 
-// Find gives the version of the newest release that is newer than own and has been out for Rests, or nothing. list is List, except in tests. A newer release
-// that is still too young doesn't hide the one before it, and one that was taken back isn't there any more. Drafts and pre-releases don't count.
-func Find(ctx context.Context, list, own string, now time.Time) (string, error) {
+// Find gives the version of the newest release that is newer than own and has been out for Rests, and that of the newest one however young it is. Both can be
+// the same, or nothing. list is List, except in tests. Only the first is for an Outpost that updates itself: a newer release that is still too young doesn't
+// hide the one before it. One that was taken back isn't there any more. Drafts and pre-releases don't count.
+func Find(ctx context.Context, list, own string, now time.Time) (rested, latest string, err error) {
 	ctx, done := context.WithTimeout(ctx, 30*time.Second)
 	defer done()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, list, nil)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	request.Header.Set("User-Agent", "outpost")
 	request.Header.Set("Accept", "application/vnd.github+json")
 	answer, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer answer.Body.Close()
 	if answer.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GitHub answered with %s", answer.Status)
+		return "", "", fmt.Errorf("GitHub answered with %s", answer.Status)
 	}
 	var all []struct {
 		Tag   string    `json:"tag_name"`
@@ -76,20 +77,22 @@ func Find(ctx context.Context, list, own string, now time.Time) (string, error) 
 		Since time.Time `json:"published_at"`
 	}
 	if err := json.UnmarshalRead(io.LimitReader(answer.Body, 16<<20), &all); err != nil {
-		return "", fmt.Errorf("the list of releases can't be read: %w", err)
+		return "", "", fmt.Errorf("the list of releases can't be read: %w", err)
 	}
-	best := ""
 	for _, r := range all {
 		name, tagged := strings.CutPrefix(r.Tag, "v")
 		is, ok := read(name)
-		if !tagged || !ok || is.early || r.Draft || r.Early || r.Since.IsZero() || now.Sub(r.Since) < Rests || !Newer(name, own) {
+		if !tagged || !ok || is.early || r.Draft || r.Early || r.Since.IsZero() || !Newer(name, own) {
 			continue
 		}
-		if best == "" || Newer(name, best) {
-			best = name
+		if latest == "" || Newer(name, latest) {
+			latest = name
+		}
+		if now.Sub(r.Since) >= Rests && (rested == "" || Newer(name, rested)) {
+			rested = name
 		}
 	}
-	return best, nil
+	return rested, latest, nil
 }
 
 // pattern is a version as releases have it: three numbers, and for a release candidate something after a "-".

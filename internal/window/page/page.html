@@ -35,7 +35,7 @@ small, .mute { color: var(--mute); }
 .held { color: var(--held); }
 .bad { color: var(--bad); font-weight: 700; }
 button { font: inherit; color: inherit; background: none; border: 0; text-align: start; cursor: pointer; transition: border-color 0.12s, background-color 0.12s, opacity 0.12s; }
-button:disabled { cursor: default; opacity: 0.55; }
+button:disabled, button[aria-disabled] { cursor: default; opacity: 0.55; } /* the second keeps the keyboard */
 button > * { pointer-events: none; }
 .row:focus-visible, .agent:focus-visible, .ask:focus-visible { outline-offset: -3px; }
 header { display: flex; align-items: center; gap: 10px; padding: 16px var(--side); border-bottom: 1px solid var(--line); }
@@ -53,7 +53,7 @@ section.near { padding: 0 0 8px; border-top: 0; }
 .agent > :not(.name) { font-size: 14px; }
 button.agent:hover b { color: var(--brand); }
 .btn { flex: none; padding: 5px 12px; border: 1px solid var(--edge); border-radius: 6px; font-size: 14px; font-weight: 700; }
-.btn:hover:enabled { border-color: var(--brand); }
+.btn:hover:enabled:not([aria-disabled]) { border-color: var(--brand); }
 .btn.large { min-height: 44px; padding: 8px 18px; border-radius: 8px; font-size: 16px; text-align: center; }
 .btn.blue { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn.blue:hover:enabled { background: var(--blue-over); border-color: var(--blue-over); }
@@ -399,7 +399,8 @@ nav small { font-weight: 700; }
           el('button', { type: 'button', class: 'step', key: 'less', 'aria-label': 'One less', disabled: locked || n <= 1, press: to(n - 1) }, '−'),
           el('output', { 'aria-labelledby': 'limit' }, String(n)),
           el('button', { type: 'button', class: 'step', key: 'more', 'aria-label': 'One more', disabled: locked || n >= s.mostAgents, press: to(n + 1) }, '+')),
-          u && el('div', { class: 'line set', key: 'version' }, el('div', { class: 'grow two' }, el('span', {}, `Version ${u.version}`), el('small', { class: u.late ? 'late' : '' }, u.text)),
+          u && el('div', { class: 'line set', key: 'version' }, el('div', { class: 'grow two' }, el('span', {}, `Version ${u.version}`), el('small', { class: u.late ? 'late' : '', role: 'status' }, u.text)),
+            u.checks && button('btn', 'Check now', () => u.checking || act('check-now'), { 'aria-disabled': u.checking && 'true', 'aria-label': 'Check now for a newer version of Outpost' }),
             u.offered && button('btn', 'Update', () => act('update'), { 'aria-label': 'Update Outpost' })),
           itself && el('div', { class: 'line set', key: 'itself' }, el('div', { class: 'grow two' }, el('span', { id: 'itself' }, itself.label), el('small', {}, 'While no agent works')),
             el('div', { class: 'either', role: 'radiogroup', 'aria-labelledby': 'itself' }, itself.values.map((v) => button('btn', v.label, () => { if (v.value !== itself.value) act('set', itself.id, v.value); },

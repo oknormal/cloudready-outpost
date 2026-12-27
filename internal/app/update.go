@@ -21,7 +21,7 @@ import (
 
 // Updates is what finds and checks new versions.
 type Updates struct {
-	Find  func(ctx context.Context, own string, now time.Time) (string, error)
+	Find  func(ctx context.Context, own string, now time.Time) (rested, latest string, err error)
 	Get   func(ctx context.Context, version, folder string, window bool) (map[string]string, error)
 	Times update.Times
 	// Patience and Settles are those of update.Keeper.
@@ -178,20 +178,33 @@ func (a App) update(ctx context.Context, arguments []string) error {
 		}
 		return fmt.Errorf("%s See docs/installing.md to update it by hand", why)
 	}
-	if is.Latest == "" {
-		fmt.Fprintf(a.Out, "Outpost %s. There is no newer version that has been out for a day.\n", is.Version)
+	if is.Installing == "" {
+		if said, err = local.Ask(a.Store.Socket(), local.Check, "", false); err != nil {
+			return fmt.Errorf("Outpost didn't say whether there is a newer version: %w", err)
+		}
+		is = said.State.Update
+	}
+	latest := is.Offer()
+	switch {
+	case is.Installing != "":
+		fmt.Fprintf(a.Out, "Version %s is being installed already. See: outpost status\n", is.Installing)
+		return nil
+	case latest == "" && is.Check != update.None:
+		return errors.New("Outpost couldn't ask github.com for a newer version. Try again later")
+	case latest == "":
+		fmt.Fprintf(a.Out, "Outpost %s. There is no newer version.\n", is.Version)
 		return nil
 	}
 	_, working, agents := busyIn(said.State)
-	if yes, err := a.decide(ctx, update.Question("Update Outpost?", is.Version, is.Latest, working, agents)); err != nil {
+	if yes, err := a.decide(ctx, update.Question("Update Outpost?", is.Version, latest, working, agents)); err != nil {
 		return err
 	} else if !yes {
 		return errors.New("cancelled, so nothing was changed")
 	}
-	if _, err := local.Ask(a.Store.Socket(), local.Update, "", true); err != nil {
+	if _, err := local.Ask(a.Store.Socket(), local.Update, latest, true); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "Version %s is fetched and checked, and then it runs. See: outpost status\n", is.Latest)
+	fmt.Fprintf(a.Out, "Version %s is fetched and checked, and then it runs. See: outpost status\n", latest)
 	return nil
 }
 
