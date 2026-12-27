@@ -612,9 +612,13 @@ func TestHowManyCanConnect(t *testing.T) {
 		t.Error("there is no such page")
 	}
 	connect(t, b.host+path+"/devtools/browser").page()
-	if b.tools.crowd.held() != 0 || len(b.tools.crowd.all) != 1 {
-		t.Error(b.tools.crowd.held(), len(b.tools.crowd.all))
-	}
+	// The client can have an answer a moment before its bytes aren't counted any more
+	eventually(t, "nothing is held for the one that is left", func() bool {
+		w := &b.tools.crowd
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		return w.holds == 0 && len(w.all) == 1
+	})
 }
 
 // A program that asks for a lot and reads nothing is dropped, and another one goes on with the same browser. A file can still be given to a page by its content.
