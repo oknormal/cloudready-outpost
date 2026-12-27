@@ -30,7 +30,7 @@ type side struct {
 
 func (s *side) Hello(version int) protocol.Hello {
 	s.out.Restart()
-	return protocol.Hello{Protocol: version, Version: "0.2.0", Name: "desk", System: "linux", Folder: "~/dev", Sandbox: "on", Products: []protocol.ToldProduct{},
+	return protocol.Hello{Protocol: version, Version: "0.2.0", Name: "desk", System: "linux", Folder: "~/dev", Sandbox: "on", AgentBrowser: "off", Products: []protocol.ToldProduct{},
 		OthersMay: protocol.OthersMay{PushMain: "runner", Deploy: "runner"}, AgentLimit: 6,
 		Permissions: protocol.Permissions{NewChat: "allow", Edit: "allow", Commands: "allow", Internet: "allow", Commit: "allow",
 			PullRequest: "allow", PushMain: "never", Deploy: "never"},

@@ -2,7 +2,8 @@
 //
 // It is the list of all that CloudReady can ask of this computer. Whatever isn't in here is refused: a message that nobody knows, a field too many, a
 // field that is missing, and a value that doesn't fit. No message to an Outpost has a command, a path or a permission, and none changes a setting. The
-// prompt in a Start is text for one agent, as its first message is: it informs the agent and allows it nothing.
+// prompt in a Start is text for one agent, as its first message is: it informs the agent and allows it nothing. The mode of the browser in it only takes
+// away: without the permission on this computer, no mode gives an agent a browser.
 package protocol
 
 import (
@@ -19,7 +20,8 @@ import (
 // Version is the number of the protocol. Every change of a message is a new number. With a CloudReady that doesn't know this one, Outpost still speaks
 // those before it, down to Oldest.
 const (
-	Version  = 7 // older.go has what is different before that
+	Version  = 8 // older.go has what is different before that
+	Browsing = 8 // which browser agents can use here, and what for: AgentBrowser in Hello, and Browser in Start
 	Updating = 7 // Update is new
 	Telling  = 6 // what this computer has and how busy it is, permissions for each person, and a prompt that CloudReady keeps
 	Sharing  = 5 // a folder for each product, and agents of others
@@ -182,7 +184,26 @@ type Start struct {
 	// Prompt is what who runs this computer wrote in CloudReady for all agents here, those of others too, such as what it has. Empty for none. Outpost gives
 	// it to this agent, and never saves or logs it. Before Telling there is none: Outpost has its own then.
 	Prompt string `json:"prompt"`
+	// Browser is what this agent may use the browser of this computer for. Before Browsing it is BrowserOff.
+	Browser ForBrowser `json:"browser"`
 }
+
+// ForBrowser is what the owner and admins of the product chose in CloudReady for the browser of this computer. It can only take away: what counts first is
+// the permission here, and nothing in this turns that on.
+type ForBrowser struct {
+	Mode BrowserMode `json:"mode"`
+	// Instructions are text for the agent, as Prompt is, with the same rules: they inform it and allow it nothing, and Outpost never saves or logs them.
+	Instructions string `json:"instructions"`
+}
+
+type BrowserMode string
+
+const (
+	BrowserOff BrowserMode = "off"
+	// BrowserRead is to open and read pages, and to change and submit nothing. Outpost can't tell the two apart, so it only tells the agent.
+	BrowserRead  BrowserMode = "read"
+	BrowserWrite BrowserMode = "write"
+)
 
 type Person struct {
 	ID   string `json:"id"`
@@ -281,10 +302,26 @@ type Hello struct {
 	GraphicsForAgents bool `json:"graphicsForAgents"`
 	// People are those who have permissions of their own here. All others have what someone new has.
 	People []PersonMay `json:"people"`
+	// AgentBrowser is which browser agents can use here. Not there before Browsing.
+	AgentBrowser AgentBrowser `json:"agentBrowser"`
 	// Folder is the one that all agents work in, as the person sees it. Only a CloudReady before Sharing gets it, in place of Products, OthersMay,
 	// AgentLimit and Prompt.
 	Folder string `json:"-"`
 }
+
+// AgentBrowser is which browser agents can use on this computer, as the person there chose it.
+type AgentBrowser string
+
+const (
+	NoAgentBrowser AgentBrowser = "off"
+	// Outpost starts these two: Chrome without a window, or in one.
+	HeadlessBrowser AgentBrowser = "headless"
+	DebuggerBrowser AgentBrowser = "debugger"
+	// OtherBrowser: agents start one as the person wrote for them. What they wrote is never sent. It only works without the sandbox.
+	OtherBrowser AgentBrowser = "other"
+	// MissingBrowser: it is allowed, but there is no Chrome that Outpost can use, or Outpost can't do it on this system.
+	MissingBrowser AgentBrowser = "missing"
+)
 
 // Computer is what this computer has. A text is empty and a number 0 where that can't be found out.
 type Computer struct {
@@ -297,7 +334,7 @@ type Computer struct {
 	Memory   int64      `json:"memory"`
 	Storage  int64      `json:"storage"`
 	Graphics []Graphics `json:"graphics"`
-	// Docker and Browser say that agents can use one.
+	// Docker says that agents can use it, and Browser that they can show the person a page in the guarded browser.
 	Docker  bool `json:"docker"`
 	Browser bool `json:"browser"`
 }
@@ -890,7 +927,11 @@ func (m Start) check() error {
 	if !m.Own && (m.Name != "" || m.Takes != "") {
 		return fmt.Errorf("an agent of someone else has a name or takes over") // without either of them
 	}
-	return first(m.checkOwn(), m.By.check(), CheckPrompt(m.Prompt))
+	return first(m.checkOwn(), m.By.check(), CheckPrompt(m.Prompt), m.Browser.check())
+}
+
+func (b ForBrowser) check() error {
+	return first(oneOf("the mode of the browser", b.Mode, BrowserOff, BrowserRead, BrowserWrite), words("what an agent is told about the browser", b.Instructions))
 }
 
 // checkOwn is all of it but whose it is, which nothing says before Sharing.
@@ -919,7 +960,15 @@ func (m Choose) check() error {
 
 func (m Hello) check() error {
 	return first(
-		between("protocol", m.Protocol, Telling, Version),
+		between("protocol", m.Protocol, Browsing, Version),
+		m.checkTells(),
+		oneOf("agentBrowser", m.AgentBrowser, NoAgentBrowser, HeadlessBrowser, DebuggerBrowser, OtherBrowser, MissingBrowser),
+	)
+}
+
+// checkTells is what a hello has since Telling.
+func (m Hello) checkTells() error {
+	return first(
 		m.checkShares(),
 		m.Computer.check(),
 		between("websites", m.Websites, 0, maxWebsites),
@@ -997,12 +1046,15 @@ func (m Update) check() error {
 }
 
 // CheckPrompt says whether a text can be the starting prompt. The error doesn't have the text in it.
-func CheckPrompt(value string) error {
-	if err := text("the starting prompt", value, 0, MaxPrompt); err != nil {
+func CheckPrompt(value string) error { return words("the starting prompt", value) }
+
+// words is text for an agent, with as many lines as it needs.
+func words(name, value string) error {
+	if err := text(name, value, 0, MaxPrompt); err != nil {
 		return err
 	}
 	if strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
-		return errors.New("the starting prompt has control characters")
+		return fmt.Errorf("%s has control characters", name)
 	}
 	return nil
 }

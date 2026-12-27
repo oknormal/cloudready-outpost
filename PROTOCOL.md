@@ -17,9 +17,11 @@ This document describes all messages between CloudReady and Outpost. CloudReady 
 | [`called`](#called) | Call the computer something else in Outpost |
 | [`show`](#show) | Only from a CloudReady before protocol 6: open the setting for the number of agents, for the person to change it there |
 
-**No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, whether a product is paused, who can use it, and the starting prompt. The folder of a product and the permissions are looked up on the computer, and only change there. Outpost says by itself which agents run, so there is no message that asks for it.
+**No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, whether a product is paused, who can use it, what an agent may use the browser for, and text for the agent. The folder of a product and the permissions are looked up on the computer, and only change there. Outpost says by itself which agents run, so there is no message that asks for it.
 
 **The starting prompt is text for one agent, as its first message is.** The person who runs the computer writes it in CloudReady, which keeps it and sends it with each [`start`](#start). It informs the agent and allows it nothing: what an agent may do is checked by Outpost, whatever the text says.
+
+**What an agent may use the browser for isn't a permission either, because it only takes away.** Whether agents use a browser is a permission on the computer, and which browser that is, is chosen there. The `mode` in a [`start`](#start) can say no, or that it is only for reading. It can't turn on what is off on the computer, and it can't choose the browser.
 
 **The only program that CloudReady can have ended, apart from the agents of Outpost, is a Claude Code in a terminal** that is connected to this same CloudReady, and only after an agent was started to take over from it. [`end`](#end) says what Outpost checks before that.
 
@@ -183,7 +185,11 @@ Start an agent for a chat.
   "takes": "",
   "by": { "id": "person_7c2xk9wd4hn8rpzvb3tq", "name": "Sam Rivera" },
   "own": true,
-  "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos."
+  "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+  "browser": {
+    "mode": "write",
+    "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+  }
 }
 ```
 
@@ -199,10 +205,23 @@ Start an agent for a chat.
 | `by` | The person of the chat: `id`, and `name`, a line of 1 to 200 characters |
 | `own` | Whether that is the person who runs this computer |
 | `prompt` | The starting prompt of the computer. Empty when there is none |
+| `browser` | What this agent may use the [browser](#the-browser-of-an-agent) of the computer for. See below |
 
 **The starting prompt** is what the person who runs the computer wrote for all agents on it, such as what it has and what they can try. CloudReady keeps it, and sends it with every `start`, also for agents of others. It has 0 to 4,000 characters. It can have line breaks (`\n`) and tabs, and no other control characters, so a `\r` is refused too. What is too long is refused on both sides, and never cut.
 
 Outpost gives it to this agent, after what Outpost itself tells it, and marked as words of that person. It doesn't keep it in its settings, in what it remembers of starts, or in its log. An agent has the one of its `start` for as long as it is there, also when Outpost starts its program again, such as for other permissions. After Outpost itself was started again, the agents that were there are `cut-off`, and a new `start` has the prompt anew.
+
+<a id="the-browser-of-an-agent"></a>**The browser** is one that Outpost starts for the agent, or that the person who runs the computer wrote about for their agents. `browser` has what the owner and admins of the product chose in CloudReady for this computer:
+
+| In `browser` | |
+| --- | --- |
+| `mode` | `off`: this agent gets no browser. `read`: to open and read pages, and to change and submit nothing. `write`: also to fill in and submit |
+| `instructions` | Text for the agent about its work in the browser. Empty when there is none. It has the same rules as `prompt`: 0 to 4,000 characters, it informs the agent and allows it nothing, and Outpost never keeps it in its settings or logs it |
+
+- **`mode` only takes away.** With `off`, the agent has no browser. With anything else, it has one only when the person at the computer allows that, which [`agentBrowser`](#hello) in the `hello` says. No message changes that.
+- **Outpost can't tell reading from writing.** It tells the agent which of the two it is, and doesn't enforce it.
+- With `off`, Outpost ignores `instructions`.
+- An agent keeps the ones of its `start`, as its prompt.
 
 **Outpost doesn't believe `own`.** It compares `by` with the `runner` that it keeps. When both don't say the same, nothing starts, and the start gets `failed` with `not-shared`.
 
@@ -220,14 +239,15 @@ Outpost gives it to this agent, after what Outpost itself tells it, and marked a
   "key": "5a0e9c27d4b1436f8e72b0c5d9f3a618",
   "lasts": 600000,
   "takes": "",
-  "prompt": ""
+  "prompt": "",
+  "browser": { "mode": "read", "instructions": "" }
 }
 ```
 
 - The menu and the log call it "Nora Lindqvist's agent". They have no title and no id of the chat, because Outpost doesn't get either.
 - It only starts when [all that is said above](#protocol) is true. Otherwise it gets `failed` with `not-shared`. It stops as soon as that isn't true any more, such as when the sandbox is turned off or the product gets another folder.
 - It never may more than an agent of the person who runs the computer. Pushing to main, merging and deploying are always asked about, or never allowed: see `othersMay` in the [`hello`](#hello).
-- It can't open a window on this computer, and it can't take over from an agent in a terminal.
+- It can't open a window on this computer, and it can't take over from an agent in a terminal. When it has a browser, that has no window and is signed in nowhere, whichever the person chose for their own agents.
 - It counts for the number of agents that can be there at a time, like all others.
 
 **The same `start` can arrive twice, and starts one agent.** CloudReady sends it again on each new connection until it has heard an `agent` message about it. The `key` can be another one then.
@@ -250,7 +270,8 @@ Outpost gives it to this agent, after what Outpost itself tells it, and marked a
   "takes": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
   "by": { "id": "person_7c2xk9wd4hn8rpzvb3tq", "name": "Sam Rivera" },
   "own": true,
-  "prompt": ""
+  "prompt": "",
+  "browser": { "mode": "off", "instructions": "" }
 }
 ```
 
@@ -390,8 +411,8 @@ Opens a connection, and says all that CloudReady knows about the computer.
 ```json
 {
   "type": "hello",
-  "protocol": 7,
-  "version": "0.6.0",
+  "protocol": 8,
+  "version": "0.8.0",
   "name": "office-desktop",
   "system": "linux",
   "products": [
@@ -437,6 +458,7 @@ Opens a connection, and says all that CloudReady knows about the computer.
     "docker": true,
     "browser": true
   },
+  "agentBrowser": "debugger",
   "agents": [
     { "start": "start_q4z8nw2kfy7cx5hb9mtj", "state": "running" },
     { "start": "start_k5bx8hw3zt6nq2mv9rdc", "state": "failed", "reason": "crashed" }
@@ -461,6 +483,7 @@ Opens a connection, and says all that CloudReady knows about the computer.
 | `graphicsForAgents` | Whether agents here can use the graphics card |
 | `prompt` | Only while Outpost still has a [starting prompt](#start) of its own from before protocol 6, and never empty. CloudReady takes it when it keeps none, and says with `promptKept` in [`connected`](#connected) that Outpost can delete it. With protocol 5 it is always there, as in [`prompt`](#prompt) |
 | `computer` | What this computer has. See below |
+| `agentBrowser` | Which browser agents can use. See below |
 | `agents` | At most 100: `start`, `state` and `reason` as in [`agent`](#agent). Those that are here, and those that ended without a message about it having arrived |
 | `terminals` | As in [`terminals`](#terminals) |
 
@@ -488,9 +511,17 @@ It is what counts for that person, so it is never more than what `permissions` a
 | `storage` | In bytes: the size of the disk that the folders of the products are on, or the home folder while there are none |
 | `graphics` | At most 8 graphics cards: `name`, a line of 1 to 100 characters, and `memory`, in bytes |
 | `docker` | Whether agents can use Docker |
-| `browser` | Whether agents can show pages in a browser |
+| `browser` | Whether agents can show the person a page of their own server, in the guarded browser. It isn't the browser that agents use themselves, which is `agentBrowser` |
 
 A text is empty and a number is 0 when Outpost can't find it out. **Nothing else about the computer is sent**: no serial number, no name of a user, no address in a network, and no list of programs.
+
+| `agentBrowser` | |
+| --- | --- |
+| `off` | Agents may not use a browser on this computer. It is this at first |
+| `headless` | Outpost starts Chrome for them, without a window |
+| `debugger` | Outpost starts Chrome for them, in a window where the person can sign in. Agents of others get one without a window |
+| `other` | What the person at this computer wrote for their agents counts. **That text is never sent.** It doesn't work while `sandbox` is `on`: agents have no browser then |
+| `missing` | It is allowed, and there is no Chrome that Outpost can use, or Outpost can't start one safely on this system |
 
 **`never` in `permissions` counts for everyone:** `othersMay` can't give more. What is `allow` there is still asked about for agents of others when it is about pushing to main or deploying.
 
@@ -881,10 +912,11 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 
 ## Versions
 
-`protocol` is one number for all of this, now 7. It isn't the version of Outpost.
+`protocol` is one number for all of this, now 8. It isn't the version of Outpost.
 
 | `protocol` | |
 | --- | --- |
+| 8 | A browser for agents. New: `agentBrowser` in `hello`, and `browser` in `start`. All else is as in 7 |
 | 7 | New: `update`. All else is as in 6 |
 | 6 | What the computer has, how busy it is, permissions for each person, and a starting prompt that CloudReady keeps. New: `usage`; `computer`, `websites`, `graphicsForAgents` and `people` in `hello`, where `prompt` is only there while Outpost still has one of its own; `prompt` in `start`; `promptKept` in `connected`; `work` and `users` in `products` of CloudReady. There is no `show` and no `prompt` any more |
 | 5 | A folder for each product, and agents of others. New: `products` of both sides, `called`, `show`, `answered`, `prompt`, `leave` and `migrate`; `name` and `runner` in `connected`; `by` and `own` in `start`; `products`, `othersMay`, `agentLimit` and `prompt` in `hello`, which has no `folder` any more; `to`, `logins` and `why` in `ask`; the state `cut-off` and the reason `not-shared`; `product` in the answer about a setup key. A message from CloudReady can have 64 KB and not 16 |
@@ -893,7 +925,7 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 | 2 | One folder for all products, `terminals`, `takes`, `end` and `ended` |
 
 - **Every change is a new number**, also a new field or a new reason, because both sides refuse what they don't know.
-- **Outpost speaks 7, 6, 5, 4, 3 and 2.** It says `hello` with 7 first, on each connection. With 6 it says nothing about a newer version. With 5 it also says nothing about what the computer has and how busy it is, and the starting prompt is the one in its settings, which it tells in the `hello` and with `prompt`. With 4 there are no agents of others, and a `folder` in the `hello` in place of what is new there: the one that all products share, or the first one of a product. With 3 there also is no `interrupt` and no `notify`, so an agent only hears of a message to read now the next time that it uses its chat, and of any other when it listens. There is no `wake` either: CloudReady tells such an agent to wait for its commands before it listens. With 2 it sends no `needs` and no `blocked`, and ignores a `choose`: everything else works as before. A message that Claude's safeguards flagged isn't done then, and no other model gets it.
+- **Outpost speaks 8, 7, 6, 5, 4, 3 and 2.** It says `hello` with 8 first, on each connection. With 7 it says nothing about the browser for agents, and no agent gets one, because no `mode` comes. With 6 it says nothing about a newer version. With 5 it also says nothing about what the computer has and how busy it is, and the starting prompt is the one in its settings, which it tells in the `hello` and with `prompt`. With 4 there are no agents of others, and a `folder` in the `hello` in place of what is new there: the one that all products share, or the first one of a product. With 3 there also is no `interrupt` and no `notify`, so an agent only hears of a message to read now the next time that it uses its chat, and of any other when it listens. There is no `wake` either: CloudReady tells such an agent to wait for its commands before it listens. With 2 it sends no `needs` and no `blocked`, and ignores a `choose`: everything else works as before. A message that Claude's safeguards flagged isn't done then, and no other model gets it.
 - **CloudReady speaks several at once**, and to each computer only the one that its `hello` has. Someone who doesn't update keeps what they have.
 - **CloudReady reads `type` and `protocol` first**, before it checks the rest. Those two stay as they are in every version.
 - When it doesn't speak that one, it answers with 409 and those that it does: `{ "speaks": [1, 2, 3, 4, 5] }`. Outpost then:
@@ -910,7 +942,7 @@ These are plain requests with one answer, for `outpost install`, `login`, `logou
 Whose setup key is this? The person sees that on the desktop and has to agree before the computer connects.
 
 ```json
-{ "key": "7f3ab81c04d94e65a2c7f90b13e8d652", "protocol": 7 }
+{ "key": "7f3ab81c04d94e65a2c7f90b13e8d652", "protocol": 8 }
 ```
 
 ```json

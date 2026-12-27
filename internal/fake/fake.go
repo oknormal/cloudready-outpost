@@ -281,6 +281,11 @@ func (s *Server) Send(m protocol.FromServer) {
 		s.Send(m)
 		return
 	}
+	if m, ok := m.(protocol.Start); ok && m.Browser.Mode == "" { // nor about the browser: it is off at first
+		m.Browser.Mode = protocol.BrowserOff
+		s.Send(m)
+		return
+	}
 	data, err := protocol.Write(m, s.version())
 	if err != nil {
 		s.t.Fatal(err)

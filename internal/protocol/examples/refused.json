@@ -61,7 +61,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -84,7 +88,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -109,7 +117,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -132,7 +144,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -154,7 +170,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -176,7 +196,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -198,7 +222,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -220,7 +248,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -242,7 +274,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -264,7 +300,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -285,7 +325,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -307,7 +351,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -329,7 +377,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -387,7 +439,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -409,7 +465,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -431,7 +491,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -453,7 +517,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -561,7 +629,11 @@
         "key": "5a0e9c27d4b1436f8e72b0c5d9f3a618",
         "lasts": 600000,
         "takes": "",
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -583,7 +655,11 @@
         "key": "5a0e9c27d4b1436f8e72b0c5d9f3a618",
         "lasts": 600000,
         "takes": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -601,7 +677,11 @@
         "lasts": 600000,
         "takes": "",
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -622,7 +702,11 @@
           "id": "person_7c2xk9wd4hn8rpzvb3tq",
           "name": "Sam Rivera"
         },
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -645,7 +729,11 @@
           "email": "sam@example.com"
         },
         "own": true,
-        "prompt": ""
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -839,7 +927,11 @@
           "id": "person_7c2xk9wd4hn8rpzvb3tq",
           "name": "Sam Rivera"
         },
-        "own": true
+        "own": true,
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -861,7 +953,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -883,7 +979,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": "Use the GPU.\u001b[2J"
+        "prompt": "Use the GPU.\u001b[2J",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -905,7 +1005,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": "Use the GPU.\r\nIt is fast."
+        "prompt": "Use the GPU.\r\nIt is fast.",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -927,7 +1031,11 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": null
+        "prompt": null,
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        }
       }
     },
     {
@@ -948,6 +1056,233 @@
         "runner": "person_7c2xk9wd4hn8rpzvb3tq",
         "promptKept": true,
         "prompt": "Use the GPU."
+      }
+    },
+    {
+      "why": "A start that says nothing about the browser",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos."
+      }
+    },
+    {
+      "why": "A mode of the browser that there isn't",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "allow",
+          "instructions": ""
+        }
+      }
+    },
+    {
+      "why": "A mode of the browser without instructions",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "read"
+        }
+      }
+    },
+    {
+      "why": "Instructions for the browser without a mode",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "instructions": "Open our listings."
+        }
+      }
+    },
+    {
+      "why": "Which browser to start, which is only chosen on the computer",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "",
+          "kind": "debugger"
+        }
+      }
+    },
+    {
+      "why": "A page for the browser to open",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "",
+          "url": "https://example.com"
+        }
+      }
+    },
+    {
+      "why": "Instructions for the browser that are too long",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "read",
+          "instructions": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "why": "Instructions for the browser with a control character",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "read",
+          "instructions": "Fine\u001b[2J"
+        }
+      }
+    },
+    {
+      "why": "The browser as a word",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": "read"
       }
     }
   ],
@@ -1168,7 +1503,7 @@
       "why": "Another protocol",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.2.0",
         "name": "Büro 💻",
         "system": "windows",
@@ -1185,7 +1520,8 @@
         },
         "sandbox": "none",
         "agents": [],
-        "terminals": []
+        "terminals": [],
+        "agentBrowser": "off"
       }
     },
     {
@@ -2541,10 +2877,10 @@
       }
     },
     {
-      "why": "A hello of version 7 that says nothing about the computer",
+      "why": "A hello of version 8 that says nothing about the computer",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -2612,7 +2948,8 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
@@ -2709,7 +3046,7 @@
       "why": "A computer with its serial number",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -2793,14 +3130,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "A system with a line break",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -2883,14 +3221,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "A graphics card without a name",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -2973,14 +3312,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "More graphics cards than fit",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3095,14 +3435,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "The websites of the list, and not how many",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3187,14 +3528,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "No word about whether agents use the graphics card",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3276,14 +3618,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "A person by name",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3367,14 +3710,15 @@
             "deploy": "never",
             "name": "Nora Lindqvist"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "A person with a permission that is the same for everyone",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3458,14 +3802,15 @@
             "deploy": "never",
             "internet": "allow"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "A person whose new chats never start",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3548,14 +3893,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
       "why": "A person who may deploy without anyone being asked",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3638,14 +3984,15 @@
             "pushMain": "never",
             "deploy": "allow"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
-      "why": "An empty starting prompt in the hello of 6",
+      "why": "An empty starting prompt in the hello",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3728,14 +4075,15 @@
             "pushMain": "never",
             "deploy": "never"
           }
-        ]
+        ],
+        "agentBrowser": "off"
       }
     },
     {
-      "why": "A starting prompt with a control character, in the hello of 6",
+      "why": "A starting prompt with a control character, in the hello",
       "message": {
         "type": "hello",
-        "protocol": 7,
+        "protocol": 8,
         "version": "0.6.0",
         "name": "office-desktop",
         "system": "linux",
@@ -3818,7 +4166,372 @@
             "pushMain": "never",
             "deploy": "never"
           }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "No word about the browser for agents",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
         ]
+      }
+    },
+    {
+      "why": "A browser for agents that there isn't",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "firefox"
+      }
+    },
+    {
+      "why": "What the person wrote about their own browser",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "other",
+        "agentBrowserInstructions": "Start it with chrome --remote-debugging-port=9222"
+      }
+    },
+    {
+      "why": "Which browser agents have, in a version that doesn't know it",
+      "message": {
+        "type": "hello",
+        "protocol": 7,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger"
       }
     }
   ]

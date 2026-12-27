@@ -2,7 +2,7 @@
   "look": {
     "asks": {
       "key": "7f3ab81c04d94e65a2c7f90b13e8d652",
-      "protocol": 7
+      "protocol": 8
     },
     "gets": {
       "account": "sam@example.com",

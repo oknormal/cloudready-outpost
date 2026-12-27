@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// What is different on a connection with an older CloudReady. Before Telling, it hears nothing about what this computer has and how busy it is, and keeps no
+// What is different on a connection with an older CloudReady. Before Browsing, nobody says what agents may use a browser for, so they get none. Before Telling, it hears nothing about what this computer has and how busy it is, and keeps no
 // starting prompt: Outpost tells it the one of its own. Before Sharing, a computer has one folder for all products, and there are only agents of the person who runs it. The rest of Outpost
 // only knows the messages of now, and these are what they are written as and read from.
 
@@ -14,6 +14,61 @@ type older interface {
 	Message
 	now() Message
 }
+
+// hello7 and start7 are those since Telling: nothing says which browser there is, and what it is for.
+type hello7 struct {
+	Protocol          int           `json:"protocol"`
+	Version           string        `json:"version"`
+	Name              string        `json:"name"`
+	System            System        `json:"system"`
+	Products          []ToldProduct `json:"products"`
+	Permissions       Permissions   `json:"permissions"`
+	OthersMay         OthersMay     `json:"othersMay"`
+	Sandbox           Sandbox       `json:"sandbox"`
+	AgentLimit        int           `json:"agentLimit"`
+	Prompt            string        `json:"prompt,omitzero"`
+	Agents            []AgentState  `json:"agents"`
+	Terminals         []string      `json:"terminals"`
+	Computer          Computer      `json:"computer"`
+	Websites          int           `json:"websites"`
+	GraphicsForAgents bool          `json:"graphicsForAgents"`
+	People            []PersonMay   `json:"people"`
+}
+
+func (hello7) kind() string  { return Hello{}.kind() }
+func (hello7) fromComputer() {}
+func (m hello7) check() error {
+	return first(between("protocol", m.Protocol, Telling, Browsing-1), m.now().(Hello).checkTells())
+}
+func (m hello7) now() Message {
+	return Hello{Protocol: m.Protocol, Version: m.Version, Name: m.Name, System: m.System, Products: m.Products, Permissions: m.Permissions, OthersMay: m.OthersMay,
+		Sandbox: m.Sandbox, AgentLimit: m.AgentLimit, Prompt: m.Prompt, Agents: m.Agents, Terminals: m.Terminals, Computer: m.Computer, Websites: m.Websites,
+		GraphicsForAgents: m.GraphicsForAgents, People: m.People}
+}
+
+type start7 struct {
+	Start   string  `json:"start"`
+	Chat    string  `json:"chat"`
+	Name    string  `json:"name"`
+	Product Product `json:"product"`
+	Key     string  `json:"key"`
+	Lasts   int     `json:"lasts"`
+	Takes   string  `json:"takes"`
+	By      Person  `json:"by"`
+	Own     bool    `json:"own"`
+	Prompt  string  `json:"prompt"`
+}
+
+func (start7) kind() string   { return Start{}.kind() }
+func (start7) fromServer()    {}
+func (m start7) check() error { return m.now().(Start).check() }
+func (m start7) now() Message {
+	return Start{Start: m.Start, Chat: m.Chat, Name: m.Name, Product: m.Product, Key: m.Key, Lasts: m.Lasts, Takes: m.Takes, By: m.By, Own: m.Own, Prompt: m.Prompt,
+		Browser: noBrowser}
+}
+
+// noBrowser is what counts when CloudReady says nothing about it: then nobody there chose that agents of the product use one here.
+var noBrowser = ForBrowser{Mode: BrowserOff}
 
 type products5 struct {
 	Products []Offered `json:"products"`
@@ -84,7 +139,7 @@ func (start5) kind() string   { return Start{}.kind() }
 func (start5) fromServer()    {}
 func (m start5) check() error { return m.now().(Start).check() }
 func (m start5) now() Message {
-	return Start{Start: m.Start, Chat: m.Chat, Name: m.Name, Product: m.Product, Key: m.Key, Lasts: m.Lasts, Takes: m.Takes, By: m.By, Own: m.Own}
+	return Start{Start: m.Start, Chat: m.Chat, Name: m.Name, Product: m.Product, Key: m.Key, Lasts: m.Lasts, Takes: m.Takes, By: m.By, Own: m.Own, Browser: noBrowser}
 }
 
 type connected4 struct {
@@ -110,7 +165,7 @@ func (start4) kind() string   { return Start{}.kind() }
 func (start4) fromServer()    {}
 func (m start4) check() error { return m.now().(Start).checkOwn() }
 func (m start4) now() Message {
-	return Start{Start: m.Start, Chat: m.Chat, Name: m.Name, Product: m.Product, Key: m.Key, Lasts: m.Lasts, Takes: m.Takes, Own: true}
+	return Start{Start: m.Start, Chat: m.Chat, Name: m.Name, Product: m.Product, Key: m.Key, Lasts: m.Lasts, Takes: m.Takes, Own: true, Browser: noBrowser}
 }
 
 type hello4 struct {
@@ -165,6 +220,15 @@ func in(m Message, version int) (Message, error) {
 		}
 	case Show, Prompt:
 		return nil, fmt.Errorf("%s: only a version before %d knows it", m.(Message).kind(), Telling)
+	case Start:
+		if version < Browsing {
+			return start7{m.Start, m.Chat, m.Name, m.Product, m.Key, m.Lasts, m.Takes, m.By, m.Own, m.Prompt}, nil
+		}
+	case Hello:
+		if version < Browsing {
+			return hello7{m.Protocol, m.Version, m.Name, m.System, m.Products, m.Permissions, m.OthersMay, m.Sandbox, m.AgentLimit, m.Prompt, m.Agents, m.Terminals,
+				m.Computer, m.Websites, m.GraphicsForAgents, m.People}, nil
+		}
 	}
 	return m, nil
 }

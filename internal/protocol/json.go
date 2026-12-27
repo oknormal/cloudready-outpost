@@ -21,7 +21,11 @@ func ReadFromServer(data []byte, version int) (FromServer, error) {
 	if version < Telling {
 		return read(data, MaxFromServer, append(known, connected5{}, products5{}, start5{}, Show{})...)
 	}
-	return read(data, MaxFromServer, append(known, Connected{}, Products{}, Start{})...)
+	known = append(known, Connected{}, Products{})
+	if version < Browsing {
+		return read(data, MaxFromServer, append(known, start7{})...)
+	}
+	return read(data, MaxFromServer, append(known, Start{})...)
 }
 
 // ReadFromComputer is the other side, for tests with a server of their own. A Hello says its version by itself.
@@ -44,7 +48,11 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 	if version >= Updating {
 		known = append(known, Update{})
 	}
-	return read(data, MaxFromComputer, append(known, Hello{}, Usage{})...)
+	known = append(known, Usage{})
+	if version < Browsing {
+		return read(data, MaxFromComputer, append(known, hello7{})...)
+	}
+	return read(data, MaxFromComputer, append(known, Hello{})...)
 }
 
 // Write gives a message as JSON on one line, for a connection of this version. An error means that the other side would refuse it.

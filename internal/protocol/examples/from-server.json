@@ -81,7 +81,11 @@
       "name": "Sam Rivera"
     },
     "own": true,
-    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos."
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "browser": {
+      "mode": "write",
+      "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+    }
   },
   {
     "type": "start",
@@ -100,7 +104,11 @@
       "name": "Sam Rivera"
     },
     "own": true,
-    "prompt": ""
+    "prompt": "",
+    "browser": {
+      "mode": "off",
+      "instructions": ""
+    }
   },
   {
     "type": "start",
@@ -119,7 +127,11 @@
       "name": "Sam Rivera"
     },
     "own": true,
-    "prompt": ""
+    "prompt": "",
+    "browser": {
+      "mode": "off",
+      "instructions": ""
+    }
   },
   {
     "type": "start",
@@ -138,7 +150,11 @@
     "key": "5a0e9c27d4b1436f8e72b0c5d9f3a618",
     "lasts": 600000,
     "takes": "",
-    "prompt": ""
+    "prompt": "",
+    "browser": {
+      "mode": "read",
+      "instructions": ""
+    }
   },
   {
     "type": "end",

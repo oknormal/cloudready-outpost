@@ -90,7 +90,8 @@ func TestReadsWhatIsInThem(t *testing.T) {
 		Product: Product{ID: "prod_w5h9kx3nq7tb2mdz8vfr", Name: "CloudReady"},
 		Key:     "3f9a1c7e5b2d4860af13c92e7b6d5048", Lasts: 600_000,
 		By: Person{ID: "person_7c2xk9wd4hn8rpzvb3tq", Name: "Sam Rivera"}, Own: true,
-		Prompt: "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+		Prompt:  "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+		Browser: ForBrowser{Mode: BrowserWrite, Instructions: "Our listings are in German.\nSave drafts, and publish only when the person says so."},
 	}
 	if m != want {
 		t.Errorf("got %+v", m)
@@ -170,7 +171,8 @@ func TestCountsCharactersAndNotBytes(t *testing.T) {
 
 func TestThePromptIsLinesOfText(t *testing.T) {
 	for _, good := range []string{"", "One line", "Two\n\tlines", strings.Repeat("💻", MaxPrompt)} {
-		m := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true, Prompt: good}
+		m := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true, Prompt: good,
+			Browser: ForBrowser{Mode: BrowserRead, Instructions: good}}
 		if _, err := Write(m, Version); err != nil {
 			t.Error(err)
 		}
@@ -178,6 +180,9 @@ func TestThePromptIsLinesOfText(t *testing.T) {
 	for _, bad := range []string{strings.Repeat("a", MaxPrompt+1), "a\r\nb", "a\rb", "a\x00b", "\x1b[2J", "a\u0085b", "a\x7f", "half \xff"} {
 		if _, err := Write(Prompt{bad}, Sharing); err == nil || strings.Contains(err.Error(), bad) {
 			t.Errorf("%.20q: %v", bad, err)
+		}
+		if err := (ForBrowser{Mode: BrowserRead, Instructions: bad}).check(); err == nil || strings.Contains(err.Error(), bad) {
+			t.Errorf("for the browser, %.20q: %v", bad, err)
 		}
 	}
 }
@@ -192,7 +197,7 @@ func TestNoMoreThanFit(t *testing.T) {
 		return Products{[]ForProduct{{ID: "prod_a", Name: "Shop", Others: Everyone, People: len(users), Work: Open, Users: users}}}
 	}
 	hello := func(may []PersonMay) Hello {
-		return Hello{Protocol: Version, Version: "0.6.0", Name: "desk", System: Linux, Sandbox: SandboxOn, AgentLimit: 6, OthersMay: OthersMay{AskRunner, AskThem}, People: may,
+		return Hello{Protocol: Version, Version: "0.6.0", Name: "desk", System: Linux, Sandbox: SandboxOn, AgentLimit: 6, OthersMay: OthersMay{AskRunner, AskThem}, People: may, AgentBrowser: NoAgentBrowser,
 			Permissions: Permissions{Allow, Allow, Allow, Allow, Allow, Allow, Ask, Ask}}
 	}
 	for _, fits := range []Message{products(people), hello(may)} {
@@ -279,6 +284,43 @@ func TestLine(t *testing.T) {
 	}
 }
 
+// A CloudReady before Browsing says nothing about a browser, so an agent gets none, and hears nothing about the one here.
+func TestSpeaksWithOneBeforeBrowsing(t *testing.T) {
+	for version := Oldest; version < Browsing; version++ {
+		start := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true,
+			Browser: ForBrowser{Mode: BrowserWrite, Instructions: "Open our listings."}}
+		data, err := Write(start, version)
+		if err != nil || strings.Contains(string(data), "browser") || strings.Contains(string(data), "listings") {
+			t.Errorf("wrote %s, %v", data, err)
+		}
+		m, err := ReadFromServer(data, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := m.(Start).Browser; got != (ForBrowser{Mode: BrowserOff}) {
+			t.Errorf("version %d gives an agent a browser: %+v", version, got)
+		}
+		if m, err := ReadFromServer(data, Version); err == nil {
+			t.Errorf("read as %+v", m)
+		}
+		if data, err = Write(start, Version); err != nil {
+			t.Fatal(err)
+		}
+		if m, err := ReadFromServer(data, version); err == nil {
+			t.Errorf("version %d read %+v", version, m)
+		}
+
+		hello := Hello{Protocol: version, Version: "0.8.0", Name: "desk", System: Linux, Sandbox: SandboxOn, AgentLimit: 6, OthersMay: OthersMay{AskRunner, AskThem},
+			Permissions: Permissions{Allow, Allow, Allow, Allow, Allow, Allow, Ask, Ask}, AgentBrowser: DebuggerBrowser}
+		if data, err = Write(hello, version); err != nil || strings.Contains(string(data), "agentBrowser") {
+			t.Errorf("wrote %s, %v", data, err)
+		}
+		if _, err := ReadFromComputer(data, version); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 // A CloudReady before Telling hears nothing about this computer, and changes nothing here.
 func TestSpeaksWithOneBeforeTelling(t *testing.T) {
 	const products = `{"type":"products","products":[{"id":"prod_a","name":"Shop","others":"everyone","people":2}]}`
@@ -305,7 +347,7 @@ func TestSpeaksWithOneBeforeTelling(t *testing.T) {
 	}
 	same(t, []byte(`{"type":"prompt","prompt":"Use the GPU."}`), data)
 	start := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true,
-		Prompt: "Use the GPU."}
+		Prompt: "Use the GPU.", Browser: ForBrowser{Mode: BrowserRead}}
 	for _, m := range []Message{Connected{Connection: "connection_a", Name: "desk", Runner: "person_a", PromptKept: true}, start} {
 		data, err := Write(m, Sharing)
 		if err != nil || strings.Contains(string(data), "prompt") || strings.Contains(string(data), "GPU") {
@@ -355,7 +397,7 @@ func TestSpeaksWithAnOlderCloudReady(t *testing.T) {
 		}
 		same(t, []byte(data), back)
 	}
-	now := strings.Replace(start, `"takes":""`, `"takes":"","by":{"id":"person_a","name":"Nora Lindqvist"},"own":false,"prompt":""`, 1)
+	now := strings.Replace(start, `"takes":""`, `"takes":"","by":{"id":"person_a","name":"Nora Lindqvist"},"own":false,"prompt":"","browser":{"mode":"off","instructions":""}`, 1)
 	if _, err := ReadFromServer([]byte(now), Version); err != nil {
 		t.Error(err)
 	}
