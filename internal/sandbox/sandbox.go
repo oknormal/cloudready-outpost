@@ -64,6 +64,9 @@ type Config struct {
 	Way Way `json:"-"` // For commands
 	Own Way `json:"-"` // For the agent itself, which has no other network then. On a Mac only its variables lead there
 
+	// Browser answers on BrowserPort of 127.0.0.1 in the box, on Linux: the address of the browser that Outpost starts for the agent. See the package browser
+	Browser Way `json:"-"`
+
 	Agent     []string // Only for the agent and never for its commands: its login and settings. It can write there
 	AgentRead []string // The same, for reading only, such as the file with the key of its chat
 	AgentEnv  []string // NAME=value, only for the agent
@@ -86,6 +89,9 @@ type Config struct {
 
 	Helper string // This program, unless a test sets it
 }
+
+// BrowserPort is where commands find Config.Browser.
+const BrowserPort = 48125
 
 // Docker is what commands need for the command `docker`. See the package docker.
 type Docker struct {

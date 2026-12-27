@@ -223,6 +223,15 @@ func (b *box) build() (err error) {
 			back = append(back, mount{"--ro-bind", w.at, w.at})
 		}
 	}
+	if c.Browser != nil {
+		file := filepath.Join(b.Dir, filepath.Base(browserWay))
+		l, err := Listen(file)
+		if err != nil {
+			return err
+		}
+		b.open(c.Browser, l)
+		ways, back = append(ways, mount{"--ro-bind", file, browserWay}), append(back, mount{"--ro-bind", browserWay, browserWay})
+	}
 	if !b.alone {
 		file := filepath.Join(b.Dir, filepath.Base(lendWay))
 		l, err := Listen(file)
@@ -313,6 +322,7 @@ const (
 	ownWay      = "/run/cloudready-outpost-own"
 	commandsWay = "/run/cloudready-outpost-way"
 	lendWay     = "/run/cloudready-outpost-lend" // For commands of Box.Lend, only in the box of the agent
+	browserWay  = "/run/cloudready-outpost-browser"
 	wayPort     = 48123
 )
 
@@ -380,9 +390,9 @@ func Listen(file string) (net.Listener, error) {
 	return l, err
 }
 
-// pass gives what comes to the port to a filter outside of the box.
-func pass(way string) error {
-	l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", wayPort))
+// pass gives what comes to the port to what answers outside of the box, such as a filter.
+func pass(way string, port int) error {
+	l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 	if err != nil {
 		return err
 	}
@@ -751,7 +761,7 @@ func insideOuter(dir string, argv []string) error {
 		if routes() {
 			return errors.New("the agent could reach the internet without the filter. So it isn't started")
 		}
-		if err := pass(ownWay); err != nil {
+		if err := pass(ownWay, wayPort); err != nil {
 			return err
 		}
 		if err := answers(wayPort); err != nil {
@@ -827,7 +837,12 @@ func insideHold() error {
 	child := make(chan os.Signal, 1)
 	signal.Notify(child, syscall.SIGCHLD)
 	if exists(commandsWay) {
-		if err := pass(commandsWay); err != nil {
+		if err := pass(commandsWay, wayPort); err != nil {
+			return err
+		}
+	}
+	if exists(browserWay) {
+		if err := pass(browserWay, BrowserPort); err != nil {
 			return err
 		}
 	}
