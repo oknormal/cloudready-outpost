@@ -545,6 +545,8 @@ func TestWhenTheBrowserEnds(t *testing.T) {
 	b := forAgent(t, true, func(c *AgentConfig) { c.Ended = func() { ended <- true } })
 	c := connect(t, b.open(t)+"/devtools/browser")
 	c.must(c.page(), "Page.close", nil)
+	// While a page is closing it is still in the list and can be attached to, and then never answers
+	eventually(t, "only the new page is left", func() bool { b.tools.mu.Lock(); defer b.tools.mu.Unlock(); return len(b.tools.pages) == 1 })
 	p := c.page()
 	if got := c.run(p, "location.href"); got != "about:blank" {
 		t.Error(got)

@@ -188,20 +188,22 @@ func TestAnAgentBrowses(t *testing.T) {
 	t.Run("another agent asks for it", func(t *testing.T) {
 		r := computer(t, true)
 		screen := fake.Screen(t)
-		r.runner.Screen, r.runner.Rests = func() []string { return screen }, time.Second
+		const rests = 5 * time.Second // longer than a slow computer takes to open a browser
+		r.runner.Screen, r.runner.Rests = func() []string { return screen }, rests
 		r.job.Name, r.job.Settings.Browser, r.job.Browser = "Christmas sale", settings.Browser{Use: protocol.Allow, Preferred: settings.Debugger}, protocol.ForBrowser{Mode: protocol.BrowserWrite}
 		r.start()
+		if text, ok := r.tool("browser", nil); !ok {
+			t.Fatal(text, r.logged())
+		}
+		r.runner.Rests = 0 // the second one keeps it, however long the rest takes
 		job := r.job
 		job.Name = "Labels"
 		second := r.runner.newBrowsing(job, r.host, t.TempDir())
 		defer second.browser.End()
-		if text, ok := r.tool("browser", nil); !ok {
-			t.Fatal(text, r.logged())
-		}
 		if _, _, err := second.browser.Open(t.Context()); err == nil || !strings.Contains(err.Error(), `of the chat "Christmas sale", has the browser now`) {
 			t.Error("it has it at once:", err)
 		}
-		time.Sleep(1100 * time.Millisecond)
+		time.Sleep(rests + 100*time.Millisecond)
 		if _, _, err := second.browser.Open(t.Context()); err != nil {
 			t.Fatal(err, r.logged())
 		}
