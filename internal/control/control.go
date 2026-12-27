@@ -1183,7 +1183,7 @@ func (c *Control) work(a *agent) error {
 	c.mu.Lock()
 	a.project = project
 	job := agents.Job{
-		Start: a.start, By: a.by, Product: a.product, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
+		Start: a.start, By: a.by, Product: a.product, Name: a.name, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
 		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser,
 	}
 	job.Settings.Prompt = a.prompt // the one that it started with, also after a restart

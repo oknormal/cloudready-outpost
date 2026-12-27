@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
@@ -194,7 +195,11 @@ func (c *Control) Leave(product string) error {
 
 // forget stops the agents of products, and takes those out of the settings.
 func (c *Control) forget(products ...string) error {
+	var live []*agent
 	for _, a := range c.live {
+		if slices.Contains(products, a.product.ID) {
+			live = append(live, a)
+		}
 		if slices.Contains(products, a.product.ID) && a.ctx.Err() == nil {
 			c.log("Stopping %s: this computer isn't connected to that product any more", a.about())
 			a.stop()
@@ -214,6 +219,16 @@ func (c *Control) forget(products ...string) error {
 		return err
 	}
 	c.settings = now
+	go func() { // where the person signed in for its agents, which have it open until they end
+		for _, a := range live {
+			<-a.gone
+		}
+		for _, id := range products {
+			if err := os.RemoveAll(c.config.Store.BrowserOf(id)); err != nil {
+				c.log("The browser of a product couldn't be deleted: %v", err)
+			}
+		}
+	}()
 	return nil
 }
 
