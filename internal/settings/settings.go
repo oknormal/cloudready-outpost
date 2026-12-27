@@ -56,6 +56,8 @@ type Settings struct {
 	People []Own `json:"people"`
 	// Graphics is whether what agents run can use the graphics card, in the sandbox. Allow or Never. See sandbox.Config.
 	Graphics protocol.Permission `json:"graphicsForAgents"`
+	// Browser is the one that agents can use themselves. It isn't in the file while nobody chose anything about it.
+	Browser Browser `json:"browser,omitzero"`
 	// ChatLogins is Ask when an answer in a chat can open a login for deploying, and Never when only an answer at this computer can.
 	ChatLogins protocol.Permission `json:"chatLogins"`
 	// Websites are what agents reach with "Only these websites", as filter.Entry gives them. CloudReady isn't told.
@@ -140,6 +142,11 @@ var Choices = []Choice{
 		protocol.Ask, func(s *Settings) *protocol.Permission { return &s.BrowserInternet }},
 	{GraphicsCard, "Agents use the graphics card", "Agents use the graphics card", []protocol.Permission{protocol.Allow, protocol.Never},
 		protocol.Never, func(s *Settings) *protocol.Permission { return &s.Graphics }},
+	// These two are about the browser that agents use themselves, and have a page of their own in the window.
+	{AgentBrowser, "Agents use a browser", "Agents use a browser", []protocol.Permission{protocol.Allow, protocol.Never},
+		protocol.Never, func(s *Settings) *protocol.Permission { return &s.Browser.Use }},
+	{PreferredBrowser, "Preferred browser", "Preferred browser", []protocol.Permission{Headless, Debugger, Other},
+		Headless, func(s *Settings) *protocol.Permission { return &s.Browser.Preferred }},
 }
 
 // GraphicsCard is the flag of the choice that is only offered where sandbox.Graphics says so.
@@ -178,6 +185,12 @@ func (c Choice) Word(value protocol.Permission) string {
 		return "Restricted ports"
 	case AllPorts:
 		return "Allow all"
+	case Headless:
+		return "Chrome Headless"
+	case Debugger:
+		return "Chrome Debugger"
+	case Other:
+		return "Other"
 	}
 	return "Never"
 }
@@ -311,6 +324,9 @@ func (s Settings) check() error {
 		return fmt.Errorf("agentLimit has to be from 1 to %d", protocol.MaxAgentLimit)
 	}
 	if err := protocol.CheckPrompt(s.Prompt); err != nil {
+		return err
+	}
+	if err := s.Browser.check(); err != nil {
 		return err
 	}
 	if err := s.checkProducts(); err != nil {

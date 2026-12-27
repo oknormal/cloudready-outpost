@@ -120,6 +120,9 @@ func (s State) Allows(a Action) error {
 		for _, g := range s.Settings.Groups {
 			ok = ok || takes(g.Settings, a) && !s.Settings.Locked
 		}
+		if b := s.Settings.Browser; !s.Settings.Locked {
+			ok = ok || takes([]Setting{b.Use}, a) || takes([]Setting{b.Preferred}, a) && b.can(a.Value) || a.ID == OtherBrowser && b.can("other")
+		}
 		if u := s.Settings.Update; u != nil && u.Itself != nil {
 			ok = ok || takes([]Setting{*u.Itself}, a) && !s.Settings.Locked
 		}
@@ -142,6 +145,11 @@ func (s State) Allows(a Action) error {
 		return errGone
 	}
 	return nil
+}
+
+// can says whether this browser can be chosen now.
+func (b Browser) can(value string) bool {
+	return slices.ContainsFunc(b.About, func(one About) bool { return one.Value == value && !one.Cant })
 }
 
 func in(folders []Folder, id string) bool {

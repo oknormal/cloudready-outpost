@@ -81,6 +81,8 @@ type App struct {
 	Machine control.Machine
 	// Graphics says whether there is a graphics card, and whether the sandbox closes it. Without it, the setting for that isn't offered.
 	Graphics func() (there, closes bool)
+	// Browser says what the browser lacks that agents would have with settings.Headless or settings.Debugger, or nothing. Without it, there is none here.
+	Browser func(preferred protocol.Permission) string
 	// ChooseLimit is the question of the system for the agent limit. Without it, CloudReady can't open that here.
 	ChooseLimit control.LimitPicker
 }
@@ -189,6 +191,12 @@ func (a App) choices(set *flag.FlagSet, into *[]change, person bool) {
 				return err
 			}
 			return a.canOpenCard()
+		})
+	}
+	if !person {
+		set.Func("other-browser", "How agents start your own browser and connect to it, for --preferred-browser other", func(text string) error {
+			*into = append(*into, change{"other-browser", text, func(s *settings.Settings) error { return s.SetOtherBrowser(text) }})
+			return new(settings.Settings).SetOtherBrowser(text)
 		})
 	}
 	set.Func("agent-limit", fmt.Sprintf("How many agents can run at a time, yours and those of others: 1 to %d", protocol.MaxAgentLimit), func(value string) error {
@@ -306,6 +314,9 @@ func (a App) install(ctx context.Context, arguments []string) error {
 	fresh := settings.Defaults() // what isn't in the command gets its default
 	// An agent can have run this, with something else than what the person chose
 	if err := each(&fresh, changes); err != nil {
+		return err
+	}
+	if err := fresh.BrowserFits(settings.Defaults(), sandboxOf(fresh)); err != nil {
 		return err
 	}
 	fresh.Logins, fresh.Prompt = before.Logins, before.Prompt // they are of the computer, not of an account
@@ -515,6 +526,14 @@ func (a App) journal() *journal.Journal { return journal.Open(a.Store.Log()) }
 // this package starts, because the programs of the sandbox start it too.
 var noSandbox = sync.OnceValue(func() bool { return !sandbox.Supported() })
 
+// sandboxOf is the sandbox that counts with these settings.
+func sandboxOf(s settings.Settings) protocol.Sandbox {
+	if noSandbox() {
+		return protocol.SandboxNone
+	}
+	return s.Sandbox
+}
+
 func system() protocol.System {
 	if runtime.GOOS == "darwin" {
 		return protocol.MacOS
@@ -628,10 +647,22 @@ func (a App) permissions(ctx context.Context, arguments []string) error {
 		return nil
 	}
 	before := now
-	if now, err = a.Store.Change(func(s *settings.Settings) error { return a.counts(*s, each(s, changes)) }); err != nil {
+	if now, err = a.Store.Change(func(s *settings.Settings) error {
+		wrong := each(s, changes)
+		if wrong == nil {
+			wrong = s.BrowserFits(before, sandboxOf(*s))
+		}
+		return a.counts(*s, wrong)
+	}); err != nil {
 		return err
 	}
-	a.journal().Write("Changed the permissions: %s", strings.Join(arguments, " "))
+	said := make([]string, len(changes))
+	for i, one := range changes {
+		if said[i] = "--" + one.flag; one.flag != "other-browser" { // the text doesn't go in the log
+			said[i] += " " + one.value
+		}
+	}
+	a.journal().Write("Changed the permissions: %s", strings.Join(said, " "))
 	a.show(now)
 	a.advise(now)
 	a.lacking(ctx, now)
@@ -769,7 +800,7 @@ func (a App) show(s settings.Settings) {
 	line := func(label, value string) { fmt.Fprintf(a.Out, "  %-50s %s\n", label, value) }
 	fmt.Fprintln(a.Out, "What agents may do:")
 	for _, c := range settings.Choices {
-		if !c.InSandbox() {
+		if !c.InSandbox() && !c.OfBrowser() {
 			if !noSandbox() {
 				c = c.With(s.Sandbox)
 			}
@@ -789,6 +820,34 @@ func (a App) show(s settings.Settings) {
 		if c.InSandbox() && (c.Flag != settings.GraphicsCard || c.Get(s) == protocol.Allow || a.canOpenCard() == nil) {
 			line(c.Label, c.Word(c.Get(s)))
 		}
+	}
+	fmt.Fprintln(a.Out, "Browser of agents:")
+	for _, c := range settings.Choices {
+		if c.OfBrowser() {
+			line(c.Label, c.Word(c.Get(s)))
+		}
+	}
+	for text := range strings.Lines(s.Browser.Other) {
+		fmt.Fprintf(a.Out, "    > %s\n", strings.TrimRight(text, "\n"))
+	}
+	if lacks := a.noBrowser(s); lacks != "" {
+		fmt.Fprintf(a.Out, "  %s\n", lacks)
+	}
+}
+
+// noBrowser says why agents have no browser although they may use one, or nothing.
+func (a App) noBrowser(s settings.Settings) string {
+	switch b := s.Browser; {
+	case b.Use != protocol.Allow:
+		return ""
+	case b.Closed(sandboxOf(s)):
+		return "The other browser only works with the sandbox off. It is on now. " + view.BrowserClosed + "\n  Run: outpost permissions --preferred-browser headless"
+	case b.Preferred == settings.Other:
+		return ""
+	case a.Browser == nil:
+		return "Outpost can’t start a browser for agents on this system."
+	default:
+		return a.Browser(b.Preferred)
 	}
 }
 
@@ -1115,7 +1174,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 	c, err = control.New(control.Config{
 		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner,
 		Desktop: a.Desktop, Times: a.Times, Programs: a.programs(), Repositories: a.Repositories, Terminals: a.Terminals, Machine: a.Machine, Open: a.Open,
-		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Update: press,
+		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press,
 	})
 	if err != nil {
 		return err

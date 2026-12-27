@@ -1048,6 +1048,9 @@ func (m Update) check() error {
 // CheckPrompt says whether a text can be the starting prompt. The error doesn't have the text in it.
 func CheckPrompt(value string) error { return words("the starting prompt", value) }
 
+// CheckWords is the same for another text that is told to agents.
+func CheckWords(name, value string) error { return words(name, value) }
+
 // words is text for an agent, with as many lines as it needs.
 func words(name, value string) error {
 	if err := text(name, value, 0, MaxPrompt); err != nil {

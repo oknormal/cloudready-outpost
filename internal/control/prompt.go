@@ -50,6 +50,7 @@ func (c *Control) prompt(a *agent, m protocol.Start) {
 	if c.speaks >= protocol.Telling {
 		a.prompt = m.Prompt
 	}
+	a.browser = m.Browser
 }
 
 // dropPrompt deletes the text from the settings: CloudReady keeps it now.

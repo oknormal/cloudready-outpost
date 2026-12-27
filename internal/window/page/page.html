@@ -10,12 +10,12 @@
 :root {
   color-scheme: light dark;
   --ground: #eef3ff; --card: #ffffff; --ink: #0e1116; --mute: #4a5263; --line: #d6e1fb; --edge: #b9ccf6; --brand: #2f6bff;
-  --good: #0b7a3e; --held: #8f4b00; --bad: #b81825; --blue: #2f6bff; --blue-over: #1b4fd6;
+  --good: #0b7a3e; --held: #8f4b00; --bad: #b81825; --blue: #2f6bff; --blue-over: #1b4fd6; --pick: #f0f4ff;
   --side: 18px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #0e1116; --card: #151a24; --ink: #f2f4f8; --mute: #a9b1c1; --line: #2a3242; --edge: #36405a; --brand: #4f86ff;
+    --ground: #0e1116; --card: #151a24; --ink: #f2f4f8; --mute: #a9b1c1; --line: #2a3242; --edge: #36405a; --brand: #4f86ff; --pick: #1a2438;
     --good: #4fd18b; --held: #ffb454; --bad: #ff8286;
   }
 }
@@ -88,6 +88,18 @@ output { flex: none; min-width: 32px; font-size: 20px; font-weight: 800; text-al
 .question h1 { font-size: 22px; line-height: 1.2; }
 .question .answers { justify-content: flex-end; }
 .question .answers .link { margin-right: auto; }
+.kinds { display: grid; gap: 12px; padding: 6px var(--side) 12px; }
+.kind { border: 1px solid var(--edge); border-radius: 6px; }
+.kind.on { border-color: var(--blue); background: var(--pick); }
+.kind > button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 16px; border-radius: 6px; }
+.kind i { flex: none; width: 20px; height: 20px; margin-top: 1px; border: 2px solid var(--mute); border-radius: 50%; }
+.kind.on i { border: 6px solid var(--blue); background: #fff; }
+.kind .two { flex: 1; }
+.kind .held { font-weight: 600; }
+.kind .words { display: grid; gap: 10px; padding: 0 16px 14px 48px; }
+textarea { display: block; width: 100%; height: 96px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--ink); font: 14px/1.45 'Plus Jakarta Sans', system-ui, sans-serif; resize: none; cursor: text; -webkit-user-select: text; user-select: text; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+textarea::placeholder { color: var(--mute); opacity: 1; }
+textarea:disabled { opacity: 0.7; cursor: default; }
 .box { border: 1px solid var(--line); border-radius: 8px; }
 .box > * + * { border-top: 1px solid var(--line); }
 .box .in { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
@@ -125,7 +137,7 @@ nav small { font-weight: 700; }
   .page { flex: none; overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (forced-colors: active) { header .status i, .wrong i { forced-color-adjust: none; } input[type='checkbox'] { appearance: auto; } }
+@media (forced-colors: active) { header .status i, .wrong i, .kind i { forced-color-adjust: none; } input[type='checkbox'] { appearance: auto; } }
 </style>
 </head>
 <body>
@@ -142,6 +154,7 @@ nav small { font-weight: 700; }
   let state, view = 'home', page = 'permissions', unfolded = '', who = '', sure, settled = 0, order = '', wide = 400, said = '', limit, later = 0;
   const chosen = new Map(); // of a question with items: what is chosen, by the id of the question
   const sent = new Set(); // questions that were answered just now
+  let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
   let reading; // whose instructions are read, in the starting prompt
 
   // ---- What holds the page. Each system has its own way
@@ -184,6 +197,10 @@ nav small { font-weight: 700; }
     is.press = will.press;
     is.change = will.change;
     if (is.type === 'checkbox') is.checked = will.hasAttribute('checked');
+    if (is.nodeName === 'TEXTAREA') { // what is typed in it is its own
+      if (is.value !== will.value) is.value = will.value;
+      return;
+    }
     const before = [...is.childNodes];
     let at = is.firstChild;
     for (const next of [...will.childNodes]) {
@@ -345,6 +362,13 @@ nav small { font-weight: 700; }
       one.values.map((v) => button('btn', v.label, () => { if (v.value !== one.value) permit(one.id, v.value, () => choose(one.id, v.value)); else if (sure) { sure = undefined; draw(); } },
         { role: 'radio', 'aria-checked': String(v.value === (sure?.id === one.id ? sure.value : one.value)) }))), surely(one.id)],
   ]);
+  /** A box for text of the person. */
+  function area(value, disabled, placeholder, typed) {
+    const e = el('textarea', { key: 'words', disabled, placeholder, 'aria-label': placeholder, maxlength: 4000, spellcheck: 'false' });
+    e.value = value;
+    e.change = typed;
+    return e;
+  }
   const note = (text) => el('p', { class: 'note' }, el('small', {}, text));
 
   const everyone = () => state.settings.users?.flatMap((u) => u.all) ?? [];
@@ -390,6 +414,44 @@ nav small { font-weight: 700; }
       parts() {
         return state.settings.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
           rows(g.settings, state.settings.locked, (id, value) => act('set', id, value)), g.notes?.map(note)));
+      },
+    },
+
+    browser: {
+      name: 'Browser',
+      parts() {
+        const s = state.settings, b = s.browser, saved = b.other ?? '', now = draft === undefined ? b.preferred.value : 'other';
+        const cancel = () => { draft = undefined; draw(); };
+        const words = () => root.querySelector('.kind textarea');
+        const choose = (value) => () => {
+          if (value === 'other' && now !== 'other' && !saved) { // it needs the text first
+            draft = '';
+            draw();
+            words().focus();
+            return;
+          }
+          if (value !== 'other') draft = undefined;
+          if (value !== b.preferred.value) permit('preferred-browser', value, () => act('set', 'preferred-browser', value));
+          else if (sure) sure = undefined;
+          draw();
+        };
+        const picked = sure?.id === 'preferred-browser' ? sure.value : now, text = draft ?? saved;
+        return [
+          el('section', { key: 'use' }, rows([b.use], s.locked, (id, value) => act('set', id, value))),
+          el('section', { key: 'preferred' }, el('h2', { id: 'preferred' }, b.preferred.label), el('div', { class: 'kinds', role: 'radiogroup', 'aria-labelledby': 'preferred' }, b.preferred.values.map((v) => {
+            const about = b.about.find((one) => one.value === v.value), other = v.value === 'other', off = s.locked || about.cant, changes = draft !== undefined && draft.trim() !== saved;
+            return el('div', { class: `kind${picked === v.value ? ' on' : ''}`, key: v.value },
+              el('button', { type: 'button', role: 'radio', 'aria-checked': String(picked === v.value), disabled: off, press: choose(v.value) }, el('i', { 'aria-hidden': 'true' }),
+                el('span', { class: 'two' }, el('b', {}, v.label), el('small', {}, about.text), about.held && el('small', { class: 'held', key: 'held' }, about.held))),
+              other && el('div', { class: 'words' },
+                area(text, off, 'Instructions for agents: which browser, how to start it, and how to connect', (typed) => { draft = typed; draw(); }),
+                b.wrong && draft !== undefined && el('div', { class: 'wrong', role: 'alert', key: 'wrong' }, el('i', {}), el('span', {}, b.wrong)),
+                !off && draft !== undefined && el('div', { class: 'saves', key: 'saves' },
+                  button('btn blue', 'Save', () => { const value = draft.trim(); permit('other-browser', value, () => act('set', 'other-browser', value)); }, { disabled: !draft.trim() || (!changes && b.preferred.value === 'other') }),
+                  button('link small', 'Cancel', cancel)),
+                surely('other-browser')));
+          })), surely('preferred-browser')),
+        ];
       },
     },
 
@@ -454,7 +516,7 @@ nav small { font-weight: 700; }
   function turn(to) {
     page = to;
     unfolded = who = '';
-    sure = undefined;
+    sure = draft = undefined;
     if (to === 'prompt') read(state.settings.folders?.[0].id);
     draw();
   }
@@ -515,14 +577,15 @@ nav small { font-weight: 700; }
     if (one && !one.disabled) one.press?.();
   });
   document.addEventListener('change', (e) => { if (e.target.type === 'checkbox') e.target.change?.(e.target.checked); });
+  document.addEventListener('input', (e) => { if (e.target.nodeName === 'TEXTAREA') e.target.change?.(e.target.value); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !apart) {
       e.preventDefault(); // otherwise WebKit on Linux gives it to the window, which is closed by then, and swallows the next key instead
       say({ close: true });
     }
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], group = e.target.closest?.('[role=radiogroup]');
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], group = e.target.closest?.('[role=radio]')?.closest('[role=radiogroup]');
     if (step && group) {
-      const all = [...group.children];
+      const all = [...group.querySelectorAll('[role=radio]')];
       all[(all.indexOf(e.target) + step + all.length) % all.length].focus();
       e.preventDefault();
     }
@@ -536,6 +599,8 @@ nav small { font-weight: 700; }
       const folders = next.settings.folders;
       if (apart && page === 'prompt' && folders?.length && !folders.some((f) => f.id === reading)) read(folders[0].id); // that product is gone
       limit = undefined;
+      const browser = next.settings.browser; // the text is taken
+      if (browser.preferred.value === 'other' && browser.other === draft?.trim() || browser.about.some((one) => one.value === 'other' && one.cant)) draft = undefined;
       later = Math.min(later, next.settings.restart?.agents ?? 0);
       sent.clear();
       draw();

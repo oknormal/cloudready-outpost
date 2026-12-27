@@ -93,6 +93,11 @@ func (s Settings) window() window.Settings {
 		}
 		w.Groups = append(w.Groups, one)
 	}
+	b := s.Browser
+	w.Browser = window.Browser{Use: b.Use.window(), Preferred: b.Preferred.window(), Other: b.Other}
+	for _, one := range b.About {
+		w.Browser.About = append(w.Browser.About, window.About(one))
+	}
 	for _, u := range s.Users {
 		one := window.Users{Product: u.Product}
 		if u.More > 0 {

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,7 +35,11 @@ func TestEachSettingOfTheWindowHasACommand(t *testing.T) {
 		return view.Of(control.State{Settings: s, Sandbox: s.Sandbox, Graphics: !noSandbox()}).Settings
 	}
 	now, tried := see(), 0
-	for _, g := range []view.Group{now.Permissions, now.Sandbox, now.Others} {
+	browser := func(s view.Settings) view.Group {
+		return view.Group{Settings: []view.Setting{s.Browser.Use, s.Browser.Preferred}}
+	}
+	r.must("permissions", "--sandbox", "off", "--other-browser", "Firefox")
+	for _, g := range []view.Group{browser(now), now.Permissions, now.Sandbox, now.Others} {
 		for _, one := range g.Settings {
 			for _, value := range one.Values {
 				if _, err := r.do("permissions", "--"+one.ID, value.Value); err != nil {
@@ -43,7 +48,7 @@ func TestEachSettingOfTheWindowHasACommand(t *testing.T) {
 				}
 				tried++
 				is := see()
-				for _, all := range []view.Group{is.Permissions, is.Sandbox, is.Others} {
+				for _, all := range []view.Group{is.Permissions, is.Sandbox, is.Others, browser(is)} {
 					for _, other := range all.Settings {
 						if other.ID == one.ID && other.Value != value.Value {
 							t.Errorf("%s is %s after %s", one.ID, other.Value, value.Value)
@@ -71,5 +76,45 @@ func TestEachSettingOfTheWindowHasACommand(t *testing.T) {
 		if !strings.Contains(help, "\n  "+command+" ") {
 			t.Errorf("there is no command for %s", what)
 		}
+	}
+}
+
+func TestTheBrowserOfAgents(t *testing.T) {
+	if noSandbox() {
+		t.Skip("there is no sandbox on this system")
+	}
+	r := set(t)
+	lacks := ""
+	r.Browser = func(protocol.Permission) string { return lacks }
+	r.person.Answers <- ask.Yes
+	if _, err := r.install(); err != nil {
+		t.Fatal(err)
+	}
+	says := func(out string, texts ...string) {
+		t.Helper()
+		for _, text := range texts {
+			if !strings.Contains(out, text) {
+				t.Errorf("%q isn't in:\n%s", text, out)
+			}
+		}
+	}
+
+	says(r.must("permissions"), "Browser of agents:\n", "Agents use a browser                               Never\n", "Preferred browser                                  Chrome Headless\n")
+	lacks = "There is no Chrome."
+	says(r.must("permissions", "--agent-browser", "allow", "--preferred-browser", "debugger"), "Chrome Debugger\n", "\n  There is no Chrome.\n")
+	says(r.must("status"), "\n  There is no Chrome.\n")
+	for _, not := range [][]string{
+		{"--preferred-browser", "other"}, {"--preferred-browser", "other", "--other-browser", "Firefox"}, {"--sandbox", "off", "--preferred-browser", "other"},
+		{"--other-browser", "The password is hunter22"}, {"--preferred-browser", "firefox"}, {"--user", "nora", "--agent-browser", "allow"},
+	} {
+		if out, err := r.do(append([]string{"permissions"}, not...)...); err == nil {
+			t.Errorf("%q was taken: %s", not, out)
+		}
+	}
+	// The order doesn't count, because all of it is one change
+	says(r.must("permissions", "--preferred-browser", "other", "--other-browser", "Firefox, in\nprofile agents", "--sandbox", "off"), "Preferred browser                                  Other\n", "    > Firefox, in\n    > profile agents\n")
+	says(r.must("permissions", "--sandbox", "on"), "The other browser only works with the sandbox off. It is on now. Agents have no browser until you choose another one.\n  Run: outpost permissions --preferred-browser headless\n")
+	if log, _ := os.ReadFile(r.Store.Log()); strings.Contains(string(log), "Firefox") {
+		t.Errorf("the text is in the log:\n%s", log)
 	}
 }

@@ -58,6 +58,18 @@ func All() []Example {
 				Doing: window.Status{Text: "Didn’t come back after the restart: Claude Code isn’t logged in", Tone: window.Bad}}}
 		})},
 		{"prompt", window.Open{Settings: true}, with(Well(), prompt)},
+		{"browser-other", window.Open{Settings: true}, with(Well(), func(s *window.State) {
+			b := &s.Settings.Browser
+			b.Preferred.Value, b.About[2].Held, b.About[2].Cant = "other", "", false
+			b.Other = "Firefox Developer Edition. Start it with: firefox-dev -P agents --remote-debugging-port\nConnect with WebDriver BiDi, at the address that it prints."
+		})},
+		{"no-browser", window.Open{Settings: true}, with(Well(), func(s *window.State) {
+			b := &s.Settings.Browser
+			b.Preferred.Value, b.Other = "other", "Firefox Developer Edition"
+			b.About[0].Held = "There is no Chrome on this computer that Outpost can use. It needs Google Chrome, Chromium, Microsoft Edge or Brave."
+			b.About[1].Held = b.About[0].Held
+			b.About[2].Held += " Agents have no browser until you choose another one."
+		})},
 		{"connect", window.Open{}, asks(Connect())},
 		{"folder", window.Open{}, asks(Folder())},
 		{"folder-wrong", window.Open{}, asks(FolderWrong())},
@@ -158,6 +170,7 @@ func Settings() window.Settings {
 					Values: []window.Value{{Value: "allow", Label: "Allow"}, {Value: "listed", Label: "Only these websites"}, {Value: "never", Label: "Never"}}},
 			}},
 		},
+		Browser: Browser(),
 		Users: []window.Users{{Product: "Photo prints", All: []window.User{
 			{ID: "person_1", Name: "Nora Lindqvist", Own: true, Is: []string{"allow", "allow", "ask", "never", "they"}},
 			{ID: "person_2", Name: "Omar Haddad", Is: []string{"allow", "allow", "allow", "you", "you"}},
@@ -177,6 +190,20 @@ func Settings() window.Settings {
 			Itself: &window.Setting{ID: "updates", Label: "Update by itself", Value: "on", Values: []window.Value{{Value: "on", Label: "On"}, {Value: "off", Label: "Off"}}}},
 		Moves:   []window.Moved{{ID: "moved_1", Name: "Photo prints", About: "2 projects, from ~/dev to ~/products/photo-prints"}},
 		Refused: []string{"registry.npmjs.org", "fonts.example.com", "xn--80ak6aa92e.com"},
+	}
+}
+
+// Browser is the page about the browser of agents, with the sandbox on.
+func Browser() window.Browser {
+	return window.Browser{
+		Use: window.Setting{ID: "agent-browser", Label: "Agents use a browser", Value: "allow", Values: []window.Value{{Value: "allow", Label: "Allow"}, {Value: "never", Label: "Never"}}},
+		Preferred: window.Setting{ID: "preferred-browser", Label: "Preferred browser", Value: "headless",
+			Values: []window.Value{{Value: "headless", Label: "Chrome Headless"}, {Value: "debugger", Label: "Chrome Debugger"}, {Value: "other", Label: "Other"}}},
+		About: []window.About{
+			{Value: "headless", Text: "Outpost starts it without a window. It isn’t signed in to your sites."},
+			{Value: "debugger", Text: "Outpost starts it in a window of its own. You can watch it, and sign in there yourself."},
+			{Value: "other", Text: "You write how agents start it and connect to it.", Held: "Only works with the sandbox off. It is on now.", Cant: true},
+		},
 	}
 }
 

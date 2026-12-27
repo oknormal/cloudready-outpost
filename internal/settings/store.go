@@ -87,6 +87,9 @@ const Drafts = "prompt-"
 // Agents has a folder for each agent that runs now.
 func (s Store) Agents() string { return s.path("agents") }
 
+// Browser has a profile for each product, of the browser that Outpost starts for agents in a window. The person is signed in to websites there.
+func (s Store) Browser() string { return s.path("browser") }
+
 func (s Store) credential() string { return s.path("credential") }
 func (s Store) lock() string       { return s.path("settings.lock") }
 
@@ -141,7 +144,7 @@ func (s Store) load() (found Settings, old earlier, err error) {
 		if found.Version >= oldest && found.Version < version {
 			found.Version, old = version, earlier{found.Version, data}
 		}
-		found.Prompt = tidy(found.Prompt) // somebody can have written it by hand
+		found.Prompt, found.Browser.Other = tidy(found.Prompt), tidy(found.Browser.Other) // somebody can have written them by hand
 		err = found.check()
 	}
 	if err != nil {
@@ -266,6 +269,7 @@ func (s Store) Remove() error {
 	unfinished, _ := filepath.Glob(s.path(private.Unfinished + "*"))
 	drafts, _ := filepath.Glob(s.path(Drafts + "*"))
 	failed := []error{os.RemoveAll(filepath.Join(s.Docker(), "programs")), os.RemoveAll(filepath.Join(s.Docker(), "images")), remove(s.Docker())}
+	failed = append(failed, os.RemoveAll(s.Browser()))
 	for _, name := range drafts {
 		failed = append(failed, os.RemoveAll(name))
 	}

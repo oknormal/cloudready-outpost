@@ -57,6 +57,8 @@ type Config struct {
 	Open func(address string) error
 	// Graphics says whether there is a graphics card, and whether the sandbox closes it, as sandbox.Graphics.
 	Graphics func() (there, closes bool)
+	// Browser says what the browser lacks that agents would have with settings.Headless or settings.Debugger, or nothing. Without it, there is none here.
+	Browser func(preferred protocol.Permission) string
 	// Show opens a setting for the person, because they pressed something in CloudReady. It has to come back soon.
 	Show func(protocol.Shown)
 	// Update has the person asked whether to update Outpost now, or updates it when they agreed already. Without it, this one doesn't update itself.
@@ -341,6 +343,9 @@ type State struct {
 	Sandbox protocol.Sandbox `json:"sandbox"`
 	// Graphics says that the setting for the graphics card changes something here.
 	Graphics bool `json:"graphics"`
+	// Browser is what CloudReady hears about the browser of agents, and NoBrowser what is in the way of settings.Headless and settings.Debugger, if anything is.
+	Browser   protocol.AgentBrowser          `json:"browser"`
+	NoBrowser map[protocol.Permission]string `json:"noBrowser"`
 	// Users are who else uses the products, for each product where CloudReady said it.
 	Users []Users `json:"users"`
 	// Held are the products that start no new agents here, because the person paused or stopped that in CloudReady. Each has its name, and which of both.
@@ -424,6 +429,12 @@ func (c *Control) Look() State {
 	defer c.mu.Unlock()
 	s := State{Link: c.status, Settings: c.settings, Sandbox: c.sandbox(c.settings), Graphics: c.config.offersGraphics(), Users: c.users(), Held: c.held(), Agents: []Agent{}, Ending: c.ending, Notice: c.notice, Update: c.update, Called: cmp.Or(c.called, c.config.Computer),
 		Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
+	s.Browser, s.NoBrowser = c.config.agentBrowser(c.settings), map[protocol.Permission]string{}
+	for _, one := range []protocol.Permission{settings.Headless, settings.Debugger} {
+		if lacks := c.config.lacksFor(one); lacks != "" {
+			s.NoBrowser[one] = lacks
+		}
+	}
 	if c.halfWhy != nil {
 		s.HalfMoved = c.halfWhy.Error()
 	}
@@ -478,6 +489,10 @@ func (c *Control) earlier(one *agent) bool {
 		return true
 	}
 	if a.Permissions.Deploy != protocol.Never && a.ChatLogins != b.ChatLogins {
+		return true
+	}
+	hasBrowser, itsWords := c.browses(one, a)
+	if would, words := c.browses(one, b); would != hasBrowser || words != itsWords {
 		return true
 	}
 	a.Permissions.NewChat, b.Permissions.NewChat = "", ""
@@ -581,6 +596,7 @@ func (c *Control) Hello(version int) protocol.Hello {
 		AgentLimit: c.settings.AgentLimit, Prompt: c.settings.Prompt,
 		Computer: c.parts, Websites: len(c.settings.Websites), GraphicsForAgents: c.graphics(c.settings), People: c.settings.May(),
 	}
+	h.AgentBrowser = c.config.agentBrowser(c.settings)
 	c.told, c.prompted, c.usage = h.Products, h.Prompt, nil
 	if all := c.settings.Folders(); c.settings.CommonFolder != "" {
 		h.Folder = settings.Show(c.settings.CommonFolder)
@@ -715,13 +731,14 @@ type agent struct {
 	by                string // the name of whose agent it is, or empty for one of the runner. chat and name are empty then
 	whose             string // the id of that person, which is what their permissions go by
 	product           protocol.Product
-	folder            string            // all that it can open
-	only              bool              // that is only for this product
-	project           string            // where it works, in folder
-	inside            bool              // it is at work there, and doesn't only wait
-	settings          settings.Settings // that it started with. See may for what counts
-	prompt            string            // what who runs this computer wrote for all agents, as this one gets it. Only in memory
-	logins            []string          // for deploying, that a command of it can get
+	folder            string              // all that it can open
+	only              bool                // that is only for this product
+	project           string              // where it works, in folder
+	inside            bool                // it is at work there, and doesn't only wait
+	settings          settings.Settings   // that it started with. See may for what counts
+	prompt            string              // what who runs this computer wrote for all agents, as this one gets it. Only in memory
+	browser           protocol.ForBrowser // what it may use a browser for, and what who runs this computer wrote about that. Only in memory
+	logins            []string            // for deploying, that a command of it can get
 	state             protocol.State
 	since             time.Time
 	key               string
@@ -1167,7 +1184,7 @@ func (c *Control) work(a *agent) error {
 	a.project = project
 	job := agents.Job{
 		Start: a.start, By: a.by, Product: a.product, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
-		Sandbox: c.sandbox(a.settings), Resume: a.session,
+		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser,
 	}
 	job.Settings.Prompt = a.prompt // the one that it started with, also after a restart
 	c.tell()

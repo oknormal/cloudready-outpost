@@ -48,6 +48,7 @@ type panel struct {
 	from window.Which
 
 	prompt prompt
+	wrong  string // why the text about the other browser wasn't taken, until something else is pressed
 }
 
 // side is what one of the windows asks.
@@ -99,6 +100,7 @@ func (p *panel) draw() {
 	}
 	s.Settings.Question = p.settings.question()
 	p.prompt.in(&s.Settings.Prompt)
+	s.Settings.Browser.Wrong = p.wrong
 	p.window.Show(s)
 }
 
@@ -294,9 +296,13 @@ func (p *panel) act(in window.Which, a window.Action) {
 	case p.prompts(state, a):
 		return
 	}
-	p.hands.Do(state.Pressed(a)) // a failure is in the log
+	err := p.hands.Do(state.Pressed(a)) // a failure is in the log
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.wrong = ""; err != nil && a.Do == window.Set && a.ID == window.OtherBrowser { // what was typed is still there, so the page says it
+		why := err.Error()
+		p.wrong = strings.ToUpper(why[:1]) + why[1:] + "."
+	}
 	p.draw() // the window goes on with what counts, also when nothing came of it
 }
 
@@ -316,6 +322,7 @@ func (p *panel) shown(in window.Which, open bool) {
 	} else {
 		p.from = window.Small
 		p.prompt.closed()
+		p.wrong = ""
 	}
 	p.draw()
 	p.mu.Unlock()

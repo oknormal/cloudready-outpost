@@ -67,6 +67,7 @@ func (s Settings) Within(now Settings) Settings {
 	p.PullRequest = Least(p.PullRequest, n.PullRequest)
 	p.PushMain, s.OthersPushMain = asked(Least(p.PushMain, n.PushMain), now.OthersPushMain)
 	p.Deploy, s.OthersDeploy = asked(Least(p.Deploy, n.Deploy), now.OthersDeploy)
+	s.Browser.Use = Least(s.Browser.Use, now.Browser.Use)
 	return s
 }
 

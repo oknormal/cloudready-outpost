@@ -165,6 +165,8 @@ type Settings struct {
 	MostAgents int `json:"mostAgents"`
 	// Groups are the permissions, those for agents of others and the sandbox, each below its heading.
 	Groups []Group `json:"groups,omitempty"`
+	// Browser is the one that agents use themselves.
+	Browser Browser `json:"browser"`
 	// Users are the others who can use the products, and Own the settings that each of them can have for themselves, without a value.
 	Users []Users   `json:"users,omitempty"`
 	Own   []Setting `json:"own,omitempty"`
@@ -187,6 +189,30 @@ type Settings struct {
 	Locked bool `json:"locked,omitempty"`
 	// Off says that nobody is logged in, so there is nothing to stop and to log out from.
 	Off bool `json:"off,omitempty"`
+}
+
+// Browser is what the page about the browser of agents has.
+type Browser struct {
+	// Use is whether they use one, and Preferred which.
+	Use       Setting `json:"use"`
+	Preferred Setting `json:"preferred"`
+	// About has a text for each value of Preferred, in that order.
+	About []About `json:"about"`
+	// Other is what the person wrote for "other". Set with OtherBrowser changes it, and chooses it.
+	Other string `json:"other,omitempty"`
+	// Wrong is why the last text wasn't taken.
+	Wrong string `json:"wrong,omitempty"`
+}
+
+// OtherBrowser is the ID of a Set whose value is Browser.Other.
+const OtherBrowser = "other-browser"
+
+// About is what there is to say about a value. Held is why it doesn't work now, and Cant says that it can't be chosen.
+type About struct {
+	Value string `json:"value"`
+	Text  string `json:"text"`
+	Held  string `json:"held,omitempty"`
+	Cant  bool   `json:"cant,omitempty"`
 }
 
 // Update is the version, and Text says whether it is the newest. Late says that it isn't, and Offered that the newer one can be installed. Itself is the setting

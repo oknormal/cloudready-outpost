@@ -49,6 +49,9 @@ type Job struct {
 	Settings settings.Settings
 	// Logins that the person opened for deploying, as full paths. They only count with the sandbox: with Ask, only for a command that was allowed.
 	Logins []string
+	// Browser is what CloudReady lets this agent use a browser for, and what the person wrote about that. It gives no browser: see Browses. Without a mode, this
+	// is only to show what an agent would be told.
+	Browser protocol.ForBrowser
 	// Sandbox is SandboxNone on a system that has none, whatever the settings say.
 	Sandbox protocol.Sandbox
 }
@@ -56,6 +59,22 @@ type Job struct {
 // Anywhere says that this agent works in every project of the person on this computer, and not only in Folder: it is their own, and they turned the sandbox
 // off. The permissions count everywhere. On a system without a sandbox nobody chose that, so Folder is the limit there, as far as Outpost can tell.
 func (j Job) Anywhere() bool { return j.By == "" && j.Sandbox == protocol.SandboxOff }
+
+// Browses gives the browser that this agent has: settings.Headless, settings.Debugger, settings.Other, or nothing. The person has to allow it here, and the mode
+// of CloudReady can only take it away. An agent of someone else never gets a window, nor what is signed in there. What the person wrote about a browser of
+// their own only works without the sandbox.
+func (j Job) Browses() protocol.Permission {
+	b := j.Settings.Browser
+	switch {
+	case b.Use != protocol.Allow || j.Browser.Mode == protocol.BrowserOff:
+		return ""
+	case b.Preferred == settings.Other && (j.By != "" || j.Sandbox == protocol.SandboxOn):
+		return ""
+	case b.Preferred == settings.Debugger && j.By != "":
+		return settings.Headless
+	}
+	return b.Preferred
+}
 
 // AsksRunner says whether a question about this goes to the person who runs the computer, and not to the one of the chat: it is about their login for Git,
 // or theirs for deploying.

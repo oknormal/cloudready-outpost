@@ -18,6 +18,7 @@ type Settings struct {
 	MostAgents int
 	// Permissions, Sandbox and Others are what agents may do. Others is only there while agents of others can start here.
 	Permissions, Sandbox, Others Group
+	Browser                      Browser
 	// Users are those who can use the products here, as far as CloudReady names them, and Own is what each of them can have for themselves. It has no values:
 	// those are in User.Is.
 	Users []Users
@@ -128,6 +129,7 @@ func settingsOf(s control.State) Settings {
 	if !s.Moving {
 		v.Moves = s.Moves
 	}
+	v.Browser = browserOf(s)
 	for _, p := range s.Settings.Products {
 		one := Folder{ID: p.ID, Name: p.Name}
 		folder, own := s.Settings.FolderOf(p.ID)
@@ -157,6 +159,7 @@ func settingsOf(s control.State) Settings {
 		one := settingOf(c)
 		one.Value, one.Word = string(now), c.Word(now)
 		switch {
+		case c.OfBrowser(): // it has a page of its own
 		case c.Flag == settings.GraphicsCard && !s.Graphics && now != protocol.Allow: // there is none, or it is open anyway
 		case c.InSandbox():
 			one.Gray = s.Sandbox != protocol.SandboxOn
