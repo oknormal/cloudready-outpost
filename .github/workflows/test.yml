@@ -93,11 +93,12 @@ jobs:
 
   window:
     name: the window on ${{ matrix.os }}
-    # Its calls to the system aren't the same on each processor, and the tests above only run on Intel ones
+    # Its calls to the system aren't the same on each processor, and the tests above only run on Intel ones. A Mac with Apple silicon isn't
+    # here, because GitHub often has none free, which held up releases: the release still starts the finished file on one
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-11-arm]
+        os: [windows-11-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
