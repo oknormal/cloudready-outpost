@@ -62,7 +62,7 @@ Chrome has no debugging port. It speaks over a pipe with Outpost, which speaks W
 
 - **The address has a secret in it,** a new one each time that the browser starts. Without it, every answer is 404.
 - **`Host` has to be `127.0.0.1` or `localhost`** with the port, and an `Origin` of a web page is refused. So neither a page in some browser nor a name that leads to this computer can connect.
-- `/json/version`, `/json/list`, `/devtools/browser` and `/devtools/page/<id>` are there below the secret, for clients that look for them.
+- `/json/version`, `/json/list`, `/devtools/browser` and `/devtools/page/<id>` are there below the secret, for clients that look for them. A client of one page is disconnected when that page is gone.
 - Each client has a session of its own, and can't use those of another.
 - There are at most 32 clients, and a message of one has at most 32 MB. What they didn't read yet and what they sent half has at most 256 MB together. Above that, the client with the most is dropped, and the others go on.
 

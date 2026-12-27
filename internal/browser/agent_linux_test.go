@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -577,6 +578,42 @@ func TestWhenTheBrowserEnds(t *testing.T) {
 	pid = b.guarded.cmd.Process.Pid
 	wait("nobody used it")
 	b.End()
+}
+
+// Chrome never answers what is asked of a page that is closing. A client of the browser is told that the page is gone, and one of only that page is disconnected.
+func TestAPageThatCloses(t *testing.T) {
+	b := forAgent(t, false, nil)
+	at := b.open(t)
+	c := connect(t, at+"/devtools/browser")
+	for _, end := range []struct{ method, url string }{{"Page.close", ""}, {"Page.navigate", "chrome://version"}} { // or the person opens a page of the browser in it
+		id := c.must("", "Target.createTarget", map[string]any{"url": "about:blank"}).text("targetId")
+		session := c.must("", "Target.attachToTarget", map[string]any{"targetId": id, "flatten": true}).text("sessionId")
+		one := connect(t, at+"/devtools/page/"+id)
+		one.run("", "1")
+		one.write([]byte(`{"id":1000,"method":"Runtime.evaluate","params":{"expression":"new Promise(() => {})","awaitPromise":true}}`))
+		c.came = nil
+		params := map[string]any{}
+		if end.url != "" {
+			params["url"] = end.url
+		}
+		if err := b.tools.call(session, end.method, params, nil); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		for err == nil {
+			_, err = one.next()
+		}
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatal(end.method, "a client of the page is still connected, and hears nothing")
+		}
+		eventually(t, "the other client is told", func() bool {
+			c.must("", "Target.getTargets", nil)
+			return slices.ContainsFunc(c.came, func(m said) bool {
+				return m.Method == "Target.detachedFromTarget" && strings.Contains(string(m.Params), session)
+			})
+		})
+	}
+	eventually(t, "only the other client is left", func() bool { b.tools.mu.Lock(); defer b.tools.mu.Unlock(); return b.tools.clients == 1 })
 }
 
 // Many programs that connect at once get no more places than there are, and each place is free again afterwards.

@@ -159,6 +159,7 @@ func (d *devtools) happened(m message) {
 					if of := d.sessions[session]; of != nil {
 						data, _ := json.Marshal(map[string]any{"sessionId": session, "targetId": target})
 						of.send(said{Method: "Target.detachedFromTarget", Params: data})
+						of.over(session)
 					}
 					delete(d.targets, session)
 					delete(d.sessions, session)
@@ -184,6 +185,9 @@ func (d *devtools) happened(m message) {
 		}
 	}
 	if m.Method == "Target.detachedFromTarget" {
+		if of := d.sessions[about.Session]; of != nil {
+			of.over(about.Session)
+		}
 		delete(d.sessions, about.Session)
 		delete(d.targets, about.Session)
 	}
@@ -201,6 +205,14 @@ func (d *devtools) happened(m message) {
 		m.Session = ""
 	}
 	to.send(said{Method: m.Method, Session: m.Session, Params: m.Params})
+}
+
+// over disconnects a client of one page when that is gone, as Chrome does: nobody answers what it asked, and it hears of nothing else. One of the whole browser
+// is told which page it was, and stays. The caller has the lock of devtools.
+func (c *visitor) over(session string) {
+	if session == c.base {
+		c.put(bye, nil)
+	}
 }
 
 func mentions(params jsontext.Value) bool {
