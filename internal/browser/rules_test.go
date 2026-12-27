@@ -3,6 +3,8 @@ package browser
 import (
 	"encoding/json/jsontext"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -32,6 +34,11 @@ func TestPermit(t *testing.T) {
 		{"Target.attachToTarget", `{"flatten":true,"targetId":"gone"}`, "No target", false},
 		{"Network.getCookies", ``, "Cookies are for nobody", false},
 		{"Network.someNewCookieThing", ``, "Cookies are for nobody", false},
+		{"Fetch.continueRequest", `{"requestId":"1","method":"POST"}`, `{"requestId":"1","method":"POST"}`, true},
+		{"Fetch.continueRequest", `{"requestId":"1"}`, `{"requestId":"1"}`, true},
+		{"Fetch.continueRequest", `{"requestId":"1","method":"trace"}`, "with TRACE", false},
+		{"Fetch.continueRequest", `{"method":"GET","method":"TRACE"}`, "doesn't understand", false},
+		{"Network.continueInterceptedRequest", `{"method":"TRACE"}`, "with TRACE", false},
 		{"Browser.close", ``, "give the browser back with the tool close_browser", false},
 		{"Security.setIgnoreCertificateErrors", `{"ignore":false}`, `{"ignore":false}`, true},
 		{"Security.setIgnoreCertificateErrors", `{"ignore":true}`, "doesn't let agents use", false},
@@ -59,5 +66,35 @@ func TestCookiesAreTakenOut(t *testing.T) {
 	}
 	if _, ok := blank(jsontext.Value(`{"headers`)); ok {
 		t.Error("something that nobody understands is passed on")
+	}
+}
+
+// A program that never reads can't fill the memory of Outpost, however many of them there are.
+func TestWhatClientsAreBehind(t *testing.T) {
+	var all atomic.Int64
+	client := func() *visitor {
+		c := &visitor{all: &all}
+		c.more = sync.NewCond(&c.mu)
+		return c
+	}
+	first, second := client(), client()
+	large := make([]byte, mostWaits/2-100)
+	first.put(inText, large)
+	second.put(inText, large)
+	if first.closed || second.closed {
+		t.Fatal("dropped too early")
+	}
+	second.put(inText, large)
+	if first.closed || !second.late {
+		t.Error("it isn't dropped")
+	}
+	second.drop()
+	second.put(inText, large)
+	if all.Load() != first.waits || second.queue != nil {
+		t.Error(all.Load(), first.waits)
+	}
+	first.drop()
+	if all.Load() != 0 {
+		t.Error(all.Load())
 	}
 }

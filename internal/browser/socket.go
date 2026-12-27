@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -89,13 +90,16 @@ type visitor struct {
 	mu     sync.Mutex
 	more   *sync.Cond
 	queue  [][]byte
-	waits  int // bytes
+	waits  int64         // bytes
+	all    *atomic.Int64 // those of all clients of this browser
 	closed bool
+	late   bool // it is dropped with what it didn't read
 }
 
 const (
 	mostHeard  = 64 << 20  // bytes of one message of a client
-	mostWaits  = 512 << 20 // bytes that a client is behind before it is dropped
+	mostWaits  = 256 << 20 // bytes that all clients of a browser are behind together, before the next one that gets something is dropped
+	mostAtOnce = 32        // clients of a browser
 	socketGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 )
 
@@ -106,13 +110,14 @@ func talk(w http.ResponseWriter, r *http.Request, d *devtools, target string) {
 		http.Error(w, "This is the address of a WebSocket", http.StatusUpgradeRequired)
 		return
 	}
-	c := &visitor{}
+	c := &visitor{all: &d.waits}
 	c.more = sync.NewCond(&c.mu)
 	if err := d.join(c, target); err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
 	defer d.leave(c)
+	defer c.drop()
 	conn, buffer, err := http.NewResponseController(w).Hijack()
 	if err != nil {
 		return
@@ -178,9 +183,13 @@ func (c *visitor) put(kind byte, data []byte) {
 	if c.closed {
 		return
 	}
-	c.queue = append(c.queue, append(head, data...))
-	c.waits += len(data)
-	if c.waits > mostWaits || kind == bye {
+	frame := append(head, data...)
+	c.queue = append(c.queue, frame)
+	c.waits += int64(len(frame))
+	if c.all.Add(int64(len(frame))) > mostWaits {
+		c.closed, c.late = true, true
+	}
+	if kind == bye {
 		c.closed = true
 	}
 	c.more.Signal()
@@ -193,6 +202,14 @@ func (c *visitor) close() {
 	c.more.Signal()
 }
 
+// drop forgets what the client never read.
+func (c *visitor) drop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.all.Add(-c.waits)
+	c.queue, c.waits, c.closed = nil, 0, true
+}
+
 func (c *visitor) write() {
 	defer c.conn.Close()
 	for {
@@ -200,13 +217,14 @@ func (c *visitor) write() {
 		for len(c.queue) == 0 && !c.closed {
 			c.more.Wait()
 		}
-		if len(c.queue) == 0 || c.waits > mostWaits {
+		if len(c.queue) == 0 || c.late {
 			c.mu.Unlock()
 			return
 		}
 		frame := c.queue[0]
 		c.queue = c.queue[1:]
-		c.waits -= len(frame)
+		c.waits -= int64(len(frame))
+		c.all.Add(-int64(len(frame)))
 		c.mu.Unlock()
 		if _, err := c.conn.Write(frame); err != nil {
 			c.close()

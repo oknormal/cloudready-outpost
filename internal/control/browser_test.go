@@ -134,3 +134,23 @@ func TestTheProfileGoesWithItsProduct(t *testing.T) {
 	r.server.Drop()
 	fake.Eventually(t, "it is gone", func() bool { _, err := os.Stat(profile); return err != nil })
 }
+
+// One that was left, because Outpost ended before it was deleted.
+func TestAProfileThatWasLeft(t *testing.T) {
+	r := &trial{}
+	r.set(t, nil)
+	r.server.Connected(1)
+	left, stays := r.store.BrowserOf("prod_gone"), r.store.BrowserOf(fake.Product.ID)
+	for _, profile := range []string{left, stays} {
+		if err := os.MkdirAll(filepath.Join(profile, "Default"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.again(2)
+	if _, err := os.Stat(left); err == nil {
+		t.Error("it stays")
+	}
+	if _, err := os.Stat(stays); err != nil {
+		t.Error(err)
+	}
+}

@@ -83,7 +83,7 @@ These rules are for what is in the profile. Files and the network are closed by 
 
 ### Its end
 
-It ends when the agent gives it back, ends or may not use it any more, when no client was connected for 30 minutes, and when the person closes the window. A profile that stays is written to the disk first.
+It ends when the agent gives it back, ends or may not use it any more, when no client was connected for 30 minutes (12 hours for a window, because an agent waits there for the person), and when the person closes the window. A profile that stays is written to the disk first.
 
 ## Ubuntu
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
@@ -191,6 +192,25 @@ func (c *Control) Leave(product string) error {
 	c.out.Put(protocol.Leave{Product: product})
 	c.decided(product)
 	return nil
+}
+
+// sweep deletes the profiles of products that this computer isn't connected to any more. One can be left when Outpost ended right after a product was disconnected.
+func (c *Control) sweep() {
+	found, _ := os.ReadDir(c.config.Store.Browser()) // mostly there is none
+	c.mu.Lock()
+	stay := map[string]bool{}
+	for _, p := range c.settings.Products {
+		stay[filepath.Base(c.config.Store.BrowserOf(p.ID))] = true
+	}
+	c.mu.Unlock()
+	for _, one := range found {
+		if stay[one.Name()] {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(c.config.Store.Browser(), one.Name())); err != nil {
+			c.log("The browser of a product couldn't be deleted: %v", err)
+		}
+	}
 }
 
 // forget stops the agents of products, and takes those out of the settings.

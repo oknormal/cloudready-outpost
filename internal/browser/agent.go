@@ -72,6 +72,9 @@ type kind struct {
 // idle is how long a browser stays without a client. Another agent may be waiting for it.
 var idle = 30 * time.Minute
 
+// idleWindow is the same for a window. An agent disconnects and waits there until the person signed in, and that can take them a while.
+var idleWindow = 12 * time.Hour
+
 func NewForAgent(c AgentConfig) *ForAgent {
 	b := &ForAgent{config: c}
 	b.life, b.end = context.WithCancel(context.Background())
@@ -204,7 +207,11 @@ func (b *ForAgent) start(ctx context.Context) (err error) {
 	b.secret, b.tools, b.guarded, b.cleared = rand.Text(), tools, w, cleared
 	b.mu.Unlock()
 	go func() {
-		look := time.NewTicker(min(idle, 5*time.Second))
+		most := idle
+		if c.Window {
+			most = idleWindow
+		}
+		look := time.NewTicker(min(most, 5*time.Second))
 		defer look.Stop()
 	open:
 		for {
@@ -216,7 +223,7 @@ func (b *ForAgent) start(ctx context.Context) (err error) {
 			case <-tools.over:
 				break open
 			case <-look.C:
-				if tools.alone() >= idle {
+				if tools.alone() >= most {
 					c.Log("The browser of the agent wasn't used for a while")
 					break open
 				}

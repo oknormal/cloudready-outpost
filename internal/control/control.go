@@ -161,6 +161,7 @@ func New(config Config) (*Control, error) {
 // Run connects and works until ctx ends. Its agents have stopped then.
 func (c *Control) Run(ctx context.Context) {
 	c.log("Outpost %s runs", c.config.Version)
+	c.sweep()
 	online, leave := context.WithCancel(context.WithoutCancel(ctx))
 	defer leave()
 	over := make(chan struct{})

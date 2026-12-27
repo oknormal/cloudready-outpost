@@ -550,8 +550,8 @@ func TestWhenTheBrowserEnds(t *testing.T) {
 	}
 	wait("the window was closed")
 
-	defer func(before time.Duration) { idle = before }(idle)
-	idle = 300 * time.Millisecond
+	defer func(before, window time.Duration) { idle, idleWindow = before, window }(idle, idleWindow)
+	idle, idleWindow = 300*time.Millisecond, 300*time.Millisecond
 	b.open(t)
 	pid = b.guarded.cmd.Process.Pid
 	wait("nobody used it")

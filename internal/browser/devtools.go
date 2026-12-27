@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -30,6 +31,7 @@ type devtools struct {
 	kinds    map[string]string   // of targets, also of those that are gone
 	pages    map[string]bool     // that are there
 	clients  int
+	waits    atomic.Int64  // bytes that they are behind
 	quiet    time.Time     // since when nobody is connected
 	enough   chan struct{} // closes when the last page is gone, or the browser was given back
 	over     chan struct{}
@@ -322,6 +324,12 @@ func (d *devtools) begin() error {
 
 // join gives a new client its session: with the browser, or with one page.
 func (d *devtools) join(c *visitor, target string) error {
+	d.mu.Lock()
+	full := d.clients >= mostAtOnce
+	d.mu.Unlock()
+	if full {
+		return errors.New("too many programs are connected to this browser. Disconnect one of them first")
+	}
 	var made struct {
 		Session string `json:"sessionId"`
 	}

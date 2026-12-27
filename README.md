@@ -266,7 +266,7 @@ Both kinds of Chrome are available on Linux, with an installed Chrome, Chromium,
 **In CloudReady,** the owner and admins of a product choose for each Outpost whether its agents may read or write with the browser, or not use it, and can write instructions for them. That can only take away: with Never on this computer, no agent gets a browser.
 
 - **An agent opens it when it needs it,** with a tool of Outpost, and connects with the Chrome DevTools Protocol, such as with Playwright, Puppeteer or a script. The address has a secret in it and counts until the browser is closed. Web pages can't connect to it.
-- **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes, and when you close the window.
+- **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes (12 hours for a window, because the agent disconnects while it waits for you to sign in), and when you close the window.
 - **You sign in yourself,** in the window. Agents are told to wait for that, and never to type a password or a code. You stay signed in for the later agents of the same product, until the product is disconnected from this computer.
 - **Agents of others** never get the window or its profile. With Chrome Debugger, they get one without a window and with an empty profile. With Other, they get none.
 - **A change counts for agents that start afterwards.** Those that run keep what they have until you [restart them](#after-a-change). What you take away from agents of others counts at once.

@@ -81,6 +81,16 @@ func permit(method string, params jsontext.Value, kindOf func(target string) str
 	}
 	switch method {
 	case "Page.navigate", "Input.dispatchDragEvent":
+	case "Fetch.continueRequest", "Network.continueInterceptedRequest":
+		f := fields{}
+		if len(params) > 0 && json.Unmarshal(params, &f) != nil {
+			return nil, errors.New("Outpost doesn't understand the parameters")
+		}
+		// The answer to such a request has its headers in it, and those have the cookies
+		if m := strings.TrimSpace(f.text("method")); strings.EqualFold(m, "TRACE") || strings.EqualFold(m, "TRACK") {
+			return nil, errors.New("Outpost doesn't let agents send a request with " + strings.ToUpper(m))
+		}
+		return params, nil
 	default:
 		if domain != "Target" && method != "Browser.getWindowForTarget" {
 			return params, nil // as it is, which can be large
