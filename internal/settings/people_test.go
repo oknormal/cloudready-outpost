@@ -101,7 +101,7 @@ func TestTakesOverVersion3(t *testing.T) {
 		t.Errorf("%+v, %v", now, err)
 	}
 	for _, file := range []string{s.File(), s.before(3)} {
-		if text, err := os.ReadFile(file); err != nil || strings.Contains(string(text), "4090") || !strings.Contains(string(text), `"othersPushMain": "person"`) {
+		if text, err := os.ReadFile(file); err != nil || strings.Contains(string(text), "RTX") || !strings.Contains(string(text), `"othersPushMain": "person"`) {
 			t.Errorf("%s has %s, %v", file, text, err)
 		}
 	}
