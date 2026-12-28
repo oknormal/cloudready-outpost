@@ -476,7 +476,6 @@ func TestTheBrowserOfAnAgentIsClosed(t *testing.T) {
 		if err := d.call("", "Target.createTarget", map[string]any{"url": u}, &made); err != nil {
 			continue
 		}
-		time.Sleep(300 * time.Millisecond)
 		var at struct {
 			Session string `json:"sessionId"`
 		}
@@ -488,9 +487,15 @@ func TestTheBrowserOfAnAgentIsClosed(t *testing.T) {
 				Value string `json:"value"`
 			} `json:"result"`
 		}
-		d.call(at.Session, "Runtime.evaluate", map[string]any{"expression": "location.href + ' ' + document.documentElement.innerText"}, &got)
-		if !strings.Contains(got.Result.Value, "BLOCKED") && !strings.Contains(got.Result.Value, "blocked") {
-			t.Errorf("%s: %.200q", u, got.Result.Value)
+		for end := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) { // the page that says so takes a moment
+			d.call(at.Session, "Runtime.evaluate", map[string]any{"expression": "location.href + ' ' + document.documentElement?.innerText"}, &got)
+			if strings.Contains(strings.ToLower(got.Result.Value), "blocked") {
+				break
+			}
+			if time.Now().After(end) {
+				t.Errorf("%s: %.200q", u, got.Result.Value)
+				break
+			}
 		}
 	}
 	// Its own pages are there, and no agent sees them. What was attached before the person went there ends
@@ -695,7 +700,8 @@ func TestABrowserThatNobodyUses(t *testing.T) {
 	s := &site{}
 	port := serve(t, s, http.HandlerFunc(shopping))
 	profile := filepath.Join(t.TempDir(), "product")
-	config := func(c *AgentConfig) { c.Profile, c.Rests = profile, 700*time.Millisecond }
+	const rests = 3 * time.Second // longer than a slow computer takes for what has to be sooner
+	config := func(c *AgentConfig) { c.Profile, c.Rests = profile, rests }
 	first, second := forAgent(t, true, config), forAgent(t, true, config)
 	first.Attach(s)
 	second.Attach(s)
@@ -708,7 +714,7 @@ func TestABrowserThatNobodyUses(t *testing.T) {
 	}
 	c := connect(t, at+"/devtools/browser")
 	c.visit(c.page(), address(port))
-	time.Sleep(time.Second)
+	time.Sleep(rests + 100*time.Millisecond)
 	if first.Yield() || first.Yielded() {
 		t.Error("somebody is connected")
 	}
@@ -723,7 +729,7 @@ func TestABrowserThatNobodyUses(t *testing.T) {
 	if time.Sleep(500 * time.Millisecond); first.Yield() {
 		t.Error("it had asked for it just now")
 	}
-	time.Sleep(time.Second)
+	time.Sleep(rests + 100*time.Millisecond)
 	if !first.Yield() {
 		t.Fatal("it doesn't give it up", first.logs.text())
 	}
