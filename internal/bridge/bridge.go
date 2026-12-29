@@ -20,6 +20,13 @@ const word = "bridge"
 
 // Hook is the bridge itself. main calls it first of all, because it also runs in the sandbox, where nothing of Outpost can be read.
 func Hook() {
+	if len(os.Args) > 1 && os.Args[1] == DeployCommand {
+		code, err := deploy(os.Args[2:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "outpost deploy-ref:", err)
+		}
+		os.Exit(code)
+	}
 	if len(os.Args) != 3 || os.Args[1] != word {
 		return
 	}

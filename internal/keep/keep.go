@@ -65,6 +65,7 @@ type Agent struct {
 	Filters  []*filter.Filter // the ways out of the box, when it isn't open
 	// Where files for the agent go, and how that folder is called for the agent.
 	Shared, Seen string
+	deployEnv    []string
 
 	mu      sync.Mutex
 	files   int

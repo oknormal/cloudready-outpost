@@ -144,6 +144,9 @@ func (a *Agent) Enter(work string, p Program) (own string, end func(), err error
 			}
 		}
 	}
+	if a.Remotes != nil {
+		a.deployEnv = a.deploymentRelay()
+	}
 	if a.Browsing != nil {
 		detach, err := a.Browsing.Attach(a.Box)
 		if err != nil {
@@ -179,7 +182,7 @@ func (a *Agent) Start(argv, env []string, with Streams) (*exec.Cmd, error) {
 		cmd.Dir = a.Job.Project
 		cmd.Env = remote.Environment()
 	}
-	cmd.Env = append(cmd.Env, env...)
+	cmd.Env = append(append(cmd.Env, env...), a.deployEnv...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = with.In, with.Out, with.Err
 	cmd.WaitDelay = 2 * time.Second // when something still has the pipe
 	var held *hold.Held
@@ -292,6 +295,14 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 		Dir: dir, Folder: a.Job.Folder, Start: a.Job.Project, Found: a.Found, Internet: sandbox.Never, Ports: ports, Protect: slices.Concat(Protect, a.Job.Protect), Helper: self,
 		Programs: append(append(sandbox.Programs(), p.Path), p.More...), Agent: there(p.Files...), AgentRead: there(p.ReadOnly...), AgentHidden: there(p.Hidden...),
 		Graphics: a.Job.Settings.Graphics == protocol.Allow,
+	}
+	if a.Remotes != nil {
+		if runtime.GOOS == "linux" {
+			c.Env = append(c.Env, deployRelayEnv(sandbox.CommandHelper, "/tmp")...)
+		} else {
+			// Keep the managed marker where there is no relay for sandboxed commands.
+			c.Env = append(c.Env, deployRelayEnv(self, "")...)
+		}
 	}
 	a.owns = append(slices.Clone(c.Agent), c.AgentRead...)
 	if !listens(a.Job) {

@@ -303,6 +303,22 @@ Each permission is set to **Allow**, **Ask** or **Never**. New chats can be set 
 - To open logins only with an answer on your computer, run `outpost permissions --chat-logins never`. An agent of yours then hears that it can't get one.
 - **Claude Code settings**, hooks and plugins of your own aren't used. `CLAUDE.md` and `AGENTS.md` of the project are.
 
+### Production deployment refs
+
+Deployment scripts can use Outpost's Git login for two refs on their repository's `origin`. From the checkout, run the executable in `OUTPOST_DEPLOY_REF` with `deploy-ref` and one of these operations.
+
+| Operation | Result |
+| --- | --- |
+| `read-turn` | The lock holder as JSON, or `{}` if the turn is free |
+| `acquire <commit>` | Creates `refs/deploys/prod-turn` if it is absent. The commit must have an empty tree and no parents. |
+| `release <commit>` | Removes the turn only if it still points at that commit. An absent turn is already released. |
+| `read-prod` | The last deployed commit as `{"commit":"…"}`, or `{}` if none is recorded |
+| `record <commit>` | Advances `refs/deploys/prod` to a commit on `origin/main` using a regular Git push |
+
+`read-turn` returns a `holder` with `sha`, `host`, `startedAt` and the intended deploy `commit` when available. Writes require both **Deploy or publish** and **Push to main or master, and merge**. Successful writes print `{}`. Exit status 2 means the turn is held or has changed. Exit status 1 means the operation failed or was refused.
+
+The relay is available without a sandbox and to regular commands in the Linux sandbox. A script running under Outpost should stop before deploying if the relay cannot check or acquire the turn.
+
 ### Permissions of one person
 
 In "Users" in the settings, each person who can use your products here has a page. There you choose what their agents may do: start for a new chat, files, commands, commits, branches and pull requests, and whether you or they are asked about main and deploying. In a terminal it is `outpost permissions --user "Nora Lindqvist" --deploy never`, and `outpost permissions --users` shows who there is.

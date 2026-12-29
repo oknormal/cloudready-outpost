@@ -25,6 +25,9 @@ const (
 	boxFile    = "/run/cloudready-outpost.json" // Linux: box.json, only in the outer box
 )
 
+// CommandHelper is the Outpost executable visible to commands in the Linux sandbox.
+const CommandHelper = self
+
 var hooked bool // This program can be started again for a part of the sandbox
 
 // Hook has to be the first thing that main does. The program runs itself inside of the sandbox, and doesn't return from here then.

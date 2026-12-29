@@ -715,14 +715,19 @@ func (r *Remotes) run(ctx context.Context, program string, args []string, env ..
 	cmd.WaitDelay = 2 * time.Second // ssh can go on to use its connection again (ControlPersist), and still has the pipe then
 	var out, said bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &said
+	push := slices.Contains(args, "push")
+	porcelain := push && slices.Contains(args, "--porcelain")
 	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		why := strings.TrimSpace(said.String())
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		return "", errors.New(cmp.Or(shown(why), err.Error()))
+		err = errors.New(cmp.Or(shown(strings.TrimSpace(said.String())), err.Error()))
+		if porcelain {
+			return out.String(), err
+		}
+		return "", err
 	}
-	if slices.Contains(args, "push") { // The remote can say something, such as where to make a pull request
+	if push && !porcelain { // The remote can say something, such as where to make a pull request
 		return shown(strings.TrimSpace(said.String())), nil
 	}
 	return out.String(), nil
