@@ -83,15 +83,16 @@ func between(argv []string) int {
 		}
 	}
 	below := belowOf(cmd.Process.Pid)
-	// A program can start another one while this looks, so it looks until nobody is left
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+	// A program can start another one while this looks, or end, so it looks until nobody is left twice
+	nobody := 0
+	for end := time.Now().Add(5 * time.Second); nobody < 2 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		all := below(os.Getpid())
 		for _, pid := range all {
 			syscall.Kill(pid, syscall.SIGKILL)
 		}
 		reap(cmd.Process.Pid)
-		if len(all) == 0 {
-			break
+		if nobody++; len(all) > 0 {
+			nobody = 0
 		}
 	}
 	return code

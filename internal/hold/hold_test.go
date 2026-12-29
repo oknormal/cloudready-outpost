@@ -22,6 +22,8 @@ func TestMain(m *testing.M) {
 	switch role {
 	case "sleeper":
 		time.Sleep(time.Minute)
+	case "headless-agent":
+		headlessAgent(self)
 	case "agent": // with one that is left alone by the program that started it
 		if len(os.Args) > 2 {
 			exec.Command(self, "sleeper").Start()
