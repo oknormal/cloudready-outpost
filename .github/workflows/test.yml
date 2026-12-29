@@ -66,7 +66,7 @@ jobs:
           OUTPOST_TEST_LOGIN: 1 # also starts it with the real systemd, launchd and task scheduler
         # What fails, what was skipped and what was measured are also annotations, which can be read without logging in.
         run: |
-          annotate() { text=$(head -c 3500); text=${text//\%/%25}; text=${text//$'\r'/}; text=${text//$'\n'/%0A}; echo "::$1::$text"; }
+          annotate() { text=$(cat); text=${text:0:3500}; text=${text//\%/%25}; text=${text//$'\r'/}; text=${text//$'\n'/%0A}; echo "::$1::$text"; }
           result=0
           go test -json ./... > test.json || result=$?
           jq -r 'select(.Action == "output" and .Test == null and (.Output | test("^(ok|FAIL|[?]) "))) | .Output | rtrimstr("\n")' test.json
