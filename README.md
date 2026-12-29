@@ -105,6 +105,7 @@ It closes with Escape or a click beside it, and all of it works with the keyboar
 They are a normal window, which you can move, resize and minimize. It stays open when you click elsewhere, and a click on the icon still opens the small one.
 
 - **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents, log out and quit.
+- **Agents** has the agents of this computer: which start new chats, who can use them, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
 - **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
@@ -179,14 +180,22 @@ With "Send now" in the chat, the agent also stops what it is writing. If it wait
 
 An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) over its input and output. Outpost doesn't have to know it. This only works on Linux yet.
 
+Outpost finds agents that it has on its list, such as OpenCode, Goose or Gemini CLI, also when you install one later. It starts none of them before you turn it on. You add any other one by its command. Both are in the settings under "Agents", or in a terminal:
+
 ```sh
-outpost agents                                      # those that you have
+outpost agents                                      # those that you have, and those that were found
+outpost agents on goose                             # one that was found
 outpost agents add Quill --login ~/.quill -- quill acp
-outpost agents on quill                             # or off, or remove
+outpost agents test quill                           # once more
+outpost agents off quill                            # or on, or remove
 ```
 
 - **Nothing runs before you said yes.** A question on your desktop shows the whole command, also when an agent typed it in a terminal.
-- **It uses the login that is on your computer already.** Outpost keeps none. In the sandbox the agent only finds its own login when you name the folder with `--login`. It can change everything in there, also settings that your own copy of that agent goes by.
+- **It is tested first.** Outpost sends it a few short messages in an empty folder, which uses a little of its plan. You see whether it can use the tools of CloudReady, asks before edits and commands, and continues after a restart. It is tested again when its version or the sandbox changes. What it says about itself doesn't count.
+- **When it can't be used,** the test says why, such as that it wants a terminal, and shows what the program wrote.
+- **It uses the login that is on your computer already.** Outpost keeps none. If it isn't logged in, you do that in a terminal, and the test says with which command if Outpost knows it. In the sandbox the agent finds only its own login: for one that isn't on the list of Outpost, you name the folder with `--login`. It can change everything in that folder, also settings that your own copy of that agent goes by.
+- **Websites:** with "Only these websites" and the sandbox, the test asks about each one that the agent can't work without. Your yes is only for this agent.
+- **Remove** takes it off the list. Its program, its login and its settings stay as they are.
 - **CloudReady hears** its name, its version, whether it is ready and what it can do, and never the command.
 - **For others** in a product it is off until you turn it on for them, and then it only runs in the sandbox.
 - **It never gets the key of the chat.** Outpost waits for messages, and each one is a turn of the agent. Its tools for CloudReady go through Outpost.
@@ -209,7 +218,11 @@ The permissions and the sandbox are the same for all agents of a computer. An ag
 
 **What this can't promise:**
 
-- With the sandbox on, a program that the agent starts itself, without a shell, isn't asked about. The sandbox still holds it.
+- With the sandbox on, a program that the agent starts itself, without a shell, isn't asked about. The sandbox still holds it. `git` is asked about there too, unless it only reads or the agent keeps its own files with it.
+- Files of a project can change how an agent asks, such as a plugin or an agent of its own that is described there. Outpost protects those that it knows from other agents, and can't know all.
+- In the folder with its login, an agent can make a settings file that isn't there yet.
+- Some agents say nothing at their usage limit, and try again and again. The chat can't say why it waits then.
+- Whether an agent is logged in is only known from its test or its last message.
 - With the sandbox off, nothing holds an agent that doesn't ask, although it did before.
 
 ## Agents in a terminal
@@ -443,7 +456,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | `outpost folder` | Change the folder of one product with a command |
 | `outpost status` | Show the connection and running agents, and whether there is a newer version |
 | `outpost update` | Install a newer version now. `--by-itself on` or `off` changes whether Outpost does that itself |
-| `outpost agents` | Show, add or remove [other agents](#other-agents), and turn them on or off |
+| `outpost agents` | Show, add, test or remove [other agents](#other-agents), and turn them on or off |
 | `outpost permissions` | Show or change permissions. `--user <name or id>` is for one other person, and `--users` shows them. `--restart` also restarts the agents that still have earlier ones |
 | `outpost limit` | Show or change how many agents run at a time |
 | `outpost prompt` | Show Outpost's part of what every agent here is told first. `--product <name>` shows it for another product. Your part is changed in CloudReady |
