@@ -262,3 +262,22 @@ func TestFindingAgents(t *testing.T) {
 	r.server.Send(startOf(1, "goose"))
 	r.states("start_1", "failed:no-agent")
 }
+
+func TestATestThatWorksEndsALimit(t *testing.T) {
+	limited := atomic.Bool{}
+	r, quill, _ := tested(t, allows, func(agents.Job, func(string)) (agents.Found, error) {
+		if limited.Load() {
+			return agents.Found{}, &agents.Failure{Reason: protocol.Limit}
+		}
+		return can(protocol.Does), nil
+	})
+	limited.Store(true)
+	quill.On = true
+	r.store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) { return append(all, quill), nil })
+	r.server.Send(startOf(1, "quill"))
+	r.states("start_1", "starting failed:limit")
+	r.knowsKinds("claude-code ready first, quill limit")
+	limited.Store(false)
+	r.must(r.Try(quill, false, "in the test"))
+	r.knowsKinds("claude-code ready first, quill ready")
+}

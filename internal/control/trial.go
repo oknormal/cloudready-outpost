@@ -318,9 +318,7 @@ func (c *Control) keepTrial(t *trying) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	t.New, t.Off = false, false
-	if c.stateOf(kind.ID) != protocol.AtLimit {
-		c.is(kind.ID, doing{})
-	}
+	c.is(kind.ID, doing{}) // its turns worked, so it isn't at a limit either
 	c.tell()
 	return nil
 }
