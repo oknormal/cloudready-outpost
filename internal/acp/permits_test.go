@@ -168,7 +168,7 @@ func TestStopEndsItsCommands(t *testing.T) {
 			r.job.Settings.Permissions.Commands = protocol.Allow
 		}
 		r.start()
-		mark := "7" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
+		mark := "1" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
 		runs := func() bool { return runs("sleep", mark) }
 		stops := func(line string) {
 			t.Helper()
@@ -180,7 +180,9 @@ func TestStopEndsItsCommands(t *testing.T) {
 			r.answers("AFTER " + line)
 		}
 		stops("quill leaves sleep " + mark)
-		stops("quill leaves (sleep " + mark + "; true) & wait")
+		if runtime.GOOS != "windows" { // there, the bash of Git doesn't leave its commands below it, so nobody finds them. Other agents aren't switched on there yet, see agents.Tried
+			stops("quill leaves (sleep " + mark + "; true) & wait")
+		}
 		// One that was left running before goes on
 		r.Say("quill run sleep " + mark + " >/dev/null 2>&1 &\nquill say LEFT")
 		r.answers("LEFT")

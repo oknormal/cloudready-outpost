@@ -26,6 +26,9 @@ func processes(root int) Processes {
 				lines[pid] = strings.TrimSpace(rest)
 			}
 		}
+		if cmd.Process != nil {
+			delete(lines, cmd.Process.Pid) // it lists itself too
+		}
 		return lines
 	}
 	all, parents := Processes{}, map[int]int{}

@@ -91,7 +91,11 @@ func TestAddAnAgent(t *testing.T) {
 	if !q.Exact || !strings.HasPrefix(q.Text, program+" serve --acp 'two words' '; rm -rf ~' ") || strings.Contains(q.Text, "\u202e") {
 		t.Errorf("%+v", q)
 	}
-	has(t, q.Text, filepath.Join("~", ".quill"), "no other login")
+	if noSandbox() {
+		has(t, q.Text, "it can open whatever you can")
+	} else {
+		has(t, q.Text, filepath.Join("~", ".quill"), "no other login")
+	}
 	has(t, r.must("agents"), "Quill: ", "serve --acp 'two words'", filepath.Join("~", ".quill"))
 
 	before := len(r.person.Asked())
@@ -171,7 +175,7 @@ func TestTurnOnWhatWasFound(t *testing.T) {
 	if _, err := r.install("--sandbox", "off"); err != nil {
 		t.Fatal(err)
 	}
-	has(t, r.must("agents"), "Found here, not turned on:\n  Quill: outpost agents on quill\n    "+program+" acp")
+	has(t, r.must("agents"), "Found here, not turned on:\n  Quill: outpost agents on quill\n    "+settings.Line([]string{program, "acp"}))
 	if _, err := r.do("agents", "test", "quill"); err == nil || !strings.Contains(err.Error(), "agents on quill") {
 		t.Error(err)
 	}

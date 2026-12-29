@@ -34,11 +34,12 @@ jobs:
           box="$HOME/box"
           go build -o "$box/helper" ./internal/sandbox/testdata/helper
           go build -o "$box/self" ./internal/claude/testdata/self
+          go build -o "$box/acpself" ./internal/acp/testdata/self
           "$box/helper" problems > fix.sh
-          for name in helper self sandbox.test claude.test browser.test local.test; do
+          for name in helper self acpself sandbox.test claude.test acp.test browser.test local.test; do
             sed "s|cloudready-outpost|cloudready-outpost-$name|g; s|$box/helper|$box/$name|" fix.sh | bash
           done
-          printf '%s\n' '#!/bin/bash' 'name=$(basename "$1")' 'if [[ $name == sandbox.test || $name == claude.test || $name == browser.test || $name == local.test ]]; then cp "$1" "$HOME/box/$name"; shift; set -- "$HOME/box/$name" "$@"; fi' 'exec "$@"' > "$box/run"
+          printf '%s\n' '#!/bin/bash' 'name=$(basename "$1")' 'if [[ $name == sandbox.test || $name == claude.test || $name == acp.test || $name == browser.test || $name == local.test ]]; then cp "$1" "$HOME/box/$name"; shift; set -- "$HOME/box/$name" "$@"; fi' 'exec "$@"' > "$box/run"
           chmod +x "$box/run"
           # The tests with a browser make a world of their own with unshare, see internal/fake/world_linux.go. This is only for them: Outpost
           # doesn't use unshare. A program with a profile of its own gets that one again in there.
@@ -57,6 +58,7 @@ jobs:
           echo "CGO_ENABLED=0" >> "$GITHUB_ENV"
           echo "OUTPOST_TEST_HELPER=$box/helper" >> "$GITHUB_ENV"
           echo "OUTPOST_TEST_SELF=$box/self" >> "$GITHUB_ENV"
+          echo "OUTPOST_TEST_ACP_SELF=$box/acpself" >> "$GITHUB_ENV"
           echo "OUTPOST_TEST_REQUIRE=box" >> "$GITHUB_ENV"
       - name: go test
         shell: bash

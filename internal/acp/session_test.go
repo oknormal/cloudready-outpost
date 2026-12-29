@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -199,6 +200,9 @@ func TestAVariableHidesNothing(t *testing.T) {
 		`"kind":"other","title":"git commit -m x"`,
 		`"kind":"read","rawInput":{"path":"link/../a"}`,
 	} {
+		if runtime.GOOS == "windows" && strings.Contains(use, "link/..") { // Windows takes the two away before it looks at any link
+			continue
+		}
 		if said, _ := r.does("NEXT"+string(rune('A'+i)), `quill shows {"toolCallId":"it",`+use+`}`); !strings.Contains(said, "allowed: false") {
 			t.Error(use, said)
 		}

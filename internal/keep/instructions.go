@@ -164,7 +164,11 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 		if box != nil {
 			say("- Give each command to a shell with it, such as `bash -c \"ls\"`%s, and not to one that is open already. When the person has to be asked, it waits for that, so give it time. One that may not run says why, and ends with 126.", map[bool]string{true: " or `powershell -Command \"ls\"`"}[runtime.GOOS == "windows"])
 		}
-		say("- Before you change a file or run a command, ask for permission the way you always do, also when your settings say that you don't need to.")
+		if job.Kind.Way == settings.WayCodex { // its program always asks Outpost. A model that hears of permission asks with a question of its own, and then never does it
+			say("- Never ask for permission yourself, neither with a question nor in the chat: just change the file or run the command. Outpost sees that before it happens, and asks the person when that is needed. When they say no, you hear it.")
+		} else {
+			say("- Before you change a file or run a command, ask for permission the way you always do, also when your settings say that you don't need to.")
+		}
 	}
 	switch {
 	case !Internet(job):

@@ -262,7 +262,7 @@ func adding(k settings.Kind, now settings.Settings) (string, error) {
 	if now.Sandbox == protocol.SandboxOn && now.InFolders(k.Command[0]) {
 		parts = append(parts, "The program is in a folder where agents work, so one of them could change it.")
 	}
-	if now.Sandbox == protocol.SandboxOn {
+	if now.Sandbox == protocol.SandboxOn && !noSandbox() {
 		_, _, open, err := sandbox.Program(k.Command[0])
 		if err != nil {
 			return "", err

@@ -40,7 +40,12 @@ func TestMain(m *testing.M) {
 	if built := os.Getenv("OUTPOST_TEST_BUILT"); built != "" {
 		self, quill = filepath.Join(built, "self-acp"+ending), filepath.Join(built, "quill"+ending)
 	} else {
-		for to, from := range map[string]string{self: "./testdata/self", quill: "./testdata/quill"} {
+		build := map[string]string{self: "./testdata/self", quill: "./testdata/quill"}
+		if built := os.Getenv("OUTPOST_TEST_ACP_SELF"); built != "" { // one that has an AppArmor profile
+			delete(build, self)
+			self = built
+		}
+		for to, from := range build {
 			build := exec.Command("go", "build", "-o", to, from)
 			build.Env = append(os.Environ(), "CGO_ENABLED=0")
 			if out, err := build.CombinedOutput(); err != nil {
