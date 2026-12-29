@@ -53,7 +53,9 @@ type App struct {
 	Terminal      ask.Terminal
 	Runner        agents.Runner
 	// Look says whether an agent of this computer can start, for control.Config.
-	Look    func(ctx context.Context, kind settings.Kind) (version string, err error)
+	Look func(ctx context.Context, kind settings.Kind) (version string, err error)
+	// Find looks which agents are installed that aren't in this list, for control.Config.
+	Find    func(has []settings.Kind) []settings.Kind
 	Service background.Service
 	// Apps is where people find Outpost to open its window. Without it, it isn't put there.
 	Apps  apps.Place
@@ -1178,7 +1180,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 		}
 	}
 	c, err = control.New(control.Config{
-		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner, Look: a.Look,
+		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner, Look: a.Look, Find: a.Find,
 		Desktop: a.Desktop, Times: a.Times, Programs: a.programs(), Repositories: a.Repositories, Terminals: a.Terminals, Machine: a.Machine, Open: a.Open,
 		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press, Check: check,
 	})

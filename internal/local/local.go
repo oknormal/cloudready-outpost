@@ -15,6 +15,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
 	"github.com/oknormal/cloudready-outpost/internal/update"
 )
 
@@ -38,7 +39,12 @@ const (
 	Update = "update"
 	// Check looks for a newer version now, and installs nothing.
 	Check = "check"
-	Quit  = "quit"
+	// Test begins to test an agent of this computer, after the person said yes to its command. What came of it is in the State. AnswerTest is about a website that it
+	// needs, and EndTest stops it, or takes away what it said.
+	Test       = "test"
+	AnswerTest = "answer-test"
+	EndTest    = "end-test"
+	Quit       = "quit"
 	// Front opens the window, or brings it to the front. That is all it does: it is for whoever starts Outpost from the apps while it runs, and it never
 	// answers anything.
 	Front = "front"
@@ -46,8 +52,10 @@ const (
 
 type asks struct {
 	Do    string `json:"do"`
-	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, the version for Update, and the id for Move and UndoMove
-	Yes   bool   `json:"yes"`
+	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, and the test for the others
+	Yes   bool   `json:"yes"`   // for Test, that it is turned on when it works
+	// Kind is for a Test of one that isn't known yet.
+	Kind *settings.Kind `json:"kind"`
 	// Agreed is for Connect.
 	Agreed control.Agreed `json:"agreed"`
 	// Folder is for PlanMove, and Projects are for Move.
@@ -72,7 +80,7 @@ type Said struct {
 	State control.State `json:"state"`
 	// Done says that it still waited for the decision.
 	Done bool `json:"done"`
-	// Failed is why it didn't work, for Restart, Connect, Leave and all that moves projects.
+	// Failed is why it didn't work, for Restart, Connect, Leave, all that moves projects, and all about a test.
 	Failed string `json:"failed"`
 	// Reasons are what was in the way, when nothing was moved because of something that the person can change.
 	Reasons []string `json:"reasons"`
@@ -169,6 +177,16 @@ func serve(line net.Conn, r Running) {
 	case Check:
 		line.SetDeadline(time.Now().Add(checking))
 		c.CheckUpdate()
+	case Test:
+		if asked.Kind != nil {
+			said.Failed = failed(c.Try(*asked.Kind, asked.Yes, "in a terminal"))
+		} else {
+			said.Failed = failed(c.TryAgain(asked.About, asked.Yes, "in a terminal"))
+		}
+	case AnswerTest:
+		said.Failed = failed(c.AnswerTrial(asked.About, asked.Yes))
+	case EndTest:
+		said.Failed = failed(c.EndTrial(asked.About))
 	case Quit:
 		defer r.Quit()
 	case Front:
@@ -200,6 +218,11 @@ func Ask(path, do, about string, yes bool) (Said, error) {
 // AskToMove is for PlanMove, Move, UndoMove and FinishMove.
 func AskToMove(path, do, about, folder string, projects []string) (Said, error) {
 	return send(path, asks{Do: do, About: about, Folder: folder, Projects: projects})
+}
+
+// TestNew is Test for an agent that isn't known yet, which is turned on when it works.
+func TestNew(path string, kind settings.Kind) (Said, error) {
+	return send(path, asks{Do: Test, Kind: &kind, Yes: true})
 }
 
 // Agree is Connect.

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/acp"
@@ -24,6 +25,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/docker"
 	"github.com/oknormal/cloudready-outpost/internal/hold"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/private"
@@ -91,7 +93,7 @@ func run() error {
 	}
 	return app.App{
 		Version: version, Out: os.Stdout, Store: store, Folder: folder, Program: program, Updates: updates, Administrator: private.Administrator(),
-		Desktop: person, Icon: person, Open: person.Open, Runner: runner, Look: look, Service: background.AtLogin{}, Apps: apps.OfPerson{Icon: desktop.AppIcon, Folder: store.Folder}, Tell: person.Tell, Times: link.Usual, Problems: sandbox.Problems,
+		Desktop: person, Icon: person, Open: person.Open, Runner: runner, Look: look, Find: find, Service: background.AtLogin{}, Apps: apps.OfPerson{Icon: desktop.AppIcon, Folder: store.Folder}, Tell: person.Tell, Times: link.Usual, Problems: sandbox.Problems,
 		PageProblems:   func() []sandbox.Problem { return browser.Problems(desktop.Screen()) },
 		WindowProblems: person.WindowProblems,
 		Browser:        func(preferred protocol.Permission) string { return lacks(preferred == settings.Debugger) },
@@ -111,6 +113,14 @@ func look(ctx context.Context, kind settings.Kind) (version string, err error) {
 		return claude.Look(ctx)
 	}
 	return kind.Version, acp.Look(kind)
+}
+
+// find looks which known agents are installed. Where no other one can run yet, there is nothing to offer.
+func find(has []settings.Kind) []settings.Kind {
+	if runtime.GOOS != "linux" {
+		return nil
+	}
+	return known.Find(has)
 }
 
 // hasDocker says whether agents can use Docker. In the sandbox they have one of their own, and without it that of this computer.

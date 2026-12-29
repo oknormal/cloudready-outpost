@@ -88,7 +88,7 @@ func (c *Control) try(kind settings.Kind, keep bool, where string) error {
 	if kind.Way == settings.WayOwn {
 		return fmt.Errorf("%s needs no test", kind.Name)
 	}
-	if err := fits(kind, c.sandbox(c.settings)); err != nil {
+	if err := Fits(kind, c.sandbox(c.settings)); err != nil {
 		return err
 	}
 	t := &trying{Trial: Trial{ID: "trial_" + strings.ToLower(rand.Text()), Kind: kind, Step: Testing, New: true, Off: true}, keep: keep, answered: make(chan bool, 1), over: make(chan struct{})}
@@ -122,8 +122,8 @@ func (c *Control) TryAgain(id string, keep bool, where string) error {
 	return c.try(*k, keep, where)
 }
 
-// fits says why a command can't be used with this sandbox before anything is started.
-func fits(kind settings.Kind, sandboxed protocol.Sandbox) error {
+// Fits says why a command can't be used with this sandbox before anything is started.
+func Fits(kind settings.Kind, sandboxed protocol.Sandbox) error {
 	if shell := sandbox.Shell(kind.Command[0]); shell != "" && sandboxed == protocol.SandboxOn {
 		return fmt.Errorf("%s is a script for %s. In the sandbox, that can’t reach the login of the agent. Name the program that the script starts", settings.Show(kind.Command[0]), shell)
 	}
