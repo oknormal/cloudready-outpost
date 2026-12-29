@@ -198,3 +198,23 @@ func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure)
 func (a *agent) told() protocol.AgentState {
 	return protocol.AgentState{Start: a.start, State: a.state, Agent: a.kind.ID}
 }
+
+// holds says why an agent of someone else can't go on, when something was taken away from them. What it can change is settled at the start for all that Outpost has
+// no code for.
+func (c *Control) holds(a *agent) error {
+	if a.state == protocol.Waiting { // it is looked at again when it is approved
+		return nil
+	}
+	k := settings.KindOf(c.kinds, a.kind.ID)
+	if k == nil || !k.On || !k.Others {
+		return fmt.Errorf("%s isn't turned on here for others any more", a.kind.Name)
+	}
+	may := c.may(a)
+	if a.kind.Way != settings.WayOwn && may.Permissions.Edit != a.settings.Permissions.Edit {
+		return fmt.Errorf("%s keeps what it could change at its start", a.kind.Name)
+	}
+	if failure := agents.Keeps(a.kind, may, c.sandbox(may), a.by); failure != nil {
+		return failure
+	}
+	return nil
+}

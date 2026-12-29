@@ -184,6 +184,12 @@ func TestProtectedInEveryProject(t *testing.T) {
 				if len(r.questions()) > 0 {
 					t.Error("somebody was asked", r.questions())
 				}
+				for _, path := range []string{"a/tool.json", "a/.tool/plugin/x.js", ".TOOL/plugin"} { // those of another agent
+					path = filepath.Join(r.job.Folder, path)
+					if keep.Protected(path) || !keep.Protected(path, "tool.json", ".tool/plugin") {
+						t.Error(path)
+					}
+				}
 				for _, path := range []string{"a/.github/x", "a/.gitignore", "a/mcp.json", "a/settings.json", "a/.claude/skills/x"} {
 					if keep.Protected(filepath.Join(r.job.Folder, path)) {
 						t.Error(path, "is closed")

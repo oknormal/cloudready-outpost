@@ -1,6 +1,7 @@
 package keep
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,7 @@ type Verdict struct {
 	Why   string // for the agent, when it is a no
 	// Logins says that a command which was asked about can get the logins for deploying.
 	Logins bool
+	asked  bool // somebody said yes to this very command
 }
 
 func No(format string, values ...any) Verdict { return Verdict{Why: fmt.Sprintf(format, values...)} }
@@ -42,7 +44,8 @@ func (a *Agent) NotAllowed(what string) Verdict {
 	return No(never, what)
 }
 
-// Protect is what nobody can change in a project, because the agents of the person run what it says, outside of the sandbox: here that is their own Claude Code.
+// Protect is what nobody can change in a project, because the agents of the person run what it says, outside of the sandbox. This is for their own Claude Code, and
+// Job.Protect has it for others that they have.
 var Protect = []string{".claude/settings.json", ".claude/settings.local.json", ".mcp.json"}
 
 // Permitted goes by one permission, and asks the person when that is Ask. The answer is for this one time.
@@ -109,6 +112,11 @@ func (s Shell) look(command string) commands.Found {
 
 // Command says whether the agent may run a command. With `alone`, it can't get a login, because what runs it has another purpose.
 func (a *Agent) Command(ctx context.Context, shell Shell, command string, alone bool) Verdict {
+	return a.command(ctx, shell, command, "", alone)
+}
+
+// command is Command in a folder, when that isn't the one of the project.
+func (a *Agent) command(ctx context.Context, shell Shell, command, folder string, alone bool) Verdict {
 	if strings.TrimSpace(command) == "" {
 		return No("There is no command in it.")
 	}
@@ -151,19 +159,21 @@ func (a *Agent) Command(ctx context.Context, shell Shell, command string, alone 
 		}
 	}
 	if names != nil {
-		return a.withLogins(ctx, alone, names, command, f, reasons)
+		v := a.withLogins(ctx, alone, names, command, f, reasons)
+		v.asked = v.Allow
+		return v
 	}
 	// One question for all of it, about what matters most: the person sees the whole command
-	logins := false
+	logins, wasAsked := false, false
 	if i := slices.IndexFunc(order, func(of protocol.Asked) bool { return is[of] == protocol.Ask }); i >= 0 {
-		v := a.Permitted(ctx, order[i], command, a.Project.Now(), reasons...)
+		v := a.Permitted(ctx, order[i], command, cmp.Or(folder, a.Project.Now()), reasons...)
 		if !v.Allow {
 			return v
 		}
 		if !maps.Equal(is, a.required(f, false)) { // something else that it needs was taken away while it was asked
-			return a.Command(ctx, shell, asked, alone)
+			return a.command(ctx, shell, asked, folder, alone)
 		}
-		logins = v.Logins
+		logins, wasAsked = v.Logins, true
 	}
 	if f.Deploy && a.Box != nil && is[protocol.AskedDeploy] == protocol.Ask && logins && len(a.Job.Logins) > 0 {
 		once, err := a.Box.Once(command)
@@ -171,9 +181,9 @@ func (a *Agent) Command(ctx context.Context, shell Shell, command string, alone 
 			a.Host.Log("The login couldn't be opened for a command: %v", err)
 			return No("The login for this couldn't be opened.")
 		}
-		return Verdict{Allow: true, Run: once}
+		return Verdict{Allow: true, Run: once, asked: true}
 	}
-	return Verdict{Allow: true}
+	return Verdict{Allow: true, asked: wasAsked}
 }
 
 // required are the permissions that a command needs, as they are now. With `logins`, it is one that reads a login.
@@ -200,8 +210,32 @@ func (a *Agent) required(f commands.Found, logins bool) map[protocol.Asked]proto
 
 // File says whether the agent may open a file with a tool of its own, or with `change` write it.
 func (a *Agent) File(ctx context.Context, path string, change bool) Verdict {
+	return a.Files(ctx, []string{path}, change)
+}
+
+// Files is File for several at once, with one question for all of them.
+func (a *Agent) Files(ctx context.Context, paths []string, change bool) Verdict {
+	var ask []string
+	for _, path := range paths {
+		path, v := a.file(path, change)
+		if !v.Allow {
+			return v
+		}
+		if path != "" && !slices.Contains(ask, path) {
+			ask = append(ask, path)
+		}
+	}
+	if len(ask) == 0 {
+		return Verdict{Allow: true}
+	}
+	return a.Permitted(ctx, protocol.AskedEdit, strings.Join(ask, "\n"), a.Project.Now())
+}
+
+// file says whether one of them may be opened at all. Then it depends on the permission when there is something to `ask`.
+func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
+	yes := Verdict{Allow: true}
 	if path == "" {
-		return No("It isn't clear which file this is about.")
+		return "", No("It isn't clear which file this is about.")
 	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(a.Job.Project, path)
@@ -209,37 +243,37 @@ func (a *Agent) File(ctx context.Context, path string, change bool) Verdict {
 	path = Resolved(filepath.Clean(path))
 	// On Windows, the temporary folder of a sandboxed agent is beside the settings of Outpost, and it reads what it wrote there
 	if runtime.GOOS == "windows" && a.Box != nil && Within(path, Resolved(a.Shared)) {
-		return Verdict{Allow: true}
+		return "", yes
 	}
 	if repositories.In(path, Resolved(a.Keeper.Store.Folder)) {
-		return No("The settings of Outpost are closed for agents.")
+		return "", No("The settings of Outpost are closed for agents.")
 	}
-	if change && Protected(path) {
-		return No("Agents can't change %s, because the person's own programs run what is in it. Tell them what you would change.", path)
+	if change && Protected(path, a.Job.Protect...) {
+		return "", No("Agents can't change %s, because the person's own programs run what is in it. Tell them what you would change.", path)
 	}
 	if Within(path, a.Job.Folder) {
 		of := a.Host.May().Permissions.Edit
 		if of == protocol.Ask && !change { // only changes are asked about
-			return Verdict{Allow: true}
+			return "", yes
 		}
-		return a.Permitted(ctx, protocol.AskedEdit, settings.Show(path), a.Project.Now())
+		return settings.Show(path), yes
 	}
 	home, err := os.UserHomeDir()
 	if a.Box != nil && !a.Box.Limits().AgentOutside && Within(path, "/tmp") && err == nil && !Within(path, Resolved(home)) { // which is one of its own
-		return Verdict{Allow: true}
+		return "", yes
 	}
 	if a.Job.Anywhere() {
 		if !change && a.Host.May().Permissions.Edit == protocol.Ask {
-			return Verdict{Allow: true}
+			return "", yes
 		}
-		return a.Permitted(ctx, protocol.AskedEdit, settings.Show(path), a.Project.Now())
+		return settings.Show(path), yes
 	}
-	return No("This is outside of your folder, %s.", a.Job.Folder)
+	return "", No("This is outside of your folder, %s.", a.Job.Folder)
 }
 
 // protected says whether a file is one that runs something outside of the sandbox, in whichever project. Upper and lower case don't count, because they
 // don't for some systems, and .GIT is .git there.
-func Protected(path string) bool {
+func Protected(path string, more ...string) bool {
 	parts := strings.Split(filepath.ToSlash(path), "/")
 	for i, part := range parts {
 		if runtime.GOOS == "windows" { // where ".git." and ".git::$INDEX_ALLOCATION" are .git too
@@ -250,9 +284,14 @@ func Protected(path string) bool {
 			return true
 		}
 	}
-	return slices.ContainsFunc(Protect, func(name string) bool {
+	return slices.ContainsFunc(slices.Concat(Protect, more), func(name string) bool { // or what is in it, when it is a folder
 		n := strings.Count(name, "/") + 1
-		return len(parts) >= n && strings.EqualFold(strings.Join(parts[len(parts)-n:], "/"), name)
+		for i := range len(parts) - n + 1 {
+			if strings.EqualFold(strings.Join(parts[i:i+n], "/"), name) {
+				return true
+			}
+		}
+		return false
 	})
 }
 

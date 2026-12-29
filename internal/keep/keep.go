@@ -66,7 +66,9 @@ type Agent struct {
 
 	mu      sync.Mutex
 	files   int
-	granted []string // what the next call of a tool may do
+	granted []string      // what the next call of a tool may do
+	yeses   []yes         // what may come to the gate once
+	entered chan struct{} // closed when Box is there, for the gate
 	handed  []string
 	// The agent uses PowerShell: it has no other shell, or it ran its last command with it
 	powershell bool

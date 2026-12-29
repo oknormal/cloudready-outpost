@@ -113,20 +113,3 @@ func reap(agent int) (status syscall.WaitStatus, ended bool) {
 		}
 	}
 }
-
-// tree gives all that come from a process, when parents has the parent of each.
-func tree(root int, parents map[int]int) (all []int) {
-	for pid := range parents {
-		seen := 0
-		for up := pid; up > 1 && seen < 1000; up = parents[up] {
-			if up == root {
-				if pid != root {
-					all = append(all, pid)
-				}
-				break
-			}
-			seen++
-		}
-	}
-	return all
-}

@@ -50,7 +50,9 @@ func (c *Chat) Address(key string) string {
 }
 
 // Say is a message of the person.
-func (c *Chat) Say(text string) { c.Give("message", "<message id=\"m\" type=\"text\">\n"+text+"\n</message>") }
+func (c *Chat) Say(text string) {
+	c.Give("message", "<message id=\"m\" type=\"text\">\n"+text+"\n</message>")
+}
 
 func (c *Chat) Give(gives, text string) {
 	c.mu.Lock()
@@ -107,7 +109,9 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.MarshalWrite(w, map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": result})
 	}
-	text := func(text string) map[string]any { return map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}} }
+	text := func(text string) map[string]any {
+		return map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch {

@@ -119,7 +119,8 @@ func TestOneOfSeveralAgents(t *testing.T) {
 	}
 }
 
-func TestAnAddedAgentNeedsAllToBeAllowed(t *testing.T) {
+// The whole table is in agents.TestKeeps.
+func TestAnAddedAgentThatCantBeHeld(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("added agents only run on Linux yet")
 	}
@@ -129,7 +130,7 @@ func TestAnAddedAgentNeedsAllToBeAllowed(t *testing.T) {
 		protocol.AskedPushMain: func(p *protocol.Permissions) { p.PushMain = protocol.Never }, protocol.AskedDeploy: func(p *protocol.Permissions) { p.Deploy = protocol.Ask },
 	} {
 		t.Run(string(name), func(t *testing.T) {
-			r := set(t, func(s *settings.Settings) { allows(s); change(&s.Permissions) })
+			r := set(t, func(s *settings.Settings) { allows(s); change(&s.Permissions); s.Sandbox = protocol.SandboxOff })
 			r.adds("Quill", nil)
 			r.server.Connected(1)
 			r.server.Send(startOf(1, "quill"))
@@ -222,5 +223,51 @@ func TestABrokenListOfAgents(t *testing.T) {
 	r.states("start_1", "failed:other")
 	if broken := r.Look().Broken; !strings.Contains(broken, "agents.json") {
 		t.Error(broken)
+	}
+}
+
+// One of someone else ends when who runs the computer changes what it is held to. Claude Code asks Outpost each time, so it goes on.
+func TestAnAddedAgentOfSomeoneElseStops(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("added agents only run on Linux yet")
+	}
+	for what, change := range map[string]func(*trial){
+		"edits are asked about":  func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Ask }) },
+		"nothing may change":     func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Never }) },
+		"no commands":            func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Commands = protocol.Never }) },
+		"it is off":              func(r *trial) { r.quill(func(k *settings.Kind) { k.On = false }) },
+		"it isn't on for others": func(r *trial) { r.quill(func(k *settings.Kind) { k.Others = false }) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			r := set(t, func(s *settings.Settings) { sharing(s); allows(s) })
+			r.adds("Quill", func(k *settings.Kind) { k.Others = true })
+			r.server.Connected(1)
+			for i, agent := range []string{"quill", protocol.ClaudeCode} {
+				m := ofNora(i + 1)
+				m.Agent = agent
+				r.server.Send(m)
+				r.states(m.Start, "starting running")
+			}
+			r.server.Send(startOf(3, "quill"))
+			r.states("start_3", "starting running")
+			change(r)
+			r.Reload()
+			fake.Eventually(t, "it stops", func() bool { return len(r.Look().Agents) == 2 })
+			fake.Never(t, "another one stops", func() bool { return len(r.Look().Agents) != 2 })
+			r.states("start_1", "starting running stopped")
+		})
+	}
+	r := set(t, func(s *settings.Settings) { sharing(s); allows(s) })
+	r.adds("Quill", nil)
+	r.server.Connected(1)
+	m := ofNora(1)
+	m.Agent = "quill"
+	r.server.Send(m)
+	r.states("start_1", "failed:no-agent")
+}
+
+func (r *trial) quill(change func(*settings.Kind)) {
+	if _, err := r.store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) { change(&all[1]); return all, nil }); err != nil {
+		r.t.Fatal(err)
 	}
 }

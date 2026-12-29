@@ -65,8 +65,8 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 	defer place.End()
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
-	for again := false; ; again = true {
-		s := &session{Agent: place.Agent(""), talks: its, runner: r, files: files}
+	for again := false; ; {
+		s := &session{Agent: place.Agent(""), talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]use{}}
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -75,11 +75,16 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		if errors.As(err, &failure) {
 			return err
 		}
+		if errors.Is(err, errStuck) { // what it was at is over, so there is nothing to continue
+			host.Log("%s went on after it was stopped, so it was ended, and is started again", job.Kind.Name)
+			its.turn = nil
+			continue
+		}
 		if again {
 			return &agents.Failure{Reason: protocol.Crashed, Err: err}
 		}
 		host.Log("%s ended by itself, so it is started once more: %v", job.Kind.Name, err)
-		its.crashed = true
+		its.crashed, again = true, true
 	}
 }
 

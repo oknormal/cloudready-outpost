@@ -60,6 +60,8 @@ type try struct {
 	mu       sync.Mutex
 	log      []string
 	needs    []string
+	asked    []string // what the person was asked
+	says     string   // what they answer: yes, no, or nothing at all
 	sessions []string
 	working  bool
 	keys     int
@@ -83,8 +85,30 @@ func (r *try) Wake()                        {}
 func (r *try) Interrupted() <-chan struct{} { return r.now }
 func (r *try) Notified() <-chan struct{}    { return r.sent }
 func (r *try) Reconnected() <-chan struct{} { return r.back }
-func (r *try) Ask(context.Context, protocol.Asked, string, string, ...protocol.Why) (agents.Answer, error) {
-	return agents.Answer{}, errors.New("nobody is here")
+
+// Ask says what the test wants, or waits until the question is taken back.
+func (r *try) Ask(ctx context.Context, of protocol.Asked, exact, folder string, _ ...protocol.Why) (agents.Answer, error) {
+	r.mu.Lock()
+	r.asked = append(r.asked, fmt.Sprintf("%s: %s in %s", of, exact, strings.TrimPrefix(folder, r.home+"/")))
+	says := r.says
+	r.mu.Unlock()
+	if says == "" {
+		<-ctx.Done()
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.asked = append(r.asked, "taken back")
+		return agents.Answer{}, ctx.Err()
+	}
+	return agents.Answer{Allow: says == "yes"}, nil
+}
+
+// questions are those since the last call.
+func (r *try) questions() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	asked := strings.Join(r.asked, " | ")
+	r.asked = nil
+	return asked
 }
 func (r *try) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
 	return agents.Answer{}, errors.New("nobody is here")

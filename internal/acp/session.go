@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/bridge"
 	"github.com/oknormal/cloudready-outpost/internal/chat"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
+	"github.com/oknormal/cloudready-outpost/internal/hold"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
@@ -79,6 +81,9 @@ func (t *talks) silent() bool {
 	return !t.spoke
 }
 
+// errStuck says that it was stopped and went on. It is started again then, which ends all that it ran.
+var errStuck = errors.New("it didn't end a turn that was stopped")
+
 // speaking are the tools with which it says something in the chat.
 var speaking = []string{"reply", "ask"}
 
@@ -89,6 +94,7 @@ type session struct {
 	runner *Runner
 	files  []string // from the home folder
 
+	pid      int // of the agent, or of what is around it
 	talk     *talk
 	tools    *chat.Tools
 	sockets  map[string]string // by the names of the servers
@@ -97,9 +103,11 @@ type session struct {
 	failed   func()            // takes back that a turn failed
 
 	reading sync.Mutex
-	text    strings.Builder // what it wrote since its last use of a tool
-	last    string          // the same before that, when it wrote nothing since
-	open    map[string]context.CancelFunc
+	text    strings.Builder            // what it wrote since its last use of a tool
+	last    string                     // the same before that, when it wrote nothing since
+	open    map[int]context.CancelFunc // the questions of this turn
+	number  int                        // of the last one
+	uses    map[string]use             // of tools in this turn, by their ids
 }
 
 // run is one life of the agent. It only returns when nothing of it is left.
@@ -136,8 +144,8 @@ func (s *session) run(ctx context.Context, work string) error {
 		outR.Close()
 		return err
 	}
+	s.pid = cmd.Process.Pid
 	s.talk = &talk{out: inW, waiting: map[string]chan line{}}
-	s.open = map[string]context.CancelFunc{}
 	var working sync.WaitGroup
 	ended := make(chan error, 1)
 	working.Go(func() {
@@ -184,7 +192,7 @@ func (s *session) run(ctx context.Context, work string) error {
 // start makes its place and starts it. `end` ends it with all that it started.
 func (s *session) start(ctx context.Context, work string, with keep.Streams) (_ *exec.Cmd, end func(), err error) {
 	kind := s.Job.Kind
-	argv, its := slices.Clone(kind.Command), keep.Program{Path: kind.Command[0], Files: s.files, Refused: s.refused, Instead: "Add the program that it starts in place of it"}
+	argv, its := slices.Clone(kind.Command), keep.Program{Path: kind.Command[0], Files: s.files, Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
 	if s.Job.Sandbox == protocol.SandboxOn {
 		if argv[0], its.Path, its.More, err = sandbox.Program(argv[0]); err != nil {
 			return nil, nil, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
@@ -410,10 +418,19 @@ func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 	s.reading.Lock()
 	s.text.Reset()
 	s.last = ""
+	clear(s.uses)
 	s.reading.Unlock()
 	type end struct {
 		Why string `json:"stopReason"`
 		err error
+	}
+	before, running := hold.Now(s.pid), hold.Processes{} // before it can start anything
+	since := func() {
+		names := []string(nil)
+		if s.Box != nil { // where it is known how a command begins
+			names = hold.IntoBox
+		}
+		maps.Copy(running, before.Since(s.pid, s.Job.Kind.Command[0], names...))
 	}
 	ended := make(chan end, 1)
 	go func() {
@@ -422,6 +439,15 @@ func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 		ended <- e
 	}()
 	stopped, hearing := false, false
+	defer func() {
+		if !stopped {
+			return
+		}
+		since() // it can have started more before it heard of the end
+		if n := running.End(s.pid); n > 0 {
+			s.Host.Log("Ended what %s still ran after it was stopped (%d)", s.Job.Kind.Name, n)
+		}
+	}()
 	heard := make(chan []chat.Block, 1)
 	var late <-chan time.Time
 	for {
@@ -429,12 +455,13 @@ func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 		case <-ctx.Done():
 			return context.Cause(ctx)
 		case <-late:
-			return errors.New("it didn't end a turn that was stopped")
+			return errStuck
 		case <-s.Host.Interrupted():
 			if stopped {
 				continue
 			}
 			stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
+			since() // now, because what a command leaves can't be told apart once its shell is gone
 			s.talk.tell("session/cancel", map[string]any{"sessionId": s.session})
 			s.withdraw()
 		case <-s.Host.Notified():
@@ -530,6 +557,9 @@ func (s *session) updated(params jsontext.Value) {
 	}
 	s.reading.Lock()
 	defer s.reading.Unlock()
+	if is.Update.Kind == "tool_call" || is.Update.Kind == "tool_call_update" {
+		s.noted(params)
+	}
 	if is.Session != s.session { // such as of an agent that it started itself
 		return
 	}
@@ -547,6 +577,22 @@ func (s *session) updated(params jsontext.Value) {
 		}
 		s.text.Reset()
 	}
+}
+
+// noted keeps what the agent says about a use of a tool, because a question about it later can leave that out. s.reading is held.
+func (s *session) noted(params jsontext.Value) {
+	var is struct {
+		Update use `json:"update"`
+	}
+	if json.Unmarshal(params, &is) != nil || is.Update.ID == "" {
+		return
+	}
+	u := is.Update
+	if u.Status == "completed" || u.Status == "failed" {
+		delete(s.uses, u.ID)
+		return
+	}
+	s.uses[u.ID] = s.uses[u.ID].with(u)
 }
 
 // serve answers for the tools of Outpost. Each call is asked about before it runs.

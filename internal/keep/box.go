@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -80,6 +81,8 @@ type Program struct {
 	Connects bool
 	// Refused hears of each website that was refused, once. It must not wait for anything.
 	Refused func(filter.Refusal)
+	// Gate hears of each command before it runs, for an agent that Outpost has no code for. It has to ask Agent.Gate.
+	Gate func(context.Context, sandbox.Command) sandbox.Answer
 	// Instead is what the person can do when Path is a script for a shell.
 	Instead string
 }
@@ -113,9 +116,11 @@ func (a *Agent) Enter(work string, p Program) (own string, end func(), err error
 				f.Close()
 			}
 		})
+		a.entered = make(chan struct{})
 		if a.Box, err = a.makeBox(dir, p); err != nil {
 			return "", nil, NoBox(err)
 		}
+		close(a.entered)
 		a.closing = append(a.closing, func() { a.Box.Close() })
 		if a.Page != nil && len(a.Box.Ports()) > 0 {
 			a.Page.Attach(a.Box)
@@ -272,9 +277,15 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 		return found
 	}
 	c := sandbox.Config{
-		Dir: dir, Folder: a.Job.Folder, Start: a.Job.Project, Found: a.Found, Internet: sandbox.Never, Ports: ports, Protect: Protect, Helper: self,
+		Dir: dir, Folder: a.Job.Folder, Start: a.Job.Project, Found: a.Found, Internet: sandbox.Never, Ports: ports, Protect: slices.Concat(Protect, a.Job.Protect), Helper: self,
 		Programs: append(append(sandbox.Programs(), p.Path), p.More...), Agent: there(p.Files...), AgentRead: there(p.ReadOnly...),
 		Graphics: a.Job.Settings.Graphics == protocol.Allow,
+	}
+	if !listens(a.Job) {
+		if p.Gate == nil {
+			return nil, fmt.Errorf("nothing looks at the commands of %s", a.Job.Kind.Name)
+		}
+		c.Gate, c.ReadOnly = p.Gate, a.Job.Settings.Permissions.Edit == protocol.Never
 	}
 	// Everything else is Never. With a list, New refuses to go on without both filters
 	if is := a.Job.Settings.Permissions.Internet; is == protocol.Allow {

@@ -53,6 +53,8 @@ type Job struct {
 	Settings settings.Settings
 	// Logins that the person opened for deploying, as full paths. They only count with the sandbox: with Ask, only for a command that was allowed.
 	Logins []string
+	// Protect is what nobody can change in a project, next to keep.Protect: what says what other agents of this computer run.
+	Protect []string
 	// Browser is what CloudReady lets this agent use a browser for, and what the person wrote about that. It gives no browser: see Browses. Without a mode, this
 	// is only to show what an agent would be told.
 	Browser protocol.ForBrowser

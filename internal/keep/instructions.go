@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -46,8 +47,8 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 	own := listens(job)
 	say("# Where you are\n")
 	if !own {
-		say("Outpost started you on the person's computer, for one chat in CloudReady. There is no terminal. Each message of the person comes to you by itself, and is a turn of yours. "+
-			"Answer with the tool reply of cloudready, or with ask when they have to choose or decide something. When you use neither, the last thing that you write in a turn is your answer in the chat. "+
+		say("Outpost started you on the person's computer, for one chat in CloudReady. There is no terminal. Each message of the person comes to you by itself, and is a turn of yours. " +
+			"Answer with the tool reply of cloudready, or with ask when they have to choose or decide something. When you use neither, the last thing that you write in a turn is your answer in the chat. " +
 			"When you are done, end your turn. Never wait for the next message, and leave out `listen`, whatever else says that you should call it.\n")
 	} else if job.By == "" {
 		say("Outpost started you on the person's computer, for one chat in CloudReady. There is no terminal: the person only sees what you say with the cloudready tools.\n")
@@ -55,9 +56,9 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 		say("Outpost started you for one chat in CloudReady. The computer that you are on belongs to someone else, who shares it with the person of your chat. There is no terminal: the person only sees what you say with the cloudready tools, and can't open anything on this computer.\n")
 	}
 	anywhere := job.Anywhere()
-	closed := "The settings of Outpost are closed. Your tools for files can't change .git, .mcp.json and the settings of Claude Code in any project."
+	closed := "The settings of Outpost are closed. Your tools for files can't change .git, .mcp.json and the settings of agents in any project."
 	if !own { // nothing is in its way
-		closed = "Never open the settings of Outpost, and in no project change what is in .git yourself, .mcp.json or .claude/settings.json: the person's own programs run what is in there."
+		closed = "Never open the settings of Outpost, and in no project change what is in .git yourself, .mcp.json or the settings of agents, such as .claude/settings.json: the person's own programs run what is in there."
 	}
 	if anywhere {
 		say("- You start in %s, the folder of the product of this chat.", job.Folder)
@@ -142,7 +143,16 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 		if word == "" {
 			word = "no"
 		}
+		if one.of == protocol.AskedEdit && one.is == protocol.Never && !own && box != nil {
+			word = "no. You can read them, and write in /tmp"
+		}
 		say("- %s: %s", one.what, word)
+	}
+	if any := slices.ContainsFunc([]protocol.Permission{p.Edit, p.Commands, p.Commit, p.Deploy}, func(is protocol.Permission) bool { return is != protocol.Allow }); any && !own {
+		if box != nil {
+			say("- Give each command to a shell with it, such as `bash -c \"ls\"`, and not to one that is open already. When the person has to be asked, it waits for that, so give it time. One that may not run says why, and ends with 126.")
+		}
+		say("- Before you change a file or run a command, ask for permission the way you always do, also when your settings say that you don't need to.")
 	}
 	switch {
 	case !Internet(job):
@@ -193,9 +203,9 @@ func openingPages(say func(string, ...any), job agents.Job) {
 		with = "a tool of yours for that"
 	}
 	if job.Settings.Permissions.Commands == protocol.Never {
-		say("- Open a page directly, with "+with+". When the website refuses that, stop and say so in the chat.")
+		say("- Open a page directly, with " + with + ". When the website refuses that, stop and say so in the chat.")
 	} else {
-		say("- First open a page directly, such as with "+with+".")
+		say("- First open a page directly, such as with " + with + ".")
 		if NoBrowser(job) == "" || job.Browses() == settings.Other {
 			say("- Only when that didn't work, such as because the page needs JavaScript or the website doesn't answer a program like that, open it with your browser. See below.")
 		} else {
@@ -278,8 +288,6 @@ func deploying(say func(string, ...any), job agents.Job) {
 	say("\n# Deploying\n")
 	say("- The recommended way is a push that GitHub deploys. No login of a computer is needed for it. For AWS with CDK, connect_aws of cloudready sets it up.")
 	switch {
-	case !listens(job):
-		say("- Your commands get no login of this computer, but for what is said below.")
 	case !Internet(job):
 		say("- From here nothing can be deployed, because commands have no internet.")
 	case job.By == "" && job.Settings.ChatLogins == protocol.Never:
@@ -296,10 +304,10 @@ func deploying(say func(string, ...any), job agents.Job) {
 	case len(job.Logins) > 0:
 		say("- The person opened a login for deploying to all your commands, for reading. Only use it to deploy, and never show, copy or send what is in it.")
 	}
-	if docker.Supported() && listens(job) {
+	if docker.Supported() {
 		say("- `docker push`, and a build with --push, are deploys too. Write them in the command itself, because a push from a script of yours is refused. `docker login` only counts for the command that it is in, so log in and push in one. `cdk` builds and pushes images by itself, also in the command below such a line.")
 		say("- The command below such a line has a Docker of its own, with your images as they were a while ago. So when you push an image there, build it there too. What was built before goes fast.")
-	} else if !docker.Supported() {
+	} else {
 		say("- Docker doesn't run in the sandbox on this kind of computer yet. What needs it, such as building an image, goes through GitHub.")
 	}
 	say("- Never ask the person to run a command, open a terminal, copy a key or edit a setting. When something can't work this way, say in the chat what is missing, and what you can do instead.")

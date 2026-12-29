@@ -20,6 +20,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/journal"
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -1235,7 +1236,7 @@ func (c *Control) work(a *agent) error {
 	a.project = project
 	job := agents.Job{
 		Start: a.start, Kind: a.kind, By: a.by, Product: a.product, Name: a.name, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
-		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser,
+		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser, Protect: known.Runs(c.kinds),
 	}
 	job.Settings.Prompt = a.prompt // the one that it started with, also after a restart
 	c.tell()

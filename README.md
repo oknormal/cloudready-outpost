@@ -18,12 +18,12 @@ Outpost runs on your computer and starts a coding agent for each new chat in [Cl
 - **In your taskbar.** See [which agents are running](#the-window), open their chats, answer what waits for you, change settings or stop them.
 - **Linux, macOS and Windows.**
 
-Outpost starts [Claude Code](https://claude.com/claude-code). Support for other agents is planned.
+Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux also [any other agent](#other-agents) that speaks the Agent Client Protocol (ACP).
 
 ## Requirements
 
 - A CloudReady account
-- Claude Code 2.1.356 or later, installed and logged in
+- Claude Code 2.1.356 or later, or [another agent](#other-agents), installed and logged in
 - On Linux: `bubblewrap`, `passt` and the kernel module `fuse`, which most distributions load by themselves. See the [packages for your distribution](docs/building.md#packages-for-the-sandbox)
 - On Ubuntu 24.04 and later: an AppArmor profile for Outpost. `outpost status` shows the command that installs it, which needs `sudo` once
 - On Windows, for the sandbox: Windows 11 24H2 or later with current updates, and PowerShell 7 or Git for Windows 2.98 or later. See [The sandbox on Windows](docs/building.md#the-sandbox-on-windows)
@@ -62,7 +62,7 @@ Each product that a computer is connected to has a folder of its own there. `out
 - **Projects can move along** when you give one of these products a new folder. See [Moving projects](#moving-projects).
 - **An agent starts in the project that was used last for its product**, or else in the repository with the same name as the product. When there is neither, it starts in the folder itself. It can go to another project at any time, and push and create pull requests there.
 - **Some folders are refused:** your home folder, system folders, folders with settings of your programs, and folders that contain Outpost or Claude Code itself. So are folders with more than 1000 repositories, including worktrees and submodules. Very long paths on macOS, and settings of Claude Code in most of the projects on Linux, can lower this limit: agents then don't start, and the local log says why. The same happens when a folder in it is yours but closed to you, because nothing in it could be protected.
-- **Git settings and hooks** of all projects in the folder are protected from agents, and so are the settings of Claude Code in them. See [Protected files](internal/sandbox/README.md#protected-files).
+- **Git settings and hooks** of all projects in the folder are protected from agents, and so are the settings of Claude Code in them, and of other agents that you have and Outpost knows. See [Protected files](internal/sandbox/README.md#protected-files).
 
 ### Moving projects
 
@@ -174,6 +174,43 @@ What Claude Code says about it stays in the log on your computer. This needs a C
 An agent gets your message before its next step, usually within a few seconds, and answers it. Nothing is stopped: a command that it waits for continues in the background, and the agent hears when it is done. A push or another tool of Outpost is finished first. While the agent waits for a permission, it gets the message once you answered that.
 
 With "Send now" in the chat, the agent also stops what it is writing. If it waits for a permission at that moment, that request is taken back, and the agent asks again if it still needs it. While you have to choose what happens with a flagged message, your new one waits until you chose. This needs a CloudReady that knows it. With an older one, the agent gets the message the next time that it uses its chat.
+
+## Other agents
+
+An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) over its input and output. Outpost doesn't have to know it. This only works on Linux yet.
+
+```sh
+outpost agents                                      # those that you have
+outpost agents add Quill --login ~/.quill -- quill acp
+outpost agents on quill                             # or off, or remove
+```
+
+- **Nothing runs before you said yes.** A question on your desktop shows the whole command, also when an agent typed it in a terminal.
+- **It uses the login that is on your computer already.** Outpost keeps none. In the sandbox the agent only finds its own login when you name the folder with `--login`. It can change everything in there, also settings that your own copy of that agent goes by.
+- **CloudReady hears** its name, its version, whether it is ready and what it can do, and never the command.
+- **For others** in a product it is off until you turn it on for them, and then it only runs in the sandbox.
+- **It never gets the key of the chat.** Outpost waits for messages, and each one is a turn of the agent. Its tools for CloudReady go through Outpost.
+- **Stop** ends the commands that the agent started in that turn as well.
+
+### What holds its permissions
+
+The permissions and the sandbox are the same for all agents of a computer. An agent that Outpost has no code for only starts when they can be kept. Otherwise the chat says which one is in the way.
+
+| Permission | With the sandbox on | With the sandbox off |
+| --- | --- | --- |
+| Files: Never | The folder is only for reading | Only its question |
+| Files: Ask | Only its question | Only its question |
+| Commands: Ask | Outpost's own `bash`, `sh` and `git` ask first | Only its question |
+| Commands: Never | These, but only together with its question | Only its question |
+| Commits: Ask or Never | Outpost's own `git` and shells | Only its question |
+| Pushes, pull requests, main and deploying: Ask or Never | Only Outpost has the logins | Only its question, and the tools of Outpost |
+
+"Only its question" means that the agent has to ask by itself before it does something. An agent that isn't known to do that doesn't start with this setting. With everything on Allow, each one starts.
+
+**What this can't promise:**
+
+- With the sandbox on, a program that the agent starts itself, without a shell, isn't asked about. The sandbox still holds it.
+- With the sandbox off, nothing holds an agent that doesn't ask, although it did before.
 
 ## Agents in a terminal
 
@@ -328,7 +365,7 @@ You can turn it off, in the settings of Outpost or with `outpost permissions --s
 - **They can push, fetch, create pull requests and merge in your repositories**, wherever they are, also in one that they just cloned. Outpost doesn't search your disk for them: the agent names one. A few kinds can't be used, and the agent is told why: those made with `git clone --shared` or `git init --separate-git-dir`, and the main folder of one that has its Git folder in `.bare`. Worktrees work.
 - **Your permissions count everywhere.** When "Push to main or master, and merge" is Ask, you are asked for each repository, and the question names its folder and address. When it is Never, it is refused.
 - **What you give up:** a command can open whatever you can, also your logins, and a script can go around the permissions. The address of a repository can also come from the agent, and not from you. The tools of an agent for files can change the settings of your other programs, such as `~/.gitconfig`, also when "Run commands" is Ask or Never. Set "Read and edit files" to Ask if you want to see each change.
-- **What stays:** Outpost never runs Git in the repository that an agent names, so its hooks, its Git settings and links in it do nothing with your login. It only pushes to `https`, `http` and `ssh` addresses, and only from repositories that are yours and not of another user of the computer. It pushes to the address that the repository has at that moment. When you are asked, the question shows that address, and your answer doesn't count for another one. The tools of an agent for files can't change `.git`, `.mcp.json` and the settings of Claude Code in any project, and can't open those of Outpost.
+- **What stays:** Outpost never runs Git in the repository that an agent names, so its hooks, its Git settings and links in it do nothing with your login. It only pushes to `https`, `http` and `ssh` addresses, and only from repositories that are yours and not of another user of the computer. It pushes to the address that the repository has at that moment. When you are asked, the question shows that address, and your answer doesn't count for another one. The tools of an agent for files can't change `.git`, `.mcp.json` and the settings of agents in any project, and can't open those of Outpost.
 - **Agents of others** always need the sandbox, and stay in the folder of their product.
 - **A change counts for agents that start afterwards.** One that runs keeps what it started with until you [restart it](#after-a-change), in both directions.
 
@@ -406,6 +443,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | `outpost folder` | Change the folder of one product with a command |
 | `outpost status` | Show the connection and running agents, and whether there is a newer version |
 | `outpost update` | Install a newer version now. `--by-itself on` or `off` changes whether Outpost does that itself |
+| `outpost agents` | Show, add or remove [other agents](#other-agents), and turn them on or off |
 | `outpost permissions` | Show or change permissions. `--user <name or id>` is for one other person, and `--users` shows them. `--restart` also restarts the agents that still have earlier ones |
 | `outpost limit` | Show or change how many agents run at a time |
 | `outpost prompt` | Show Outpost's part of what every agent here is told first. `--product <name>` shows it for another product. Your part is changed in CloudReady |

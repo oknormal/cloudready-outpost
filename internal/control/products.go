@@ -193,6 +193,9 @@ func (c *Control) stopOthers() {
 		if folder, _ := c.folderOf(a.product.ID); err == nil && folder != a.folder {
 			err = fmt.Errorf("%s has another folder now", a.product.Name)
 		}
+		if err == nil {
+			err = c.holds(a)
+		}
 		if err != nil {
 			c.log("Stopping %s: %v", a.about(), err)
 			a.stop()

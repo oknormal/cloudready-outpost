@@ -48,23 +48,39 @@ func (k Kinds) Told(ctx context.Context, job Job) (string, error) {
 
 // Keeps says why this agent can't be held to what the person chose, or nothing. Then it must not start. `by` is whose agent it is, when that isn't who runs
 // this computer.
+//
+// What holds an agent that Outpost has no code for is the sandbox, with its gate for commands, and else only that it asks. Without the sandbox, nothing holds one
+// that doesn't ask. README.md says what is left.
 func Keeps(kind settings.Kind, s settings.Settings, sandbox protocol.Sandbox, by string) *Failure {
 	if kind.Way == settings.WayOwn || kind.ID == "" {
 		return nil
 	}
-	if by != "" {
-		return &Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("%s only works for who runs this computer yet", kind.Name)}
-	}
+	boxed := sandbox == protocol.SandboxOn
 	if runtime.GOOS != "linux" {
-		if sandbox == protocol.SandboxOn {
+		if boxed {
 			return &Failure{Reason: protocol.NoSandbox, Err: fmt.Errorf("the sandbox of this system can't hold %s", kind.Name)}
 		}
 		return &Failure{Reason: protocol.Other, Err: fmt.Errorf("%s only works on Linux yet", kind.Name)}
 	}
+	if by != "" && !boxed {
+		return &Failure{Reason: protocol.NoSandbox, Err: fmt.Errorf("%s only works for others in the sandbox", kind.Name)}
+	}
 	for _, of := range []protocol.Asked{protocol.AskedEdit, protocol.AskedCommands, protocol.AskedCommit, protocol.AskedPullRequest, protocol.AskedPushMain, protocol.AskedDeploy} {
-		if is := s.Of(of); is != protocol.Allow {
-			return &Failure{Reason: protocol.CantKeep, Permission: of, Err: fmt.Errorf("%s can't be held to %q, which is set to %q", kind.Name, of, is)}
+		is := s.Of(of)
+		if is == protocol.Allow || kind.Can.Asks == protocol.Does {
+			continue
 		}
+		if boxed {
+			switch {
+			case of == protocol.AskedEdit && is == protocol.Never: // the folder is only for reading
+				continue
+			case of == protocol.AskedCommands && is == protocol.Ask: // the gate
+				continue
+			case of != protocol.AskedEdit && of != protocol.AskedCommands: // the gate, and there is no login
+				continue
+			}
+		}
+		return &Failure{Reason: protocol.CantKeep, Permission: of, Err: fmt.Errorf("%s can't be held to %q, which is set to %q, because it isn't known to ask", kind.Name, of, is)}
 	}
 	return nil
 }

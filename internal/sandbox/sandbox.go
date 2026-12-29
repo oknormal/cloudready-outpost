@@ -67,6 +67,11 @@ type Config struct {
 	// Browser answers on BrowserPort of 127.0.0.1 in the box, on Linux: the address of the browser that Outpost starts for the agent. See the package browser
 	Browser Way `json:"-"`
 
+	// Gate says whether each command may run, on Linux: a shell or git that the agent starts waits for it. Its ctx ends when the agent stops the command
+	Gate func(context.Context, Command) Answer `json:"-"`
+	// ReadOnly has the folder, and Git folders outside of it, only for reading, on Linux
+	ReadOnly bool
+
 	Agent     []string // Only for the agent and never for its commands: its login and settings. It can write there
 	AgentRead []string // The same, for reading only, such as the file with the key of its chat
 	AgentEnv  []string // NAME=value, only for the agent

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
@@ -64,8 +65,11 @@ func settingsFor(job agents.Job) settingsFile {
 			s.Permissions.Allow = append(s.Permissions.Allow, "Edit("+in+"/**)")
 		}
 		s.Permissions.Deny = append(s.Permissions.Deny, "Edit("+in+"/**/.git)", "Edit("+in+"/**/.git/**)")
-		for _, name := range keep.Protect {
+		for _, name := range slices.Concat(keep.Protect, job.Protect) {
 			s.Permissions.Deny = append(s.Permissions.Deny, "Edit("+in+"/**/"+name+")")
+			if filepath.Ext(name) == "" { // a folder
+				s.Permissions.Deny = append(s.Permissions.Deny, "Edit("+in+"/**/"+name+"/**)")
+			}
 		}
 	}
 	if job.By != "" { // otherwise it reads in its folder without asking

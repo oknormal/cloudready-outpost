@@ -1,0 +1,121 @@
+package sandbox
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestTheGate(t *testing.T) {
+	home, c := computer(t)
+	c.Once = Extra{Read: []string{home + "/.aws"}}
+	asked := make(chan Command, 100)
+	ended := make(chan bool, 1)
+	var box Box
+	c.Gate = func(ctx context.Context, is Command) Answer {
+		asked <- is
+		line := strings.Join(is.Argv, " ")
+		switch {
+		case strings.Contains(line, "wait"):
+			<-ctx.Done()
+			ended <- true
+		case strings.Contains(line, "deploy"):
+			run, _ := box.Once("cat ~/.aws/credentials")
+			return Answer{Allow: true, Run: run}
+		case strings.Contains(line, "no"):
+			return Answer{Why: "The person said no."}
+		}
+		return Answer{Allow: true}
+	}
+	a := start(t, c)
+	box = a.box
+	if len(asked) != 0 {
+		t.Error("the check at the start came to the gate:", <-asked)
+	}
+	next := func() string {
+		t.Helper()
+		select {
+		case is := <-asked:
+			return is.Folder + "|" + strings.Join(is.Argv, "|")
+		case <-time.After(5 * time.Second):
+			t.Fatal("nothing came to the gate")
+			return ""
+		}
+	}
+	bash, _ := exec.LookPath("bash")
+	if got := a.works("bash -c 'echo in; git --version >&2'"); !strings.HasPrefix(got, "in\ngit version") {
+		t.Error(got)
+	}
+	if got := next(); !strings.HasPrefix(got, c.Folder+"|/") || !strings.HasSuffix(got, "/bash|-c|bash -c 'echo in; git --version >&2'") {
+		t.Error(got, bash)
+	}
+	if len(asked) != 0 {
+		t.Error("a part of a command came by itself:", next())
+	}
+	// Whatever it calls the program
+	if got, ok := a.do("agent", "python3|-c|import os; os.chdir('/tmp'); os.execv('/bin/bash', ['ls', '-c', 'echo no > "+c.Folder+"/made'])"); ok || got != "Outpost: The person said no." {
+		t.Error(got)
+	}
+	if got := next(); !strings.HasPrefix(got, "/tmp|/") || !strings.Contains(got, "/bash|-c|echo no") {
+		t.Error(got)
+	}
+	if exists(c.Folder + "/made") {
+		t.Error("it ran")
+	}
+	if _, ok := a.do("agent", "git|log|no"); ok || !strings.HasSuffix(next(), "/git|log|no") {
+		t.Error("git ran")
+	}
+	if _, ok := a.do("agent", box.Prefix()+"|echo|no"); ok || !strings.HasSuffix(next(), "|echo|no") {
+		t.Error("the prefix ran")
+	}
+	// Something else can run in its place
+	if got := a.works("deploy"); got != "SECRET" {
+		t.Error(got)
+	}
+	next()
+	// Its question ends with it
+	a.do("agent", "timeout|1|bash|-c|wait")
+	next()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Error("the question is still there")
+	}
+	// No command can answer or ask itself
+	a.fails("ls " + gateWay)
+	a.fails("ls " + c.Dir)
+}
+
+func TestAFolderForReading(t *testing.T) {
+	home, c := computer(t)
+	write(t, c.Folder+"/.mcp.json", "{}")
+	git(t, c.Folder, "worktree", "add", "-q", home+"/dev/fix")
+	c.ReadOnly = true
+	for _, folder := range []string{c.Folder, home + "/dev/fix"} { // the Git folder of the second is elsewhere
+		c.Folder = folder
+		before := git(t, folder, "status", "--porcelain=v2", "--branch", "--ignored")
+		a := start(t, c)
+		if got := a.works("cat .git >/dev/null 2>&1; git log --oneline; git status --short; echo x > /tmp/a && echo x > ~/a && echo works"); !strings.Contains(got, "first") || !strings.HasSuffix(got, "works") {
+			t.Error(got)
+		}
+		for _, attack := range []string{"echo x > new", "echo x > code", "rm -rf .git", "mkdir d", "git -c user.name=T -c user.email=t commit -qm x --allow-empty", "git switch -qc other", "touch .mcp.json",
+			"echo x > $(git rev-parse --git-common-dir)/objects/x", "chmod 777 .", "mount -o remount,rw ."} {
+			a.fails(attack)
+		}
+		if got, ok := a.do("agent", "python3|-c|open('"+folder+"/new','w')"); ok || !strings.Contains(got, "Read-only") {
+			t.Error("the agent itself:", got)
+		}
+		if err := a.box.Close(); err != nil {
+			t.Error(err)
+		}
+		if after := git(t, folder, "status", "--porcelain=v2", "--branch", "--ignored"); after != before {
+			t.Error(after)
+		}
+	}
+	if _, err := os.Stat(home + "/dev/shop/new"); err == nil {
+		t.Error("it is there")
+	}
+}

@@ -190,7 +190,11 @@ func (b *box) build() (err error) {
 		}
 	}
 	// With all that sandbox-net has mounted in them
-	shared = append(shared, bind("--bind", b.Mounts.Shared...)...)
+	kind := "--bind"
+	if c.ReadOnly {
+		kind = "--ro-bind"
+	}
+	shared = append(shared, bind(kind, b.Mounts.Shared...)...)
 	shared = append(append(shared, extra("--ro-bind", c.Open.Read...)...), extra("--bind", c.Open.Write...)...)
 	once := append(extra("--ro-bind", c.Once.Read...), extra("--bind", c.Once.Write...)...)
 
@@ -242,6 +246,17 @@ func (b *box) build() (err error) {
 		b.inside.Lend = lendWay
 		b.Closed = append(b.Closed, lendWay)
 		ways = append(ways, mount{"--ro-bind", file, lendWay})
+	}
+	if c.Gate != nil {
+		file := filepath.Join(b.Dir, filepath.Base(gateWay))
+		l, err := Listen(file)
+		if err != nil {
+			return err
+		}
+		b.open(gate{c.Gate}, l)
+		b.inside.Gate = gateWay
+		b.Closed = append(b.Closed, gateWay)
+		ways = append(ways, mount{"--ro-bind", file, gateWay})
 	}
 	if c.Docker != nil {
 		out, in, err := b.docker()
@@ -322,6 +337,7 @@ const (
 	ownWay      = "/run/cloudready-outpost-own"
 	commandsWay = "/run/cloudready-outpost-way"
 	lendWay     = "/run/cloudready-outpost-lend" // For commands of Box.Lend, only in the box of the agent
+	gateWay     = "/run/cloudready-outpost-gate" // For Config.Gate, only in the box of the agent
 	browserWay  = "/run/cloudready-outpost-browser"
 	wayPort     = 48123
 )
@@ -756,6 +772,9 @@ func insideOuter(dir string, argv []string) error {
 		if exists(p) {
 			return fmt.Errorf("the agent could open %s. So it isn't started", p)
 		}
+	}
+	if in.ReadOnly && unix.Access(in.Start, unix.W_OK) == nil {
+		return errors.New("the agent could write to its folder. So it isn't started")
 	}
 	if in.Own {
 		if routes() {

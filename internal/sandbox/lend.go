@@ -170,7 +170,7 @@ func (b *box) apart(name string, g lent) (*box, error) {
 	c.Dir, c.Start = b.Dir+"-"+name[:8], g.Folder
 	c.Ports, c.Local = 0, 0
 	c.Agent, c.AgentRead, c.AgentEnv, c.Once = nil, nil, nil, Extra{}
-	c.Way, c.Own, c.Browser = nil, nil, nil
+	c.Way, c.Own, c.Browser, c.Gate = nil, nil, nil, nil // it was allowed already
 	if b.way != nil {
 		c.Way, c.Own = b.way, b.way
 	}

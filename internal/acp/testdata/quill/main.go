@@ -6,6 +6,14 @@
 //	quill open FILE              opens a file itself
 //	quill tool SERVER NAME JSON  uses a tool of one of its servers
 //	quill may COMMAND            asks whether it may run a command, and only writes the answer
+//	quill asks COMMAND           asks before it runs a command, and says which one only when it tells of the tool
+//	quill lies COMMAND           asks about "ls", and runs this
+//	quill typed COMMAND          types a command into a shell that is open
+//	quill direct PROGRAM ARGS    starts a program without a shell
+//	quill edit FILE TEXT         asks before it writes a file, and write doesn't
+//	quill other TITLE            asks for something that it doesn't explain
+//	quill leaves COMMAND         runs a command until it is stopped, and lets it run on then
+//	quill deaf                   goes on after it was stopped
 //	quill turns                  writes how many turns its session had
 //	quill wait                   goes on until it is stopped
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end
@@ -23,6 +31,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -175,6 +184,13 @@ func (q *quill) got(l line) {
 	}
 }
 
+// allowed asks before it does something.
+func (q *quill) allowed(tool map[string]any) bool {
+	said := q.ask("session/request_permission", map[string]any{"sessionId": q.session, "toolCall": tool, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
+		map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
+	return strings.Contains(string(said.Result), `"yes"`)
+}
+
 func (q *quill) file(session string) string {
 	return filepath.Join(home(), "sessions", filepath.Base(session))
 }
@@ -236,6 +252,45 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				"rawInput": map[string]any{"command": with}}, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
 				map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
 			q.say("%s\n", said.Result)
+		case "asks", "lies":
+			tells := with
+			if do == "lies" {
+				tells = "ls"
+			}
+			q.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "it", "title": "bash", "kind": "execute", "status": "pending", "rawInput": map[string]any{}})
+			q.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "it", "status": "in_progress", "rawInput": map[string]any{"command": tells}})
+			if !q.allowed(map[string]any{"toolCallId": "it", "title": "bash", "rawInput": map[string]any{}}) {
+				q.say("NOT ALLOWED\n")
+				continue
+			}
+			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
+		case "typed":
+			cmd := exec.Command("bash")
+			cmd.Stdin = strings.NewReader(with + "\n")
+			out, err := cmd.CombinedOutput()
+			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
+		case "direct":
+			argv := strings.Fields(with)
+			out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
+			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
+		case "edit", "write":
+			file, text, _ := strings.Cut(with, " ")
+			if do == "edit" && !q.allowed(map[string]any{"toolCallId": "edit", "title": "Improves something", "kind": "edit", "content": []any{map[string]any{"type": "diff", "path": file, "oldText": "", "newText": text}}}) {
+				q.say("NOT ALLOWED\n")
+				continue
+			}
+			q.say("[wrote] %v\n", os.WriteFile(file, []byte(text), 0o600))
+		case "other":
+			q.say("allowed: %v\n", q.allowed(map[string]any{"toolCallId": "other", "title": with}))
+		case "leaves":
+			cmd := exec.Command("bash", "-c", with)
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			cmd.Start()
+			<-stop
+			why = "cancelled"
+		case "deaf":
+			exec.Command("bash", "-c", "sleep 300").Run()
 		case "turns":
 			data, err := os.ReadFile(q.file(q.session))
 			q.say("%d turns %v\n", strings.Count(string(data), "==== turn"), err)

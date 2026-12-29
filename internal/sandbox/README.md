@@ -17,6 +17,8 @@ Without it, the agent isn't in a box at all. See [Without the sandbox](../../REA
 - `Start` verifies the sandbox and returns an error if it doesn't hold.
 - `Box.Prefix()` is the shell prefix that runs a command inside the sandbox. It isn't needed on Windows.
 - `Config.Open` makes paths and variables available to all commands. `Config.Once` makes them available to one approved command.
+- `Config.Gate` is asked before each command, for an agent that nobody can count on to ask. The `bash`, `sh` and `git` of the sandbox wait for its answer. Only on Linux, and without a Gate they run at once. A program that the agent starts without a shell doesn't come by.
+- `Config.ReadOnly` shows the folder only for reading, with all Git folders of it. Only on Linux.
 - `Box.Lend` runs one approved command with a login, in a sandbox of its own. See [A login for one command](#a-login-for-one-command).
 - `Config.Browser` answers on port 48125 of `127.0.0.1` in the sandbox, on Linux. It is the way to the [browser of the agent](../browser/README.md#the-way-to-it). A command of `Box.Lend` doesn't have it.
 - `OUTPOST_PORTS` contains the ports for servers that the person should see. `Box.Dial` connects to them, and [browser](../browser/README.md) shows them in a window.
