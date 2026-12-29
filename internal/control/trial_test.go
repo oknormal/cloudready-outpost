@@ -164,6 +164,31 @@ func TestWhatATestFindsCountsForTheStart(t *testing.T) {
 	}
 }
 
+// It was added as one that speaks ACP, and the test found that it only prints its answer.
+func TestAnAgentThatTurnsOutToOnlyReply(t *testing.T) {
+	no := protocol.Doesnt
+	r, quill, _ := tested(t, func(s *settings.Settings) { allows(s); s.Permissions.Edit = protocol.Ask }, func(agents.Job, func(string)) (agents.Found, error) {
+		return agents.Found{Version: "1.0", Way: settings.WayReplies, Message: settings.OnInput, Can: protocol.Can{Tools: no, Asks: no, Resume: no, Steer: no, Limit: no}}, nil
+	})
+	r.must(r.Try(quill, false, "in the test"))
+	is := r.step(control.Works)
+	if is.Cant != protocol.AskedEdit {
+		t.Errorf("%+v", is)
+	}
+	r.must(r.KeepTrial(is.ID))
+	r.knowsKinds("claude-code ready first, quill ready")
+	all, err := r.store.Kinds()
+	r.must(err)
+	if k := settings.KindOf(all, "quill"); k == nil || k.Way != settings.WayReplies || k.Takes() != settings.OnInput {
+		t.Errorf("%+v", all)
+	}
+	r.server.Send(startOf(1, "quill"))
+	r.states("start_1", "failed:cant-keep")
+	r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Never })
+	r.server.Send(startOf(2, "quill"))
+	r.states("start_2", "starting running")
+}
+
 func TestATestThatSaysWhyNot(t *testing.T) {
 	says := atomic.Pointer[error]{}
 	set := func(err error) { says.Store(&err) }

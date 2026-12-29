@@ -574,7 +574,7 @@ nav small { font-weight: 700; }
     };
     const said = { command: form.command?.trim(), name: form.name?.trim(), login: (a.login && form.login?.trim()) || undefined };
     return el('section', { class: 'question', key: 'form', 'aria-label': 'Add another agent' }, el('h1', {}, 'Which command starts the agent?'), el('p', {}, 'Outpost runs it on this computer. Only add a program that you trust.'),
-      field('command', 'Command', 'Use the one that speaks ACP, if it has one. Its documentation says which that is.', 'quill serve --acp'), field('name', 'Name', '', 'Quill'),
+      field('command', 'Command', 'Use the one that speaks ACP, if it has one. Its documentation says which that is. Otherwise use one that takes a message and prints the answer, and write {message} where that goes. It can only reply then.', 'quill serve --acp'), field('name', 'Name', '', 'Quill'),
       a.login && field('login', 'Folder with its login and settings', 'In the sandbox, it can open this and no other login. It can change all that is in it.', '~/.quill'),
       tried && wrong(a.wrong), el('small', { key: 'plan' }, 'The test sends it a few short messages. That uses a little of its plan.'),
       el('div', { class: 'answers' }, button('link', 'Cancel', () => { form = undefined; draw(); }),

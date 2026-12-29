@@ -52,6 +52,7 @@ type Trial struct {
 	HowToLogIn string         `json:"howToLogIn"`
 	Website    string         `json:"website"`
 	Terminal   bool           `json:"terminal"` // it wants one
+	Replies    bool           `json:"replies"`  // of Unfit: it doesn't answer a message either
 	Said       string         `json:"said"`
 }
 
@@ -217,7 +218,7 @@ func (c *Control) tried(t *trying, kind settings.Kind, err error) {
 	case errors.As(err, &failure) && failure.Reason == protocol.NotLoggedIn:
 		t.Step, t.HowToLogIn = LoggedOut, known.HowToLogIn(kind)
 	case errors.As(err, &unfit):
-		t.Step, t.Terminal, t.Said = Unfit, unfit.Terminal, unfit.Said
+		t.Step, t.Terminal, t.Replies, t.Said = Unfit, unfit.Terminal, unfit.Way == settings.WayReplies, unfit.Said
 	default:
 		t.Step, t.Said = Broken, err.Error()
 	}
@@ -265,7 +266,7 @@ func mark(kind settings.Kind) string {
 
 // tested is an agent with what a test found.
 func tested(kind settings.Kind, found agents.Found, print settings.Tested) settings.Kind {
-	kind.Can, kind.Tested = found.Can, &print
+	kind.Can, kind.Tested, kind.Way, kind.Message = found.Can, &print, cmp.Or(found.Way, kind.Way), cmp.Or(found.Message, kind.Message)
 	kind.Version = cmp.Or(protocol.Line(found.Version, 40), kind.Version)
 	return kind
 }
@@ -308,7 +309,7 @@ func (c *Control) keepTrial(t *trying) error {
 			if !slices.Equal(k.Command, kind.Command) {
 				return nil, fmt.Errorf("%s has another command by now", k.Name)
 			}
-			k.On, k.Version, k.Can, k.Tested, k.Websites = true, kind.Version, kind.Can, kind.Tested, kind.Websites
+			k.On, k.Version, k.Can, k.Tested, k.Websites, k.Way, k.Message = true, kind.Version, kind.Can, kind.Tested, kind.Websites, kind.Way, kind.Message
 			return all, nil
 		}
 		kind.On = true
@@ -439,7 +440,7 @@ func (c *Control) ready(ctx context.Context, a *agent) error {
 			c.log("Tested %s %s: tools %s, asks %s, resume %s", kind.Name, kind.Version, kind.Can.Tools, kind.Can.Asks, kind.Can.Resume)
 			if err := c.ChangeKinds("what "+kind.Name+" can do, after a test", func(all []settings.Kind) ([]settings.Kind, error) {
 				if k := settings.KindOf(all, kind.ID); k != nil && slices.Equal(k.Command, kind.Command) {
-					k.Version, k.Can, k.Tested = kind.Version, kind.Can, kind.Tested
+					k.Version, k.Can, k.Tested, k.Way, k.Message = kind.Version, kind.Can, kind.Tested, kind.Way, kind.Message
 				}
 				return all, nil
 			}); err != nil {

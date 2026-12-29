@@ -86,6 +86,47 @@ func TestAddedAgent(t *testing.T) {
 	}
 }
 
+// How a command that takes a message and prints the answer gets it.
+func TestHowAMessageGetsThere(t *testing.T) {
+	home := resolved(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	s := Store{filepath.Join(home, ".config", "cloudready-outpost")}
+	program := aProgram(t, filepath.Join(home, "bin", "quill"))
+	for _, one := range []struct {
+		command []string
+		found   Message
+		takes   Message
+		argv    string // without the program
+		reads   bool
+	}{
+		{[]string{"-p"}, "", "", "-p|a {message} $(b)", false},
+		{[]string{"-p"}, AsWord, AsWord, "-p|a {message} $(b)", false},
+		{[]string{"-p"}, OnInput, OnInput, "-p", true},
+		{[]string{"-p", AnInput}, "", OnInput, "-p", true},
+		{[]string{"--text=" + AWord, "--once"}, OnInput, AsWord, "--text=a {message} $(b)|--once", false},
+	} {
+		k, err := s.NewKind("Quill", WayACP, append([]string{program}, one.command...), "", home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if said := one.command[len(one.command)-1] == AnInput || strings.Contains(one.command[0], AWord); (k.Way == WayReplies) != said {
+			t.Errorf("%v: %s", one.command, k.Way)
+		}
+		k.Message = one.found
+		before := slices.Clone(k.Command)
+		argv, input := k.With("a {message} $(b)")
+		if k.Takes() != one.takes || strings.Join(argv[1:], "|") != one.argv || argv[0] != program || (input != nil) != one.reads || one.reads && *input != "a {message} $(b)" || !slices.Equal(k.Command, before) {
+			t.Errorf("%v: %q %q %v", one.command, k.Takes(), argv, input)
+		}
+	}
+	for _, bad := range [][]string{{AnInput, "-p"}, {AWord, AnInput}} {
+		if k, err := s.NewKind("Quill", WayACP, append([]string{program}, bad...), "", home); err == nil {
+			t.Errorf("%+v", k)
+		}
+	}
+}
+
 func TestWhatIsNoAgent(t *testing.T) {
 	home := resolved(t.TempDir())
 	t.Setenv("HOME", home)

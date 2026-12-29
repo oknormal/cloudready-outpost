@@ -18,6 +18,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/chat"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -49,6 +50,11 @@ var empties = regexp.MustCompile(`\s*\n\s*`)
 // Test is that of agents.Tester. What the way of an agent can't do isn't tried: ACP has nothing to give an agent a message while it works, nor to say when a limit
 // is over.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (found agents.Found, err error) {
+	return r.trial(ctx, job, doing, r.looks)
+}
+
+// trial makes all that a test needs around the agent, and `looks` is the test.
+func (r *Runner) trial(ctx context.Context, job agents.Job, doing func(string), looks func(context.Context, *tester, *keep.Place, []string) error) (found agents.Found, err error) {
 	defer r.Uses()()
 	ctx, over := context.WithTimeoutCause(ctx, testLasts, errors.New("the test took too long"))
 	defer over()
@@ -80,9 +86,15 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 		return found, err
 	}
 	defer place.End()
-	id := ""
+	err = looks(ctx, t, place, files)
+	return found, err
+}
+
+// looks is the test of an agent that lives for as long as its chat.
+func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files []string) error {
+	job, found, id := t.job, t.found, ""
 	life := func(lives func(*Session) error) error {
-		s := &Session{Agent: place.Agent(""), talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves}
+		s := &Session{Agent: place.Agent(""), place: place, talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves}
 		s.lives = func(ctx context.Context) error {
 			if err := s.begin(ctx); err != nil {
 				return err
@@ -103,7 +115,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 	name := job.Kind.Name
 	t.tells("It starts " + name + ".")
 	word := t.word()
-	err = life(func(s *Session) error {
+	err := life(func(s *Session) error {
 		t.tells("Now it looks whether " + name + " can use the tools of CloudReady.")
 		if err := t.tools(ctx, s, word); err != nil {
 			return err
@@ -143,7 +155,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 		return err
 	})
 	if err != nil {
-		return found, err
+		return err
 	}
 	t.tells("Now it starts " + name + " again, and looks whether it still knows what was said.")
 	found.Can.Resume = protocol.Doesnt
@@ -164,11 +176,11 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 		return nil
 	}); err != nil {
 		if ctx.Err() != nil {
-			return found, err
+			return err
 		}
 		t.Log("It couldn't go on after it was started again: %v", err)
 	}
-	return found, nil
+	return nil
 }
 
 // tester is the agents.Host of a test: nobody is asked, and only what the test wants is allowed.

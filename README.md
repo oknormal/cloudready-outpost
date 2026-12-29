@@ -178,7 +178,7 @@ With "Send now" in the chat, the agent also stops what it is writing. If it wait
 
 ## Other agents
 
-An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) over its input and output. Outpost doesn't have to know it. [Codex](#codex) has a way of its own. All of this only works on Linux yet.
+An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) over its input and output. Outpost doesn't have to know it. Any other program that takes a message and prints an answer works too, and [can only reply](#agents-that-only-reply). [Codex](#codex) has a way of its own. All of this only works on Linux yet.
 
 Outpost finds agents that it has on its list, such as Codex, OpenCode, Goose or Gemini CLI, also when you install one later. It starts none of them before you turn it on. You add any other one by its command. Both are in the settings under "Agents", or in a terminal:
 
@@ -210,6 +210,24 @@ Outpost talks to Codex over `codex app-server`, which can more than ACP: Codex r
 - **Your rules in `~/.codex/rules`** let commands through without a question, and Codex has no switch for that. With the sandbox off and such a file, Codex only starts when all permissions for commands are on Allow.
 - **In the sandbox** it can read and renew its login in `~/.codex`. Your settings in there are only for reading, and commands can't open that folder.
 - **A newer Codex** can work in another way. Outpost looks at each start whether Codex does what it was asked for, and doesn't start it otherwise. Update Outpost then, or add `codex-acp`, which speaks ACP.
+
+### Agents that only reply
+
+A program without ACP works when it takes a message and prints the answer, such as `aider --message`:
+
+```sh
+outpost agents add Aider --login ~/.aider -- aider --yes-always --message {message}
+outpost agents add Mine -- my-agent {input}         # it reads the message
+```
+
+Without `{message}` or `{input}`, the test finds out how it takes one: as the last word of the command, or on its input.
+
+- **It is started for each message,** and ends after it. It gets the message with the last ones of the chat, up to 20,000 characters, and what it prints is the reply. Colours are taken out, and a long one is cut.
+- **It has no tools of CloudReady and Outpost.** So it can't show or ask you anything, push, or work on a workstream, a post, a showreel or an alert. The list of agents says "only replies" before you choose it.
+- **Outpost can't have it ask before edits and commands.** So it only starts where [the sandbox holds your permissions](#what-holds-its-permissions): with "Read and edit files" on Allow or Never, and "Run commands" on Allow or Ask. With the sandbox off, all of them have to be on Allow.
+- **A message that you send while it works** waits until it is done. "Stop" ends the program.
+- **When it prints nothing for 20 minutes,** it is stopped, and the chat says so.
+- **As a word of the command, other users of the computer can see the message** in the list of running programs. With `{input}` they can't.
 
 ### When agents ask each other
 

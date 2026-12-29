@@ -12,6 +12,17 @@ import (
 type Heard struct {
 	Content jsontext.Value
 	Blocks  []Block
+	// Said is only what was said, for an agent without the tools of CloudReady. An older CloudReady doesn't give it.
+	Said *Said
+}
+
+// Said is what people and agents said in the chat, without a word about tools.
+type Said struct {
+	// Before is what was said before this agent connected, and only comes then.
+	Before string `json:"before"`
+	Text   string `json:"text"`
+	// Waits says that the last message in Before has no answer.
+	Waits bool `json:"waits"`
 }
 
 // Block is a part of what the person sent. Raw is all of it.
@@ -24,6 +35,7 @@ type Block struct {
 // What CloudReady says about the end of a listen, for a client that is no agent itself.
 const (
 	gives   = "cloudready.dev/listen"
+	words   = "cloudready.dev/said"
 	message = "message" // the agent has to do something
 	over    = "over"    // the chat is closed for it
 )
@@ -96,7 +108,11 @@ func (c *Chat) listen(ctx context.Context) (h Heard, is string, err error) {
 		return h, "", errors.New("CloudReady answered something that isn't known")
 	}
 	json.Unmarshal(r.Meta[gives], &is)
-	return Heard{Content: r.Content, Blocks: blocks(r.Content)}, is, nil
+	h = Heard{Content: r.Content, Blocks: blocks(r.Content)}
+	if said := (Said{}); json.Unmarshal(r.Meta[words], &said) == nil {
+		h.Said = &said
+	}
+	return h, is, nil
 }
 
 func blocks(content jsontext.Value) (all []Block) {

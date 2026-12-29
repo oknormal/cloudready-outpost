@@ -31,6 +31,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/private"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/replies"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -91,8 +92,9 @@ func run() error {
 	runner := agents.Kinds{
 		Own: map[string]agents.Runner{protocol.ClaudeCode: &claude.Runner{Keeper: keeper}},
 		Ways: map[settings.Way]agents.Runner{
-			settings.WayACP:   &acp.Runner{Keeper: keeper, Version: version},
-			settings.WayCodex: &acp.Runner{Keeper: keeper, Version: version, Env: codex.Home(), Speaks: codex.Speaks},
+			settings.WayACP:     &acp.Runner{Keeper: keeper, Version: version},
+			settings.WayCodex:   &acp.Runner{Keeper: keeper, Version: version, Env: codex.Home(), Speaks: codex.Speaks},
+			settings.WayReplies: replies.New(keeper, version),
 		},
 	}
 	return app.App{

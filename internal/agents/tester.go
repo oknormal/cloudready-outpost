@@ -2,11 +2,14 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -26,6 +29,9 @@ type Found struct {
 	Can     protocol.Can
 	// Refused are websites that it wanted and didn't get, with "Only these websites".
 	Refused []string
+	// Way is another one than the agent was added with, when that turned out to be right, with how it takes a message. Otherwise it is empty.
+	Way     settings.Way
+	Message settings.Message
 }
 
 // Unfit says why nothing can be done with a command.
@@ -34,16 +40,22 @@ type Unfit struct {
 	Terminal bool
 	// Said is what it wrote.
 	Said string
+	// Way is what was tried last. With settings.WayReplies it doesn't answer a message either.
+	Way settings.Way
 }
 
 func (u *Unfit) Error() string {
 	if u.Terminal {
 		return "it wants a terminal: " + u.Said
 	}
+	if u.Way == settings.WayReplies {
+		return "it doesn't print an answer to a message: " + u.Said
+	}
 	return "it doesn't answer as the Agent Client Protocol says: " + u.Said
 }
 
-// Test is that of the one that talks to this agent.
+// Test is that of the one that talks to this agent. A command that nobody tested before and that doesn't speak the Agent Client Protocol can still be one that takes
+// a message and prints the answer.
 func (k Kinds) Test(ctx context.Context, job Job, doing func(string)) (Found, error) {
 	runner, err := k.of(job)
 	if err != nil {
@@ -53,7 +65,22 @@ func (k Kinds) Test(ctx context.Context, job Job, doing func(string)) (Found, er
 	if !ok {
 		return Found{Can: settings.Untried()}, &Failure{Reason: protocol.Other, Err: fmt.Errorf("there is no test for %s", job.Kind.Name)}
 	}
-	return tester.Test(ctx, job, doing)
+	found, err := tester.Test(ctx, job, doing)
+	var unfit *Unfit
+	replies, can := k.Ways[settings.WayReplies].(Tester)
+	if !can || !errors.As(err, &unfit) || job.Kind.Way != settings.WayACP || job.Kind.Tested != nil || known.Speaks(job.Kind) {
+		return found, err
+	}
+	doing(job.Kind.Name + " doesn't speak ACP with this command.")
+	refused := found.Refused
+	job.Kind.Way = settings.WayReplies
+	found, err = replies.Test(ctx, job, doing)
+	for _, site := range refused {
+		if !slices.Contains(found.Refused, site) {
+			found.Refused = append(found.Refused, site)
+		}
+	}
+	return found, err
 }
 
 // Print is what a test of this agent is kept with: where its program is, and which one that is. It starts nothing.

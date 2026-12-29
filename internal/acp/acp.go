@@ -6,6 +6,7 @@
 //	permits.go  answers what it asks permission for
 //	way.go      what is only about this protocol, and what another way of talking to an agent has to do. See internal/codex
 //	talk.go     the lines
+//	each.go     is for one that is started for each message. See internal/replies
 //
 // It doesn't connect to CloudReady: Outpost holds its chat, see the package chat, and it gets the tools over the package bridge.
 package acp
@@ -33,12 +34,16 @@ type Runner struct {
 	Version string // of Outpost
 	// Env is for tests: further variables for the agent.
 	Env []string
+	// Begins is how long the agent has to begin.
+	Begins time.Duration
 	// Patience is how long the agent has to end a turn after that was stopped.
 	Patience time.Duration
 	// Again is how often a usage limit is tried.
 	Again time.Duration
 	// Speaks is another way to talk to an agent. Without it, that is the Agent Client Protocol.
 	Speaks func(*Session) Way
+	// Each says that nothing of the agent lives between two turns: its Way starts the program for each of them, with Session.Once.
+	Each bool
 }
 
 // Look says whether an agent can start, as far as that is known without starting it.
@@ -72,7 +77,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	defer place.End()
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
 	for again := false; ; {
-		s := &Session{Agent: place.Agent(""), talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
+		s := &Session{Agent: place.Agent(""), place: place, talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -109,7 +114,7 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 		return "", err
 	}
 	defer place.End()
-	s := &Session{Agent: place.Agent(""), talks: &talks{}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
+	s := &Session{Agent: place.Agent(""), place: place, talks: &talks{}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
 	s.lives = func(ctx context.Context) error {
 		if err := s.begin(ctx); err != nil {
 			return err

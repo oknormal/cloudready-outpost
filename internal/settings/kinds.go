@@ -31,6 +31,22 @@ const (
 	WayReplies Way = "replies"
 )
 
+// Message is how a program of WayReplies takes a message.
+type Message string
+
+const (
+	// AsWord is as a word of its command: where AWord is in it, or as the last one.
+	AsWord Message = "word"
+	// OnInput is that it reads it.
+	OnInput Message = "input"
+)
+
+// What the person can write in a command to say that. AWord can be a part of a word, and AnInput is the last one.
+const (
+	AWord   = "{message}"
+	AnInput = "{input}"
+)
+
 // Kind is an agent that this computer has, and not one that runs for a chat. CloudReady hears about those that are on, but never the command, nor where the
 // login is.
 type Kind struct {
@@ -53,6 +69,38 @@ type Kind struct {
 	Tested *Tested `json:"tested,omitempty"`
 	// Websites are those that the agent itself needs, next to those that Outpost knows of, and that the person allowed for it. They count with "Only these websites".
 	Websites []string `json:"websites,omitempty"`
+	// Message is only for WayReplies, and what a test found. See Takes.
+	Message Message `json:"message,omitempty"`
+}
+
+// Takes is how it gets a message, or empty when nobody knows yet. What the command says counts first.
+func (k Kind) Takes() Message {
+	switch {
+	case slices.ContainsFunc(k.Command, func(word string) bool { return strings.Contains(word, AWord) }):
+		return AsWord
+	case len(k.Command) > 0 && k.Command[len(k.Command)-1] == AnInput:
+		return OnInput
+	}
+	return k.Message
+}
+
+// With is its command with this message, and what it reads. That is nil when it reads nothing.
+func (k Kind) With(message string) (argv []string, input *string) {
+	if k.Takes() == OnInput {
+		if argv = slices.Clone(k.Command); argv[len(argv)-1] == AnInput {
+			argv = argv[:len(argv)-1]
+		}
+		return argv, &message
+	}
+	found := false
+	for _, word := range k.Command {
+		found = found || strings.Contains(word, AWord)
+		argv = append(argv, strings.ReplaceAll(word, AWord, message))
+	}
+	if !found {
+		argv = append(argv, message)
+	}
+	return argv, nil
 }
 
 // Tested is how it was when it was tested. When something of that is different, the test says nothing about it any more.
@@ -278,6 +326,16 @@ func (s Store) NewKind(name string, way Way, command []string, login, folder str
 		return k, err
 	}
 	k.Command = append([]string{program}, command[1:]...)
+	if at := slices.Index(command, AnInput); at >= 0 && at < len(command)-1 || at == 0 {
+		return k, fmt.Errorf("%s has to be the last word of the command", AnInput)
+	}
+	word := slices.ContainsFunc(k.Command[1:], func(word string) bool { return strings.Contains(word, AWord) })
+	if word && k.Command[len(k.Command)-1] == AnInput {
+		return k, fmt.Errorf("the command has %s and %s in it, and a message only goes to one of them", AWord, AnInput)
+	}
+	if word || k.Command[len(k.Command)-1] == AnInput {
+		k.Way = WayReplies
+	}
 	if login != "" {
 		path, err := s.LoginFolder(Typed(folder, login))
 		if err != nil {

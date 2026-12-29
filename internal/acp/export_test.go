@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -51,6 +52,14 @@ func (r *try) Test(doing func(string)) (agents.Found, error) {
 }
 func (r *try) Codex(k settings.Kind, env []string, way func(*Session) Way) {
 	r.job.Kind, r.runner.Env, r.runner.Speaks = k, env, way
+}
+
+// Is makes it another agent with a runner of its own.
+func (r *try) Is(k settings.Kind, runner *Runner) { r.job.Kind, r.runner = k, runner }
+func (r *try) Job() *agents.Job                   { return &r.job }
+func (r *try) Keeper() *keep.Keeper               { return r.runner.Keeper }
+func (r *try) Helps(prompt string) (string, error) {
+	return r.helps(prompt)
 }
 
 // Over is how it ended, when it did.

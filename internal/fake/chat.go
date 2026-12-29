@@ -28,8 +28,11 @@ type Chat struct {
 	down     bool
 }
 
-// Said is what a listen gives.
-type Said struct{ Gives, Text string }
+// Said is what a listen gives. Words are what it says for an agent without tools, see chat.Said.
+type Said struct {
+	Gives, Text string
+	Words       map[string]any
+}
 
 func NewChat(t *testing.T, keys ...string) *Chat {
 	c := &Chat{keys: map[string]bool{}, sessions: map[string]string{}, came: make(chan struct{})}
@@ -51,13 +54,18 @@ func (c *Chat) Address(key string) string {
 
 // Say is a message of the person.
 func (c *Chat) Say(text string) {
-	c.Give("message", "<message id=\"m\" type=\"text\">\n"+text+"\n</message>")
+	c.Tell(map[string]any{"text": text}, "<message id=\"m\" type=\"text\">\n"+text+"\n</message>")
 }
 
-func (c *Chat) Give(gives, text string) {
+// Tell is anything else that is new, with what of it an agent without tools hears.
+func (c *Chat) Tell(words map[string]any, text string) { c.give(Said{"message", text, words}) }
+
+func (c *Chat) Give(gives, text string) { c.give(Said{gives, text, nil}) }
+
+func (c *Chat) give(said Said) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.waiting = append(c.waiting, Said{gives, text})
+	c.waiting = append(c.waiting, said)
 	close(c.came)
 	c.came = make(chan struct{})
 }
@@ -176,7 +184,11 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	next := c.waiting[0]
 	c.waiting = c.waiting[1:]
 	result := text(next.Text)
-	result["_meta"] = map[string]any{"cloudready.dev/listen": next.Gives}
+	meta := map[string]any{"cloudready.dev/listen": next.Gives}
+	if next.Words != nil {
+		meta["cloudready.dev/said"] = next.Words
+	}
+	result["_meta"] = meta
 	data, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": result})
 	fmt.Fprintf(w, "event: message\ndata: %s\n\n", data)
 }

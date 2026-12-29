@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -102,8 +103,14 @@ func (t *Tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (t *Tail) String() string {
+// notes are what the network of the sandbox writes besides, which isn't from the agent.
+var notes = regexp.MustCompile(`(?m)^Couldn't get any nameserver address\n?`)
+
+// Text is what was written, without what the sandbox adds.
+func (t *Tail) Text() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return cmp.Or(strings.TrimSpace(string(t.data)), "it said nothing")
+	return strings.TrimSpace(notes.ReplaceAllString(string(t.data), ""))
 }
+
+func (t *Tail) String() string { return cmp.Or(t.Text(), "it said nothing") }

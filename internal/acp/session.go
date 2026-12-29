@@ -107,6 +107,7 @@ type Session struct {
 	*keep.Agent
 	*talks
 	runner *Runner
+	place  *keep.Place
 	files  []string // from the home folder
 
 	pid      int // of the agent, or of what is around it
@@ -141,6 +142,9 @@ type Session struct {
 
 // run is one life of the agent. It only returns when nothing of it is left.
 func (s *Session) run(ctx context.Context, work string) error {
+	if s.runner.Each {
+		return s.runEach(ctx)
+	}
 	ctx, over := context.WithCancelCause(ctx)
 	defer over(nil)
 	inR, inW, err := os.Pipe()
@@ -161,7 +165,7 @@ func (s *Session) run(ctx context.Context, work string) error {
 	for tries := 1; ; tries++ {
 		said = &keep.Tail{}
 		s.tail = said
-		cmd, end, err = s.start(ctx, work, keep.Streams{In: inR, Out: outW, Err: said})
+		cmd, end, err = s.start(ctx, work, s.Job.Kind.Command, keep.Streams{In: inR, Out: outW, Err: said})
 		if tries == 5 || !errors.Is(err, sandbox.ErrPortTaken) {
 			break
 		}
@@ -223,9 +227,9 @@ func (s *Session) run(ctx context.Context, work string) error {
 }
 
 // start makes its place and starts it. `end` ends it with all that it started.
-func (s *Session) start(ctx context.Context, work string, with keep.Streams) (_ *exec.Cmd, end func(), err error) {
+func (s *Session) start(ctx context.Context, work string, argv []string, with keep.Streams) (_ *exec.Cmd, end func(), err error) {
 	kind := s.Job.Kind
-	argv, its := slices.Clone(kind.Command), keep.Program{Path: kind.Command[0], Files: s.files, Hidden: known.Hidden(kind), Websites: known.Websites(kind), Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
+	argv, its := slices.Clone(argv), keep.Program{Path: kind.Command[0], Files: s.files, Hidden: known.Hidden(kind), Websites: known.Websites(kind), Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
 	_, its.ReadOnly = known.Files(kind)
 	if s.Job.Sandbox == protocol.SandboxOn {
 		if argv[0], its.Path, its.More, err = sandbox.Program(argv[0]); err != nil {
@@ -248,18 +252,14 @@ func (s *Session) start(ctx context.Context, work string, with keep.Streams) (_ 
 			end()
 		}
 	}()
-	s.tools = &chat.Tools{Chat: s.chat, Waits: s.waits, Called: func(tool string) {
-		if slices.Contains(speaking, tool) {
-			s.said(true)
-		}
-	}}
+	s.offers()
 	s.sockets = map[string]string{}
 	cloudready := s.tools.Serve
 	if s.serves != nil {
 		cloudready = s.serves
 	}
 	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": cloudready, keep.Own: s.serve} {
-		if name != keep.Own && s.Job.Helps != "" {
+		if s.runner.Each || name != keep.Own && s.Job.Helps != "" {
 			continue
 		}
 		socket := filepath.Join(own, name)
@@ -273,6 +273,15 @@ func (s *Session) start(ctx context.Context, work string, with keep.Streams) (_ 
 	}
 	cmd, err := s.Start(argv, slices.Concat(known.Environment(kind, known.Asks(s.Job.Settings.Permissions)), s.runner.Env), with)
 	return cmd, end, err
+}
+
+// offers makes the tools of CloudReady for this agent, with which Outpost also says in the chat what the agent wrote.
+func (s *Session) offers() {
+	s.tools = &chat.Tools{Chat: s.chat, Waits: s.waits, Called: func(tool string) {
+		if slices.Contains(speaking, tool) {
+			s.said(true)
+		}
+	}}
 }
 
 // refused hears of each website that the filter refused, once. It must not wait for anything.
@@ -330,6 +339,11 @@ func (s *Session) live(ctx context.Context) error {
 				s.Page.Heard(heard.Content)
 			}
 			next = heard.Blocks
+			if way, ok := s.way.(Hears); ok && err == nil {
+				if next = way.Hears(heard); len(next) == 0 && len(s.left) == 0 { // it was only for one with the tools
+					continue
+				}
+			}
 			s.turn = next
 			if len(s.left) > 0 { // a new message is a try too
 				s.left = slices.Concat(s.left, s.waits(), next)
@@ -446,8 +460,14 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 		why string
 		err error
 	}
-	before, running := hold.Now(s.pid), hold.Processes{} // before it can start anything
+	before, running := hold.Processes(nil), hold.Processes{}
+	if s.pid != 0 { // before it can start anything
+		before = hold.Now(s.pid)
+	}
 	since := func() {
+		if s.pid == 0 { // see Runner.Each
+			return
+		}
 		names := []string(nil)
 		if s.Box != nil { // where it is known how a command begins
 			names = hold.IntoBox
@@ -461,7 +481,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 	}()
 	stopped, hearing := false, false
 	defer func() {
-		if !stopped {
+		if !stopped || s.pid == 0 {
 			return
 		}
 		since() // it can have started more before it heard of the end
@@ -474,6 +494,9 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 	for {
 		select {
 		case <-ctx.Done():
+			if s.runner.Each { // the program that runs for this turn ends now, and has to be gone
+				<-ended
+			}
 			return context.Cause(ctx)
 		case <-late:
 			return errStuck
@@ -487,7 +510,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			s.way.Cancel(ctx)
 			s.withdraw()
 		case <-s.Host.Notified():
-			if hearing || stopped {
+			if hearing || stopped || s.runner.Each { // nothing can bring it to the program, so it waits for the end of this turn, and the person sees that
 				continue
 			}
 			hearing = true

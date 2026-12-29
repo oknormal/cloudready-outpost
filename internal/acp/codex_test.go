@@ -54,7 +54,7 @@ func TestCodex(t *testing.T) {
 			{"quill helper echo $((40+2))", "[42]", "commands: echo $((40+2)) in dev/shop"},
 			{"quill more", `{\"decision\":\"decline\"}{\"decision\":\"decline\"}`, ""},
 			{"quill root", `{\"decision\":\"decline\"}`, ""},
-			{"quill permits", `{\"permissions\":{},\"scope\":\"turn\"}`, ""},
+			{"quill permits", `\"permissions\":{}`, ""},
 			{"quill run git push origin main", "NOT ALLOWED", ""},
 			{"quill tool outpost push {}", "say which repository", ""},
 			{"quill async First\nquill say Then", `First\n\nThen`, ""},

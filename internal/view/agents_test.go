@@ -114,6 +114,10 @@ func TestATestInWords(t *testing.T) {
 		{func(t *control.Trial) { t.Step, t.New = control.LoggedOut, false }, "Quill isn’t logged in | end again"},
 		{func(t *control.Trial) { t.Step, t.Terminal = control.Unfit, true }, "Quill can’t be used with this command It wants a terminal, and Outpost has none for it. | end change"},
 		{func(t *control.Trial) { t.Step = control.Unfit }, "Quill can’t be used with this command It doesn’t speak ACP with this command. | end change"},
+		{func(t *control.Trial) { t.Step, t.Replies = control.Unfit, true }, "Quill can’t be used with this command It doesn’t speak ACP with this command, and doesn’t print an answer to a message. | end change"},
+		{func(t *control.Trial) {
+			t.Step, t.Replies, t.Kind.Way = control.Unfit, true, settings.WayReplies
+		}, "Quill can’t be used with this command It gets a message with this command, and doesn’t print the answer. | end change"},
 		{func(t *control.Trial) { t.Step, t.New = control.Broken, false }, "Quill couldn’t be tested | end again"},
 	} {
 		now := is

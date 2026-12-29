@@ -55,6 +55,7 @@ func (w *Wrong) Error() string {
 
 const (
 	unknownMethod = -32601
+	failed        = -32603
 	// NeedsLogin is the code for that nobody is logged in.
 	NeedsLogin = -32000
 )

@@ -89,7 +89,7 @@ func All() []Example {
 			Texts:   []string{"Log in to it in a terminal, as you do when you use it yourself. Outpost uses that login, and keeps none.", "Then test it again."},
 			Answers: []window.Choice{{Value: "end", Label: "Cancel", Link: true}, {Value: "again", Label: "Test again", Main: true}}})},
 		{"unfit", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 unfit", Title: "Quill can’t be used with this command", Wrong: "It wants a terminal, and Outpost has none for it.",
-			Texts: []string{"Look in its documentation for a command with ACP."}, Said: "error: stdin is not a terminal",
+			Texts: []string{"Look in its documentation for a command with ACP, or for one that takes a message and prints the answer. With that one it can only reply in the chat."}, Said: "error: stdin is not a terminal",
 			Answers: []window.Choice{{Value: "end", Label: "Cancel", Link: true}, {Value: window.ChangeIt, Label: "Change the command", Main: true}}})},
 		{"wants-website", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 asking api.quill.example", Title: "Quill needs api.quill.example. Allow it for Quill?",
 			Answers: []window.Choice{{Value: "no", Label: "Don’t allow"}, {Value: "yes", Label: "Allow", Main: true}}})},

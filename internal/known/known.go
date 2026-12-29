@@ -258,10 +258,16 @@ func Unasked(k settings.Kind) (files []string) {
 
 // Typed is an agent that the person described with a command. One that Outpost talks to in a way of its own is started as that needs it.
 func Typed(k settings.Kind) settings.Kind {
-	if a := Of(k); a != nil && a.Way != "" && slices.Contains(a.Programs, bare(k.Command[0])) {
+	if a := Of(k); a != nil && k.Way != settings.WayReplies && a.Way != "" && slices.Contains(a.Programs, bare(k.Command[0])) {
 		k.Way, k.Command = a.Way, append(k.Command[:1:1], a.Args...)
 	}
 	return k
+}
+
+// Speaks says that Outpost knows how this program is talked to with exactly this command. Then nothing else has to be tried.
+func Speaks(k settings.Kind) bool {
+	a := Of(k)
+	return a != nil && len(k.Command) > 0 && slices.Contains(a.Programs, bare(k.Command[0])) && slices.Equal(k.Command[1:], a.Args)
 }
 
 // Stamp is another text when something in the login of an agent changed, such as after somebody logged in. It opens no file.

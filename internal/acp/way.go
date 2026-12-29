@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -40,6 +41,11 @@ type Limits interface {
 	Limits(ctx context.Context) bool
 }
 
+// Hears is a Way that takes something else of what was heard than what CloudReady says to agents that have its tools. Nothing means that there is nothing to do.
+type Hears interface {
+	Hears(chat.Heard) []chat.Block
+}
+
 func (r *Runner) way(s *Session) Way {
 	if r.Speaks != nil {
 		return r.Speaks(s)
@@ -49,7 +55,7 @@ func (r *Runner) way(s *Session) Way {
 
 // begin is that of the way, in time.
 func (s *Session) begin(ctx context.Context) error {
-	ctx, over := context.WithTimeoutCause(ctx, begins, errors.New("it didn't begin"))
+	ctx, over := context.WithTimeoutCause(ctx, cmp.Or(s.runner.Begins, begins), errors.New("it didn't begin"))
 	defer over()
 	return s.why(s.way.Begin(ctx))
 }

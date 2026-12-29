@@ -31,7 +31,11 @@ const agentsUsage = `Run it as one of these:
   outpost agents test NAME
   outpost agents on NAME
   outpost agents off NAME
-  outpost agents remove NAME`
+  outpost agents remove NAME
+
+COMMAND is one that speaks the Agent Client Protocol (ACP), or one that takes a message and prints the answer. An agent
+of the second kind can only reply. Write {message} where the message goes, or {input} at the end when the program reads
+it. Without that, the test finds it out.`
 
 // agents shows which agents this computer has, and changes that.
 func (a App) agents(ctx context.Context, arguments []string) error {

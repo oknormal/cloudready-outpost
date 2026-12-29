@@ -179,11 +179,15 @@ func TestOf(t control.Trial, s control.State) window.Question {
 		}
 	case control.Unfit:
 		q.Title, q.Said = name+" can’t be used with this command", t.Said
-		q.Wrong = "It doesn’t speak ACP with this command."
-		if t.Terminal {
+		switch q.Wrong = "It doesn’t speak ACP with this command."; {
+		case t.Terminal:
 			q.Wrong = "It wants a terminal, and Outpost has none for it."
+		case t.Kind.Way == settings.WayReplies:
+			q.Wrong = "It gets a message with this command, and doesn’t print the answer."
+		case t.Replies:
+			q.Wrong = "It doesn’t speak ACP with this command, and doesn’t print an answer to a message."
 		}
-		q.Texts = []string{"Look in its documentation for a command with ACP."}
+		q.Texts = []string{"Look in its documentation for a command with ACP, or for one that takes a message and prints the answer. With that one it can only reply in the chat."}
 		q.Answers = []window.Choice{cancel}
 	case control.Broken:
 		q.Title, q.Said = name+" couldn’t be tested", t.Said
