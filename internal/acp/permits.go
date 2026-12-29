@@ -68,13 +68,18 @@ func merged(before, now jsontext.Value) jsontext.Value {
 }
 
 // about is what somebody said yes to. Some agents ask twice about one use of a tool: whether it may leave the folder, and whether it may run.
-func (u use) about() string {
+// One of the two can leave out that it is in the folder of the project.
+func (u use) about(project string) string {
 	if u.ID == "" { // nobody can tell whether it is the same one
 		return ""
 	}
 	in := read(u.Input)
 	if command, ok := in.command(); ok {
-		return u.ID + "\x00" + in.folder() + "\x00" + command
+		folder := in.folder()
+		if !filepath.IsAbs(folder) {
+			folder = filepath.Join(project, folder)
+		}
+		return u.ID + "\x00" + filepath.Clean(folder) + "\x00" + command
 	}
 	if paths := u.paths(in); u.Kind != "read" && len(paths) > 0 {
 		return u.ID + "\x00" + strings.Join(paths, "\x00")
@@ -132,7 +137,7 @@ func (s *session) permission(ctx context.Context, l line, working *sync.WaitGrou
 				s.uses[w.Tool.ID] = w.Tool
 			}
 			s.reading.Unlock()
-			about, v := w.Tool.about(), keep.Verdict{Allow: true}
+			about, v := w.Tool.about(s.Project.Now()), keep.Verdict{Allow: true}
 			if !s.twice(about) {
 				if v = s.decide(ctx, w.Tool); v.Allow && about != "" {
 					s.reading.Lock()

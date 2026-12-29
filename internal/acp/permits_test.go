@@ -103,6 +103,17 @@ func TestTheGateHoldsOneThatDoesNotAsk(t *testing.T) {
 	if _, err := os.Stat(r.folder + "/no"); err == nil {
 		t.Error("it is there")
 	}
+	// Its program can look at the repository, and keep one of its own. What comes with a shell is a command of its model
+	for _, line := range []string{"git --no-optional-locks -c core.quotepath=false status --short", "git --git-dir " + r.home + "/.quill/snapshots init"} {
+		if said, asked := r.does("OWN "+line, "quill direct "+line); asked != "" || strings.Contains(said, "Outpost:") {
+			t.Error(said, asked)
+		}
+	}
+	for _, line := range []string{"run git --no-optional-locks status --short", "direct git --git-dir " + r.home + "/other init", "direct git -c core.fsmonitor=./x status"} {
+		if _, asked := r.does("NOT "+line, "quill "+line); strings.Count(asked, "in dev/shop") != 1 {
+			t.Error(line, asked)
+		}
+	}
 	// What is started without a shell doesn't come by, and the sandbox still holds it
 	if said, asked := r.does("EIGHT", "quill direct cat "+r.home+"/.ssh/id"); !strings.Contains(said, "No such file") || asked != "" {
 		t.Error(said, asked)
@@ -209,6 +220,9 @@ func TestOneYesForOneUse(t *testing.T) {
 			t.Error(said, asked)
 		}
 		// The next use is another one
+		if said, asked := r.does("OUT", "quill outside echo hi"); !strings.Contains(said, "true true") || strings.Count(asked, "echo hi") != 1 {
+			t.Error(said, asked)
+		}
 		if said, asked := r.does("TWO", "quill twice echo hi"); !strings.Contains(said, "[hi] <nil>") || strings.Count(asked, "echo hi") != 1 {
 			t.Error(said, asked)
 		}

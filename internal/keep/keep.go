@@ -69,6 +69,7 @@ type Agent struct {
 	granted []string      // what the next call of a tool may do
 	yeses   []yes         // what may come to the gate once
 	entered chan struct{} // closed when Box is there, for the gate
+	owns    []string      // the files that it has in the box and its commands don't
 	handed  []string
 	// The agent uses PowerShell: it has no other shell, or it ran its last command with it
 	powershell bool

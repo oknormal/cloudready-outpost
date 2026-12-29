@@ -267,6 +267,12 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				"rawInput": map[string]any{"command": with}}, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
 				map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
 			q.say("%s\n", said.Result)
+		case "outside": // it names the folder only when it asks again
+			here, _ := os.Getwd()
+			about := map[string]any{"toolCallId": "outside", "title": "shell", "kind": "other", "rawInput": map[string]any{"command": with}}
+			first := q.allowed(about)
+			about["kind"], about["rawInput"] = "execute", map[string]any{"command": with, "cwd": here}
+			q.say("%v %v\n", first, q.allowed(about))
 		case "twice":
 			about := map[string]any{"toolCallId": "twice", "title": "shell", "kind": "execute", "rawInput": map[string]any{"command": with, "workdir": "."}}
 			first := q.allowed(about)

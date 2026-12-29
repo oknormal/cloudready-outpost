@@ -86,6 +86,9 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 		a.yeses = slices.Delete(a.yeses, i, i+1)
 	}
 	a.mu.Unlock()
+	if i < 0 && may.Commands != protocol.Never && a.itsOwn(is) {
+		return Verdict{Allow: true}
+	}
 	if i < 0 {
 		return a.command(ctx, Bash, text, is.Folder, false)
 	}
@@ -95,4 +98,24 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 		}
 	}
 	return v
+}
+
+// itsOwn says that the program of the agent looks after itself, and that this isn't a command of its model, which comes with a shell: it starts git, and that only
+// reads, or keeps its files in a folder of the agent. Commands don't have that one, so nothing can come of it. Some do this before each turn.
+func (a *Agent) itsOwn(is sandbox.Command) bool {
+	folder, reads, ok := commands.Git(is.Argv)
+	if !ok {
+		return false
+	}
+	if folder == "" {
+		folder = is.GitFolder
+	}
+	if reads || folder == "" {
+		return reads
+	}
+	if !filepath.IsAbs(folder) {
+		folder = filepath.Join(is.Folder, folder)
+	}
+	folder = Resolved(filepath.Clean(folder))
+	return slices.ContainsFunc(a.owns, func(own string) bool { return Within(folder, Resolved(own)) })
 }

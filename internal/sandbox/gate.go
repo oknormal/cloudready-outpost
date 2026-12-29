@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"os"
 	"slices"
 	"time"
 )
@@ -19,6 +20,8 @@ type Command struct {
 	Folder string
 	// Argv has the name of the program first: of the shell or git that it really is, whatever the agent calls it.
 	Argv []string
+	// GitFolder is the one that git has from its environment, or empty.
+	GitFolder string
 }
 
 // Answer is what Config.Gate says about a Command. The zero value is a no.
@@ -89,7 +92,7 @@ func (in *inside) asked(p payload, args []string) (payload, []string, error) {
 		return p, nil, errors.New("nobody can be asked about this command, so it doesn't run")
 	}
 	defer c.Close()
-	is := Command{p.Cwd, slices.Clone(p.Argv)}
+	is := Command{p.Cwd, slices.Clone(p.Argv), os.Getenv("GIT_DIR")}
 	if p.Program != "" {
 		is.Argv[0] = p.Program
 	}

@@ -39,3 +39,50 @@ func TestStarted(t *testing.T) {
 		}
 	}
 }
+
+func TestGitWithoutAShell(t *testing.T) {
+	const quiet = "--no-optional-locks -c core.autocrlf=false -c core.fsmonitor=false -c core.quotepath=false "
+	for command, want := range map[string]struct {
+		folder    string
+		reads, ok bool
+	}{
+		"git " + quiet + "remote":                                          {"", true, true},
+		"git " + quiet + "symbolic-ref --quiet --short HEAD":               {"", true, true},
+		"git --git-dir /a/b --work-tree /w diff-files --name-only -z -- .": {"/a/b", true, true},
+		"git --git-dir=/a/b add .":                                         {"/a/b", false, true},
+		"/usr/bin/git status":                                              {"", true, true},
+		"git --version":                                                    {"", true, true},
+		"git config init.defaultBranch":                                    {"", true, true},
+		"git config --global --get user.name":                              {"", true, true},
+		"git config --list":                                                {"", true, true},
+		"git config core.pager ./x":                                        {"", false, true},
+		"git config --unset core.pager":                                    {"", false, true},
+		"git config --edit":                                                {"", false, true},
+		"git config edit":                                                  {"", false, true},
+		"git symbolic-ref HEAD refs/heads/x":                               {"", false, true},
+		"git symbolic-ref -d HEAD":                                         {"", false, true},
+		"git remote add x y":                                               {"", false, true},
+		"git fetch":                                                        {"", false, true},
+		"git push":                                                         {"", false, true},
+		"git commit -m x":                                                  {"", false, true},
+		"git branch x":                                                     {"", false, true},
+		"git diff --output=x":                                              {"", false, true},
+		"git diff-tree --ext-diff HEAD":                                    {"", false, true},
+		"git grep -Oless x":                                                {"", false, true},
+		"git cat-file --filters HEAD:x":                                    {"", false, true},
+		"git -c core.fsmonitor=./x status":                                 {"", false, false},
+		"git -c alias.x=!sh x":                                             {"", false, false},
+		"git -c core.pager log":                                            {"", false, false},
+		"git --exec-path=/x status":                                        {"", false, false},
+		"git --config-env=core.pager=X log":                                {"", false, false},
+		"git -p log":                                                       {"", false, false},
+		"git -c":                                                           {"", false, false},
+		"bash -c git":                                                      {"", false, false},
+		"gitk":                                                             {"", false, false},
+	} {
+		folder, reads, ok := Git(strings.Fields(command))
+		if folder != want.folder || reads != want.reads || ok != want.ok {
+			t.Errorf("%s: %q %v %v", command, folder, reads, ok)
+		}
+	}
+}
