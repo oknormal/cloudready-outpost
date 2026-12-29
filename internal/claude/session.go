@@ -55,10 +55,11 @@ type session struct {
 	after    string   // what it hears after this turn
 
 	// Only follow has these
-	needs  map[protocol.Need]func() // what the person knows about, and how to take it back
-	limit  limit
-	resets time.Time // what they know about the usage limit
-	news   news
+	needs   map[protocol.Need]func() // what the person knows about, and how to take it back
+	limit   limit
+	resets  time.Time // what they know about the usage limit
+	news    news
+	managed *managedChat
 }
 
 // use is a tool that runs now.
@@ -74,6 +75,7 @@ type message struct {
 	Type    string         `json:"type"`
 	Subtype string         `json:"subtype"`
 	Session string         `json:"session_id"`
+	Model   string         `json:"model"`
 	Parent  string         `json:"parent_tool_use_id"` // of a subagent
 	Tools   jsontext.Value `json:"tools"`              // that it has, when it begins
 	Error   jsontext.Value `json:"error"`
@@ -335,12 +337,43 @@ func (s *session) control(ctx context.Context, what map[string]any) error {
 
 // follow does what is needed for each line, until it is over.
 func (s *session) follow(ctx context.Context, lines <-chan message, ended chan error, said *keep.Tail, working *sync.WaitGroup) error {
-	s.send(map[string]any{"type": "control_request", "request_id": keep.Own, "request": map[string]any{"subtype": "initialize", "sdkMcpServers": []string{keep.Own},
+	sdk := []string{keep.Own}
+	if s.managed != nil {
+		sdk = append(sdk, "cloudready")
+	}
+	s.send(map[string]any{"type": "control_request", "request_id": keep.Own, "request": map[string]any{"subtype": "initialize", "sdkMcpServers": sdk,
 		"supportedDialogKinds": []string{flagged}}})
 	defer s.fine()
 	s.news = news{front: map[string]string{}, runs: map[string]bool{}}
 	s.Host.Left(false)
+	begun := time.NewTimer(begins)
+	defer begun.Stop()
+	var inbound <-chan incoming
 	switch {
+	case s.managed != nil:
+		begun.Stop() // Claude Code initializes the model after the first user input
+		inbound = s.managed.heard
+		s.Host.Running(s.resume)
+		if s.restarted {
+			s.managed.prefix = keep.RestartedWithTurns(s.Job, s.about, true)
+		}
+		if s.resume != "" && !s.restarted {
+			begun.Reset(begins)
+			if err := s.managedText("You were started again. If you were in the middle of something, look at how far it got and continue."); err != nil {
+				return err
+			}
+		} else {
+			s.managed.listen(ctx, false, true)
+		}
+		defer func() {
+			if turn := s.managed.turn; turn != nil {
+				state := "failed"
+				if ctx.Err() != nil {
+					state = "interrupted"
+				}
+				turn.Ended(context.WithoutCancel(ctx), state)
+			}
+		}()
 	case s.resume == "":
 		s.say(first)
 	case s.restarted:
@@ -348,8 +381,6 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 	default:
 		s.say("You were started again, with a new connection to CloudReady. If you were in the middle of something, look at how far it got and continue. Then call listen again.")
 	}
-	begun := time.NewTimer(begins)
-	defer begun.Stop()
 	broken := make(chan error, 1)
 	back := s.Host.Reconnected()
 	wait := s.runner.Pauses
@@ -367,7 +398,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 		odd.Stop()
 		s.fine(protocol.Unknown)
 	}
-	idle, tries, helping := false, 0, false
+	idle, tries, helping := s.managed != nil && len(s.managed.pending) == 0, 0, false
 	failed := ""        // the error of the last thing that it said
 	var later time.Time // when it is tried again after a usage limit
 	helped := make(chan struct{})
@@ -375,6 +406,8 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 		switch {
 		case s.chooses():
 			s.news.held = true
+		case s.managed != nil:
+			s.managed.listen(ctx, false, idle)
 		case !idle:
 			s.notify()
 		case tries == 0 && !helping && later.IsZero(): // it is about to be told to listen
@@ -401,6 +434,53 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				return last
 			}
 			return fmt.Errorf("it didn't begin: %s", said)
+		case h := <-inbound:
+			if h.urgent {
+				s.managed.urgent = false
+			} else {
+				s.managed.polling = false
+			}
+			if h.err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if h.urgent && s.managed.turn != nil {
+					s.managed.stopped = true
+					s.order(map[string]any{"subtype": "interrupt"})
+				}
+				if !idle || h.urgent {
+					if h.urgent {
+						s.Host.Log("Could not check for a message to read now: %v", h.err)
+					}
+					continue
+				}
+				if !errors.Is(h.err, context.DeadlineExceeded) {
+					return h.err
+				}
+			}
+			if len(h.Blocks) == 0 {
+				if h.urgent && s.managed.turn != nil {
+					s.managed.stopped = true
+					s.order(map[string]any{"subtype": "interrupt"})
+				}
+				if idle && later.IsZero() {
+					s.managed.listen(ctx, false, true)
+				}
+				continue
+			}
+			if s.Page != nil {
+				s.Page.Heard(h.Content)
+			}
+			priority := "next"
+			if h.urgent || h.Delivery != nil && h.Delivery.Urgent {
+				priority = "now"
+			}
+			if s.id == "" {
+				begun.Reset(begins)
+			}
+			if err := s.promptManaged(h.Heard, priority); err != nil {
+				return err
+			}
 		case m, ok := <-lines:
 			if !ok && last != nil {
 				return last
@@ -417,6 +497,18 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			s.follows(m, idle)
 			s.leaves(m)
 			switch m.Type {
+			case "command_lifecycle":
+				if s.managed != nil && m.State == "started" && s.commandStarted(ctx, m.Command) {
+					idle = false
+					next.Stop()
+				}
+				if s.managed != nil && m.State == "cancelled" {
+					if delivery, pending := s.managed.pending[m.Command]; pending {
+						delete(s.managed.pending, m.Command)
+						s.managed.turns.New(delivery).Deferred(ctx, delivery)
+						s.managed.listen(ctx, false, idle)
+					}
+				}
 			case "control_request":
 				if s.needs[protocol.Unknown] != nil && m.Request.waits() {
 					known() // this is what it waits for, and it only came late
@@ -443,6 +535,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			case "system":
 				if m.Subtype == "init" {
 					begun.Stop()
+					if s.managed != nil {
+						s.managed.model = m.Model
+					}
 					if err := gone(s.written); err != nil { // it has the starting prompt in it, which is kept on no disk
 						s.Host.Log("The file with its instructions is still there: %v", err)
 					}
@@ -469,7 +564,16 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 						known()
 					}
 				case "model_refusal_fallback":
+					if s.managed != nil && m.Fallback != "" {
+						s.managed.model = m.Fallback
+					}
 					s.switched(m)
+				case "task_notification":
+					if s.managed != nil && idle && later.IsZero() && s.news.over && len(s.managed.pending) == 0 {
+						if err := s.managedText("A background task finished. Look at its result and continue where needed."); err != nil {
+							return err
+						}
+					}
 				}
 			case "rate_limit_event":
 				s.limit = m.Limit
@@ -492,6 +596,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					tries = 0
 				}
 				if spoke {
+					if s.managed != nil {
+						s.managed.spoke = true
+					}
 					s.fine(protocol.TurnFailed)
 				}
 			case "result":
@@ -506,6 +613,10 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				}
 				s.busy(false)
 				kept := s.wasKept() // Claude Code can call that an error as well
+				if s.managed != nil && s.managedResult(ctx, m, kept) && !kept {
+					s.managed.listen(ctx, false, true)
+					continue
+				}
 				if m.IsError && !kept {
 					s.Host.Log("A turn ended with an error: %s", m.Result)
 				}
@@ -522,6 +633,15 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				}
 				later = time.Time{} // whatever ended this turn, it wasn't the limit
 				s.fine(protocol.UsageLimit)
+				if s.managed != nil {
+					if text := s.tells(); kept && text != "Call listen again." {
+						if err := s.managedText(text); err != nil {
+							return err
+						}
+					}
+					s.managed.listen(ctx, false, true)
+					continue
+				}
 				if s.news.waits() && !m.IsError { // it gets that now, which begins the next turn
 					next.Reset(cut)
 					continue
@@ -535,6 +655,12 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			}
 		case <-back:
 			back = s.Host.Reconnected()
+			if s.managed != nil {
+				if idle && later.IsZero() {
+					s.managed.listen(ctx, false, true)
+				}
+				continue
+			}
 			tries = 0
 			s.news.woke = false // that can have got lost
 			s.wakes()
@@ -544,6 +670,8 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 		case <-s.Host.Interrupted():
 			switch {
 			case s.chooses(): // the person has to choose something first
+			case s.managed != nil:
+				s.managed.listen(ctx, true, idle)
 			case !idle:
 				s.interrupt()
 			case tries == 0 && !helping && later.IsZero(): // it is about to be told to listen
@@ -562,7 +690,13 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				}
 				later = s.retry() // when nothing comes of this one
 				next.Reset(min(checks, time.Until(later)))
-				s.say(s.resumes())
+				if s.managed != nil {
+					if err := s.managedText(s.resumes()); err != nil {
+						return err
+					}
+				} else {
+					s.say(s.resumes())
+				}
 				continue
 			}
 			tries++
@@ -681,11 +815,14 @@ func (s *session) asked(ctx context.Context, m message, broken chan<- error, wor
 			}
 			s.answer(m.RequestID, map[string]any{"behavior": "allow", "updatedInput": input}, nil)
 		case "mcp_message":
-			if r.Server != keep.Own {
+			switch {
+			case r.Server == keep.Own:
+				s.answer(m.RequestID, map[string]any{"mcp_response": s.Serve(ctx, r.Message)}, nil)
+			case r.Server == "cloudready" && s.managed != nil:
+				s.answer(m.RequestID, map[string]any{"mcp_response": s.serveCloudReady(ctx, r.Message)}, nil)
+			default:
 				s.answer(m.RequestID, nil, errors.New("not known"))
-				return
 			}
-			s.answer(m.RequestID, map[string]any{"mcp_response": s.Serve(ctx, r.Message)}, nil)
 		case "request_user_dialog":
 			s.choose(ctx, m)
 		}

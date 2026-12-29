@@ -36,6 +36,11 @@ type Steers interface {
 	Steer(ctx context.Context, blocks []chat.Block) error
 }
 
+// NativeTurns marks a Way that calls Session.TurnStarted when its runtime accepts the prompt.
+type NativeTurns interface {
+	NativeTurns()
+}
+
 // Limits is a Way that knows when a usage limit is over. It says whether that is so for this login.
 type Limits interface {
 	Limits(ctx context.Context) bool

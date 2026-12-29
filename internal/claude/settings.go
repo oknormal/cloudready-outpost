@@ -120,8 +120,11 @@ func servers(address string) map[string]any {
 }
 
 // arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key.
-func arguments(job agents.Job, dir, text, resume string) ([]string, error) {
+func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string, error) {
 	has, effort, more := servers(job.Address), "low", map[string]any(thinking)
+	if managed {
+		has["cloudready"] = map[string]any{"type": "sdk", "name": "cloudready", "alwaysLoad": true}
+	}
 	if job.Helps != "" { // it does the work itself, and has no chat
 		delete(has, "cloudready")
 		effort, more = "high", map[string]any{}
@@ -152,6 +155,9 @@ func arguments(job agents.Job, dir, text, resume string) ([]string, error) {
 		"--tools", tools(job), "--allowedTools", "mcp__cloudready", "--effort", effort, "--agents", string(agents)}
 	if job.Sandbox != protocol.SandboxOff {
 		args = append(args, "--restricted") // keeps its own tools for files in the folders
+	}
+	if managed {
+		args = append(args, "--replay-user-messages")
 	}
 	if job.Project != job.Folder {
 		args = append(args, "--add-dir", job.Folder)

@@ -90,7 +90,7 @@ func run() error {
 	person := &desktop.Desktop{Program: program, Version: version, Folder: filepath.Join(store.Folder, "window")}
 	keeper := &keep.Keeper{Store: store, Screen: desktop.Screen}
 	runner := agents.Kinds{
-		Own: map[string]agents.Runner{protocol.ClaudeCode: &claude.Runner{Keeper: keeper}},
+		Own: map[string]agents.Runner{protocol.ClaudeCode: &claude.Runner{Keeper: keeper, Version: version}},
 		Ways: map[settings.Way]agents.Runner{
 			settings.WayACP:     &acp.Runner{Keeper: keeper, Version: version},
 			settings.WayCodex:   &acp.Runner{Keeper: keeper, Version: version, Env: codex.Home(), Speaks: codex.Speaks},

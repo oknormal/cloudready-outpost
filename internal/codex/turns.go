@@ -55,10 +55,15 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 		close(known)
 		return "", err
 	}
+	if started.Turn.ID == "" {
+		close(known)
+		return "", errors.New("Codex did not acknowledge the turn")
+	}
 	w.mu.Lock()
 	w.begun = started.Turn.ID
 	stopped := w.stopped
 	w.mu.Unlock()
+	w.TurnStarted(ctx)
 	close(known)
 	if stopped {
 		w.Cancel(ctx)
@@ -82,6 +87,8 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 		}
 	}
 }
+
+func (w *way) NativeTurns() {}
 
 // failure is what went wrong in a turn, or nothing.
 func (w *way) failure(ctx context.Context, t turn) error {

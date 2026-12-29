@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -138,9 +139,12 @@ type Session struct {
 	fresh    bool              // it hasn't heard yet where it is
 	knows    bool              // the way tells it that when it begins
 	runtime  *chat.Runtime     // reported for this session before its first listen
-	resets   time.Time         // when its limit is over, as the person was told
-	failed   func()            // takes back that a turn failed
-	limited  func()            // takes back that it is at its limit
+	turns    *chat.Turns
+	native   *nativeTurn   // protected by reading
+	steering chan struct{} // protected by reading
+	resets   time.Time     // when its limit is over, as the person was told
+	failed   func()        // takes back that a turn failed
+	limited  func()        // takes back that it is at its limit
 
 	reading sync.Mutex
 	text    strings.Builder            // what it wrote since its last use of a tool
@@ -159,6 +163,49 @@ type Session struct {
 	version string                                    // as the agent says it
 	tail    *keep.Tail                                // the end of what it wrote about its problems
 	lives   func(context.Context) error               // for a test: takes the place of live
+}
+
+type nativeTurn struct {
+	*chat.Turn
+	given   *chat.Delivery
+	started atomic.Bool
+	ready   chan struct{}
+	release sync.Once
+}
+
+// TurnStarted is called by the provider once the native turn/start request is accepted.
+func (s *Session) TurnStarted(ctx context.Context) {
+	s.reading.Lock()
+	turn := s.native
+	s.reading.Unlock()
+	if turn != nil && ctx.Err() == nil && turn.started.CompareAndSwap(false, true) {
+		turn.Started(ctx)
+		turn.release.Do(func() { close(turn.ready) })
+	}
+}
+
+func (s *Session) beforeNativeTool(ctx context.Context) error {
+	s.reading.Lock()
+	turn, steering := s.native, s.steering
+	s.reading.Unlock()
+	if turn != nil {
+		select {
+		case <-turn.ready:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	if steering != nil {
+		select {
+		case <-steering:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	if s.chat != nil {
+		return s.chat.FlushTurnReports(ctx)
+	}
+	return nil
 }
 
 // run is one life of the agent. It only returns when nothing of it is left.
@@ -313,7 +360,7 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 
 // offers makes the tools of CloudReady for this agent, with which Outpost also says in the chat what the agent wrote.
 func (s *Session) offers() {
-	s.tools = &chat.Tools{Chat: s.chat, Waits: func() []chat.Block { return s.gets(s.waits()) }, Called: func(tool string) {
+	s.tools = &chat.Tools{Chat: s.chat, BeforeCall: s.beforeNativeTool, Waits: func() []chat.Block { return s.gets(s.waits()) }, Called: func(tool string) {
 		if slices.Contains(speaking, tool) {
 			s.said(true)
 		}
@@ -383,10 +430,18 @@ func (s *Session) live(ctx context.Context) error {
 		return err
 	}
 	s.Host.Running(s.session)
+	if _, native := s.way.(NativeTurns); native {
+		turns, err := s.chat.EnableTurns(ctx)
+		if err != nil {
+			return err
+		}
+		s.turns = turns
+	}
 	s.Host.Left(false)
 	next := s.first()
 	s.next = time.Time{} // one that was started again tries what is left at once
 	for {
+		var delivery *chat.Delivery
 		if len(next) == 0 && len(s.left) == 0 {
 			next = s.waits()
 			s.turn = next
@@ -403,6 +458,7 @@ func (s *Session) live(ctx context.Context) error {
 				s.Page.Heard(heard.Content)
 			}
 			next = heard.Blocks
+			delivery = heard.Delivery
 			if way, ok := s.way.(Hears); ok && err == nil {
 				if next = way.Hears(heard); len(next) == 0 && len(s.left) == 0 { // it was only for one with the tools
 					continue
@@ -425,7 +481,7 @@ func (s *Session) live(ctx context.Context) error {
 		s.said(false)
 		s.Host.Working(true)
 		fresh := s.fresh
-		switch err := s.take(ctx, next); {
+		switch err := s.takeDelivery(ctx, next, delivery); {
 		case errors.Is(err, errLimit):
 			s.fresh = fresh
 			for _, all := range [][]chat.Block{s.turn, s.left, next} { // nobody knows what it kept of the turn
@@ -510,6 +566,10 @@ func (s *Session) instructions(all bool) string {
 
 // take is one turn. It ends early when the person has something to read now.
 func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
+	return s.takeDelivery(ctx, blocks, nil)
+}
+
+func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, delivery *chat.Delivery) error {
 	if s.fresh && !s.knows {
 		text := s.instructions(true)
 		if s.Job.Helps == "" { // otherwise the message says it, see keep.Asked
@@ -526,6 +586,11 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 	clear(s.uses)
 	clear(s.allowed)
 	s.nos, s.stopped = nil, false
+	var native *nativeTurn
+	if s.turns != nil {
+		native = &nativeTurn{Turn: s.turns.New(delivery), given: delivery, ready: make(chan struct{})}
+		s.native = native
+	}
 	s.reading.Unlock()
 	type end struct {
 		why string
@@ -546,7 +611,25 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 		maps.Copy(running, before.Since(s.pid, s.program, names...))
 	}
 	prompting, stop := context.WithCancel(ctx)
-	defer stop()
+	state := "failed"
+	defer func() {
+		stop()
+		if native == nil {
+			return
+		}
+		s.reading.Lock()
+		s.native = nil
+		s.reading.Unlock()
+		native.release.Do(func() { close(native.ready) })
+		if native.started.Load() {
+			native.Ended(context.WithoutCancel(ctx), state)
+		} else {
+			if native.given != nil {
+				s.turn = nil // CloudReady still has this input
+			}
+			native.Deferred(context.WithoutCancel(ctx), native.given)
+		}
+	}()
 	ended := make(chan end, 1)
 	go func() {
 		why, err := s.way.Prompt(prompting, blocks)
@@ -562,14 +645,38 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			s.Host.Log("Ended what %s still ran after it was stopped (%d)", s.Job.Kind.Name, n)
 		}
 	}()
-	heard, hears := make(chan []chat.Block, 1), context.CancelFunc(nil)
+	heard, hears := make(chan chat.Heard, 1), context.CancelFunc(nil)
+	returnInput := func(h chat.Heard) {
+		if native != nil && h.Delivery != nil {
+			native.Deferred(context.WithoutCancel(ctx), h.Delivery)
+		} else {
+			s.waiting(h.Blocks)
+		}
+	}
 	defer func() {
 		if hearing { // what comes of it is for the next turn, also when that is after another start
 			hears()
-			s.waiting(<-heard)
+			returnInput(<-heard)
 		}
 	}()
 	var late <-chan time.Time
+	interrupt := func() {
+		if stopped {
+			return
+		}
+		stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
+		s.StopHelpers()
+		since() // now, because what a command leaves can't be told apart once its shell is gone
+		if s.runner.Each {
+			stop()
+		} else {
+			s.cancels(ctx, min(cmp.Or(s.runner.Patience, cut), 2*time.Second)) // the questions of the turn are open until then
+		}
+		s.reading.Lock()
+		s.stopped = true
+		s.reading.Unlock()
+		s.withdraw()
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -583,21 +690,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			}
 			return errStuck
 		case <-s.Host.Interrupted():
-			if stopped {
-				continue
-			}
-			stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
-			s.StopHelpers()
-			since() // now, because what a command leaves can't be told apart once its shell is gone
-			if s.runner.Each {
-				stop()
-			} else {
-				s.cancels(ctx, min(cmp.Or(s.runner.Patience, cut), 2*time.Second)) // the questions of the turn are open until then
-			}
-			s.reading.Lock()
-			s.stopped = true
-			s.reading.Unlock()
-			s.withdraw()
+			interrupt()
 		case <-s.Host.Notified():
 			if hearing || stopped || s.runner.Each { // nothing can bring it to the program, so it waits for the end of this turn, and the person sees that
 				continue
@@ -610,17 +703,27 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 				if s.Page != nil {
 					s.Page.Heard(h.Content)
 				}
-				heard <- h.Blocks
+				heard <- h
 			}()
-		case blocks := <-heard:
+		case h := <-heard:
 			hearing = false
-			if stopped || !s.steer(ctx, blocks) {
-				s.waiting(blocks)
+			if h.Delivery != nil && h.Delivery.Urgent {
+				interrupt()
+			}
+			if stopped || !s.steerDelivery(ctx, native, h) {
+				returnInput(h)
 			}
 		case e := <-ended:
 			if hearing { // it is told of that before the turn is over
 				hearing = false
-				s.waiting(<-heard)
+				hears()
+				returnInput(<-heard)
+			}
+			switch {
+			case e.why == "cancelled":
+				state = "interrupted"
+			case e.err == nil:
+				state = "completed"
 			}
 			return s.ended(ctx, e.why, e.err, stopped)
 		}
@@ -655,6 +758,27 @@ func (s *Session) steer(ctx context.Context, blocks []chat.Block) bool {
 	}
 	s.said(false)
 	s.gets(blocks)
+	return true
+}
+
+func (s *Session) steerDelivery(ctx context.Context, native *nativeTurn, h chat.Heard) bool {
+	if native == nil || h.Delivery == nil {
+		return s.steer(ctx, h.Blocks)
+	}
+	gate := make(chan struct{})
+	s.reading.Lock()
+	s.steering = gate
+	s.reading.Unlock()
+	defer func() {
+		s.reading.Lock()
+		s.steering = nil
+		s.reading.Unlock()
+		close(gate)
+	}()
+	if !s.steer(ctx, h.Blocks) {
+		return false
+	}
+	native.Steered(ctx, h.Delivery)
 	return true
 }
 

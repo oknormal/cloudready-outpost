@@ -22,6 +22,8 @@ type Tools struct {
 	Waits func() []Block
 	// Called hears of each tool that worked, before the agent does.
 	Called func(tool string)
+	// BeforeCall waits for any native delivery that must precede this tool.
+	BeforeCall func(context.Context) error
 
 	mu    sync.Mutex
 	names []string
@@ -38,7 +40,7 @@ func (t *Tools) Has(name string) bool {
 const patience = time.Minute
 
 // hidden are for a client that has more of Claude Code than the tools.
-var hidden = []string{"sent_now"}
+var hidden = []string{"sent_now", "report_turn"}
 
 // Serve answers one message of the agent.
 func (t *Tools) Serve(ctx context.Context, message jsontext.Value) any {
@@ -119,6 +121,14 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 		Name string `json:"name"`
 	}
 	json.Unmarshal(params, &asks)
+	if asks.Name == "report_turn" {
+		return nil, &Error{-32602, "this tool is used by Outpost"}
+	}
+	if t.BeforeCall != nil {
+		if err := t.BeforeCall(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if asks.Name == "listen" {
 		waiting := t.Waits()
 		if len(waiting) == 0 {
@@ -166,6 +176,9 @@ const longest = 12_000
 
 // Reply says something in the chat in place of the agent.
 func (t *Tools) Reply(ctx context.Context, text string) error {
+	if err := t.Chat.FlushTurnReports(ctx); err != nil {
+		return err
+	}
 	if text = strings.TrimSpace(text); len(text) > longest {
 		cut := longest - len("…")
 		for !utf8.RuneStart(text[cut]) {

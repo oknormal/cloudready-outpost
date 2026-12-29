@@ -13,7 +13,15 @@ type Heard struct {
 	Content jsontext.Value
 	Blocks  []Block
 	// Said is only what was said, for an agent without the tools of CloudReady. An older CloudReady doesn't give it.
-	Said *Said
+	Said     *Said
+	Delivery *Delivery
+}
+
+// Delivery is the offer the runtime can accept or return to the chat.
+type Delivery struct {
+	ID     string `json:"id"`
+	Chat   string `json:"chat,omitempty"`
+	Urgent bool   `json:"urgent,omitempty"`
 }
 
 // Said is what people and agents said in the chat, without a word about tools.
@@ -34,10 +42,11 @@ type Block struct {
 
 // What CloudReady says about the end of a listen, for a client that is no agent itself.
 const (
-	gives   = "cloudready.dev/listen"
-	words   = "cloudready.dev/said"
-	message = "message" // the agent has to do something
-	over    = "over"    // the chat is closed for it
+	gives    = "cloudready.dev/listen"
+	words    = "cloudready.dev/said"
+	delivery = "cloudready.dev/delivery"
+	message  = "message" // the agent has to do something
+	over     = "over"    // the chat is closed for it
 )
 
 // The pauses before it tries again, while CloudReady can't be reached or has nothing again and again.
@@ -62,11 +71,22 @@ func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
 	if runtime != nil {
 		args["runtime"] = runtime
 	}
+	if turns := c.turns.Load(); turns != nil {
+		args["turn_session"] = turns.session
+	}
 	quick := 0
 	for {
 		back := c.host.Reconnected()
 		begun := time.Now()
-		heard, is, err := c.listen(ctx, args)
+		var heard Heard
+		var is string
+		var err error
+		if turns := c.turns.Load(); turns != nil {
+			err = turns.flush(ctx)
+		}
+		if err == nil {
+			heard, is, err = c.listen(ctx, args)
+		}
 		if err == nil && is == message { // also when ctx ended right then: nobody sends it again
 			return heard, nil
 		}
@@ -105,6 +125,22 @@ func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
 	}
 }
 
+// Urgent only checks for a message sent now. The caller can distinguish that input from a request to stop.
+func (c *Chat) Urgent(ctx context.Context) (Heard, error) {
+	turns := c.turns.Load()
+	if turns == nil {
+		return Heard{}, errors.New("turn delivery isn't supported")
+	}
+	if err := turns.flush(ctx); err != nil {
+		return Heard{}, err
+	}
+	h, state, err := c.listen(ctx, map[string]any{"turn_session": turns.session, "urgent_only": true})
+	if state != message {
+		return Heard{}, err
+	}
+	return h, err
+}
+
 func (c *Chat) listen(ctx context.Context, args map[string]any) (h Heard, is string, err error) {
 	result, err := c.Ask(ctx, "tools/call", map[string]any{"name": "listen", "arguments": args})
 	if err != nil {
@@ -121,6 +157,9 @@ func (c *Chat) listen(ctx context.Context, args map[string]any) (h Heard, is str
 	h = Heard{Content: r.Content, Blocks: blocks(r.Content)}
 	if said := (Said{}); json.Unmarshal(r.Meta[words], &said) == nil {
 		h.Said = &said
+	}
+	if given := (Delivery{}); json.Unmarshal(r.Meta[delivery], &given) == nil && given.ID != "" {
+		h.Delivery = &given
 	}
 	return h, is, nil
 }

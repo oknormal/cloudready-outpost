@@ -28,6 +28,8 @@ type Chat struct {
 	number     int
 	Clients    []string // the names of those that connected
 	down       bool
+	turns      bool
+	deliveries int
 }
 
 // Said is what a listen gives. Words are what it says for an agent without tools, see chat.Said.
@@ -88,6 +90,12 @@ func (c *Chat) Down(is bool) {
 	c.CloseClientConnections()
 }
 
+func (c *Chat) EnableTurns() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.turns = true
+}
+
 // Said is each call of a tool, such as `reply {"text":"Done"}`.
 func (c *Chat) Said() []string {
 	c.mu.Lock()
@@ -146,7 +154,11 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			c.sessions[session] = key
 			c.Clients = append(c.Clients, m.Params.Client.Name)
 			w.Header().Set("Mcp-Session-Id", session)
-			answer(map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "Call `listen`."})
+			hello := map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "Call `listen`."}
+			if c.turns {
+				hello["capabilities"] = map[string]any{"experimental": map[string]any{"cloudready.dev/turns": map[string]int{"version": 1}}}
+			}
+			answer(hello)
 			return
 		}
 		answer(map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "This key was used."})
@@ -173,7 +185,11 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case m.Params.Name != "listen":
 		c.said = append(c.said, m.Params.Name+" "+string(m.Params.Arguments))
-		answer(text("Done: " + m.Params.Name))
+		result := text("Done: " + m.Params.Name)
+		if m.Params.Name == "report_turn" {
+			result["_meta"] = map[string]string{"cloudready.dev/turns": "recorded"}
+		}
+		answer(result)
 		return
 	}
 	c.listens++
@@ -202,6 +218,15 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	meta := map[string]any{"cloudready.dev/listen": next.Gives}
 	if next.Words != nil {
 		meta["cloudready.dev/said"] = next.Words
+	}
+	if c.turns {
+		var asked struct {
+			TurnSession string `json:"turn_session"`
+		}
+		if json.Unmarshal(m.Params.Arguments, &asked) == nil && asked.TurnSession != "" {
+			c.deliveries++
+			meta["cloudready.dev/delivery"] = map[string]string{"id": fmt.Sprintf("delivery-%d", c.deliveries)}
+		}
 	}
 	result["_meta"] = meta
 	data, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": result})

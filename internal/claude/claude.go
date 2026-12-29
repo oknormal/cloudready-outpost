@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/chat"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -34,6 +35,7 @@ const ports = 10
 // Runner is an agents.Runner. main has to call sandbox.Hook, browser.Hook and hold.Hook first.
 type Runner struct {
 	*keep.Keeper
+	Version string // of Outpost
 	// The rest is for tests. More are further arguments for Claude Code and Env further variables, and Pauses are those
 	// before it is told to listen again.
 	Self   string
@@ -50,7 +52,8 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	if err != nil {
 		return err
 	}
-	if _, err := ready(ctx, program, r.Env); err != nil {
+	version, err := ready(ctx, program, r.Env)
+	if err != nil {
 		return err
 	}
 	place, err := r.NewPlace(ctx, job, host)
@@ -59,10 +62,30 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 	defer place.End()
 	address := job.Address
+	var cloud *chat.Chat
+	var turns *chat.Turns
+	if r.Version != "" && job.Helps == "" && !older(version, "2.1.358") {
+		cloud = chat.New(host, address, r.Version)
+		cloud.Title = "Claude Code"
+		probe, cancel := context.WithTimeout(ctx, 15*time.Second)
+		turns, err = cloud.EnableTurns(probe)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if turns == nil { // this key has been used to initialize the Outpost MCP client
+			if address, err = host.NewKey(ctx); err != nil {
+				return err
+			}
+		}
+	}
 	resume, restarted := job.Resume, job.Resume != ""
 	for again := false; ; {
 		s := &session{Agent: place.Agent(address), runner: r, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
 			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
+		if turns != nil {
+			s.managed = newManagedChat(cloud, turns)
+		}
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -79,8 +102,10 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 			again = true
 			host.Log("It ended by itself, so it is started once more: %v", err)
 		}
-		if address, err = host.NewKey(ctx); err != nil {
-			return err
+		if turns == nil {
+			if address, err = host.NewKey(ctx); err != nil {
+				return err
+			}
 		}
 		resume, restarted = s.id, false
 	}
@@ -108,7 +133,7 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 		// What the person's own Claude Code runs or takes as instructions. The agent has no business in there
 		ReadOnly: []string{".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/agents", ".claude/commands", ".claude/skills",
 			".claude/hooks", ".claude/plugins", ".claude/output-styles", ".claude/rules", ".claude/workflows"},
-		Websites: filter.ClaudeCode, Connects: s.Job.Helps == "", Refused: s.refused, Instead: "Install Claude Code itself",
+		Websites: filter.ClaudeCode, Connects: s.Job.Helps == "" && s.managed == nil, Refused: s.refused, Instead: "Install Claude Code itself",
 	})
 	if err != nil {
 		return nil, err
@@ -118,9 +143,11 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 			over()
 		}
 	}()
-	s.Job.Address = s.Reachable(s.Job.Address)
+	if s.managed == nil {
+		s.Job.Address = s.Reachable(s.Job.Address)
+	}
 	outposts := func(job agents.Job) string {
-		return keep.Instructions(job, s.Found, s.Project.Now(), s.Box, s.Page != nil)
+		return keep.InstructionsWithTurns(job, s.Found, s.Project.Now(), s.Box, s.Page != nil, s.managed != nil)
 	}
 	text, bare := keep.WithPrompt(s.Job, outposts(s.Job)), s.Job
 	bare.Settings.Prompt, bare.Browser.Instructions = "", "" // Claude Code writes down what is said to it, and what CloudReady keeps is on no disk
@@ -128,7 +155,7 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 	if of := s.OfProject(s.Project.Now()); of != "" {
 		text += "\n" + of + "\n"
 	}
-	args, err := arguments(s.Job, own, text, s.resume)
+	args, err := arguments(s.Job, own, text, s.resume, s.managed != nil)
 	if err != nil {
 		return nil, err
 	}

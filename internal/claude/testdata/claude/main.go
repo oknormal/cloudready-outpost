@@ -120,12 +120,13 @@ func main() {
 		var m struct {
 			Type      string `json:"type"`
 			Priority  string `json:"priority"`
+			UUID      string `json:"uuid"`
 			RequestID string `json:"request_id"`
 			Request   struct {
 				Subtype string `json:"subtype"`
 			} `json:"request"`
 			Message struct {
-				Content string `json:"content"`
+				Content jsontext.Value `json:"content"`
 			} `json:"message"`
 			Response struct {
 				RequestID string `json:"request_id"`
@@ -140,6 +141,9 @@ func main() {
 			note("heard", m.Message.Content)
 			if m.Priority != "" {
 				note("now", jsontext.Value(strings.Clone(in.Text())))
+			}
+			if slices.Contains(args, "--replay-user-messages") {
+				say(map[string]any{"type": "command_lifecycle", "state": "started", "command_uuid": m.UUID})
 			}
 			if !begun {
 				begun = true

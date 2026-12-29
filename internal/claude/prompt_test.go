@@ -59,7 +59,7 @@ func TestThePromptChangesNothingElse(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	args := func() (string, string) {
 		dir := t.TempDir()
-		all, err := arguments(job, dir, "", "")
+		all, err := arguments(job, dir, "", "", false)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -41,6 +41,10 @@ func (k *Keeper) Told(ctx context.Context, job agents.Job) (string, error) {
 // Instructions are what the agent has to know about where it is and what it may do: Outpost's part of the starting prompt. The person can read it, see
 // Keeper.Told. After it comes what they wrote, see WithPrompt, and then the instructions of the project.
 func Instructions(job agents.Job, found repositories.Found, at string, box sandbox.Box, page bool) string {
+	return InstructionsWithTurns(job, found, at, box, page, false)
+}
+
+func InstructionsWithTurns(job agents.Job, found repositories.Found, at string, box sandbox.Box, page, managed bool) string {
 	var b strings.Builder
 	say := func(format string, values ...any) { fmt.Fprintf(&b, format+"\n", values...) }
 	p := job.Settings.Permissions
@@ -53,7 +57,7 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 		if job.By != "" {
 			say("The computer that you are on belongs to someone else, who shares it with the person.\n")
 		}
-	} else if !own {
+	} else if managed || !own {
 		say("Outpost started you on the person's computer, for one chat in CloudReady. There is no terminal. Each message of the person comes to you by itself, and is a turn of yours. " +
 			"Answer with the tool reply of cloudready, or with ask when they have to choose or decide something. When you use neither, the last thing that you write in a turn is your answer in the chat. " +
 			"When you are done, end your turn. Never wait for the next message, and leave out `listen`, whatever else says that you should call it.\n")
@@ -309,6 +313,10 @@ func marked(text string) string {
 // Restarted is what an agent hears that goes on with its session and other settings. Claude Code keeps the instructions that a session began with, whatever it
 // is started with later. So the new ones are in here, or the agent would go by the earlier ones.
 func Restarted(job agents.Job, instructions string) string {
+	return RestartedWithTurns(job, instructions, false)
+}
+
+func RestartedWithTurns(job agents.Job, instructions string, managed bool) string {
 	who := "the person"
 	if job.By != "" {
 		who = "who runs this computer"
@@ -318,7 +326,7 @@ func Restarted(job agents.Job, instructions string) string {
 		stays = "What " + who + " wrote for all agents here, what the owner and admins of the product wrote about browsers, and the instructions of the project stay."
 	}
 	then := "Then call listen again."
-	if !listens(job) {
+	if managed || !listens(job) {
 		then = "Then end your turn."
 	}
 	return "Outpost started you again, because " + who + " changed what agents may do on this computer. You have a new connection to CloudReady.\n\n" +

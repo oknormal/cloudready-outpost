@@ -176,6 +176,34 @@ func TestCodexGetsMessagesWhileItWorks(t *testing.T) {
 	})
 }
 
+func TestCodexReportsNativeTurns(t *testing.T) {
+	r := codexHere(t, false)
+	r.EnableTurns()
+	r.Start()
+	wait := func(state, delivery string) {
+		t.Helper()
+		fake.Eventually(t, "Codex reports "+state, func() bool {
+			return slices.ContainsFunc(r.Said(), func(s string) bool {
+				return strings.HasPrefix(s, "report_turn ") && strings.Contains(s, `"state":"`+state+`"`) &&
+					(delivery == "" || strings.Contains(s, `"delivery":"`+delivery+`"`))
+			})
+		})
+	}
+	r.Say("quill until\nquill say FIRST")
+	wait("started", "delivery-1")
+	if got := r.Said(); len(got) != 1 {
+		t.Fatalf("expected the native start before any agent tool, got %v", got)
+	}
+	r.Tells("quill say STEERED")
+	r.Answers("STEERED")
+	wait("steered", "delivery-2")
+	wait("completed", "")
+	r.Say("quill wait")
+	wait("started", "delivery-3")
+	r.Stops()
+	wait("interrupted", "")
+}
+
 func TestCodexSaysWhenItsLimitEnds(t *testing.T) {
 	r := codexHere(t, false)
 	defer func() {

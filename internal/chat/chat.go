@@ -38,12 +38,14 @@ const (
 
 // Chat is one connection. It connects by itself when it is first used, and again with a new key when CloudReady doesn't know it any more.
 type Chat struct {
+	Title   string // optional display name of the runtime; set before connecting
 	host    agents.Host
 	version string // of Outpost
 	http    *http.Client
 	numbers atomic.Int64
 	silent  time.Duration
 	pauses  []time.Duration
+	turns   atomic.Pointer[Turns]
 
 	mu      sync.Mutex // held while it connects
 	address string     // with the key in it, so it is in no log and in no error
@@ -56,6 +58,9 @@ type Chat struct {
 type Hello struct {
 	Instructions string         `json:"instructions"`
 	Server       jsontext.Value `json:"serverInfo"`
+	Capabilities struct {
+		Experimental map[string]jsontext.Value `json:"experimental"`
+	} `json:"capabilities"`
 }
 
 // Error is what CloudReady answered in place of a result.
@@ -114,8 +119,11 @@ func (c *Chat) connect(ctx context.Context, lost string) (address, session strin
 			}
 			c.used = false
 		}
-		said, session, err := c.ask(ctx, c.address, "", "initialize", map[string]any{"protocolVersion": speaks, "capabilities": map[string]any{},
-			"clientInfo": map[string]any{"name": "outpost", "version": c.version}})
+		info := map[string]string{"name": "outpost", "version": c.version}
+		if c.Title != "" {
+			info["title"] = c.Title
+		}
+		said, session, err := c.ask(ctx, c.address, "", "initialize", map[string]any{"protocolVersion": speaks, "capabilities": map[string]any{}, "clientInfo": info})
 		if err != nil && !errors.Is(err, errLost) {
 			return "", "", hello, err // when that never got there, the key is still good
 		}
@@ -253,6 +261,9 @@ func (c *Chat) post(ctx context.Context, address, session string, what any) (*ht
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json, text/event-stream")
 	request.Header.Set("User-Agent", "outpost/"+c.version)
+	if turns := c.turns.Load(); turns != nil {
+		request.Header.Set("X-CloudReady-Turn-Session", turns.session)
+	}
 	if session != "" {
 		request.Header.Set("Mcp-Session-Id", session)
 		request.Header.Set("Mcp-Protocol-Version", speaks)
