@@ -114,13 +114,12 @@ func TestLoginForOneCommand(t *testing.T) {
 	}
 	write(t, c.Folder+"/go", "")
 	until(t, "the command ended", func() bool { data, _ := os.ReadFile(c.Folder + "/out"); return string(data) == "ended\n" })
+	// The command writes its output before the sandbox tears down.
+	until(t, "its folder is gone", func() bool { all, _ := filepath.Glob(c.Dir + "-*"); return len(all) == 0 })
 	if goesOn(t, left) {
 		t.Error("something that it started goes on")
 	}
 	closed("after a longer one")
-	if all, _ := filepath.Glob(c.Dir + "-*"); len(all) > 0 {
-		t.Error("left:", all)
-	}
 
 	// The agent stops it, as after a timeout
 	os.Remove(left)
