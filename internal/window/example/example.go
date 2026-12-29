@@ -71,6 +71,28 @@ func All() []Example {
 				Doing: window.Status{Text: "Didn’t come back after the restart: Claude Code isn’t logged in", Tone: window.Bad}}}
 		})},
 		{"prompt", window.Open{Settings: true}, with(Well(), prompt)},
+		{"agents", window.Open{Page: "agents"}, Well()},
+		{"agents-only-here", window.Open{Page: "agents"}, with(Well(), func(s *window.State) {
+			a := &s.Settings.Agents
+			a.On, a.Off, a.Adds = a.On[:1], nil, false
+			a.Note = "Other agents can’t run here while the sandbox is on. On a Mac it only holds the commands of an agent, not the agent itself. The sandbox is one setting for all agents, under Permissions."
+		})},
+		{"testing", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 testing", Title: "Testing Quill …",
+			Texts:   []string{"It works in an empty folder. Now it looks whether Quill asks before it changes a file."},
+			Answers: []window.Choice{{Value: "end", Label: "Stop the test", Link: true}}})},
+		{"tested", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 works", Title: "Quill works. Turn it on?", Facts: []window.Fact{{What: "Works with CloudReady", Is: "Yes"},
+			{What: "Asks before edits and commands", Is: "Yes"}, {What: "Continues after a restart", Is: "No, it starts anew"}, {What: "Reads new messages while it works", Is: "Not at once"},
+			{What: "Says when its usage limit resets", Is: "Not known"}},
+			Note:    "It runs in the sandbox, with your permissions for agents and the login that you have on this computer. Programs that it starts by itself, without a shell, stay in the sandbox but aren’t asked about.",
+			Answers: []window.Choice{{Value: "end", Label: "Don’t add it", Link: true}, {Value: "keep", Label: "Turn it on", Main: true}}})},
+		{"wants-login", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 logged-out", Title: "Quill isn’t logged in",
+			Texts:   []string{"Log in to it in a terminal, as you do when you use it yourself. Outpost uses that login, and keeps none.", "Then test it again."},
+			Answers: []window.Choice{{Value: "end", Label: "Cancel", Link: true}, {Value: "again", Label: "Test again", Main: true}}})},
+		{"unfit", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 unfit", Title: "Quill can’t be used with this command", Wrong: "It wants a terminal, and Outpost has none for it.",
+			Texts: []string{"Look in its documentation for a command with ACP."}, Said: "error: stdin is not a terminal",
+			Answers: []window.Choice{{Value: "end", Label: "Cancel", Link: true}, {Value: window.ChangeIt, Label: "Change the command", Main: true}}})},
+		{"wants-website", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 asking api.quill.example", Title: "Quill needs api.quill.example. Allow it for Quill?",
+			Answers: []window.Choice{{Value: "no", Label: "Don’t allow"}, {Value: "yes", Label: "Allow", Main: true}}})},
 		{"browser-other", window.Open{Settings: true}, with(Well(), func(s *window.State) {
 			b := &s.Settings.Browser
 			b.Preferred.Value, b.About[2].Held, b.About[2].Cant = "other", "", false
@@ -100,6 +122,15 @@ func All() []Example {
 }
 
 func with(s window.State, change func(*window.State)) window.State { change(&s); return s }
+
+// tests is the page about agents while one is tested.
+func tests(q window.Question) window.State {
+	return with(Well(), func(s *window.State) {
+		q.Exact = "/home/sam/.local/bin/quill serve --acp"
+		s.Settings.Agents.Test, s.Settings.Agents.Changes = &q, q.ID != "trial_1 testing"
+		s.Settings.Agents.Form = &window.Typed{Command: q.Exact, Name: "Quill", Login: "~/.quill"}
+	})
+}
 
 func asks(q window.Question) window.State {
 	return with(Well(), func(s *window.State) { s.Question = &q })
@@ -183,6 +214,7 @@ func Settings() window.Settings {
 					Values: []window.Value{{Value: "allow", Label: "Allow"}, {Value: "listed", Label: "Only these websites"}, {Value: "never", Label: "Never"}}},
 			}},
 		},
+		Agents:  Agents(),
 		Browser: Browser(),
 		Users: []window.Users{{Product: "Photo prints", All: []window.User{
 			{ID: "person_1", Name: "Nora Lindqvist", Own: true, Is: []string{"allow", "allow", "ask", "never", "they"}},
@@ -203,6 +235,28 @@ func Settings() window.Settings {
 			Itself: &window.Setting{ID: "updates", Label: "Update by itself", Value: "on", Values: []window.Value{{Value: "on", Label: "On"}, {Value: "off", Label: "Off"}}}},
 		Moves:   []window.Moved{{ID: "moved_1", Name: "Photo prints", About: "2 projects, from ~/dev to ~/products/photo-prints"}},
 		Refused: []string{"registry.npmjs.org", "fonts.example.com", "xn--80ak6aa92e.com"},
+	}
+}
+
+// Agents is the page about the agents of this computer.
+func Agents() window.Agents {
+	is := func(first, others string) []window.Setting {
+		values := []window.Value{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}}
+		return []window.Setting{{ID: "first", Label: "Starts new chats", Value: first, Values: values, Gray: first == "yes"}, {ID: "others", Label: "Others can use it", Value: others, Values: values}}
+	}
+	return window.Agents{
+		On: []window.Kind{
+			{ID: "claude-code", Name: "Claude Code", Doing: window.Status{Text: "Ready, starts new chats"}, Settings: is("yes", "yes")},
+			{ID: "opencode", Name: "OpenCode", Doing: window.Status{Text: "Not logged in", Tone: window.Bad}, Note: "Run “opencode auth login” in a terminal.", Settings: is("no", "no"), Command: "/home/sam/.local/bin/opencode acp", Added: true},
+			{ID: "gemini", Name: "Gemini CLI", Doing: window.Status{Text: "At its usage limit until 6:00 PM", Tone: window.Held}, Settings: is("no", "no"), Command: "/home/sam/.local/bin/gemini --acp", Added: true},
+			{ID: "quill", Name: "Quill", Doing: window.Status{Text: "Ready"}, Settings: is("no", "no"), Command: "/home/sam/.local/bin/quill serve --acp", Added: true},
+		},
+		Off: []window.Kind{
+			{ID: "aider", Name: "Aider", Command: "/home/sam/.local/bin/aider-acp", Added: true},
+			{ID: "goose", Name: "Goose", Command: "/usr/local/bin/goose acp"},
+			{ID: "devin", Name: "Devin", Command: "/usr/local/bin/devin acp", Needs: true, Form: &window.Typed{Command: "/usr/local/bin/devin acp", Name: "Devin"}},
+		},
+		Adds: true, Login: true, Changes: true,
 	}
 }
 
@@ -278,6 +332,8 @@ func Hostile() window.State {
 	s.Products[0].Agents[0].Name = "\u202etxet desrever, " + mark
 	s.Settings.Users[0].Product, s.Settings.Users[0].All[0].Name = mark, mark+" "+strings.Repeat("a_very_long_name", 9)
 	s.Settings.Prompt.Told = &window.Told{ID: "product_1", Text: mark + "</div>" + mark}
+	s.Settings.Agents.On[0].Name, s.Settings.Agents.On[0].Doing.Text = mark, mark
+	s.Settings.Agents.Off[0].Name, s.Settings.Agents.Wrong = "\u202e"+strings.Repeat("a_very_long_name", 9), mark
 	s.Settings.Refused = []string{mark, "a.very.long.name.of.a.website.that.goes.on.and.on.and.does.not.fit.in.one.line.example.com"}
 	return s
 }

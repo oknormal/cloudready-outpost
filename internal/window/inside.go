@@ -380,7 +380,7 @@ func (p *held) do(o Open, answer chan struct{}) {
 	if p.which == Apart {
 		o.At, o.Toggle = nil, false
 		if p.shown {
-			if o.Limit {
+			if o.Limit || o.Page != "" {
 				p.run("open", o)
 			}
 			p.view.front()

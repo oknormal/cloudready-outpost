@@ -135,17 +135,37 @@ func packageOf(file, home string) string {
 
 // interpreter is the program that runs a script, when its first line has the path of one.
 func interpreter(script string) string {
+	if words := startedBy(script); len(words) > 0 && filepath.IsAbs(words[0]) {
+		return words[0]
+	}
+	return ""
+}
+
+// startedBy is what a script says that it is run with, as words.
+func startedBy(script string) []string {
 	file, err := os.Open(script)
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer file.Close()
 	data := make([]byte, 512)
 	n, _ := io.ReadFull(file, data)
 	line, _, _ := strings.Cut(string(data[:n]), "\n")
 	line, ok := strings.CutPrefix(line, "#!")
-	if fields := strings.Fields(line); ok && len(fields) > 0 && filepath.IsAbs(fields[0]) {
-		return fields[0]
+	if !ok {
+		return nil
+	}
+	return strings.Fields(line)
+}
+
+// Shell is the shell that a program is a script for, such as "bash", or empty.
+func Shell(path string) string {
+	for _, word := range startedBy(path) { // also "/usr/bin/env -S bash -e"
+		if name := filepath.Base(word); slices.Contains([]string{"sh", "bash", "dash", "zsh", "ksh", "fish"}, name) {
+			return name
+		} else if name != "env" && !strings.HasPrefix(word, "-") {
+			return ""
+		}
 	}
 	return ""
 }

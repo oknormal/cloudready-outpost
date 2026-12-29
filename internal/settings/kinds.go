@@ -220,6 +220,47 @@ func KindOf(all []Kind, id string) *Kind {
 	return &all[i]
 }
 
+// What ChangeKind can do.
+const (
+	TurnOn    = "on"
+	TurnOff   = "off"
+	Remove    = "remove"
+	MakeFirst = "first"
+	ForOthers = "others"
+	ForMe     = "me"
+)
+
+// ChangeKind changes one of the list, by its id or its name, and gives it as it was. Its program, its login and its settings stay as they are, also when it is removed.
+func ChangeKind(all *[]Kind, name, what string) (was Kind, err error) {
+	i := slices.IndexFunc(*all, func(k Kind) bool { return k.ID == name || strings.EqualFold(k.Name, name) })
+	if i < 0 {
+		return was, fmt.Errorf("there is no agent %q. \"outpost agents\" lists them", name)
+	}
+	k := &(*all)[i]
+	was = *k
+	switch what {
+	case TurnOn, TurnOff:
+		k.On = what == TurnOn
+	case ForOthers, ForMe:
+		k.Others = what == ForOthers
+	case MakeFirst:
+		if !k.On {
+			return was, fmt.Errorf("%s is off, so it can't start new chats", k.Name)
+		}
+		for n := range *all {
+			(*all)[n].First = n == i
+		}
+	case Remove:
+		if k.Way == WayOwn {
+			return was, fmt.Errorf("%s is known to Outpost, so it can only be turned off: outpost agents off %s", k.Name, k.ID)
+		}
+		*all = slices.Delete(*all, i, i+1)
+	default:
+		return was, fmt.Errorf("an agent can't be changed with %q", what)
+	}
+	return was, nil
+}
+
 // NewKind makes one of what the person typed. `name` is what people read, and its id comes from that. The command is a list of words: the first is a program,
 // by its name or its path. Nothing of it is run. `folder` is where relative paths start.
 func (s Store) NewKind(name string, way Way, command []string, login, folder string) (k Kind, err error) {

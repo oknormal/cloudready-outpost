@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -86,6 +88,9 @@ func (c *Control) try(kind settings.Kind, keep bool, where string) error {
 	if kind.Way == settings.WayOwn {
 		return fmt.Errorf("%s needs no test", kind.Name)
 	}
+	if err := fits(kind, c.sandbox(c.settings)); err != nil {
+		return err
+	}
 	t := &trying{Trial: Trial{ID: "trial_" + strings.ToLower(rand.Text()), Kind: kind, Step: Testing, New: true, Off: true}, keep: keep, answered: make(chan bool, 1), over: make(chan struct{})}
 	for _, k := range c.kinds {
 		if k.ID == kind.ID {
@@ -115,6 +120,44 @@ func (c *Control) TryAgain(id string, keep bool, where string) error {
 		return fmt.Errorf("there is no agent %q", id)
 	}
 	return c.try(*k, keep, where)
+}
+
+// fits says why a command can't be used with this sandbox before anything is started.
+func fits(kind settings.Kind, sandboxed protocol.Sandbox) error {
+	if shell := sandbox.Shell(kind.Command[0]); shell != "" && sandboxed == protocol.SandboxOn {
+		return fmt.Errorf("%s is a script for %s. In the sandbox, that can’t reach the login of the agent. Name the program that the script starts", settings.Show(kind.Command[0]), shell)
+	}
+	return nil
+}
+
+// Added is an agent that the person described in the window: the command as they typed it, what it is called, and the folder with its login, if they named one.
+func (c *Control) Added(command, name, login, where string) error {
+	words, err := settings.Words(command)
+	if err != nil {
+		return err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	kind, err := c.config.Store.NewKind(name, settings.WayACP, words, login, home)
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if k := settings.KindOf(c.kinds, kind.ID); k != nil {
+		return fmt.Errorf("there is an agent with the name %q already", k.Name)
+	}
+	return c.try(kind, false, where)
+}
+
+// ChangeKind changes one of the list, see settings.ChangeKind.
+func (c *Control) ChangeKind(id, what, where string) error {
+	return c.ChangeKinds(id+" "+what+", "+where, func(all []settings.Kind) ([]settings.Kind, error) {
+		_, err := settings.ChangeKind(&all, id, what)
+		return all, err
+	})
 }
 
 // tests is the test from its start to what came of it.
@@ -293,30 +336,6 @@ func (c *Control) EndTrial(id string) error {
 	c.trial = nil
 	c.tell()
 	return nil
-}
-
-// WaitTrial comes back when the test that runs now is over or has a question, and gives it.
-func (c *Control) WaitTrial(ctx context.Context) (Trial, error) {
-	for {
-		changed := c.Watch()
-		c.mu.Lock()
-		if c.trial == nil {
-			c.mu.Unlock()
-			return Trial{}, errNoTrial
-		}
-		now, kept := c.trial.Trial, !c.trial.keep || !c.trial.Off
-		c.mu.Unlock()
-		if now.Step != Testing && (now.Step != Works || kept) {
-			return now, nil
-		}
-		select {
-		case <-changed:
-		case <-ctx.Done():
-			return now, ctx.Err()
-		case <-c.life.Done():
-			return now, errNoTrial
-		}
-	}
 }
 
 // ChangeKinds changes the list of agents on behalf of the person at this computer.

@@ -38,6 +38,8 @@ type Open struct {
 	// At and Toggle don't count for it.
 	Settings bool `json:"settings,omitempty"`
 	Limit    bool `json:"limit,omitempty"`
+	// Page opens one of the pages of the settings, also when their window is open already.
+	Page string `json:"page,omitempty"`
 	// Ask is the ID of one of the Asks, which the window opens at.
 	Ask string `json:"ask,omitempty"`
 	// Front says that the person wants to see it now, so it comes before all others and gets the keyboard. One that opens by itself doesn't.
@@ -48,7 +50,7 @@ type Open struct {
 
 // In is the window that it is about.
 func (o Open) In() Which {
-	if o.Settings || o.Limit {
+	if o.Settings || o.Limit || o.Page != "" {
 		return Apart
 	}
 	return Small

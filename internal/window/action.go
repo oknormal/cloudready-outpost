@@ -39,22 +39,31 @@ const (
 	UpdateIt     Do = "update"        // the newer version of Settings.Update. The person is asked first
 	CheckNow     Do = "check-now"     // looks for a newer version than that of Settings.Update
 	ReadPrompt   Do = "read-prompt"   // brings Told, and keeps it as it is now until the window of the settings closes. ID is the product
+	LookAgain    Do = "look-again"    // looks now which agents are installed and ready, because somebody opened their page
+	SetAgent     Do = "set-agent"     // ID is one of the Settings of the Kind Who, and Value what it is from now on
+	TurnOn       Do = "turn-on"       // ID is one of the agents that are off, or that were found. It is tested first
+	TurnOff      Do = "turn-off"      // ID is one of the agents that are on
+	TestAgent    Do = "test-agent"    // the same, and also one that can't start
+	RemoveAgent  Do = "remove-agent"  // ID is one of the agents that Outpost has no code for
+	AddAgent     Do = "add-agent"     // Typed is what the person typed. It is tested first
 )
 
-// Action is one press. It never has an address, a path or a command in it: it names something that the State has, and the program looks up what that is.
+// Action is one press. It names something that the State has, and the program looks up what that is. Only AddAgent has a command and a path in it, which the person typed.
 type Action struct {
 	Do    Do       `json:"do"`
 	ID    string   `json:"id,omitempty"`
 	Value string   `json:"value,omitempty"`
 	Items []string `json:"items,omitempty"`
 	Who   string   `json:"who,omitempty"`
+	Typed *Typed   `json:"typed,omitempty"`
 }
 
-// has says which fields an action has, as "id", "value", "items" and "who". Only Items can be left out.
+// has says which fields an action has, as "id", "value", "items", "who" and "typed". Only Items can be left out.
 var has = map[Do]string{
 	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", LogOut: "", Quit: "",
 	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", Rename: "", AskProducts: "", AddSite: "id",
 	ReadPrompt: "id", UpdateIt: "", CheckNow: "",
+	LookAgain: "", SetAgent: "id value who", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
 }
 
 func (a Action) check() error {
@@ -65,7 +74,7 @@ func (a Action) check() error {
 	for _, f := range []struct {
 		name string
 		is   bool
-	}{{"id", a.ID != ""}, {"value", a.Value != ""}, {"who", a.Who != ""}} {
+	}{{"id", a.ID != ""}, {"value", a.Value != ""}, {"who", a.Who != ""}, {"typed", a.Typed != nil}} {
 		if f.is != strings.Contains(fields, f.name) {
 			return fmt.Errorf("the %s of %q is wrong", f.name, a.Do)
 		}
@@ -75,6 +84,9 @@ func (a Action) check() error {
 	}
 	return nil
 }
+
+// mostTyped is how many bytes each of what is typed can have. It is far more than the box takes.
+const mostTyped = 20_000
 
 var errGone = errors.New("it isn't in the window any more")
 
@@ -143,6 +155,26 @@ func (s State) Allows(a Action) error {
 		ok = slices.Contains(s.Settings.Refused, a.ID) && !s.Settings.Locked
 	case ReadPrompt:
 		ok = in(s.Settings.Folders, a.ID)
+	case LookAgain:
+		ok = true
+	case SetAgent:
+		one := kind(s.Settings.Agents.On, a.Who)
+		ok = one != nil && takes(one.Settings, a) && !s.Settings.Locked
+	case TurnOn:
+		one := kind(s.Settings.Agents.Off, a.ID)
+		ok = one != nil && !one.Needs && s.Settings.Agents.Changes
+	case TurnOff:
+		ok = kind(s.Settings.Agents.On, a.ID) != nil && !s.Settings.Locked
+	case TestAgent:
+		one := kind(s.Settings.Agents.On, a.ID)
+		ok = one != nil && one.Added && s.Settings.Agents.Changes
+	case RemoveAgent:
+		for _, all := range [][]Kind{s.Settings.Agents.On, s.Settings.Agents.Off} {
+			one := kind(all, a.ID)
+			ok = ok || one != nil && one.Added && !s.Settings.Locked
+		}
+	case AddAgent:
+		ok = s.Settings.Agents.Adds && s.Settings.Agents.Changes && len(a.Typed.Command) <= mostTyped && len(a.Typed.Name) <= mostTyped && len(a.Typed.Login) <= mostTyped
 	}
 	if !ok {
 		return errGone
@@ -164,6 +196,13 @@ func takes(all []Setting, a Action) bool {
 	return slices.ContainsFunc(all, func(one Setting) bool {
 		return one.ID == a.ID && !one.Gray && slices.ContainsFunc(one.Values, func(v Value) bool { return v.Value == a.Value })
 	})
+}
+
+func kind(all []Kind, id string) *Kind {
+	if i := slices.IndexFunc(all, func(k Kind) bool { return k.ID == id }); i >= 0 {
+		return &all[i]
+	}
+	return nil
 }
 
 func (s State) user(id string) *User {
@@ -189,7 +228,7 @@ func (s State) agent(id string) *Agent {
 }
 
 func (s State) question(id string) *Question {
-	for _, q := range []*Question{s.Question, s.Settings.Question} {
+	for _, q := range []*Question{s.Question, s.Settings.Question, s.Settings.Agents.Test} {
 		if q != nil && q.ID == id {
 			return q
 		}
