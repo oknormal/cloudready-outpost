@@ -126,10 +126,10 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			c.sessions[session] = key
 			c.Clients = append(c.Clients, m.Params.Client.Name)
 			w.Header().Set("Mcp-Session-Id", session)
-			answer(map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready"}, "instructions": "Call `listen`."})
+			answer(map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "Call `listen`."})
 			return
 		}
-		answer(map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready"}, "instructions": "This key was used."})
+		answer(map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "This key was used."})
 		return
 	case session == "" || c.sessions[session] != key:
 		w.WriteHeader(http.StatusNotFound)
@@ -142,8 +142,11 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	case m.Method == "tools/list":
-		answer(map[string]any{"tools": []any{map[string]any{"name": "listen", "description": "Waits"}, map[string]any{"name": "reply", "description": "Says something"},
-			map[string]any{"name": "sent_now", "description": "For a hook"}}})
+		tool := func(name, about string, takes map[string]any) any {
+			return map[string]any{"name": name, "description": about, "inputSchema": map[string]any{"type": "object", "properties": takes}}
+		}
+		answer(map[string]any{"tools": []any{tool("listen", "Waits", map[string]any{}), tool("reply", "Says something", map[string]any{"text": map[string]any{"type": "string"}}),
+			tool("sent_now", "For a hook", map[string]any{})}})
 		return
 	case m.Method != "tools/call":
 		w.WriteHeader(http.StatusBadRequest)

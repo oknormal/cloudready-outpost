@@ -31,17 +31,66 @@ type use struct {
 
 // with is the same use after the agent said more about it. What isn't in there is as before.
 func (u use) with(more use) use {
-	more.Kind, more.Title = cmp.Or(more.Kind, u.Kind), cmp.Or(more.Title, u.Title)
+	if u.Kind != "" && (more.Kind == "" || more.Kind == "other") { // a question about another part of it doesn't make it something else
+		more.Kind = u.Kind
+	}
+	more.Title = cmp.Or(more.Title, u.Title)
 	if len(more.Locations) == 0 {
 		more.Locations = u.Locations
 	}
 	if empty(more.Content) {
 		more.Content = u.Content
 	}
-	if empty(more.Input) {
-		more.Input = u.Input
-	}
+	more.Input = merged(u.Input, more.Input)
 	return more
+}
+
+// merged has what the agent said last, and from before what it left out, such as the folder of a command.
+func merged(before, now jsontext.Value) jsontext.Value {
+	if empty(now) || empty(before) {
+		if empty(now) {
+			return before
+		}
+		return now
+	}
+	was, is := read(before), read(now)
+	if was == nil || is == nil {
+		return now
+	}
+	for name, v := range is {
+		was[name] = v
+	}
+	both, err := json.Marshal(was, json.Deterministic(true))
+	if err != nil {
+		return now
+	}
+	return both
+}
+
+// about is what somebody said yes to. Some agents ask twice about one use of a tool: whether it may leave the folder, and whether it may run.
+func (u use) about() string {
+	if u.ID == "" { // nobody can tell whether it is the same one
+		return ""
+	}
+	in := read(u.Input)
+	if command, ok := in.command(); ok {
+		return u.ID + "\x00" + in.folder() + "\x00" + command
+	}
+	if paths := u.paths(in); u.Kind != "read" && len(paths) > 0 {
+		return u.ID + "\x00" + strings.Join(paths, "\x00")
+	}
+	return ""
+}
+
+// twice says whether this use was just allowed. That counts once.
+func (s *session) twice(about string) bool {
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	if about == "" || !s.allowed[about] {
+		return false
+	}
+	delete(s.allowed, about)
+	return true
 }
 
 func empty(v jsontext.Value) bool {
@@ -79,13 +128,29 @@ func (s *session) permission(ctx context.Context, l line, working *sync.WaitGrou
 		if json.Unmarshal(l.Params, &w) == nil {
 			s.reading.Lock()
 			w.Tool = s.uses[w.Tool.ID].with(w.Tool)
+			if w.Tool.ID != "" {
+				s.uses[w.Tool.ID] = w.Tool
+			}
 			s.reading.Unlock()
-			v := s.decide(ctx, w.Tool)
+			about, v := w.Tool.about(), keep.Verdict{Allow: true}
+			if !s.twice(about) {
+				if v = s.decide(ctx, w.Tool); v.Allow && about != "" {
+					s.reading.Lock()
+					s.allowed[about] = true
+					s.reading.Unlock()
+				}
+			}
+			if s.asked != nil {
+				s.asked(w.Tool)
+			}
 			if v.Allow {
 				chosen, ok = w.choice("allow_once")
 			} else {
 				if ctx.Err() == nil {
 					s.Host.Log("Refused %q: %s", w.Tool.Title, v.Why)
+					s.reading.Lock()
+					s.nos = append(s.nos, v.Why)
+					s.reading.Unlock()
 				}
 				chosen, ok = w.choice("reject_once")
 			}
@@ -261,5 +326,8 @@ func (u use) paths(in input) (list []string) {
 			add(path)
 		}
 	}
-	return list
+	all := slices.Clone(list)
+	return slices.DeleteFunc(list, func(folder string) bool { // some name the folder too
+		return slices.ContainsFunc(all, func(path string) bool { return filepath.Dir(path) == filepath.Clean(folder) })
+	})
 }

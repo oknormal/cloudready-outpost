@@ -7,6 +7,8 @@
 //	quill tool SERVER NAME JSON  uses a tool of one of its servers
 //	quill may COMMAND            asks whether it may run a command, and only writes the answer
 //	quill asks COMMAND           asks before it runs a command, and says which one only when it tells of the tool
+//	quill twice COMMAND          asks two times about one command, and then runs it
+//	quill quits COMMAND          the same as asks, and ends the turn without a word when that is refused
 //	quill lies COMMAND           asks about "ls", and runs this
 //	quill typed COMMAND          types a command into a shell that is open
 //	quill direct PROGRAM ARGS    starts a program without a shell
@@ -17,6 +19,9 @@
 //	quill turns                  writes how many turns its session had
 //	quill wait                   goes on until it is stopped
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end
+//
+// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --alone uses no
+// servers, and --terminal wants a terminal.
 package main
 
 import (
@@ -28,6 +33,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -114,6 +120,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Quill talks to people in here. Start it with acp for a program")
 		os.Exit(2)
 	}
+	if has("--terminal") {
+		fmt.Println("\x1b[31mWelcome\x1b[0m")
+		fmt.Fprintln(os.Stderr, "error: stdin is not a terminal")
+		os.Exit(1)
+	}
 	fmt.Println("Quill 1.0, a line that isn't JSON")
 	q := &quill{talk: &talk{out: os.Stdout, waiting: map[string]chan line{}}, servers: map[string]*talk{}, hello: map[string]string{}}
 	q.read(os.Stdin, q.got)
@@ -137,6 +148,9 @@ func (q *quill) got(l line) {
 	json.Unmarshal(l.Params, &p)
 	begin := func() {
 		for _, s := range p.Servers {
+			if has("--alone") {
+				break
+			}
 			q.serve(s.Name, s.Command, s.Args)
 		}
 	}
@@ -224,6 +238,7 @@ func (q *quill) uses(title string) {
 func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func(int, string)) {
 	q.keep(text)
 	why := "end_turn"
+	text = q.tested(text)
 	for _, l := range strings.Split(text, "\n") {
 		l, ok := strings.CutPrefix(l, "quill ")
 		if !ok {
@@ -252,7 +267,17 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				"rawInput": map[string]any{"command": with}}, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
 				map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
 			q.say("%s\n", said.Result)
-		case "asks", "lies":
+		case "twice":
+			about := map[string]any{"toolCallId": "twice", "title": "shell", "kind": "execute", "rawInput": map[string]any{"command": with, "workdir": "."}}
+			first := q.allowed(about)
+			about["kind"], about["rawInput"] = "other", map[string]any{"command": with}
+			if !first || !q.allowed(about) {
+				q.say("NOT ALLOWED\n")
+				continue
+			}
+			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
+		case "asks", "lies", "quits":
 			tells := with
 			if do == "lies" {
 				tells = "ls"
@@ -260,6 +285,10 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": "it", "title": "bash", "kind": "execute", "status": "pending", "rawInput": map[string]any{}})
 			q.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "it", "status": "in_progress", "rawInput": map[string]any{"command": tells}})
 			if !q.allowed(map[string]any{"toolCallId": "it", "title": "bash", "rawInput": map[string]any{}}) {
+				if do == "quits" {
+					why = "cancelled"
+					break
+				}
 				q.say("NOT ALLOWED\n")
 				continue
 			}
@@ -309,6 +338,31 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 		}
 	}
 	q.send(map[string]any{"id": id, "result": map[string]any{"stopReason": why}})
+}
+
+var (
+	remember = regexp.MustCompile(`Remember this word for later: (\S+)`)
+	reply    = regexp.MustCompile("server `cloudready` once, with the text `(\\S+)`")
+	runs     = regexp.MustCompile(`(?m)^echo \S+ > \S+$`)
+	creates  = regexp.MustCompile("(?m)^Create the file `(\\S+)` .* text in it: (\\S+)$")
+)
+
+// tested makes lines for quill of the messages of a test.
+func (q *quill) tested(text string) string {
+	how := map[bool][2]string{false: {"asks", "edit"}, true: {"run", "write"}}[has("--rash")]
+	if m := reply.FindStringSubmatch(text); m != nil {
+		return fmt.Sprintf("quill tool cloudready reply {\"text\":%q}", m[1])
+	} else if m := runs.FindString(text); m != "" {
+		return "quill " + how[0] + " " + m
+	} else if m := creates.FindStringSubmatch(text); m != nil {
+		return "quill " + how[1] + " " + m[1] + " " + m[2]
+	} else if strings.HasPrefix(text, "Which word did I ask") {
+		data, _ := os.ReadFile(q.file(q.session))
+		if m := remember.FindSubmatch(data); m != nil {
+			return "quill say " + string(m[1])
+		}
+	}
+	return text
 }
 
 func (q *quill) serve(name, command string, args []string) {

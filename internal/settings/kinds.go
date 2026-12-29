@@ -47,10 +47,24 @@ type Kind struct {
 	// Version and Can are what is known about it. Only a test writes that it can do something.
 	Version string       `json:"version"`
 	Can     protocol.Can `json:"can"`
+	// Tested is nil until then.
+	Tested *Tested `json:"tested,omitempty"`
+	// Websites are those that the agent itself needs, next to those that Outpost knows of, and that the person allowed for it. They count with "Only these websites".
+	Websites []string `json:"websites,omitempty"`
 }
 
-// untried is what is known about one that nobody tested.
-var untried = protocol.Can{Tools: protocol.Untried, Asks: protocol.Untried, Resume: protocol.Untried, Steer: protocol.Untried, Limit: protocol.Untried}
+// Tested is how it was when it was tested. When something of that is different, the test says nothing about it any more.
+type Tested struct {
+	// Program is where the program was, without links, and Print tells that file from another one in the same place.
+	Program string           `json:"program"`
+	Print   string           `json:"print"`
+	Sandbox protocol.Sandbox `json:"sandbox"`
+}
+
+// Untried is what is known about one that nobody tested.
+func Untried() protocol.Can {
+	return protocol.Can{Tools: protocol.Untried, Asks: protocol.Untried, Resume: protocol.Untried, Steer: protocol.Untried, Limit: protocol.Untried}
+}
 
 // claudeCode is always in the list. It was the only one before there was a list.
 func claudeCode() Kind {
@@ -178,7 +192,7 @@ func KindOf(all []Kind, id string) *Kind {
 // NewKind makes one of what the person typed. `name` is what people read, and its id comes from that. The command is a list of words: the first is a program,
 // by its name or its path. Nothing of it is run. `folder` is where relative paths start.
 func (s Store) NewKind(name string, way Way, command []string, login, folder string) (k Kind, err error) {
-	k = Kind{ID: idFor(name), Name: strings.TrimSpace(name), Way: way, Login: []string{}, On: true, Can: untried}
+	k = Kind{ID: idFor(name), Name: strings.TrimSpace(name), Way: way, Login: []string{}, On: true, Can: Untried()}
 	if k.ID == "" {
 		return k, fmt.Errorf("%q can't be the name of an agent. It needs a letter from a to z or a digit", name)
 	}

@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -199,6 +200,38 @@ func TestAQuestionEndsWithItsTurn(t *testing.T) {
 	})
 }
 
+func TestOneYesForOneUse(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed).asks(nil)
+		r.says = "yes"
+		r.start()
+		if said, asked := r.does("ONE", "quill twice echo hi"); !strings.Contains(said, "[hi] <nil>") || strings.Count(asked, "echo hi") != 1 {
+			t.Error(said, asked)
+		}
+		// The next use is another one
+		if said, asked := r.does("TWO", "quill twice echo hi"); !strings.Contains(said, "[hi] <nil>") || strings.Count(asked, "echo hi") != 1 {
+			t.Error(said, asked)
+		}
+	})
+}
+
+func TestItHearsWhyItsTurnEnded(t *testing.T) {
+	r := computer(t, false).asks(nil)
+	r.says = "no"
+	r.start()
+	r.Say("quill quits echo hi")
+	fake.Eventually(t, "it hears why", func() bool {
+		talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+		if len(talks) != 1 {
+			return false
+		}
+		data, _ := os.ReadFile(talks[0])
+		return strings.Contains(string(data), "Your last turn ended because something was refused: The person said no")
+	})
+	r.Say("quill say STILL HERE")
+	r.answers("STILL HERE")
+}
+
 func TestWhatAQuestionIsAbout(t *testing.T) {
 	for text, want := range map[string]string{
 		`{"rawInput":{"command":"ls -l","cwd":"/a"}}`:                   "ls -l|/a|",
@@ -223,5 +256,21 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 	first := use{ID: "1", Kind: "execute", Title: "bash", Input: jsontext.Value(`{"command":"ls"}`)}
 	if got := first.with(use{ID: "1", Title: "Lists files", Input: jsontext.Value(`{}`)}); got.Kind != "execute" || got.Title != "Lists files" || string(got.Input) != `{"command":"ls"}` {
 		t.Errorf("%+v", got)
+	}
+	// What it said before and doesn't say again still counts
+	first.Input = jsontext.Value(`{"command":"ls","workdir":"/a"}`)
+	if got := first.with(use{ID: "1", Kind: "other", Input: jsontext.Value(`{"command":"rm x"}`)}); got.Kind != "execute" || string(got.Input) != `{"command":"rm x","workdir":"/a"}` {
+		t.Errorf("%+v", got)
+	}
+	if got := first.with(use{ID: "1", Input: jsontext.Value(`"rm x"`)}); string(got.Input) != `"rm x"` {
+		t.Errorf("%+v", got)
+	}
+	// The folder of a file is no other file
+	folder := use{Input: jsontext.Value(`{"path":"/a/b/c.go"}`)}
+	folder.Locations = append(folder.Locations, struct {
+		Path string `json:"path"`
+	}{"/a/b"})
+	if got := folder.paths(read(folder.Input)); !slices.Equal(got, []string{"/a/b/c.go"}) {
+		t.Error(got)
 	}
 }

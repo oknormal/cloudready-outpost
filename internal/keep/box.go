@@ -73,7 +73,8 @@ type Program struct {
 	Path string   // the full path of what is started
 	More []string // other programs and folders that it needs, for reading
 	// Files are what it gets from the home folder and its commands don't, such as its login, as paths in there, and ReadOnly those that it can't change: what the
-	// person's own agent runs or takes as instructions. What isn't there, or is a link, is left out.
+	// person's own agent runs or takes as instructions. What isn't there, or is a link, is left out. With "/*" it is all that is in a folder: the agent can make
+	// something new beside that, which goes with the sandbox.
 	Files, ReadOnly []string
 	// Websites are those that the agent itself needs, also when its commands have no internet: its model and its login.
 	Websites []string
@@ -269,9 +270,18 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 	}
 	there := func(paths ...string) (found []string) {
 		for _, path := range paths {
-			path = filepath.Join(home, path)
-			if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink == 0 {
-				found = append(found, path)
+			all := []string{filepath.Join(home, path)}
+			if folder, ok := strings.CutSuffix(path, "/*"); ok {
+				inside, _ := os.ReadDir(filepath.Join(home, folder)) // without it, there is nothing to give
+				all = nil
+				for _, one := range inside {
+					all = append(all, filepath.Join(home, folder, one.Name()))
+				}
+			}
+			for _, path := range all {
+				if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink == 0 {
+					found = append(found, path)
+				}
 			}
 		}
 		return found

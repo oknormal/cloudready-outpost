@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -23,6 +24,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/hold"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
@@ -84,6 +86,9 @@ func (t *talks) silent() bool {
 // errStuck says that it was stopped and went on. It is started again then, which ends all that it ran.
 var errStuck = errors.New("it didn't end a turn that was stopped")
 
+// mostGiven is how many turns in a row can end because of a refusal before the agent isn't asked to go on any more.
+const mostGiven = 3
+
 // speaking are the tools with which it says something in the chat.
 var speaking = []string{"reply", "ask"}
 
@@ -108,6 +113,15 @@ type session struct {
 	open    map[int]context.CancelFunc // the questions of this turn
 	number  int                        // of the last one
 	uses    map[string]use             // of tools in this turn, by their ids
+	allowed map[string]bool            // of those, what was just allowed. See use.about
+	nos     []string                   // why something was refused in this turn
+	given   int                        // how many turns in a row it ended because of that
+
+	asked   func(use)                                 // for a test: hears of each question that the agent asks itself
+	serves  func(context.Context, jsontext.Value) any // for a test: the tools of CloudReady
+	version string                                    // as the agent says it
+	tail    *keep.Tail                                // the end of what it wrote about its problems
+	lives   func(context.Context) error               // for a test: takes the place of live
 }
 
 // run is one life of the agent. It only returns when nothing of it is left.
@@ -131,6 +145,7 @@ func (s *session) run(ctx context.Context, work string) error {
 	var end func()
 	for tries := 1; ; tries++ {
 		said = &keep.Tail{}
+		s.tail = said
 		cmd, end, err = s.start(ctx, work, keep.Streams{In: inR, Out: outW, Err: said})
 		if tries == 5 || !errors.Is(err, sandbox.ErrPortTaken) {
 			break
@@ -164,7 +179,11 @@ func (s *session) run(ctx context.Context, work string) error {
 			over(fmt.Errorf("%w: %s", errGone, said))
 		}
 	})
-	err = s.live(ctx)
+	live := s.live
+	if s.lives != nil {
+		live = s.lives
+	}
+	err = live(ctx)
 	if errors.Is(err, errGone) || errors.Is(err, syscall.EPIPE) { // how it ended comes right after
 		select {
 		case <-ctx.Done():
@@ -192,7 +211,8 @@ func (s *session) run(ctx context.Context, work string) error {
 // start makes its place and starts it. `end` ends it with all that it started.
 func (s *session) start(ctx context.Context, work string, with keep.Streams) (_ *exec.Cmd, end func(), err error) {
 	kind := s.Job.Kind
-	argv, its := slices.Clone(kind.Command), keep.Program{Path: kind.Command[0], Files: s.files, Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
+	argv, its := slices.Clone(kind.Command), keep.Program{Path: kind.Command[0], Files: s.files, Websites: kind.Websites, Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
+	_, its.ReadOnly = known.Files(kind)
 	if s.Job.Sandbox == protocol.SandboxOn {
 		if argv[0], its.Path, its.More, err = sandbox.Program(argv[0]); err != nil {
 			return nil, nil, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
@@ -220,7 +240,11 @@ func (s *session) start(ctx context.Context, work string, with keep.Streams) (_ 
 		}
 	}}
 	s.sockets = map[string]string{}
-	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": s.tools.Serve, keep.Own: s.serve} {
+	cloudready := s.tools.Serve
+	if s.serves != nil {
+		cloudready = s.serves
+	}
+	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": cloudready, keep.Own: s.serve} {
 		socket := filepath.Join(own, name)
 		os.Remove(socket) // from before a crash, where the folder stays
 		close, err := bridge.Serve(ctx, socket, serve)
@@ -230,7 +254,7 @@ func (s *session) start(ctx context.Context, work string, with keep.Streams) (_ 
 		closing = append(closing, close)
 		s.sockets[name] = socket
 	}
-	cmd, err := s.Start(argv, s.runner.Env, with)
+	cmd, err := s.Start(argv, slices.Concat(known.Environment(kind, known.Asks(s.Job.Settings.Permissions)), s.runner.Env), with)
 	return cmd, end, err
 }
 
@@ -247,7 +271,10 @@ func (s *session) refused(r filter.Refusal) {
 // can is what the agent says about itself when it begins.
 type can struct {
 	Version int `json:"protocolVersion"`
-	Can     struct {
+	Agent   struct {
+		Version string `json:"version"`
+	} `json:"agentInfo"`
+	Can struct {
 		Load    bool `json:"loadSession"`
 		Prompts struct {
 			Image bool `json:"image"`
@@ -270,7 +297,7 @@ func (s *session) begin(ctx context.Context) error {
 	if is.Version != speaks {
 		return &agents.Failure{Reason: protocol.Other, Err: fmt.Errorf("%s speaks version %d of the Agent Client Protocol, and Outpost version %d", s.Job.Kind.Name, is.Version, speaks)}
 	}
-	s.pictures = is.Can.Prompts.Image
+	s.pictures, s.version = is.Can.Prompts.Image, is.Agent.Version
 	servers, err := s.servers()
 	if err != nil {
 		return err
@@ -312,10 +339,13 @@ func (s *session) begin(ctx context.Context) error {
 	return nil
 }
 
+// login is how agents and the services of their models say that nobody is logged in. There is no other way to know it from many of them.
+var login = regexp.MustCompile(`(?i)\b401\b|unauthori[sz]ed|not (logged|signed) in|(log|sign) ?in (first|again|to )|please (log|sign) ?in|(invalid|missing|no|incorrect) (api[ _-]?key|credentials)|api[ _-]?key (is )?(missing|required|invalid|not set)|authentication (required|failed|error)|(token|session) (has |is )?expired`)
+
 // why says it when the agent wants a login first.
 func (s *session) why(err error) error {
-	if no := (*wrong)(nil); errors.As(err, &no) && no.Code == needsLogin {
-		return &agents.Failure{Reason: protocol.NotLoggedIn, Err: fmt.Errorf("%s isn't logged in. Log in to it in a terminal: %w", s.Job.Kind.Name, err)}
+	if no := (*wrong)(nil); errors.As(err, &no) && (no.Code == needsLogin || login.MatchString(no.Error())) {
+		return &agents.Failure{Reason: protocol.NotLoggedIn, Err: fmt.Errorf("%s isn't logged in. %s: %w", s.Job.Kind.Name, known.HowToLogIn(s.Job.Kind), err)}
 	}
 	return err
 }
@@ -419,6 +449,8 @@ func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 	s.text.Reset()
 	s.last = ""
 	clear(s.uses)
+	clear(s.allowed)
+	s.nos = nil
 	s.reading.Unlock()
 	type end struct {
 		Why string `json:"stopReason"`
@@ -497,7 +529,7 @@ func (s *session) ended(ctx context.Context, why string, err error, stopped bool
 	switch {
 	case err != nil && !errors.As(err, &no):
 		return err
-	case err != nil && no.Code == needsLogin:
+	case err != nil && s.why(err) != err:
 		return s.why(err)
 	case err != nil && !stopped:
 		s.Host.Log("A turn ended with an error: %v", err)
@@ -515,7 +547,14 @@ func (s *session) ended(ctx context.Context, why string, err error, stopped bool
 	if text == "" {
 		text = s.last
 	}
+	nos := s.nos
 	s.reading.Unlock()
+	if stopped || len(nos) == 0 || why != "cancelled" && (text != "" || !s.silent()) {
+		s.given = 0
+	} else if s.given++; s.given <= mostGiven { // some end their turn when somebody says no, and never hear why
+		s.waiting([]chat.Block{chat.Text("Your last turn ended because something was refused: " + strings.Join(nos, " ") + " Go on without it, or say in the chat what you can't do.")})
+		return nil
+	}
 	if stopped || !s.silent() {
 		return nil
 	}

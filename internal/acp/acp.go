@@ -21,6 +21,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/chat"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -66,7 +67,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	defer place.End()
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
 	for again := false; ; {
-		s := &session{Agent: place.Agent(""), talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]use{}}
+		s := &session{Agent: place.Agent(""), talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]use{}, allowed: map[string]bool{}}
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -97,14 +98,20 @@ func logins(job agents.Job) (files []string, err error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, path := range job.Kind.Login {
-		rel, err := filepath.Rel(home, path)
-		if err != nil || !filepath.IsLocal(rel) || rel == "." {
+	needs, _ := known.Files(job.Kind)
+	for _, rel := range needs {
+		path := filepath.Join(home, rel)
+		if !filepath.IsLocal(rel) || rel == "." {
 			return nil, &agents.Failure{Reason: protocol.Other, Err: fmt.Errorf("the login of %s in %s isn't in the home folder", job.Kind.Name, path)}
 		}
 		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) && len(job.Kind.Login) == 0 { // a known one makes these itself, and can do without a login
+			if err = os.MkdirAll(path, 0o700); err == nil {
+				info, err = os.Lstat(path)
+			}
+		}
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, &agents.Failure{Reason: protocol.NotLoggedIn, Err: fmt.Errorf("%s isn't there. Log in to %s in a terminal", path, job.Kind.Name)}
+			return nil, &agents.Failure{Reason: protocol.NotLoggedIn, Err: fmt.Errorf("%s isn't there. %s", path, known.HowToLogIn(job.Kind))}
 		}
 		if err != nil {
 			return nil, err

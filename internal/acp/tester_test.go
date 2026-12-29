@@ -1,0 +1,63 @@
+//go:build linux
+
+package acp
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+)
+
+func TestTheTestSaysWhatItCanDo(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		for flags, want := range map[string]protocol.Can{
+			"":                 {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
+			"--rash --forgets": {Tools: protocol.Does, Asks: protocol.Doesnt, Resume: protocol.Doesnt, Steer: protocol.Doesnt, Limit: protocol.Untried},
+			"--alone":          {Tools: protocol.Doesnt, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
+		} {
+			r := computer(t, boxed)
+			r.job.Kind.Command = append(r.job.Kind.Command, strings.Fields(flags)...)
+			var doing []string
+			found, err := r.runner.Test(t.Context(), r.job, func(s string) { doing = append(doing, s) })
+			if err != nil || found.Can != want || found.Version != "1.0" {
+				t.Errorf("%q: %+v %v", flags, found, err)
+			}
+			if len(doing) != 5 || doing[3] != "Now it looks whether Quill asks before it changes a file." {
+				t.Error(doing)
+			}
+			if files, _ := os.ReadDir(r.folder); len(files) != 2 {
+				t.Error("it left something:", files)
+			}
+			if left, _ := filepath.Glob(os.TempDir() + "/outpost-test-*"); len(left) > 0 {
+				t.Error("this stays:", left)
+			}
+		}
+	})
+}
+
+func TestTheTestSaysWhyNot(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed)
+		quill := r.job.Kind.Command[0]
+		var unfit *agents.Unfit
+		r.job.Kind.Command = []string{quill, "acp", "--terminal"}
+		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &unfit) || !unfit.Terminal || !strings.HasPrefix(unfit.Said, "Welcome\n") || !strings.HasSuffix(unfit.Said, "\nerror: stdin is not a terminal") {
+			t.Error(err)
+		}
+		r.job.Kind.Command = []string{"/usr/bin/cat", "/nothing"}
+		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &unfit) || unfit.Terminal || !strings.Contains(unfit.Said, "/nothing") {
+			t.Error(err)
+		}
+		os.Remove(r.home + "/.quill/login")
+		r.job.Kind.Command = []string{quill, "acp"}
+		var failure *agents.Failure
+		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &failure) || failure.Reason != protocol.NotLoggedIn {
+			t.Error(err)
+		}
+	})
+}

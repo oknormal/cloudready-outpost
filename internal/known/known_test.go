@@ -1,8 +1,11 @@
 package known
 
 import (
+	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -31,16 +34,106 @@ func TestRuns(t *testing.T) {
 	if got := Runs([]settings.Kind{{}, one, one}); !slices.Equal(got, Agents[0].Runs) {
 		t.Error(got)
 	}
-	ids := []string{}
+}
+
+func TestAgents(t *testing.T) {
+	ids, programs := []string{}, []string{}
 	for _, a := range Agents {
-		if slices.Contains(ids, a.ID) || len(a.Runs) == 0 {
+		if slices.Contains(ids, a.ID) || a.ID != strings.ToLower(a.ID) || a.Name == "" || len(a.Programs) == 0 {
 			t.Error(a)
 		}
 		ids = append(ids, a.ID)
-		for _, p := range a.Runs {
-			if !filepath.IsLocal(p) || filepath.Clean(p) != filepath.FromSlash(p) {
+		for _, p := range a.Programs {
+			if slices.Contains(programs, p) || p != strings.ToLower(p) {
+				t.Error(p)
+			}
+			programs = append(programs, p)
+		}
+		for _, p := range slices.Concat(a.Runs, a.Login, a.ReadOnly) {
+			if p = strings.TrimSuffix(p, "/*"); !filepath.IsLocal(p) || filepath.Clean(p) != filepath.FromSlash(p) {
 				t.Error(p)
 			}
 		}
+		for _, e := range slices.Concat(a.Env, a.Asks) {
+			if name, value, _ := strings.Cut(e, "="); name == "" || value == "" {
+				t.Error(e)
+			}
+		}
+	}
+}
+
+func TestFind(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("programs have no x there")
+	}
+	home, first, second := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", first+string(os.PathListSeparator)+second)
+	put := func(mode os.FileMode, path ...string) string {
+		file := filepath.Join(path...)
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("#!/bin/sh\ntouch "+filepath.Join(home, "started")+"\n"), mode); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	gemini, opencode := put(0o700, second, "gemini"), put(0o700, home, ".opencode/bin/opencode")
+	put(0o600, home, ".local/bin/goose") // no program
+	put(0o700, first, "codex")           // later
+	put(0o700, first, "quill")
+	commands := func(has ...settings.Kind) (list []string) {
+		for _, k := range Find(has) {
+			if k.On || k.Others || k.Way != settings.WayACP || k.Can != settings.Untried() {
+				t.Errorf("%+v", k)
+			}
+			list = append(list, k.ID+": "+strings.Join(k.Command, " "))
+		}
+		return list
+	}
+	both := []string{"opencode: " + opencode + " acp", "gemini: " + gemini + " --acp"}
+	if got := commands(); !slices.Equal(got, both) {
+		t.Error(got)
+	}
+	// Whatever the person calls it, and wherever its program is
+	if got := commands(settings.Kind{ID: "mine", Command: []string{"/x/opencode", "acp"}}); !slices.Equal(got, both[1:]) {
+		t.Error(got)
+	}
+	if got := commands(settings.Kind{ID: "gemini", Command: []string{"/x/quill"}}); !slices.Equal(got, both[:1]) {
+		t.Error(got)
+	}
+	if _, err := os.Stat(filepath.Join(home, "started")); err == nil {
+		t.Error("it started one")
+	}
+}
+
+func TestFiles(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	opencode := settings.Kind{Command: []string{"/usr/bin/opencode", "acp"}}
+	login, readOnly := Files(opencode)
+	if !slices.Contains(login, ".local/share/opencode") || !slices.Contains(readOnly, ".config/opencode/*") || NeedsFolder(opencode) {
+		t.Error(login, readOnly)
+	}
+	quill := settings.Kind{Command: []string{"/usr/bin/quill"}}
+	if login, readOnly := Files(quill); len(login)+len(readOnly) > 0 || !NeedsFolder(quill) {
+		t.Error(login, readOnly)
+	}
+	quill.Login = []string{filepath.Join(home, ".quill")}
+	if login, _ := Files(quill); !slices.Equal(login, []string{".quill"}) || NeedsFolder(quill) {
+		t.Error(login)
+	}
+}
+
+func TestEnvironment(t *testing.T) {
+	opencode := settings.Kind{Command: []string{"/usr/bin/opencode", "acp"}}
+	free, asks := Environment(opencode, false), Environment(opencode, true)
+	if len(free) == 0 || len(asks) <= len(free) || slices.ContainsFunc(free, func(e string) bool { return strings.Contains(e, "permission") }) {
+		t.Error(free, asks)
+	}
+	if got := Environment(settings.Kind{Command: []string{"/usr/bin/quill"}}, true); got != nil {
+		t.Error(got)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 
 	"github.com/oknormal/cloudready-outpost/internal/bridge"
@@ -22,6 +23,7 @@ type talk struct {
 	number  int
 	waiting map[string]chan line
 	over    bool
+	other   strings.Builder // the start of what it wrote that isn't for a program
 }
 
 // line is a message of the agent: a request with an id and a method, a notification without the id, or an answer without the method.
@@ -133,7 +135,11 @@ func (t *talk) read(from io.Reader, got func(line)) error {
 		}
 		var l line
 		if json.Unmarshal(text, &l) != nil {
-			continue // some write a text for people on their way to the start
+			if t.other.Len() < 2000 { // some write a text for people on their way to the start
+				t.other.Write(text)
+				t.other.WriteByte('\n')
+			}
+			continue
 		}
 		if l.Method != "" {
 			got(l)
