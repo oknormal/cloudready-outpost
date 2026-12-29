@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -47,8 +48,12 @@ func TestTheTestSaysWhyNot(t *testing.T) {
 		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &unfit) || !unfit.Terminal || !strings.HasPrefix(unfit.Said, "Welcome\n") || !strings.HasSuffix(unfit.Said, "\nerror: stdin is not a terminal") {
 			t.Error(err)
 		}
-		r.job.Kind.Command = []string{"/usr/bin/cat", "/nothing"}
-		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &unfit) || unfit.Terminal || !strings.Contains(unfit.Said, "/nothing") {
+		other, says := []string{"/bin/cat", "/nothing"}, "/nothing"
+		if runtime.GOOS == "windows" {
+			other, says = []string{filepath.Join(os.Getenv("SystemRoot"), "System32", "find.exe"), "/nothing"}, "find: "
+		}
+		r.job.Kind.Command = other
+		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &unfit) || unfit.Terminal || !strings.Contains(strings.ToLower(unfit.Said), says) {
 			t.Error(err)
 		}
 		os.Remove(r.home + "/.quill/login")

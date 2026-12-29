@@ -21,16 +21,18 @@ import (
 // codexHere is a computer with Codex, for which Quill stands in. See its codex.go.
 func codexHere(t *testing.T, boxed bool, flags ...string) *acp.Try {
 	r := acp.Computer(t, boxed)
-	program, err := os.ReadFile(r.Home() + "/apps/quill-1.0/quill")
+	program, err := os.ReadFile(r.Job().Kind.Command[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Write("apps/codex-1/codex", string(program))
-	os.Chmod(r.Home()+"/apps/codex-1/codex", 0o700)
+	name := "codex" + filepath.Ext(r.Job().Kind.Command[0])
+	at := filepath.Join(r.Home(), "apps", "codex-1", name)
+	r.Write("apps/codex-1/"+name, string(program))
+	os.Chmod(at, 0o700)
 	r.Write(".codex/auth.json", "SECRET-OF-CODEX")
 	r.Write(".codex/config.toml", "of the person")
 	r.Write(".codex/ipc/socket", "")
-	r.Codex(settings.Kind{ID: "codex", Name: "Codex", Way: settings.WayCodex, Command: append([]string{r.Home() + "/apps/codex-1/codex", "app-server"}, flags...), Login: []string{}, On: true}, codex.Home(), codex.Speaks)
+	r.Codex(settings.Kind{ID: "codex", Name: "Codex", Way: settings.WayCodex, Command: append([]string{at, "app-server"}, flags...), Login: []string{}, On: true}, codex.Home(), codex.Speaks)
 	r.Asks()
 	p := r.May0()
 	p.Edit, p.Commands = protocol.Ask, protocol.Ask
@@ -103,7 +105,7 @@ func TestCodex(t *testing.T) {
 				t.Error(name, string(data))
 			}
 		}
-		for _, folder := range []string{r.Folder(), r.Home(), "/"} {
+		for _, folder := range []string{r.Folder(), r.Home(), filepath.VolumeName(r.Home()) + string(filepath.Separator)} {
 			if c.Projects[folder].Trust != "untrusted" {
 				t.Error("it trusts", folder)
 			}

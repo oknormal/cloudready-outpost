@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -135,6 +136,20 @@ func TestNothingInTheFolderChanges(t *testing.T) {
 	}
 }
 
+// runs says whether a program runs with this argument.
+func runs(program, arg string) bool {
+	if runtime.GOOS != "windows" {
+		out, _ := exec.Command("ps", "-axo", "args=").Output()
+		return slices.ContainsFunc(strings.Split(string(out), "\n"), func(l string) bool { return strings.TrimSpace(l) == program+" "+arg })
+	}
+	out, err := exec.Command("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_Process -Filter \"Name='"+program+".exe'\").CommandLine; 'end'").Output()
+	if err != nil || !strings.Contains(string(out), "end") { // Wine has none of this
+		out, _ = exec.Command("tasklist", "/NH", "/FI", "IMAGENAME eq "+program+".exe").Output()
+		return strings.Contains(string(out), program+".exe")
+	}
+	return slices.ContainsFunc(strings.Split(string(out), "\n"), func(l string) bool { return strings.HasSuffix(strings.TrimSpace(l), " "+arg) })
+}
+
 func TestStopEndsItsCommands(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {
 		r := computer(t, boxed).asks(nil)
@@ -144,10 +159,7 @@ func TestStopEndsItsCommands(t *testing.T) {
 		}
 		r.start()
 		mark := "7" + strings.ReplaceAll(time.Now().Format("150405.000"), ".", "")
-		runs := func() bool {
-			out, _ := exec.Command("ps", "-axo", "args=").Output()
-			return slices.ContainsFunc(strings.Split(string(out), "\n"), func(l string) bool { return strings.TrimSpace(l) == "sleep "+mark })
-		}
+		runs := func() bool { return runs("sleep", mark) }
 		stops := func(line string) {
 			t.Helper()
 			r.Say(line)
