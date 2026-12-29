@@ -106,6 +106,9 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 	if box != nil {
 		say("- You and your commands are in a sandbox. Other folders, the home folder and logins are closed, and that is on purpose. The home folder that commands see is empty, and it is thrown away at the end, like /tmp.")
 		say("- `git config` and `git push -u` don't work in repositories that were there when you started, because the settings of git are closed for changes.")
+		if !own { // these have a gate
+			say("- Write the variables that a command needs into its text, such as `PORT=3000 npm start`. Those that you set for it in another way can be missing.")
+		}
 		if job.Settings.Graphics == protocol.Allow {
 			say("- Commands can use the graphics card, when this computer has one: for rendering and computing, and not for windows on the screen. Containers can't.")
 		}

@@ -12,27 +12,30 @@ var (
 	shells = regexp.MustCompile(`^(?:(?:ba|rba|z|da|k|mk|fi|a|c|tc|nu)?sh|nu|xonsh)$`)
 	// languages have the flags after which a script comes, and those with a value that is something else.
 	languages = []struct{ name, script, other *regexp.Regexp }{
-		{regexp.MustCompile(`^(?:python|pypy)[\d.]*w?$`), regexp.MustCompile(`^-[A-Za-z]*c$`), regexp.MustCompile(`^(?:-[WX]|--check-hash-based-pycs)$`)},
-		{regexp.MustCompile(`^(?:node|nodejs|bun|deno)$`), regexp.MustCompile(`^(?:-[a-z]*[ep]|--(?:eval|print))$`),
+		{regexp.MustCompile(`^(?:python|pypy)[\d.]*w?$`), regexp.MustCompile(`^-[bdiEIOPqRsSuvx]*c$`), regexp.MustCompile(`^(?:-[WX]|--check-hash-based-pycs)$`)},
+		{regexp.MustCompile(`^(?:node|nodejs|bun|deno|tsx|ts-node)$`), regexp.MustCompile(`^(?:-e|-p|-pe|--(?:eval|print))$`),
 			regexp.MustCompile(`^(?:-[rC]|--(?:env-file(?:-if-exists)?|require|import|loader|experimental-loader|conditions|input-type|title|inspect-port|watch-path|preload|cwd|config))$`)},
-		{regexp.MustCompile(`^(?:perl|ruby)[\d.]*$`), regexp.MustCompile(`^-[A-Za-z0]*[eE]$`), regexp.MustCompile(`^-[IrC]$`)},
+		{regexp.MustCompile(`^perl[\d.]*$`), regexp.MustCompile(`^-[0-7aclnpstuwFiTUWX]*[eE]$`), regexp.MustCompile(`^-I$`)},
+		{regexp.MustCompile(`^ruby[\d.]*$`), regexp.MustCompile(`^-[0-7acdilnpsvwFSUW]*e$`), regexp.MustCompile(`^-[IrC]$`)},
 		{regexp.MustCompile(`^php[\d.]*$`), regexp.MustCompile(`^(?:-[rBRE]|--(?:run|process-(?:begin|code|end)))$`), regexp.MustCompile(`^-[cdz]$`)},
-		{regexp.MustCompile(`^(?:lua[\d.]*|luajit|osascript|rscript|elixir|julia)$`), regexp.MustCompile(`^(?:-[eE]|--(?:eval|print|rpc-eval))$`), regexp.MustCompile(`^(?:-[lLrS]|-p[ar]|--project)$`)},
-		{regexp.MustCompile(`^(?:[gmn]?awk|g?sed)$`), regexp.MustCompile(`^(?:-[a-z]*e|--(?:source|expression))$`), regexp.MustCompile(`^-[Fvl]$`)},
+		{regexp.MustCompile(`^(?:lua[\d.]*|luajit|osascript|rscript|elixir|julia|groovy|expect)$`), regexp.MustCompile(`^(?:-[eEc]|--(?:eval|print|rpc-eval))$`), regexp.MustCompile(`^(?:-[lLrS]|-p[ar]|--project)$`)},
+		{regexp.MustCompile(`^(?:[gmn]?awk|g?sed)$`), regexp.MustCompile(`^(?:-[a-z]*e|--(?:source|expression))$`), regexp.MustCompile(`^-[Fl]$`)},
 	}
-	firstWord = regexp.MustCompile(`^(?:[gmn]?awk|g?sed)$`) // their first word is a script too
+	// onOff are flags without a value, so what comes next is the script. With named it is one by its name.
+	onOff = regexp.MustCompile(`^--(?:no-.*|bun|inspect(?:-brk)?|experimental-.*|enable-.*|trace-.*|harmony.*|watch|silent|smol|hot|allow-.*|test|check|use-.*)$`)
+	named = regexp.MustCompile(`(?i)\.(?:[cm]?[jt]sx?|py|rb|pl|php|lua|wasm)$`)
 
 	// wrappers give a text to a shell after these flags. Behind the first word of some, the flags are those of another program.
 	wrappers = []struct {
-		name, script *regexp.Regexp
-		ends         bool
+		name, script, other *regexp.Regexp
+		ends                bool
 	}{
-		{regexp.MustCompile(`^(?:su|runuser|script|flock)$`), regexp.MustCompile(`^(?:-[a-z]*c|--(?:session-)?command)$`), false},
-		{regexp.MustCompile(`^nix-shell$`), regexp.MustCompile(`^--(?:run|command)$`), false},
-		{regexp.MustCompile(`^(?:npx|npm|pnpm)$`), regexp.MustCompile(`^(?:-c|--call|--shell-mode)$`), true},
-		{regexp.MustCompile(`^env$`), regexp.MustCompile(`^(?:-[a-z0]*S|--split-string)$`), true},
+		{regexp.MustCompile(`^(?:su|runuser|script|flock)$`), regexp.MustCompile(`^(?:-[a-z]*c|--(?:session-)?command)$`), nil, false},
+		{regexp.MustCompile(`^nix-shell$`), regexp.MustCompile(`^--(?:run|command)$`), nil, false},
+		{regexp.MustCompile(`^(?:npx|npm|pnpm)$`), regexp.MustCompile(`^(?:-c|--call|--shell-mode)$`), regexp.MustCompile(`^(?:-[pwC]|--(?:package|workspace|prefix|dir|filter))$`), true},
+		{regexp.MustCompile(`^env$`), regexp.MustCompile(`^(?:-[a-z0]*S|--split-string)$`), regexp.MustCompile(`^(?:-[uC]|--(?:unset|chdir))$`), true},
 	}
-	whole = regexp.MustCompile(`^(?:ssh|wsl|tmux|watch|parallel)$`) // all that they get is one
+	whole = regexp.MustCompile(`^(?:ssh|wsl|tmux|watch|parallel|g?make|just)$`) // all that they get is one, or goes into one
 
 	// starters start the program that they are told, behind flags of their own.
 	starters = regexp.MustCompile(`^(?:env|docker|podman|nerdctl|kubectl|sudo|doas|su|runuser|timeout|nice|ionice|nohup|setsid|stdbuf|time|strace|xvfb-run|npx|npm|pnpm|bunx|uvx?|poetry|pipx|conda|mise|asdf|` +
@@ -56,6 +59,12 @@ func isCode(command []string) int {
 		started := i == 0 || starters.MatchString(first)
 		// Such as "--shell bash", which only says something to the agent
 		value := !started && strings.HasPrefix(command[i-1], "-") && command[i-1] != "--" && !strings.Contains(command[i-1], "=")
+		if i > 0 && strings.HasPrefix(command[i-1], "--entrypoint") { // of a container, which has its name and more before what is for this program
+			at := slices.IndexFunc(command[i+1:], func(w string) bool { return strings.HasPrefix(w, "-") && strings.ContainsAny(w[len(w)-1:], "cep") })
+			if at >= 0 && takesCode(name, command[i+1+at:], true, false) {
+				return i
+			}
+		}
 		if takesCode(name, command[i+1:], started, value) {
 			return i
 		}
@@ -86,8 +95,13 @@ func takesCode(name string, words []string, started, value bool) bool {
 		if !started || !o.name.MatchString(name) {
 			continue
 		}
-		for n, word := range words {
+		for n := 0; n < len(words); n++ {
+			word := words[n]
 			flag := strings.HasPrefix(word, "-")
+			if o.other != nil && o.other.MatchString(word) {
+				n++
+				continue
+			}
 			if o.script.MatchString(word) && all(words[n+1:min(n+2, len(words))]) || flag && has(word) {
 				return true
 			}
@@ -100,7 +114,7 @@ func takesCode(name string, words []string, started, value bool) bool {
 		if !l.name.MatchString(name) {
 			continue
 		}
-		given, before := false, ""
+		given, maybe, before := false, false, "" // a script was there, or could have been
 		for n := 0; n < len(words); n++ {
 			word := words[n]
 			next := n+1 < len(words) && has(words[n+1])
@@ -113,6 +127,8 @@ func takesCode(name string, words []string, started, value bool) bool {
 				n++
 			case word == "-m": // a module, and the rest is for that
 				return next
+			case word == "-v" && strings.HasSuffix(name, "awk"): // a value
+				n++
 			case l.other.MatchString(word):
 				if next {
 					return true
@@ -128,8 +144,9 @@ func takesCode(name string, words []string, started, value bool) bool {
 				return all(words[n:])
 			case word == "--":
 			case has(word):
-				return !given
-			case strings.HasPrefix(before, "--") && !strings.HasPrefix(before, "--no-") && !strings.Contains(before, "=") && !strings.ContainsAny(word, `/\`): // it can be the value of that
+				return !given && !maybe
+			case strings.HasPrefix(before, "--") && !onOff.MatchString(before) && !strings.Contains(before, "=") && !strings.ContainsAny(word, `/\`) && !named.MatchString(word): // it can be the value of that
+				maybe = true
 			default: // the script, and what comes after it is for that
 				return false
 			}

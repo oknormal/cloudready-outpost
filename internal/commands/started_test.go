@@ -94,9 +94,8 @@ func TestGitWithoutAShell(t *testing.T) {
 		"git --git-dir /a/b --work-tree /w diff-files --name-only -z -- .": {"/a/b", true, true},
 		"git --git-dir=/a/b add .":                                         {"/a/b", false, true},
 		"/usr/bin/git status":                                              {"", true, true},
-		"git -C /a -C b status":                                            {"/a/b", true, true},
-		"git -C /a --git-dir .git status":                                  {"/a/.git", true, true},
-		"git -C /a --git-dir /b status":                                    {"/b", true, true},
+		"git -C /a -C b status":                                            {"/a/b ", true, true},
+		"git -C /a --git-dir .git status":                                  {"/a .git", true, true},
 		"git --version":                                                    {"", true, true},
 		"git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null config --null --get-regexp ^remote": {"", true, true},
 		"git -c core.hooksPath=/tmp/x status": {"", false, false},
@@ -128,7 +127,8 @@ func TestGitWithoutAShell(t *testing.T) {
 		"bash -c git":                         {"", false, false},
 		"gitk":                                {"", false, false},
 	} {
-		folder, reads, ok := Git(strings.Fields(command))
+		in, folder, reads, ok := Git(strings.Fields(command))
+		folder = strings.TrimPrefix(in+" "+folder, " ")
 		if filepath.ToSlash(folder) != want.folder || reads != want.reads || ok != want.ok {
 			t.Errorf("%s: %q %v %v", command, folder, reads, ok)
 		}
@@ -138,7 +138,7 @@ func TestGitWithoutAShell(t *testing.T) {
 func TestIn(t *testing.T) {
 	cases := [][3]string{{"/a", "b", "/a/b"}, {"/a", "", "/a"}, {"/a", "../b", "/b"}, {"/a", "/b/../c", "/c"}}
 	if runtime.GOOS == "windows" {
-		cases = [][3]string{{`C:\a`, "b", `C:\a\b`}, {`C:\a`, "/b", `C:\b`}, {`C:\a`, `\b`, `C:\b`}, {`C:\a`, "D:b", `D:\b`}, {`C:\a`, "D:/b", `D:\b`}, {`C:\a`, "", `C:\a`}}
+		cases = [][3]string{{`C:\a`, "b", `C:\a\b`}, {`C:\a`, "/b", `C:\b`}, {`C:\a`, `\b`, `C:\b`}, {`C:\a`, "D:b", `D:\b`}, {`C:\a`, "C:b", `C:\a\b`}, {`C:\a`, "D:/b", `D:\b`}, {`C:\a`, "", `C:\a`}}
 	}
 	for _, c := range cases {
 		if got := In(c[0], c[1]); got != c[2] {

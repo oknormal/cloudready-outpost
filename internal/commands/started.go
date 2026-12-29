@@ -144,38 +144,35 @@ func In(folder, path string) string {
 	switch top := strings.HasPrefix(filepath.ToSlash(path), "/"); {
 	case filepath.IsAbs(path):
 		return filepath.Clean(path)
-	case drive != "":
+	case drive != "" && !strings.EqualFold(drive, filepath.VolumeName(folder)):
 		return filepath.Clean(drive + string(filepath.Separator) + path[len(drive):])
+	case drive != "":
+		return In(folder, path[len(drive):])
 	case top:
 		return filepath.Clean(filepath.VolumeName(folder) + path)
 	}
 	return filepath.Join(folder, path)
 }
 
-// Git is about git as a program starts it, without a shell. It gives the folder with the repository when that is named, and whether git only reads there. It isn't ok
-// for any other program, and when an option in front could make git start one.
-func Git(argv []string) (folder string, reads, ok bool) {
+// Git is about git as a program starts it, without a shell. It gives the folder that it is told to go to and the one with the repository, when these are named, and
+// whether git only reads there. It isn't ok for any other program, and when an option in front could make git start one.
+func Git(argv []string) (in, folder string, reads, ok bool) {
 	if len(argv) == 0 || path.Base(argv[0]) != "git" || !ordinary(argv[0]) {
-		return "", false, false
+		return "", "", false, false
 	}
-	args, in := argv[1:], "" // where it is told to go
-	defer func() {
-		if in != "" {
-			folder = In(in, folder)
-		}
-	}()
+	args := argv[1:]
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		name, value, joined := strings.Cut(args[0], "=")
 		used := 1
 		switch name {
 		case "--no-pager", "-P", "--no-optional-locks", "--version":
 			if joined {
-				return "", false, false
+				return "", "", false, false
 			}
 		case "--git-dir", "--work-tree", "-C", "-c":
 			if !joined {
 				if len(args) < 2 {
-					return "", false, false
+					return "", "", false, false
 				}
 				value, used = args[1], 2
 			}
@@ -184,21 +181,21 @@ func Git(argv []string) (folder string, reads, ok bool) {
 				folder = value
 			case "-C":
 				if joined {
-					return "", false, false
+					return "", "", false, false
 				}
 				in = In(in, value)
 			case "-c":
 				if joined || (!plain.MatchString(value) || starts.MatchString(value) && !strings.HasSuffix(value, "=/dev/null")) {
-					return "", false, false
+					return "", "", false, false
 				}
 			}
 		default:
-			return "", false, false
+			return "", "", false, false
 		}
 		args = args[used:]
 	}
 	if len(args) == 0 {
-		return folder, true, true
+		return in, folder, true, true
 	}
 	sub, rest := args[0], args[1:]
 	switch {
@@ -218,5 +215,5 @@ func Git(argv []string) (folder string, reads, ok bool) {
 		f := git(args)
 		reads = f.Read && !f.Push && !f.Commit && !f.Work && !f.Other
 	}
-	return folder, reads, true
+	return in, folder, reads, true
 }

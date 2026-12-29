@@ -149,6 +149,7 @@ type Session struct {
 	uses    map[string]Use             // of tools in this turn, by their ids
 	allowed map[string]bool            // of those, what was just allowed. See Use.about
 	nos     []string                   // why something was refused in this turn
+	stopped bool                       // the person stopped this turn, so nobody is asked anything for it
 	given   int                        // how many turns in a row it ended because of that
 
 	asked   func(Use)                                 // for a test: hears of each question that the agent asks itself
@@ -523,7 +524,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 	s.last = ""
 	clear(s.uses)
 	clear(s.allowed)
-	s.nos = nil
+	s.nos, s.stopped = nil, false
 	s.reading.Unlock()
 	type end struct {
 		why string
@@ -592,6 +593,9 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			} else {
 				s.cancels(ctx, min(cmp.Or(s.runner.Patience, cut), 2*time.Second)) // the questions of the turn are open until then
 			}
+			s.reading.Lock()
+			s.stopped = true
+			s.reading.Unlock()
 			s.withdraw()
 		case <-s.Host.Notified():
 			if hearing || stopped || s.runner.Each { // nothing can bring it to the program, so it waits for the end of this turn, and the person sees that

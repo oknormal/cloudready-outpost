@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 
 	"github.com/oknormal/cloudready-outpost/internal/commands"
@@ -33,11 +32,7 @@ func (o *outside) gated(r *request, gone <-chan struct{}) (program, line string,
 			is.Argv, line = []string{"cmd"}, syscall.EscapeArg(program)+" "+r.Tail
 		}
 	}
-	for _, e := range r.Env {
-		if name, value, _ := strings.Cut(e, "="); strings.EqualFold(name, "GIT_DIR") {
-			is.GitFolder = value
-		}
-	}
+	is.Set = o.changed(r.Env)
 	c, err := dialPipe(o.Gate)
 	if err != nil {
 		return "", "", errors.New("nobody can be asked about this command, so it doesn't run")
@@ -58,6 +53,7 @@ func (o *outside) gated(r *request, gone <-chan struct{}) (program, line string,
 	if err != nil {
 		return "", "", err
 	}
+	r.set = said.Set
 	if said.Run != "" { // it can have a word in it for one of the other boxes, see run
 		r.Tail = said.Run
 		program, line = o.text(o.shellFor(r.Name), said.Run)

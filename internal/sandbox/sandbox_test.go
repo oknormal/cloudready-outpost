@@ -158,8 +158,8 @@ func TestVariablesForCommands(t *testing.T) {
 	if text := strings.Join(slices.Concat(in.Given, in.Same), " "); strings.Contains(text, "x y") || strings.Contains(text, "/srv") {
 		t.Error("written down:", text)
 	}
-	got = in.forCommands([]string{"PATH=/nothing/evil", "HOME=/tmp", "SHOP_TOKEN=x y", "WHERE=/srv/a b", "AWS_PROFILE=prod", "MODE=fast", "RUN=/tmp/x", "PAGER=cat", "GIT_PAGER=less"})
-	if want := []string{"SHOP_TOKEN=x y", "WHERE=/srv/a b", "MODE=fast", "PAGER=cat", "PATH=/bin", "HOME=/home/ada"}; !slices.Equal(got, want) {
+	got = in.forCommands([]string{"PATH=/nothing/evil", "HOME=/tmp", "SHOP_TOKEN=x y", "WHERE=/srv/a b", "AWS_PROFILE=prod", "MODE=1", "NODE_ENV=test", "RUN=/tmp/x", "MAKEFILES=evil.mk", "PAGER=cat", "GIT_PAGER=less"})
+	if want := []string{"SHOP_TOKEN=x y", "WHERE=/srv/a b", "MODE=1", "NODE_ENV=test", "PAGER=cat", "PATH=/bin", "HOME=/home/ada"}; !slices.Equal(got, want) {
 		t.Error(got)
 	}
 }

@@ -264,6 +264,9 @@ func (f Found) Of(path string) (Place, error) {
 	}
 }
 
+// None says that there is no .git from this path up to the folder, also none that was made since.
+func (f Found) None(path string) bool { return In(path, f.Folder) && !f.around(path) }
+
 func (f Found) knows(common string) bool {
 	is, err := os.Stat(common)
 	return err == nil && (slices.ContainsFunc(f.Places, func(p Place) bool {

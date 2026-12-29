@@ -143,6 +143,9 @@ func TestAMessageIsNoScript(t *testing.T) {
 		"sh -c ask -- -p {message}": false, "bash -lc ask agent -p {message}": false, "quill --shell bash -p {message}": false, "quill --sandbox node -p {message}": false, "bash -e ./ask.sh -p {message}": false,
 		"python -u ask -p {message}": false, "powershell -f ask.ps1 {message}": false, "pwsh -CommandWithArgs ask {message}": false, "pwsh -CommandWithArgs ask_{message}": true, "quill watch {message}": false,
 		"node -e x {message}": false, "python3 -X utf8 ask.py -c {message}": false,
+		"perl -MEncode -e {message}": true, "ruby -rdate -e {message}": true, "npx -p x -c {message}": true, "docker run --entrypoint sh img -c {message}": true, "tsx -e {message}": true, "env -u X -S {message}": true,
+		"expect -c {message}": true, "groovy -e {message}": true, "make ask MSG={message}": true, "docker run --entrypoint quill img -c {message}": false,
+		"awk -v m={message} prog": false, "node --inspect a.js {message}": false, "node --experimental-strip-types agent.ts {message}": false, "bun --bun quill {message}": false, "node --title x cli.js {message}": false,
 	} {
 		if got := isCode(strings.Fields(command)) >= 0; got != is {
 			t.Errorf("%s: %v", command, got)

@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oknormal/cloudready-outpost/internal/commands"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
 
 // asks has everything on Ask.
@@ -286,7 +288,8 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 			t.Fatal(err)
 		}
 		in := read(u.Input)
-		command, _ := in.command(true)
+		command, _ := in.command()
+		command = commands.Having(in.variables(sandbox.Shows), command)
 		if got := command + "|" + in.folder() + "|" + strings.Join(u.paths(in, "/a"), ","); got != want {
 			t.Errorf("%s: %s", text, got)
 		}

@@ -22,10 +22,10 @@ func TestNotTheUsualProgram(t *testing.T) {
 	if got := Unwrapped("/proj/tools/bash -lc ls"); got != "/proj/tools/bash -lc ls" {
 		t.Error(got)
 	}
-	if _, reads, ok := Git([]string{"/proj/bin/git", "status"}); reads || ok {
+	if _, _, reads, ok := Git([]string{"/proj/bin/git", "status"}); reads || ok {
 		t.Error("it counts as git")
 	}
-	if _, _, ok := Git([]string{"git", "-c", "diff.external=true", "diff"}); ok {
+	if _, _, _, ok := Git([]string{"git", "-c", "diff.external=true", "diff"}); ok {
 		t.Error("it can start a program")
 	}
 	for _, text := range []string{"/proj/bin/git status", "./git commit -m x", "tools/gh pr list"} {

@@ -108,13 +108,14 @@ func runCommand(file, program string, args []string) error {
 	}
 	used.WriteString(".")
 	used.Close()
-	if p, args, err = in.asked(p, args); err != nil {
+	p, args, set, err := in.asked(p, args)
+	if err != nil {
 		return err
 	}
 	if m := loginToken.FindStringSubmatch(strings.Join(args, " ")); m != nil {
 		return in.lend(m[1])
 	}
-	p.Env = in.marked(in.forCommands(os.Environ()), p.Argv)
+	p.Env = in.marked(in.forCommands(os.Environ(), set...), p.Argv)
 	m := token.FindStringSubmatch(strings.Join(args, " "))
 	if m == nil {
 		return in.enter(p, false)

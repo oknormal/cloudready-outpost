@@ -88,7 +88,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		}
 		if errors.Is(err, errStuck) { // what it was at is over, so there is nothing to continue
 			host.Log("%s went on after it was stopped, so it was ended, and is started again", job.Kind.Name)
-			its.turn = nil
+			its.turn, its.left = nil, nil
 			continue
 		}
 		if again {

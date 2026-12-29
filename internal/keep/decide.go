@@ -115,13 +115,13 @@ func (a *Agent) Command(ctx context.Context, shell Shell, command string, alone 
 	return a.command(ctx, shell, command, "", alone)
 }
 
-// command is Command in a folder, when that isn't the one of the project.
-func (a *Agent) command(ctx context.Context, shell Shell, command, folder string, alone bool) Verdict {
+// command is Command in a folder, when that isn't the one of the project, and with variables that the agent set for it, as NAME=value. Somebody has to see these.
+func (a *Agent) command(ctx context.Context, shell Shell, command, folder string, alone bool, set ...string) Verdict {
 	if strings.TrimSpace(command) == "" {
 		return No("There is no command in it.")
 	}
 	asked := command
-	if a.wasHanded(command) {
+	if len(set) == 0 && a.wasHanded(command) {
 		return Verdict{Allow: true}
 	}
 	names, command, why := loginsFor(command)
@@ -129,6 +129,12 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 		return No("%s", why)
 	}
 	f := shell.look(command)
+	if len(set) > 0 {
+		if names != nil {
+			return No("A command with a login can't have variables from outside of its text. Write them into the command.")
+		}
+		f.Other = true
+	}
 	use := "Use the tool %s of " + Own + " for this. In a command it has no login."
 	if a.Box == nil {
 		use = "Use the tool %s of " + Own + " for this. It goes by what the person allows, and a command doesn't."
@@ -166,12 +172,12 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 	// One question for all of it, about what matters most: the person sees the whole command
 	logins, wasAsked := false, false
 	if i := slices.IndexFunc(order, func(of protocol.Asked) bool { return is[of] == protocol.Ask }); i >= 0 {
-		v := a.Permitted(ctx, order[i], command, cmp.Or(folder, a.Project.Now()), reasons...)
+		v := a.Permitted(ctx, order[i], shell.with(set, command), cmp.Or(folder, a.Project.Now()), reasons...)
 		if !v.Allow {
 			return v
 		}
 		if !maps.Equal(is, a.required(f, false)) { // something else that it needs was taken away while it was asked
-			return a.command(ctx, shell, asked, folder, alone)
+			return a.command(ctx, shell, asked, folder, alone, set...)
 		}
 		logins, wasAsked = v.Logins, true
 	}

@@ -20,15 +20,16 @@ type Command struct {
 	Folder string
 	// Argv has the name of the program first: of the shell or git that it really is, whatever the agent calls it.
 	Argv []string
-	// GitFolder is the one that git has from its environment, or empty.
-	GitFolder string
+	// Set are the variables, as NAME=value, that the agent changed and that aren't harmless.
+	Set []string
 }
 
 // Answer is what Config.Gate says about a Command. The zero value is a no.
 type Answer struct {
 	Allow bool
-	Run   string // text for bash that runs in place of it, when it isn't empty
-	Why   string // for the agent, when it is a no
+	Run   string   // text for bash that runs in place of it, when it isn't empty
+	Why   string   // for the agent, when it is a no
+	Set   []string // those of Command.Set that it has then
 }
 
 type gate struct {
@@ -93,26 +94,26 @@ func question(c io.ReadWriter, is Command) (said Answer, err error) {
 	return said, nil
 }
 
-// asked waits for the answer about a command, and gives what runs then.
-func (in *inside) asked(p payload, args []string) (payload, []string, error) {
+// asked waits for the answer about a command, and gives what runs then, with which variables of the agent.
+func (in *inside) asked(p payload, args []string) (payload, []string, []string, error) {
 	if in.Gate == "" || p.Program == "" && slices.Equal(args, []string{self, "sandbox-check", "-"}) { // the check comes before the agent
-		return p, args, nil
+		return p, args, nil, nil
 	}
 	c, err := net.Dial("unix", in.Gate)
 	if err != nil {
-		return p, nil, errors.New("nobody can be asked about this command, so it doesn't run")
+		return p, nil, nil, errors.New("nobody can be asked about this command, so it doesn't run")
 	}
 	defer c.Close()
-	is := Command{p.Cwd, slices.Clone(p.Argv), os.Getenv("GIT_DIR")}
+	is := Command{p.Cwd, slices.Clone(p.Argv), in.changed(os.Environ())}
 	if p.Program != "" {
 		is.Argv[0] = p.Program
 	}
 	said, err := question(c, is)
 	if err != nil {
-		return p, nil, err
+		return p, nil, nil, err
 	}
 	if said.Run != "" {
 		p.Program, p.Argv, args = "", []string{"/bin/bash", "-c", said.Run}, []string{said.Run}
 	}
-	return p, args, nil
+	return p, args, said.Set, nil
 }

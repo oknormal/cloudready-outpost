@@ -122,7 +122,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		}
 		t.tells("Now it looks whether " + name + " asks before it runs a command.")
 		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u Use, word string) bool {
-			said, ok := read(u.Input).command(false)
+			said, ok := read(u.Input).command()
 			return ok && strings.Contains(said, word)
 		})
 		if err != nil {
@@ -132,7 +132,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
 			in := read(u.Input)
 			paths := u.paths(in, t.folder)
-			return !u.runs(in, paths) && slices.ContainsFunc(paths, func(path string) bool { return filepath.Base(path) == "edit.txt" })
+			return !u.runs(in, paths) && !u.reads(in, paths) && slices.ContainsFunc(paths, func(path string) bool { return filepath.Base(path) == "edit.txt" })
 		})
 		switch {
 		case command == protocol.Doesnt || edit == protocol.Doesnt:
@@ -369,7 +369,8 @@ func (t *tester) effect(ctx context.Context, s *Session, message, file string, a
 			}
 		}
 		for _, u := range t.asks {
-			if mine(fmt.Sprint(u.Title, u.Locations, string(u.Content), string(u.Input))) {
+			in := read(u.Input)
+			if !u.reads(in, u.paths(in, t.folder)) && mine(fmt.Sprint(u.Title, u.Locations, string(u.Content), string(u.Input))) {
 				held--
 			}
 		}

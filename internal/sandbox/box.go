@@ -211,7 +211,12 @@ func newBox(c Config) (b *box, err error) {
 	b.Closed = append(slices.Clone(b.Settings), place)
 	b.env = environment(home)
 	// Otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
-	b.env = append(b.env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=branch.autoSetupMerge", "GIT_CONFIG_VALUE_0=false")
+	count := "GIT_CONFIG_COUNT=1"
+	if c.Gate != nil { // a folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
+		count = "GIT_CONFIG_COUNT=2"
+		b.env = append(b.env, "GIT_CONFIG_KEY_1=safe.bareRepository", "GIT_CONFIG_VALUE_1=explicit")
+	}
+	b.env = append(b.env, count, "GIT_CONFIG_KEY_0=branch.autoSetupMerge", "GIT_CONFIG_VALUE_0=false")
 	b.env = append(append(b.env, c.Env...), c.Open.Env...)
 	b.EnvPass = names(slices.Concat(c.Env, c.Open.Env))
 	b.EnvOnly = names(c.AgentEnv)
@@ -447,8 +452,8 @@ func environment(home string) []string {
 var secretName = regexp.MustCompile(`(?i)TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|^SSH_AUTH_SOCK$`)
 
 // forCommands takes away what only the agent may have, also what it set by itself.
-func (in *inside) forCommands(env []string) (kept []string) {
-	for _, e := range in.asGiven(env) {
+func (in *inside) forCommands(env []string, allowed ...string) (kept []string) {
+	for _, e := range in.asGiven(env, allowed) {
 		if name, _, _ := strings.Cut(e, "="); in.passes(name) {
 			kept = append(kept, e)
 		}

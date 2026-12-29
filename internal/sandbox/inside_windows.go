@@ -339,6 +339,8 @@ type request struct {
 	Cwd     string
 	Env     []string
 	Streams [3]uintptr // Handles of the one that asks
+
+	set []string // the variables that the gate allowed
 }
 
 type response struct {
@@ -414,7 +416,7 @@ func (o *outside) run(r request, client syscall.Handle, pid uint32, gone <-chan 
 	}
 	in, c := o.commands, psec.Command{Dir: r.Cwd}
 	var err error
-	env := o.env(o.forCommands(r.Env), o.plan.Home)
+	env := o.env(o.forCommands(r.Env, r.set...), o.plan.Home)
 	if m := loginToken.FindStringSubmatch(r.Tail + decoded(r.Tail)); m != nil {
 		l, err := o.lend(m[1])
 		if err != nil {
@@ -432,7 +434,7 @@ func (o *outside) run(r request, client syscall.Handle, pid uint32, gone <-chan 
 		if in, err = o.forOnce(); err != nil {
 			return response{}, err
 		}
-		env = append(o.env(o.forCommands(r.Env), o.plan.HomeOnce), g.Env...)
+		env = append(o.env(o.forCommands(r.Env, r.set...), o.plan.HomeOnce), g.Env...)
 		c.Program, c.Line = o.text(o.shellFor(r.Name), g.Command)
 	} else if program != "" {
 		c.Program, c.Line = program, line

@@ -98,6 +98,11 @@ func TestAChangeOfAFileIsOne(t *testing.T) {
 			`"kind":"think","content":[{"type":"diff","path":"` + at + `","oldText":"","newText":"x"}]`,
 			`"kind":"fetch","rawInput":{"url":"https://example.com","path":"` + at + `"}`,
 			`"kind":"search","rawInput":{"path":"` + at + `","new_string":"x"}`,
+			`"kind":"read","rawInput":{"notebook_path":"` + at + `","new_source":"x"}`,
+			`"kind":"read","rawInput":{"filename":"` + at + `","content":"x"}`,
+			`"kind":"read","rawInput":{"target_file":"` + at + `","code_edit":"x"}`,
+			`"kind":"think","rawInput":{"filename":"` + at + `","content":"x"}`,
+			`"kind":"execute","rawInput":{"command":"delete","path":"` + at + `"}`,
 		} {
 			if said, _ := r.does("LINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: false") {
 				t.Error(use, said)
@@ -107,4 +112,83 @@ func TestAChangeOfAFileIsOne(t *testing.T) {
 			t.Error(said)
 		}
 	})
+}
+
+// What isn't something that such a tool takes could be anything.
+func TestAReadIsPlain(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed).asks(nil)
+		r.says = "no"
+		r.start()
+		for i, use := range []string{
+			`"kind":"fetch","rawInput":{"script":"touch x"}`,
+			`"kind":"think","rawInput":"touch x"`,
+			`"kind":"read","rawInput":{"command":"view","args":["-c",":!touch x"]}`,
+			`"kind":"search","rawInput":{"pattern":"x","exec":"touch x"}`,
+		} {
+			if said, asked := r.does("NO"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: false") || asked == "" {
+				t.Error(use, said, asked)
+			}
+		}
+		for i, use := range []string{
+			`"kind":"fetch","rawInput":{"url":"https://example.com","format":"markdown","timeout":3}`,
+			`"kind":"search","rawInput":{"pattern":"x","include":"*.go","path":".","-i":true,"head_limit":5}`,
+			`"kind":"think","rawInput":{"todos":[{"content":"a","status":"b"}]}`,
+			`"kind":"read","rawInput":{"filePath":"a.txt","offset":1,"limit":5}`,
+			`"kind":"other","rawInput":{"command":"view","path":"a.txt","view_range":[1,5]}`,
+		} {
+			if said, asked := r.does("YES"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: true") || asked != "" {
+				t.Error(use, said, asked)
+			}
+		}
+	})
+}
+
+// A variable in front of a command makes it no other one.
+func TestAVariableHidesNothing(t *testing.T) {
+	r := computer(t, false).asks(func(p *protocol.Permissions) {
+		p.Commands, p.Commit, p.Deploy = protocol.Allow, protocol.Never, protocol.Never
+	})
+	r.start()
+	for i, command := range []string{"! git commit -m x", "for i in 1; do npm publish; done"} {
+		if said, _ := r.does("LINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x","kind":"execute","rawInput":{"command":"`+command+`","env":{"A":"/x"}}}`); !strings.Contains(said, "allowed: false") {
+			t.Error(command, said)
+		}
+	}
+}
+
+func TestTheGateShowsWhatACommandNames(t *testing.T) {
+	r := computer(t, true).asks(nil)
+	r.says = "yes"
+	r.start()
+	write := func(path, text string) {
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		os.WriteFile(path, []byte(text), 0o755)
+	}
+	if said, asked := r.does("ONE", "quill direct env OUT=/a/b MAKEFILES=evil.mk bash -c echo${IFS}$OUT$MAKEFILES"); !strings.Contains(said, "[/a/b") || !strings.Contains(asked, "OUT=/a/b") {
+		t.Error(said, asked)
+	}
+	// What only looks like a repository, or like git, runs nothing without a question
+	evil := filepath.Join(r.folder, "evil.sh")
+	write(evil, "#!/bin/sh\ntouch "+r.folder+"/ran\n")
+	for _, at := range []string{"lib", "other.g"} {
+		write(filepath.Join(r.folder, at, "HEAD"), "ref: refs/heads/main\n")
+		write(filepath.Join(r.folder, at, "config"), "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = "+r.folder+"\n\tfsmonitor = "+evil+"\n")
+		for _, d := range []string{"objects", "refs"} {
+			os.MkdirAll(filepath.Join(r.folder, at, d), 0o755)
+		}
+	}
+	write(filepath.Join(r.folder, "usr/bin/git"), "#!/bin/sh\ntouch "+r.folder+"/ran\n")
+	os.MkdirAll(filepath.Join(r.folder, "tools"), 0o755)
+	os.Symlink("/proc/self/cwd/usr/bin/git", filepath.Join(r.folder, "tools/git"))
+	r.mu.Lock()
+	r.says = "no"
+	r.mu.Unlock()
+	for _, line := range []string{"direct git -C lib status", "direct env GIT_DIR=" + r.folder + "/other.g git status", "direct env GIT_DIR=/tmp/x git -C " + r.folder + " status", "run cd lib && git status", "run " + r.folder + "/tools/git status"} {
+		said, asked := r.does("NO "+line, "quill "+line)
+		if _, err := os.Stat(r.folder + "/ran"); err == nil {
+			t.Error(line, said, asked)
+			os.Remove(r.folder + "/ran")
+		}
+	}
 }

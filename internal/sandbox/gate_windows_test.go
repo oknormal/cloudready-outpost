@@ -254,7 +254,7 @@ func TestWhatRunsAfterTheGate(t *testing.T) {
 		gets, runs, err string
 	}{
 		{request{Name: "bash", Args: []string{"-c", `echo "a"`}, Tail: `-c "echo \"a\""`}, `bash|-c|echo "a"`, `"C:\a b\bash.exe" -c "echo \"a\""`, ""},
-		{request{Name: "git", Args: []string{"log"}, Tail: "log", Env: []string{`Git_Dir=C:\x`}}, `C:\x: git|log`, `C:\git.exe log`, ""},
+		{request{Name: "git", Args: []string{"log"}, Tail: "log", Env: []string{`Git_Dir=C:\x`}}, `Git_Dir=C:\x: git|log`, `C:\git.exe log`, ""},
 		{request{Name: "cmd", Args: []string{"/d", "/c", "echo", "a"}, Tail: "/d /c echo a"}, "cmd|/c|echo a", `C:\cmd.exe /d /v:off /s /c "echo a"`, ""},
 		{request{Name: "cmd", Tail: "/k echo a"}, "cmd", `C:\cmd.exe /k echo a`, ""},
 		{request{Name: "bash", Args: []string{"-c", "echo no"}}, "bash|-c|echo no", "", "No."},
@@ -266,8 +266,8 @@ func TestWhatRunsAfterTheGate(t *testing.T) {
 		_, line, err := o.gated(&one.is, make(chan struct{}))
 		got := ""
 		for _, a := range asked {
-			if a.GitFolder != "" {
-				got = a.GitFolder + ": "
+			if len(a.Set) > 0 {
+				got = strings.Join(a.Set, " ") + ": "
 			}
 			got += strings.Join(a.Argv, "|")
 		}

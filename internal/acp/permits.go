@@ -96,12 +96,12 @@ func (u Use) about(project string) string {
 	paths := u.paths(in, project)
 	writes := u.writes(in, paths)
 	if u.runs(in, paths) {
-		command, ok := in.command(true)
+		command, ok := in.command()
 		if !ok {
 			return ""
 		}
 		folder := commands.In(project, in.folder())
-		if about = u.ID + "\x00" + folder + "\x00" + command; !writes {
+		if about = u.ID + "\x00" + folder + "\x00" + commands.Having(in.variables(sandbox.Shows), command); !writes {
 			return about
 		}
 	} else if !writes && u.Kind != "" && u.Kind != "other" { // nobody looked at a file for these
@@ -127,15 +127,50 @@ func (u Use) writes(in input, paths []string) bool {
 			return true
 		}
 	}
-	return u.changes() || len(paths) > 0 && (slices.ContainsFunc(contents, func(name string) bool { return len(in[name]) > 0 && string(in[name]) != "null" }) ||
-		u.Kind != "execute" && slices.Contains(verbs, in.verb()) && !slices.Contains(looks, in.verb()))
+	if u.changes() || len(paths) == 0 {
+		return u.changes()
+	}
+	for name, value := range in {
+		if contents.MatchString(name) && string(value) != "null" {
+			return true
+		}
+	}
+	return slices.Contains(verbs, in.verb()) && !slices.Contains(looks, in.verb())
 }
 
-// contents are names for what a tool writes. verbs are what editors of files take as a command, next to the path, and looks those that change nothing.
+// reads says that it only looks at files.
+func (u Use) reads(in input, paths []string) bool {
+	return !u.writes(in, paths) && !u.runs(in, paths) && (u.Kind == "read" || u.Kind == "search" || slices.Contains(looks, in.verb()))
+}
+
+// plainUse says that all that a tool for reading, searching, loading or thinking takes is something that such tools take. Otherwise it could be anything.
+func (u Use) plainUse(in input) bool {
+	if in == nil {
+		return empty(u.Input)
+	}
+	for name, value := range in {
+		if !harmless.MatchString(name) && !turned.MatchString(string(value)) && !slices.Contains(files, name) && !(name == "command" && slices.Contains(looks, in.verb())) {
+			return false
+		}
+	}
+	return true
+}
+
 var (
-	contents = []string{"file_text", "content", "contents", "new_string", "newString", "new_str", "newText", "new_text", "old_string", "oldString", "old_str", "oldText", "old_text", "insert_line", "insert_text", "patch", "diff", "edits"}
-	verbs    = []string{"view", "create", "str_replace", "insert", "undo_edit", "read", "write", "edit", "delete", "rename", "move"}
-	looks    = []string{"view", "read"}
+	// contents are names for what a tool writes.
+	contents = regexp.MustCompile(`(?i)^(((new|old|file|insert|replace|replacement|code)_?)?(text|string|str|contents?|code)|(new|old|cell)_?source|(code_?)?(edits?|patch|diff)|insert_?line)$`)
+	// harmless are names of what those tools take that do nothing, and turned is a value that only turns something on or off, or counts.
+	harmless = regexp.MustCompile(`(?i)(pattern|query|queries|glob|regex|url|uri|include|exclude|ignore|filter|limit|offset|range|line|depth|count|max|min|sort|order|case|lang|page|format|mode|type|kind|name|title|description|reason|explanation|` +
+		`prompt|question|thought|thinking|think|plan|todo|task|step|goal|summary|note|topic|domain|search|symbol|keyword|agent|skill|id|path|dir|directory|folder|cwd|encoding|timeout)s?$`)
+	turned = regexp.MustCompile(`^(-?[\d.]+|true|false|null|""|\[\]|\{\})$`)
+	// files are the names for one.
+	files = []string{"path", "file_path", "filePath", "absolute_path", "notebook_path", "source", "destination", "old_path", "new_path", "filename", "fileName", "file_name", "file", "target_file", "targetFile", "target"}
+)
+
+// verbs are what editors of files take as a command, next to the path, and looks those that change nothing.
+var (
+	verbs = []string{"view", "create", "str_replace", "insert", "undo_edit", "read", "write", "edit", "delete", "rename", "move"}
+	looks = []string{"view", "read"}
 )
 
 func (in input) verb() string { return in.text("command", "cmd") }
@@ -148,7 +183,7 @@ func (u Use) runs(in input, paths []string) bool {
 	if empty(in["command"]) && empty(in["cmd"]) {
 		return false
 	}
-	return !(u.changes() || u.Kind == "read" || len(paths) > 0) || !slices.Contains(verbs, in.verb())
+	return !(u.changes() || u.Kind == "read" || len(paths) > 0) || !slices.Contains(verbs, in.verb()) || !empty(in["args"])
 }
 
 // twice says whether this use was just allowed. That counts once.
@@ -249,7 +284,9 @@ func (s *Session) opens(ctx context.Context) (context.Context, func()) {
 	defer s.reading.Unlock()
 	s.number++
 	n := s.number
-	s.open[n] = stop
+	if s.open[n] = stop; s.stopped { // what the agent asks before it hears of that
+		stop()
+	}
 	return ctx, func() {
 		s.reading.Lock()
 		defer s.reading.Unlock()
@@ -286,8 +323,12 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	writes := u.writes(in, paths)
 	if u.runs(in, paths) {
 		v := yes
-		if command, ok := in.command(s.Box == nil); ok {
-			v = s.Asked(ctx, command, in.folder())
+		if command, ok := in.command(); ok {
+			counts := sandbox.Shows
+			if s.Box != nil {
+				counts = func(e string) bool { return sandbox.Reaches(e, command) }
+			}
+			v = s.Asked(ctx, command, in.folder(), in.variables(counts)...)
 		} else if !(s.Box != nil && may.Commands != protocol.Never) && // the gate sees which one it is
 			!(may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow) {
 			v = keep.No("It isn't clear which command this is about.")
@@ -296,7 +337,12 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 			return v
 		}
 	}
-	switch kind := u.Kind; {
+	what := cmp.Or(u.Title, "A tool")
+	if !empty(u.Input) {
+		what += " " + string(u.Input)
+	}
+	kind, known := u.Kind, u.plainUse(in)
+	switch {
 	case writes:
 		if len(paths) == 0 {
 			if may.Edit == protocol.Allow {
@@ -305,7 +351,7 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 			return keep.No("It isn't clear which file this is about.")
 		}
 		return s.Files(ctx, paths, true)
-	case kind == "read", kind == "search", len(paths) > 0 && slices.Contains(looks, in.verb()):
+	case known && (kind == "read" || kind == "search" || len(paths) > 0 && slices.Contains(looks, in.verb())):
 		if s.Box != nil { // it opens what is in there, and nothing else
 			return yes
 		}
@@ -317,16 +363,14 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 		}
 		return yes
 	case len(paths) > 0: // such as what it loads into a file
-		return s.Files(ctx, paths, true)
-	case slices.Contains([]string{"fetch", "think", "switch_mode"}, kind):
+		if v := s.Files(ctx, paths, true); !v.Allow || known || u.Kind == "" || u.Kind == "other" {
+			return v
+		}
+	case known && slices.Contains([]string{"fetch", "think", "switch_mode"}, kind):
 		return yes
 	}
 	if all || s.ours(u.Title) { // Outpost looks at each call of these itself
 		return yes
-	}
-	what := cmp.Or(u.Title, "A tool")
-	if !empty(u.Input) {
-		what += " " + string(u.Input)
 	}
 	return s.Permitted(ctx, protocol.AskedCommands, what, project)
 }
@@ -364,8 +408,8 @@ func (in input) text(names ...string) string {
 	return ""
 }
 
-// variables are those that it sets for its command and that the person has to see, as NAME=value.
-func (in input) variables() (list []string) {
+// variables are those that it sets for its command, as NAME=value, as far as they count.
+func (in input) variables(counts func(string) bool) (list []string) {
 	for _, name := range []string{"env", "environment"} {
 		if empty(in[name]) {
 			continue
@@ -385,7 +429,7 @@ func (in input) variables() (list []string) {
 			list = append(list, name+"="+string(in[name]))
 			continue
 		}
-		list = append(list, slices.DeleteFunc(lines, func(e string) bool { return !sandbox.Shows(e) })...)
+		list = append(list, slices.DeleteFunc(lines, func(e string) bool { return !counts(e) })...)
 	}
 	slices.Sort(list)
 	return list
@@ -400,16 +444,8 @@ func plain(v jsontext.Value) string {
 	return string(v)
 }
 
-// command is a text for a shell, or a program with its arguments. `all` is with the variables that count. Behind the gate of the sandbox none of these reach it.
-func (in input) command(all bool) (string, bool) {
-	text, ok := in.bare()
-	if all {
-		text = commands.Having(in.variables(), text)
-	}
-	return text, ok
-}
-
-func (in input) bare() (string, bool) {
+// command is a text for a shell, or a program with its arguments.
+func (in input) command() (string, bool) {
 	for _, name := range []string{"command", "cmd"} {
 		var argv []string
 		if json.Unmarshal(in[name], &argv) == nil && len(argv) > 0 {
@@ -449,7 +485,7 @@ func (u Use) paths(in input, project string) (list []string) {
 			add(c.Path)
 		}
 	}
-	for _, name := range []string{"path", "file_path", "filePath", "absolute_path", "notebook_path", "source", "destination", "old_path", "new_path"} {
+	for _, name := range files {
 		add(in.text(name))
 	}
 	if u.Kind == "delete" || u.Kind == "move" { // of a folder too

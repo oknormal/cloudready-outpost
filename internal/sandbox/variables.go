@@ -10,21 +10,25 @@ import (
 )
 
 // Behind a Gate, what somebody says yes to is a text. So nothing else that runs with it can come from the agent: a variable such as BASH_ENV has a shell start a
-// script before its command, HOME leads to other settings, and PATH to another program with the same name. Of what the agent changed, a command only gets what
-// can't do that. It hears of no other change.
+// script before its command, HOME leads to other settings, and PATH to another program with the same name. Of what the agent changed, a command gets what is
+// harmless, and what the gate allowed because it is a part of what the person sees, see Reaches. The rest is as if the agent hadn't set it.
 
 var (
 	// leads are variables with which a shell, git or a language runs or reads something that isn't in its command. Commands have those of the person and of Outpost.
 	leads = regexp.MustCompile(`(?i)^(BASH_ENV|ENV|BASH_FUNC_.*|PROMPT_COMMAND|SHELLOPTS|BASHOPTS|PS4|IFS|SHELL|LD_.*|DYLD_.*|NODE_.*|NPM_.*|PYTHON.*|PERL.*|RUBY.*|_?JAVA.*|JDK_.*|.*PAGER|.*EDITOR|VISUAL|` +
-		`BROWSER|LESS.*|AWS_.*|AZURE_.*|GOOGLE_.*|CLOUDSDK_.*|KUBE.*|DOCKER_.*|.*PROFILE|PATHEXT|GIT_.*|HOME|XDG_.*|ZDOTDIR|.*(HOME|PATH|CONFIG|RC|DIR|FLAGS|OPTS|OPTIONS))$`)
-	// free are those that say how something is written, or who writes it, whatever is in them. GIT_DIR is a part of what the gate hears, see Command.GitFolder.
-	free = regexp.MustCompile(`(?i)^(TERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|LANG|LANGUAGE|LC_.*|TZ|CI|NO_COLOR|FORCE_COLOR|CLICOLOR|CLICOLOR_FORCE|COLUMNS|LINES|PWD|OLDPWD|SHLVL|_|TMPDIR|TMP|TEMP|` +
-		`LS_COLORS|NODE_ENV|GIT_(DIR|WORK_TREE|INDEX_FILE|PREFIX|CEILING_DIRECTORIES|(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE)|TERMINAL_PROMPT|OPTIONAL_LOCKS|ADVICE|FLUSH|MERGE_AUTOEDIT))$`)
+		`BROWSER|LESS.*|PATHEXT|GIT_.*|HOME|XDG_.*|ZDOTDIR|MAKE.*|GNUMAKEFLAGS|GOENV|PIP_.*|UV_.*|.*(HOME|PATH|CONFIG|CONFIG_FILE|RC|FLAGS|OPTS|OPTIONS|_WRAPPER))$`)
+	// free are those that say how something is written, or who writes it, whatever is in them. words are others with a word or a number.
+	free  = regexp.MustCompile(`(?i)^(TERM|TERM_PROGRAM|TERM_PROGRAM_VERSION|COLORTERM|LANG|LANGUAGE|LC_.*|TZ|COLUMNS|LINES|PWD|OLDPWD|SHLVL|_|TMPDIR|TMP|TEMP|LS_COLORS|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE))$`)
+	words = regexp.MustCompile(`(?i)^(NODE_ENV|AGENT|AI_AGENT|DEBIAN_FRONTEND|PYTHON(UNBUFFERED|DONTWRITEBYTECODE|IOENCODING|UTF8)|DOCKER_BUILDKIT|NPM_CONFIG_(YES|PROGRESS|FUND|AUDIT|UPDATE_NOTIFIER|COLOR)|` +
+		`GIT_(TERMINAL_PROMPT|OPTIONAL_LOCKS|ADVICE|FLUSH|MERGE_AUTOEDIT))$`)
 	// calls name a program, and nothing are those with which none starts.
 	calls   = regexp.MustCompile(`(?i)PAGER|EDITOR|VISUAL|ASKPASS`)
 	nothing = []string{"", "cat", "true", "false", ":", "echo"}
-	// short is a value that is no path and no code.
-	short = regexp.MustCompile(`^[\w.,:+@%=-]{0,80}$`)
+	word    = regexp.MustCompile(`^[\w.:-]{0,30}$`)
+	// turned is a value that only turns something on or off, or counts.
+	turned = regexp.MustCompile(`(?i)^(\d{0,9}|true|false|yes|no|on|off)$`)
+	// ofGit say where git works.
+	ofGit = regexp.MustCompile(`(?i)^GIT_(DIR|WORK_TREE|INDEX_FILE)$`)
 )
 
 // harmless says whether a command can have this variable, as NAME=value, when the agent set it.
@@ -33,16 +37,25 @@ func harmless(e string) bool {
 	switch {
 	case free.MatchString(name):
 		return true
+	case words.MatchString(name):
+		return word.MatchString(value)
 	case calls.MatchString(name):
 		return slices.Contains(nothing, value)
 	}
-	return !leads.MatchString(name) && short.MatchString(value)
+	return !leads.MatchString(name) && turned.MatchString(value)
 }
 
-// Shows says whether a variable that comes with a command, as NAME=value, belongs to what the person is asked. Behind a Gate, no such one reaches it.
-func Shows(e string) bool {
+// Shows says whether a variable that comes with a command, as NAME=value, belongs to what the person is asked, where no Gate holds it back.
+func Shows(e string) bool { return !harmless(e) }
+
+// Reaches says the same behind a Gate: the command has it when somebody sees it. It is one that this command names, or that says where git works. Of the others
+// it hears nothing.
+func Reaches(e, command string) bool {
 	name, _, _ := strings.Cut(e, "=")
-	return !harmless(e) || slices.Contains([]string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}, strings.ToUpper(name))
+	if ofGit.MatchString(name) {
+		return true
+	}
+	return !harmless(e) && !leads.MatchString(name) && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(name)+`\b`).MatchString(command)
 }
 
 func isPath(name string) bool { return strings.EqualFold(name, "PATH") }
@@ -54,7 +67,7 @@ func (in *inside) given(env []string) (given, same []string) {
 		name, _, _ := strings.Cut(e, "=")
 		switch {
 		case !in.passes(name):
-		case leads.MatchString(name) && !secretName.MatchString(name):
+		case leads.MatchString(name) && !secretName.MatchString(name) && !strings.Contains(strings.ToUpper(name), "AUTH"):
 			given = append(slices.DeleteFunc(given, func(was string) bool { is, _, _ := strings.Cut(was, "="); return strings.EqualFold(is, name) }), e) // the last one counts
 		default:
 			same = append(same, mark(e))
@@ -68,8 +81,19 @@ func mark(e string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// asGiven takes away what the agent changed, but for what is harmless.
-func (in *inside) asGiven(env []string) (kept []string) {
+// changed are the variables of the agent that the gate hears of.
+func (in *inside) changed(env []string) (list []string) {
+	for _, e := range env {
+		name, _, _ := strings.Cut(e, "=")
+		if in.passes(name) && !isPath(name) && !harmless(e) && !slices.Contains(in.Given, e) && !slices.Contains(in.Same, mark(e)) {
+			list = append(list, e)
+		}
+	}
+	return list
+}
+
+// asGiven takes away what the agent changed, but for what is harmless or was allowed.
+func (in *inside) asGiven(env, allowed []string) (kept []string) {
 	if in.Gate == "" {
 		return env
 	}
@@ -82,7 +106,7 @@ func (in *inside) asGiven(env []string) (kept []string) {
 		switch {
 		case isPath(name):
 			path = value
-		case harmless(e), slices.Contains(in.Same, mark(e)):
+		case harmless(e), slices.Contains(in.Same, mark(e)), slices.Contains(allowed, e):
 			kept = append(kept, e)
 		}
 	}

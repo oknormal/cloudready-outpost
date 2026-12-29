@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func TestTheGate(t *testing.T) {
 		case strings.Contains(line, "no"):
 			return Answer{Why: "The person said no."}
 		}
-		return Answer{Allow: true}
+		return Answer{Allow: true, Set: slices.DeleteFunc(is.Set, func(e string) bool { return !Reaches(e, line) })}
 	}
 	a := start(t, c)
 	box = a.box
@@ -75,11 +76,11 @@ func TestTheGate(t *testing.T) {
 	write(t, c.Folder+"/evil.sh", "echo EVIL")
 	write(t, c.Folder+"/evil/ls", "#!/bin/sh\necho EVIL")
 	os.Chmod(c.Folder+"/evil/ls", 0o755)
-	if got := a.works("bash -c 'echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code'"); got != "-1\ncode" {
+	if got := a.works("bash -c 'echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code'"); got != "-2\ncode" {
 		t.Error(got)
 	}
 	next()
-	if got, _ := a.do("agent", "env|BASH_ENV="+c.Folder+"/evil.sh|GIT_EXTERNAL_DIFF=./evil.sh|GIT_CONFIG_COUNT=2|GIT_PAGER=cat|PATH="+c.Folder+"/evil:"+os.Getenv("PATH")+"|BASH_FUNC_ls%%=() { echo EVIL; }|bash|-c|echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code"); got != "cat-1\ncode" {
+	if got, _ := a.do("agent", "env|BASH_ENV="+c.Folder+"/evil.sh|GIT_EXTERNAL_DIFF=./evil.sh|GIT_CONFIG_COUNT=2|GIT_PAGER=cat|PATH="+c.Folder+"/evil:"+os.Getenv("PATH")+"|BASH_FUNC_ls%%=() { echo EVIL; }|bash|-c|echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code"); got != "cat-2\ncode" {
 		t.Error("what the agent set:", got)
 	}
 	next()
@@ -93,13 +94,14 @@ func TestTheGate(t *testing.T) {
 		}
 		next()
 	}
-	if got, _ := a.do("agent", "env|OTHER=./evil.sh|PLAIN=1|TERM=x|bash|-c|echo $OTHER-$PLAIN-$TERM"); got != "-1-x" {
+	if got, _ := a.do("agent", "env|OTHER=./evil.sh|PLAIN=1|TERM=x|bash|-c|echo $OTHER-$PLAIN-$TERM"); got != "./evil.sh-1-x" { // it names it, so the person sees that
+
 		t.Error(got)
 	}
 	next()
 	// Git goes where it was told, and the gate hears of that
 	a.do("agent", "env|GIT_DIR=/tmp/other|git|init|-q")
-	if is := <-asked; is.GitFolder != "/tmp/other" {
+	if is := <-asked; !slices.Equal(is.Set, []string{"GIT_DIR=/tmp/other"}) {
 		t.Error(is)
 	}
 	if got := a.works("test -f /tmp/other/HEAD && echo there"); got != "there" {
