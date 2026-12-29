@@ -19,55 +19,38 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
-	"github.com/oknormal/cloudready-outpost/internal/remote"
-	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
 
 // session is Claude Code while it runs. It writes a line of JSON for each thing that happens, and gets lines back.
 type session struct {
-	runner   *Runner
-	job      agents.Job
-	host     agents.Host
-	page     *page     // nil when it can't show one
-	browsing *browsing // nil when it has no browser
-	found    repositories.Found
-	project  *project
-	remotes  *remote.Remotes
-	program  string
-	resume   string
+	*keep.Agent
+	runner  *Runner
+	program string
+	resume  string
 	// It goes on with the session of an earlier Job, and hears what is different: `about` are its instructions, without those of its project.
 	restarted bool
 	about     string
-	written   string           // the file with its instructions, which goes once Claude Code has read it
-	id        string           // of the session, to go on with it after a crash
-	box       sandbox.Box      // nil without a sandbox
-	direct    bool             // CloudReady is on this computer, and its port open in the box
-	filters   []*filter.Filter // the ways out of the box, when it isn't open
-	// Where files for the agent go, and how that folder is called for the agent.
-	shared, seen string
+	written   string // the file with its instructions, which goes once Claude Code has read it
+	id        string // of the session, to go on with it after a crash
 
 	inR, outW *os.File
 	in        *os.File
 	writing   sync.Mutex
 
-	mu      sync.Mutex
-	number  int
-	files   int
-	waiting map[string]chan response      // for an answer of Claude Code
-	open    map[string]context.CancelFunc // requests of Claude Code that aren't answered yet
-	replied time.Time                     // when the last of them was
-	granted []string                      // what the next call of a tool may do
-	handed  []string
-	tools   map[string]*use
-	told    []string // files that appeared
-	// The agent uses PowerShell: it has no other shell, or it ran its last command with it
-	powershell bool
-	switches   int    // how often the person chose another model, before Claude Code said that it switched
-	choosing   bool   // they have to choose what happens with a flagged message
-	kept       bool   // they chose that a flagged message isn't done
-	after      string // what it hears after this turn
+	mu       sync.Mutex
+	number   int
+	waiting  map[string]chan response      // for an answer of Claude Code
+	open     map[string]context.CancelFunc // requests of Claude Code that aren't answered yet
+	replied  time.Time                     // when the last of them was
+	tools    map[string]*use
+	told     []string // files that appeared
+	switches int      // how often the person chose another model, before Claude Code said that it switched
+	choosing bool     // they have to choose what happens with a flagged message
+	kept     bool     // they chose that a flagged message isn't done
+	after    string   // what it hears after this turn
 
 	// Only follow has these
 	needs  map[protocol.Need]func() // what the person knows about, and how to take it back
@@ -208,7 +191,7 @@ func (s *session) run(ctx context.Context, work string) error {
 		if tries == 5 || !errors.Is(err, sandbox.ErrPortTaken) {
 			break
 		}
-		s.host.Log("Trying again with other ports: %v", err)
+		s.Host.Log("Trying again with other ports: %v", err)
 	}
 	s.inR.Close()
 	s.outW.Close()
@@ -251,7 +234,7 @@ func (s *session) read(ctx context.Context, from io.Reader, to chan<- message) {
 				return
 			}
 			if len(line) > longest {
-				s.host.Log("Claude Code wrote a line that is too long")
+				s.Host.Log("Claude Code wrote a line that is too long")
 				return
 			}
 		}
@@ -310,7 +293,7 @@ func (s *session) answer(id string, with any, err error) {
 func (s *session) order(what map[string]any) {
 	s.mu.Lock()
 	s.number++
-	id := fmt.Sprintf("%s-%d", own, s.number)
+	id := fmt.Sprintf("%s-%d", keep.Own, s.number)
 	s.mu.Unlock()
 	s.send(map[string]any{"type": "control_request", "request_id": id, "request": what})
 }
@@ -320,7 +303,7 @@ func (s *session) control(ctx context.Context, what map[string]any) error {
 	came := make(chan response, 1)
 	s.mu.Lock()
 	s.number++
-	id := fmt.Sprintf("%s-%d", own, s.number)
+	id := fmt.Sprintf("%s-%d", keep.Own, s.number)
 	s.waiting[id] = came
 	s.mu.Unlock()
 	defer func() {
@@ -346,23 +329,23 @@ func (s *session) control(ctx context.Context, what map[string]any) error {
 
 // follow does what is needed for each line, until it is over.
 func (s *session) follow(ctx context.Context, lines <-chan message, ended chan error, said *tail, working *sync.WaitGroup) error {
-	s.send(map[string]any{"type": "control_request", "request_id": own, "request": map[string]any{"subtype": "initialize", "sdkMcpServers": []string{own},
+	s.send(map[string]any{"type": "control_request", "request_id": keep.Own, "request": map[string]any{"subtype": "initialize", "sdkMcpServers": []string{keep.Own},
 		"supportedDialogKinds": []string{flagged}}})
 	defer s.fine()
 	s.news = news{front: map[string]string{}, runs: map[string]bool{}}
-	s.host.Left(false)
+	s.Host.Left(false)
 	switch {
 	case s.resume == "":
 		s.say(first)
 	case s.restarted:
-		s.say(restarted(s.job, s.about))
+		s.say(keep.Restarted(s.Job, s.about))
 	default:
 		s.say("You were started again, with a new connection to CloudReady. If you were in the middle of something, look at how far it got and continue. Then call listen again.")
 	}
 	begun := time.NewTimer(begins)
 	defer begun.Stop()
 	broken := make(chan error, 1)
-	back := s.host.Reconnected()
+	back := s.Host.Reconnected()
 	wait := s.runner.Pauses
 	if wait == nil {
 		wait = pauses
@@ -434,7 +417,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					odd.Reset(patient)
 				}
 				if !s.asked(ctx, m, broken, working) {
-					s.host.Log("Claude Code asked for something that Outpost doesn't know: %q %q", m.Request.Subtype, m.Request.Dialog)
+					s.Host.Log("Claude Code asked for something that Outpost doesn't know: %q %q", m.Request.Subtype, m.Request.Dialog)
 					odd.Reset(patient)
 				}
 			case "control_cancel_request":
@@ -455,21 +438,19 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				if m.Subtype == "init" {
 					begun.Stop()
 					if err := gone(s.written); err != nil { // it has the starting prompt in it, which is kept on no disk
-						s.host.Log("The file with its instructions is still there: %v", err)
+						s.Host.Log("The file with its instructions is still there: %v", err)
 					}
 					if s.id != m.Session { // told again with each turn
 						s.id = m.Session
-						s.host.Running(s.id)
+						s.Host.Running(s.id)
 					}
 					var has []string
 					if json.Unmarshal(m.Tools, &has) == nil && slices.Contains(has, "PowerShell") && !slices.Contains(has, "Bash") {
-						s.mu.Lock()
-						s.powershell = true
-						s.mu.Unlock()
+						s.UsesPowerShell(true)
 					}
 					for _, server := range m.Servers { // told again with each turn
 						if server.Name == "cloudready" && server.Status == "failed" && tries == 0 {
-							s.host.Log("It couldn't reach CloudReady")
+							s.Host.Log("It couldn't reach CloudReady")
 							tries = 1 // only telling it to listen can't help
 						}
 					}
@@ -520,7 +501,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				s.busy(false)
 				kept := s.wasKept() // Claude Code can call that an error as well
 				if m.IsError && !kept {
-					s.host.Log("A turn ended with an error: %s", m.Result)
+					s.Host.Log("A turn ended with an error: %s", m.Result)
 				}
 				if kept {
 					tries = 0
@@ -547,14 +528,14 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				return &agents.Failure{Reason: protocol.Crashed, Err: errors.New("it couldn't get back into its chat")}
 			}
 		case <-back:
-			back = s.host.Reconnected()
+			back = s.Host.Reconnected()
 			tries = 0
 			s.news.woke = false // that can have got lost
 			s.wakes()
 			if idle && !helping && later.IsZero() { // it lost its chat while CloudReady was away
 				next.Reset(0)
 			}
-		case <-s.host.Interrupted():
+		case <-s.Host.Interrupted():
 			switch {
 			case s.chooses(): // the person has to choose something first
 			case !idle:
@@ -562,7 +543,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			case tries == 0 && !helping && later.IsZero(): // it is about to be told to listen
 				next.Reset(0)
 			}
-		case <-s.host.Notified():
+		case <-s.Host.Notified():
 			notified()
 		case <-next.C:
 			if !idle || helping {
@@ -587,7 +568,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			helping = true
 			working.Go(func() {
 				if err := s.renew(ctx); err != nil && ctx.Err() == nil {
-					s.host.Log("It couldn't get back into its chat: %v", err)
+					s.Host.Log("It couldn't get back into its chat: %v", err)
 				}
 				select {
 				case helped <- struct{}{}:
@@ -599,12 +580,12 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				odd.Reset(left)
 				continue
 			}
-			s.host.Log("Claude Code waits for something that Outpost doesn't know")
+			s.Host.Log("Claude Code waits for something that Outpost doesn't know")
 			s.need(protocol.Unknown, time.Time{})
 		case <-helped:
 			helping = false
 			if idle {
-				s.host.Log("It lost its chat, and continues with a new key")
+				s.Host.Log("It lost its chat, and continues with a new key")
 				s.say("You have a new connection to CloudReady. " + s.tells())
 			}
 		}
@@ -613,11 +594,11 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 
 // renew gives it a new key, in the same session.
 func (s *session) renew(ctx context.Context) error {
-	address, err := s.host.NewKey(ctx)
+	address, err := s.Host.NewKey(ctx)
 	if err != nil {
 		return err
 	}
-	return s.control(ctx, map[string]any{"subtype": "mcp_set_servers", "servers": servers(s.reachable(address))})
+	return s.control(ctx, map[string]any{"subtype": "mcp_set_servers", "servers": servers(s.Reachable(address))})
 }
 
 func why(err error, said *tail) error {
@@ -630,10 +611,10 @@ func why(err error, said *tail) error {
 // refused hears of each website that the filter refused, once. It must not wait for anything.
 func (s *session) refused(r filter.Refusal) {
 	go func() {
-		s.host.Log("Refused for the agent: %s", r)
-		if s.job.Settings.Permissions.Internet == protocol.Listed { // with Never, it knows that there is none
+		s.Host.Log("Refused for the agent: %s", r)
+		if s.Job.Settings.Permissions.Internet == protocol.Listed { // with Never, it knows that there is none
 			if r.Why == filter.NotListed {
-				s.host.Refused(r.Name)
+				s.Host.Refused(r.Name)
 			}
 			s.say(r.ForAgent() + " Tell the person in the chat, if it matters for what they want.")
 		}
@@ -642,7 +623,7 @@ func (s *session) refused(r filter.Refusal) {
 
 // busy tells the menu whether it does something, or waits in its chat.
 func (s *session) busy(is bool) {
-	s.host.Working(is)
+	s.Host.Working(is)
 }
 
 // asked answers a request of Claude Code. That can take as long as the person does, so it is on the side. It says false for one that it doesn't know, which
@@ -670,40 +651,35 @@ func (s *session) asked(ctx context.Context, m message, broken chan<- error, wor
 		r := m.Request
 		switch r.Subtype {
 		case "can_use_tool":
-			v := s.decide(ctx, r.Tool, r.Input)
+			v, input := s.decide(ctx, r.Tool, r.Input)
 			if ctx.Err() != nil {
 				return // it was taken back
 			}
-			if !v.allow {
-				s.host.Log("Refused %s: %s", r.Tool, v.why)
-				s.answer(m.RequestID, map[string]any{"behavior": "deny", "message": v.why}, nil)
+			if !v.Allow {
+				s.Host.Log("Refused %s: %s", r.Tool, v.Why)
+				s.answer(m.RequestID, map[string]any{"behavior": "deny", "message": v.Why}, nil)
 				return
 			}
-			if v.input == nil {
-				v.input = r.Input
-			}
 			if shellTool(r.Tool) {
-				s.mu.Lock()
-				s.powershell = r.Tool == "PowerShell"
-				s.mu.Unlock()
+				s.UsesPowerShell(r.Tool == "PowerShell")
 			}
-			if s.box != nil && shellTool(r.Tool) {
+			if s.Box != nil && shellTool(r.Tool) {
 				s.mu.Lock()
 				u := s.tools[r.Use]
 				if u == nil {
 					u = &use{name: r.Tool, begun: time.Now()}
 					s.tools[r.Use] = u
 				}
-				u.before = s.box.Commands()
+				u.before = s.Box.Commands()
 				s.mu.Unlock()
 			}
-			s.answer(m.RequestID, map[string]any{"behavior": "allow", "updatedInput": v.input}, nil)
+			s.answer(m.RequestID, map[string]any{"behavior": "allow", "updatedInput": input}, nil)
 		case "mcp_message":
-			if r.Server != own {
+			if r.Server != keep.Own {
 				s.answer(m.RequestID, nil, errors.New("not known"))
 				return
 			}
-			s.answer(m.RequestID, map[string]any{"mcp_response": s.serve(ctx, r.Message)}, nil)
+			s.answer(m.RequestID, map[string]any{"mcp_response": s.Serve(ctx, r.Message)}, nil)
 		case "request_user_dialog":
 			s.choose(ctx, m)
 		}
@@ -743,8 +719,8 @@ func (s *session) used(ctx context.Context, m message, broken chan<- error, work
 			}
 			if u.name == listen && m.Parent == "" {
 				s.busy(true)
-				if s.page != nil && !b.IsError {
-					s.page.heard(b.Content)
+				if s.Page != nil && !b.IsError {
+					s.Page.Heard(b.Content)
 				}
 				message := !b.IsError && strings.Contains(string(b.Content), "<message")
 				heard, spoke = heard || message || !b.IsError && (s.news.woke || time.Since(u.begun) > real), spoke || message
@@ -771,7 +747,7 @@ func shellTool(name string) bool { return name == "Bash" || name == "PowerShell"
 // inBox checks that a command that ran was in the box for commands. If Claude Code ever starts them in another way, it has to stop.
 func (s *session) inBox(ctx context.Context, before int, broken chan<- error) {
 	for end := time.Now().Add(shows); time.Now().Before(end); {
-		if s.box.Commands() > before {
+		if s.Box.Commands() > before {
 			return
 		}
 		select {
@@ -781,17 +757,17 @@ func (s *session) inBox(ctx context.Context, before int, broken chan<- error) {
 		}
 	}
 	select {
-	case broken <- noBox(errors.New("a command didn't run in the sandbox. This version of Claude Code may start them in another way")):
+	case broken <- keep.NoBox(errors.New("a command didn't run in the sandbox. This version of Claude Code may start them in another way")):
 	default:
 	}
 }
 
 // appeared writes down files that run something outside of the sandbox later, and that the agent could have written.
 func (s *session) appeared() {
-	if s.box == nil {
+	if s.Box == nil {
 		return
 	}
-	for _, file := range s.box.Appeared() {
+	for _, file := range s.Box.Appeared() {
 		s.mu.Lock()
 		is := slices.Contains(s.told, file)
 		if !is {
@@ -799,7 +775,7 @@ func (s *session) appeared() {
 		}
 		s.mu.Unlock()
 		if !is {
-			s.host.Log("%s was made or replaced while the agent ran. Look at it before you use Claude Code or git there yourself: it can start programs outside of the sandbox", file)
+			s.Host.Log("%s was made or replaced while the agent ran. Look at it before you use Claude Code or git there yourself: it can start programs outside of the sandbox", file)
 		}
 	}
 }

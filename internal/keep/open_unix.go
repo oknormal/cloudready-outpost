@@ -1,6 +1,6 @@
 //go:build !windows
 
-package claude
+package keep
 
 import (
 	"path/filepath"
@@ -10,4 +10,4 @@ import (
 const nonblock = syscall.O_NONBLOCK
 
 // followed is a path without links, of a file or folder that is there.
-func followed(path string) (string, error) { return filepath.EvalSymlinks(path) }
+func Followed(path string) (string, error) { return filepath.EvalSymlinks(path) }

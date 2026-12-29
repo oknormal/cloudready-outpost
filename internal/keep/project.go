@@ -1,4 +1,4 @@
-package claude
+package keep
 
 import (
 	"encoding/json/jsontext"
@@ -19,12 +19,16 @@ import (
 
 // project is the one that an agent works in now. It is the same after Claude Code was started again. It is only what a tool takes when nothing else is
 // said, and what the person sees: the agent can open all of its folder anyway, and without the sandbox all that the person can.
-type project struct {
+type Project struct {
 	mu   sync.Mutex
 	path string
 }
 
-func (p *project) now() string {
+// NewProject is one that starts in this folder.
+func NewProject(path string) *Project { return &Project{path: path} }
+
+// Now is where it works.
+func (p *Project) Now() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.path
@@ -39,50 +43,47 @@ var projectTool = func() tool {
 }()
 
 // wantedProject gives the folder without links.
-func (s *session) wantedProject(input jsontext.Value) (string, error) {
+func (a *Agent) wantedProject(input jsontext.Value) (string, error) {
 	var w struct {
 		Folder string `json:"folder"`
 	}
 	if err := json.Unmarshal(input, &w, json.RejectUnknownMembers(true)); err != nil || !filepath.IsAbs(w.Folder) {
 		return "", errors.New("this tool takes the full path of a folder, and nothing else")
 	}
-	path := resolved(filepath.Clean(w.Folder))
-	inside := within(path, s.job.Folder)
-	if !inside && !s.job.Anywhere() {
-		return "", fmt.Errorf("this is outside of your folder, %s", s.job.Folder)
+	path := Resolved(filepath.Clean(w.Folder))
+	inside := Within(path, a.Job.Folder)
+	if !inside && !a.Job.Anywhere() {
+		return "", fmt.Errorf("this is outside of your folder, %s", a.Job.Folder)
 	}
-	if !isFolder(path) {
+	if !IsFolder(path) {
 		return "", errors.New("there is no such folder")
 	}
-	if !inside && repositories.In(path, resolved(s.runner.Store.Folder)) {
+	if !inside && repositories.In(path, Resolved(a.Keeper.Store.Folder)) {
 		return "", errors.New("the settings of Outpost are closed for agents")
 	}
-	if !inside && !mine(path) { // its instructions are told to the agent as those of the person
+	if !inside && !a.Keeper.mine(path) { // its instructions are told to the agent as those of the person
 		return "", errors.New("this folder belongs to another user of this computer")
 	}
 	return path, nil
 }
 
-// mine is for tests, which can't make something that belongs to someone else.
-var mine = repositories.Mine
-
-func (s *session) goTo(input jsontext.Value) (string, error) {
-	path, err := s.wantedProject(input)
+func (a *Agent) goTo(input jsontext.Value) (string, error) {
+	path, err := a.wantedProject(input)
 	if err != nil {
 		return "", err
 	}
-	s.project.mu.Lock()
-	s.project.path = path
-	s.project.mu.Unlock()
-	s.host.Log("It works in %s now", settings.Show(path))
-	if err := s.host.Project(path); err != nil {
-		s.host.Log("The project couldn't be remembered for the next agent: %v", err)
+	a.Project.mu.Lock()
+	a.Project.path = path
+	a.Project.mu.Unlock()
+	a.Host.Log("It works in %s now", settings.Show(path))
+	if err := a.Host.Project(path); err != nil {
+		a.Host.Log("The project couldn't be remembered for the next agent: %v", err)
 	}
-	text := s.ofProject(path)
+	text := a.OfProject(path)
 	if text == "" {
 		text = "It has no instructions for agents."
 	}
-	if !within(path, s.job.Folder) {
+	if !Within(path, a.Job.Folder) {
 		text = fmt.Sprintf("It is outside of the folder of this product, so the next agent doesn't start there.\n\n%s", text)
 	}
 	return fmt.Sprintf("You are in the project %s now.\n\n%s", path, text), nil
@@ -95,7 +96,7 @@ const mostListed = 100
 func listed(found repositories.Found) (list []string, more string) {
 	left := 0
 	for _, p := range found.Places {
-		if p.Broken != nil || p.Common != filepath.Join(p.Path, ".git") && within(p.Common, found.Folder) {
+		if p.Broken != nil || p.Common != filepath.Join(p.Path, ".git") && Within(p.Common, found.Folder) {
 			continue
 		}
 		if len(list) == mostListed {
@@ -117,17 +118,17 @@ func listed(found repositories.Found) (list []string, more string) {
 // largest is how much of a file with instructions is taken.
 const largest = 100_000
 
-// ofProject gives the instructions of a project, also of one outside of the folder for an agent that works anywhere.
-func (s *session) ofProject(path string) string {
-	if s.job.Anywhere() && !within(path, s.job.Folder) {
-		return ofProject(path, path)
+// OfProject gives the instructions of a project, also of one outside of the folder for an agent that works anywhere.
+func (a *Agent) OfProject(path string) string {
+	if a.Job.Anywhere() && !Within(path, a.Job.Folder) {
+		return InstructionsOf(path, path)
 	}
-	return ofProject(s.job.Folder, path)
+	return InstructionsOf(a.Job.Folder, path)
 }
 
-// ofProject gives the instructions of a project, because Claude Code doesn't read them without the settings of the project. This is outside of the
+// InstructionsOf gives the instructions of a project, because Claude Code doesn't read them without the settings of the project. This is outside of the
 // sandbox, so a link that leads out of the project isn't followed, and neither is one that takes the place of a folder on the way to it.
-func ofProject(folder, path string) string {
+func InstructionsOf(folder, path string) string {
 	rel, err := filepath.Rel(folder, path)
 	if err != nil {
 		return ""

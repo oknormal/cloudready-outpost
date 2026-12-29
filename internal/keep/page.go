@@ -1,4 +1,4 @@
-package claude
+package keep
 
 import (
 	"context"
@@ -15,11 +15,11 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-// showPage is the tool with which an agent shows a page to the person. All it can say is a port.
-const showPage = "show_page"
+// ShowPage is the tool with which an agent shows a page to the person. All it can say is a port.
+const ShowPage = "show_page"
 
 var pageTool = func() tool {
-	t := tool{Name: showPage, Description: "Shows a page of your server to the person, in a window on their computer. " +
+	t := tool{Name: ShowPage, Description: "Shows a page of your server to the person, in a window on their computer. " +
 		"There is one window for you: with this again, it shows the page anew. Tell them in the chat what they see."}
 	t.Input.Type, t.Input.Required = "object", []string{"port"}
 	t.Input.Properties = map[string]property{"port": {Type: "integer", Description: "One of OUTPOST_PORTS, where your server listens."}}
@@ -27,7 +27,7 @@ var pageTool = func() tool {
 }()
 
 // page is the window of an agent. It is the same one after Claude Code was started again, so that it still counts that the person closed it.
-type page struct {
+type Page struct {
 	host   agents.Host
 	window *browser.Browser
 
@@ -35,32 +35,32 @@ type page struct {
 	seen map[string]bool // messages of the person
 }
 
-// newPage gives nil when the person doesn't want such a window, or when there can't be one. An agent of someone else has none: it would be on the screen
+// NewPage gives nil when the person doesn't want such a window, or when there can't be one. An agent of someone else has none: it would be on the screen
 // of the wrong person.
-func (r *Runner) newPage(job agents.Job, host agents.Host, work string, at *project) *page {
-	if !r.shows(job) {
+func (k *Keeper) NewPage(job agents.Job, host agents.Host, work string, at *Project) *Page {
+	if !k.shows(job) {
 		return nil
 	}
 	s := job.Settings
-	return &page{host: host, seen: map[string]bool{}, window: browser.New(browser.Config{
-		Dir: filepath.Join(work, "window"), Localhost: s.BrowserLocalhost, Internet: s.BrowserInternet, Log: host.Log, Screen: r.Screen, Helper: r.Self,
-		Closed: []string{r.Store.Folder, job.Folder},
+	return &Page{host: host, seen: map[string]bool{}, window: browser.New(browser.Config{
+		Dir: filepath.Join(work, "window"), Localhost: s.BrowserLocalhost, Internet: s.BrowserInternet, Log: host.Log, Screen: k.Screen, Helper: k.Self,
+		Closed: []string{k.Store.Folder, job.Folder},
 		Ask: func(ctx context.Context, website string) (bool, error) {
-			said, err := host.Ask(ctx, protocol.AskedBrowserInternet, website, at.now())
+			said, err := host.Ask(ctx, protocol.AskedBrowserInternet, website, at.Now())
 			return said.Allow, err
 		},
 	})}
 }
 
 // shows says whether there is one.
-func (r *Runner) shows(job agents.Job) bool {
+func (k *Keeper) shows(job agents.Job) bool {
 	is := job.Settings.BrowserLocalhost
-	return job.By == "" && r.Screen != nil && browser.Supported && job.Sandbox == protocol.SandboxOn && (is == settings.OwnPorts || is == settings.AllPorts)
+	return job.By == "" && k.Screen != nil && browser.Supported && job.Sandbox == protocol.SandboxOn && (is == settings.OwnPorts || is == settings.AllPorts)
 }
 
-func (p *page) attach(s browser.Server) { p.window.Attach(s) }
+func (p *Page) Attach(s browser.Server) { p.window.Attach(s) }
 
-func (p *page) detach() {
+func (p *Page) Detach() {
 	p.host.Page(nil)
 	p.window.Detach()
 }
@@ -69,8 +69,8 @@ func (p *page) detach() {
 // names, so nothing else looks like this.
 var said = regexp.MustCompile(`<message [^<>]*\bid="([^"<>]+)"`)
 
-// heard looks for new messages of the person. The result of a tool comes from Claude Code itself: neither a command nor the model can make one up.
-func (p *page) heard(content jsontext.Value) {
+// Heard looks for new messages of the person. The result of a tool comes from Claude Code itself: neither a command nor the model can make one up.
+func (p *Page) Heard(content jsontext.Value) {
 	var texts []string
 	var blocks []struct {
 		Text string `json:"text"`
@@ -95,9 +95,9 @@ func (p *page) heard(content jsontext.Value) {
 	}
 }
 
-func (s *session) wantedPage(input jsontext.Value) (port int, err error) {
-	if s.page == nil {
-		return 0, errors.New("there is no tool \"" + showPage + "\"")
+func (a *Agent) wantedPage(input jsontext.Value) (port int, err error) {
+	if a.Page == nil {
+		return 0, errors.New("there is no tool \"" + ShowPage + "\"")
 	}
 	var w struct {
 		Port *int `json:"port"`
@@ -108,14 +108,14 @@ func (s *session) wantedPage(input jsontext.Value) (port int, err error) {
 	return *w.Port, nil
 }
 
-func (s *session) show(input jsontext.Value) (string, error) {
-	port, err := s.wantedPage(input)
+func (a *Agent) show(input jsontext.Value) (string, error) {
+	port, err := a.wantedPage(input)
 	if err != nil {
 		return "", err
 	}
-	text, err := s.page.window.Show(port)
-	if s.page.window.Asked() {
-		s.host.Page(s.page.window.Open)
+	text, err := a.Page.window.Show(port)
+	if a.Page.window.Asked() {
+		a.Host.Page(a.Page.window.Open)
 	}
 	return text, err
 }

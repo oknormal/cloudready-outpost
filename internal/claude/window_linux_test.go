@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -59,7 +60,7 @@ func TestAnAgentShowsAPage(t *testing.T) {
 			port := 0
 			fmt.Sscanf(strings.TrimSpace(r.run("echo $OUTPOST_PORTS")), "%d", &port)
 			r.run(fmt.Sprintf("echo '<title>x</title>hello' > index.html; python3 -m http.server --bind 127.0.0.1 %d >server.log 2>&1 & sleep 1", port))
-			show := func() (string, bool) { return r.tool(showPage, map[string]any{"port": port}) }
+			show := func() (string, bool) { return r.tool(keep.ShowPage, map[string]any{"port": port}) }
 			loads := func() int {
 				data, _ := os.ReadFile(filepath.Join(r.folder, "server.log"))
 				return strings.Count(string(data), "GET / ")

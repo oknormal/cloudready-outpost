@@ -1,4 +1,4 @@
-package claude
+package keep
 
 import (
 	"context"
@@ -44,7 +44,7 @@ func describe(name, about string, required []string, properties map[string]prope
 	return t
 }
 
-var ownTools = []tool{
+var Tools = []tool{
 	describe("push", "Pushes one branch with the login of the person. The only way to push here. Hooks before a push don't run. Then run the command that it gives, so that git knows about it.",
 		[]string{"branch"}, map[string]property{
 			"branch":  {Type: "string", Description: "Name of the branch, here and on the remote."},
@@ -83,7 +83,7 @@ type wanted struct {
 }
 
 // check finds out what a call would do, without doing it. A nil action needs no permission.
-func (s *session) check(ctx context.Context, name string, input jsontext.Value) (w wanted, a *remote.Action, err error) {
+func (a *Agent) check(ctx context.Context, name string, input jsontext.Value) (w wanted, does *remote.Action, err error) {
 	if len(input) > 0 {
 		if err := json.Unmarshal(input, &w, json.RejectUnknownMembers(true)); err != nil {
 			return w, nil, errors.New("something in this call isn't known, or has another form")
@@ -92,123 +92,123 @@ func (s *session) check(ctx context.Context, name string, input jsontext.Value) 
 	if w.Remote == "" {
 		w.Remote = "origin"
 	}
-	if at := s.project.now(); w.Folder == "" && at != s.job.Folder {
+	if at := a.Project.Now(); w.Folder == "" && at != a.Job.Folder {
 		w.Folder = at
 	}
 	switch name {
 	case "push":
-		a, err = s.remotes.Push(ctx, w.Folder, w.Remote, w.Branch, w.Replace)
+		does, err = a.Remotes.Push(ctx, w.Folder, w.Remote, w.Branch, w.Replace)
 	case "pull_request":
-		a, err = s.remotes.PullRequest(ctx, w.Folder, w.Remote, w.Branch, w.Base, w.Title, w.Body, w.Draft)
+		does, err = a.Remotes.PullRequest(ctx, w.Folder, w.Remote, w.Branch, w.Base, w.Title, w.Body, w.Draft)
 	case "merge":
-		a, err = s.remotes.Merge(ctx, w.Folder, w.Remote, w.Number, w.How)
+		does, err = a.Remotes.Merge(ctx, w.Folder, w.Remote, w.Number, w.How)
 	case "fetch":
 	default:
 		err = fmt.Errorf("there is no tool %q", name)
 	}
-	return w, a, err
+	return w, does, err
 }
 
-// allowTool asks for permission. The call itself comes afterwards, and only runs what was allowed here.
-func (s *session) allowTool(ctx context.Context, name string, input jsontext.Value) verdict {
-	if name == showPage {
-		if _, err := s.wantedPage(input); err != nil {
-			return no("%v", err)
+// AllowTool asks for permission. The call itself comes afterwards, and only runs what was allowed here.
+func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value) Verdict {
+	if name == ShowPage {
+		if _, err := a.wantedPage(input); err != nil {
+			return No("%v", err)
 		}
-		return verdict{allow: true} // the settings say what the window can reach, and that is all there is to allow
+		return Verdict{Allow: true} // the settings say what the window can reach, and that is all there is to allow
 	}
 	if name == projectTool.Name {
-		if _, err := s.wantedProject(input); err != nil {
-			return no("%v", err)
+		if _, err := a.wantedProject(input); err != nil {
+			return No("%v", err)
 		}
-		return verdict{allow: true} // the agent can open all of it anyway
+		return Verdict{Allow: true} // the agent can open all of it anyway
 	}
 	if isBrowserTool(name) {
-		if err := s.wantedBrowser(input); err != nil {
-			return no("%v", err)
+		if err := a.wantedBrowser(input); err != nil {
+			return No("%v", err)
 		}
-		return verdict{allow: true} // the settings and the mode in CloudReady say whether there is one
+		return Verdict{Allow: true} // the settings and the mode in CloudReady say whether there is one
 	}
-	_, a, err := s.check(ctx, name, input)
+	_, does, err := a.check(ctx, name, input)
 	if err != nil {
-		return no("%v", err)
+		return No("%v", err)
 	}
-	if a != nil {
-		if v := s.permitted(ctx, a.Permission, a.Exact, a.Folder); !v.allow {
+	if does != nil {
+		if v := a.Permitted(ctx, does.Permission, does.Exact, does.Folder); !v.Allow {
 			return v
 		}
-		s.mu.Lock()
-		s.granted = append(s.granted, grantFor(a))
-		s.mu.Unlock()
+		a.mu.Lock()
+		a.granted = append(a.granted, grantFor(does))
+		a.mu.Unlock()
 	}
-	return verdict{allow: true}
+	return Verdict{Allow: true}
 }
 
 // grantFor is what the person allowed. Two repositories can have the same address and branch, so which one it is belongs to it.
-func grantFor(a *remote.Action) string { return a.Folder + "\n" + a.Exact }
+func grantFor(does *remote.Action) string { return does.Folder + "\n" + does.Exact }
 
 // use runs a tool. It is checked once more: this doesn't rely on Claude Code having asked.
-func (s *session) use(ctx context.Context, name string, input jsontext.Value) (string, error) {
-	if name == showPage {
-		return s.show(input)
+func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (string, error) {
+	if name == ShowPage {
+		return a.show(input)
 	}
 	if name == projectTool.Name {
-		return s.goTo(input)
+		return a.goTo(input)
 	}
 	if isBrowserTool(name) {
-		return s.browse(ctx, name, input)
+		return a.browse(ctx, name, input)
 	}
-	w, a, err := s.check(ctx, name, input)
+	w, does, err := a.check(ctx, name, input)
 	if err != nil {
 		return "", err
 	}
 	var done remote.Done
-	if a == nil {
-		done, err = s.remotes.Fetch(ctx, w.Folder, w.Remote)
+	if does == nil {
+		done, err = a.Remotes.Fetch(ctx, w.Folder, w.Remote)
 	} else {
-		s.mu.Lock()
-		i := slices.Index(s.granted, grantFor(a))
+		a.mu.Lock()
+		i := slices.Index(a.granted, grantFor(does))
 		if i >= 0 {
-			s.granted = slices.Delete(s.granted, i, i+1)
+			a.granted = slices.Delete(a.granted, i, i+1)
 		}
-		s.mu.Unlock()
-		if i < 0 || s.host.May().Of(a.Permission) == protocol.Never {
+		a.mu.Unlock()
+		if i < 0 || a.Host.May().Of(does.Permission) == protocol.Never {
 			return "", errors.New("this wasn't allowed")
 		}
-		s.host.Log("Running for the agent: %s", a.Exact)
-		done, err = a.Do(ctx)
+		a.Host.Log("Running for the agent: %s", does.Exact)
+		done, err = does.Do(ctx)
 	}
 	if err != nil {
-		s.host.Log("It failed: %v", err)
+		a.Host.Log("It failed: %v", err)
 		return "", err
 	}
 	if done.Then == "" {
 		return done.Text, nil
 	}
-	s.mu.Lock()
-	powershell := s.powershell
-	s.mu.Unlock()
+	a.mu.Lock()
+	powershell := a.powershell
+	a.mu.Unlock()
 	then, quote := done.Then, func(path string) (string, error) { return syntax.Quote(path, syntax.LangBash) }
 	if powershell && done.PowerShell != "" {
 		then, quote = done.PowerShell, func(path string) (string, error) { return "'" + quotes.Replace(path) + "'", nil }
 	}
 	if len(done.Files) > 0 {
-		s.mu.Lock()
-		s.files++
-		name := fmt.Sprintf("outpost-%d", s.files)
-		s.mu.Unlock()
-		if err := done.Put(s.shared, name); err != nil {
+		a.mu.Lock()
+		a.files++
+		name := fmt.Sprintf("outpost-%d", a.files)
+		a.mu.Unlock()
+		if err := done.Put(a.Shared, name); err != nil {
 			return "", fmt.Errorf("the files couldn't be given to you: %w", err)
 		}
 		for file := range done.Files {
-			seen, err := quote(filepath.ToSlash(filepath.Join(s.seen, name, file)))
+			seen, err := quote(filepath.ToSlash(filepath.Join(a.Seen, name, file)))
 			if err != nil {
 				return "", err
 			}
 			then = strings.ReplaceAll(then, "{}/"+file, seen)
 		}
 	}
-	s.hand(then)
+	a.Hand(then)
 	with := ""
 	if powershell {
 		with = " with the PowerShell tool"
@@ -219,21 +219,21 @@ func (s *session) use(ctx context.Context, name string, input jsontext.Value) (s
 // quotes writes what ends a string in single quotes twice, as PowerShell reads it.
 var quotes = strings.NewReplacer("'", "''", "‘", "‘‘", "’", "’’", "‚", "‚‚", "‛", "‛‛")
 
-// hand remembers a command that Outpost gave the agent, which needs no permission of its own.
-func (s *session) hand(command string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.handed = append(s.handed, command)
+// Hand remembers a command that Outpost gave the agent, which needs no permission of its own.
+func (a *Agent) Hand(command string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.handed = append(a.handed, command)
 }
 
-func (s *session) wasHanded(command string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Contains(s.handed, strings.TrimSpace(command))
+func (a *Agent) wasHanded(command string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Contains(a.handed, strings.TrimSpace(command))
 }
 
-// serve answers one message for the MCP server that has these tools. A notification has no id, and needs no answer.
-func (s *session) serve(ctx context.Context, message jsontext.Value) any {
+// Serve answers one message for the MCP server that has these tools. A notification has no id, and needs no answer.
+func (a *Agent) Serve(ctx context.Context, message jsontext.Value) any {
 	var m struct {
 		ID     jsontext.Value `json:"id"`
 		Method string         `json:"method"`
@@ -253,20 +253,20 @@ func (s *session) serve(ctx context.Context, message jsontext.Value) any {
 	switch m.Method {
 	case "initialize":
 		return result(map[string]any{"protocolVersion": m.Params.Protocol, "capabilities": map[string]any{"tools": map[string]any{}},
-			"serverInfo": map[string]any{"name": own, "version": "1"}})
+			"serverInfo": map[string]any{"name": Own, "version": "1"}})
 	case "ping":
 		return result(map[string]any{})
 	case "tools/list":
-		list := ownTools
-		if s.page != nil {
+		list := Tools
+		if a.Page != nil {
 			list = append(slices.Clone(list), pageTool)
 		}
-		if s.browsing != nil {
+		if a.Browsing != nil {
 			list = append(slices.Clone(list), openTool, closeTool)
 		}
 		return result(map[string]any{"tools": list})
 	case "tools/call":
-		text, err := s.use(ctx, m.Params.Name, m.Params.Arguments)
+		text, err := a.use(ctx, m.Params.Name, m.Params.Arguments)
 		if err != nil {
 			text = err.Error()
 		}

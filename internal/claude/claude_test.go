@@ -23,6 +23,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/docker"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
@@ -225,7 +226,7 @@ func (h *host) questions() []string {
 }
 func (h *host) logged() string { h.mu.Lock(); defer h.mu.Unlock(); return strings.Join(h.log, "\n") }
 
-// try is a computer with a home folder of its own, and one agent.
+// try is a computer with a home folder of its keep.Own, and one agent.
 type try struct {
 	*testing.T
 	*host
@@ -272,7 +273,7 @@ func computer(t *testing.T, boxed bool) *try {
 		cloudready = "https://cloudready.example"
 	}
 	r := &try{T: t, host: &host{back: make(chan struct{}), now: make(chan struct{}, 1), sent: make(chan struct{}, 1), answers: make(chan bool, 10), choices: make(chan protocol.Choice, 10), base: cloudready}, home: home, folder: filepath.Join(home, "dev", "shop"),
-		runner: &Runner{Store: store, Self: self, Pauses: slices.Repeat([]time.Duration{10 * time.Millisecond}, 4)}}
+		runner: &Runner{Keeper: &keep.Keeper{Store: store, Self: self}, Pauses: slices.Repeat([]time.Duration{10 * time.Millisecond}, 4)}}
 	r.host.counts = func() settings.Settings { return r.job.Settings }
 	r.write(".claude/.credentials.json", "SECRET-LOGIN")
 	r.write(".claude/settings.json", "{}")
@@ -519,7 +520,7 @@ func (r *try) tool(name string, input map[string]any) (string, bool) {
 
 func (r *try) use(name string, input map[string]any) (string, bool) {
 	r.Helper()
-	result := r.read(r.do(map[string]any{"request": map[string]any{"subtype": "mcp_message", "server_name": own,
+	result := r.read(r.do(map[string]any{"request": map[string]any{"subtype": "mcp_message", "server_name": keep.Own,
 		"message": map[string]any{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": map[string]any{"name": name, "arguments": input}}}})).Response.Response.MCP.Result
 	if len(result.Content) != 1 {
 		r.Fatalf("%+v", result)
@@ -627,7 +628,7 @@ func TestTheSettingsOfClaudeCode(t *testing.T) {
 		t.Error(tools(job))
 	}
 	job.Settings.Permissions.Internet = protocol.Listed
-	if !internet(job) || !strings.Contains(tools(job), "WebFetch") {
+	if !keep.Internet(job) || !strings.Contains(tools(job), "WebFetch") {
 		t.Error("with a list, the filter decides, and not Claude Code")
 	}
 }
@@ -725,11 +726,11 @@ func TestWhereALinkLeads(t *testing.T) {
 		filepath.Join(folder, "new"):                    filepath.Join(folder, "new"),
 		filepath.Join(folder, "dangling"):               string(filepath.Separator),
 	} {
-		if got := resolved(path); !strings.EqualFold(got, want) { // Windows has no upper and lower case
+		if got := keep.Resolved(path); !strings.EqualFold(got, want) { // Windows has no upper and lower case
 			t.Errorf("%s leads to %s, and not %s", path, got, want)
 		}
 	}
-	if got := ofProject(home, folder); strings.Contains(got, "SECRET") {
+	if got := keep.InstructionsOf(home, folder); strings.Contains(got, "SECRET") {
 		t.Error("a link gave the agent a file from elsewhere:", got)
 	}
 }
@@ -930,7 +931,7 @@ func TestInstructionsAboutLogins(t *testing.T) {
 	} {
 		job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Logins: c.logins, Sandbox: protocol.SandboxOn}
 		job.Settings.Permissions.Deploy = c.is
-		got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
+		got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
 		if !strings.Contains(got, c.want) || c.want == "" && strings.Contains(got, "login for deploying") || strings.Contains(got, ".aws") {
 			t.Errorf("%s with %v: %s", c.is, c.logins, got)
 		}
@@ -944,7 +945,7 @@ func TestInstructionsAboutLogins(t *testing.T) {
 	}
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	job.Settings.ChatLogins = protocol.Never
-	if got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); strings.Contains(got, "outpost-login") || !strings.Contains(got, "open no logins") {
+	if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); strings.Contains(got, "outpost-login") || !strings.Contains(got, "open no logins") {
 		t.Error("with chat-logins never:", got)
 	}
 }
@@ -953,7 +954,7 @@ func TestInstructionsAboutGitBash(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	for _, box := range []sandbox.Box{noPorts{}, nil} { // it only crashes in the sandbox
 		want := runtime.GOOS == "windows" && box != nil
-		if got := instructions(job, repositories.Found{}, job.Folder, box, false); strings.Contains(got, "2>&1 | cat >log") != want {
+		if got := keep.Instructions(job, repositories.Found{}, job.Folder, box, false); strings.Contains(got, "2>&1 | cat >log") != want {
 			t.Errorf("in a sandbox: %v: %s", box != nil, got)
 		}
 	}
@@ -1389,7 +1390,7 @@ func TestItNeverGetsIntoItsChat(t *testing.T) {
 
 func TestLocal(t *testing.T) {
 	for address, port := range map[string]int{"https://cloudready.dev/mcp/x": 0, "http://localhost:5185/mcp/x": 5185, "http://127.0.0.1/mcp/x": 80, "https://10.0.0.1/": 0, "%": 0} {
-		if got := local(address); got != port {
+		if got := keep.Local(address); got != port {
 			t.Error(address, got)
 		}
 	}
@@ -1410,7 +1411,7 @@ func TestAfterTheConnectionIsBack(t *testing.T) {
 func TestTheToolsAreListed(t *testing.T) {
 	r := computer(t, false)
 	r.start()
-	list := r.read(r.do(map[string]any{"request": map[string]any{"subtype": "mcp_message", "server_name": own, "message": map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}}}))
+	list := r.read(r.do(map[string]any{"request": map[string]any{"subtype": "mcp_message", "server_name": keep.Own, "message": map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}}}))
 	if len(list.Response.Response.MCP.Result.Tools) != 5 {
 		t.Errorf("%+v", list)
 	}
@@ -1421,7 +1422,7 @@ func TestTheToolsAreListed(t *testing.T) {
 
 func TestInstructionsForAnAgentOfSomeoneElse(t *testing.T) {
 	job := agents.Job{By: "Nora Lindqvist", Folder: t.TempDir(), Settings: settings.Defaults().For(""), Logins: []string{"/home/sam/.aws"}, Sandbox: protocol.SandboxOn}
-	got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
+	got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
 	for _, want := range []string{"belongs to someone else", "show screenshots of it in the chat", "Push to main, master or the default branch, and merge pull requests: who runs this computer is asked",
 		"Deploy or publish: who runs this computer is asked", "Who runs this computer chose this"} {
 		if !strings.Contains(got, want) {
@@ -1435,7 +1436,7 @@ func TestInstructionsForAnAgentOfSomeoneElse(t *testing.T) {
 	}
 	job.Settings.OthersPushMain, job.Settings.OthersDeploy = protocol.AskThem, protocol.NeverMay
 	job.Settings = job.Settings.For("")
-	got = instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
+	got = keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
 	if !strings.Contains(got, "merge pull requests: the person is asked each time, in the chat") || !strings.Contains(got, "Deploy or publish: no") {
 		t.Error(got)
 	}
@@ -1444,26 +1445,26 @@ func TestInstructionsForAnAgentOfSomeoneElse(t *testing.T) {
 func TestInstructionsInANewFolder(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	const empty = "Nothing is in your folder yet"
-	if got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); !strings.Contains(got, empty) || !strings.Contains(got, "the person can clone it there themselves") {
+	if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); !strings.Contains(got, empty) || !strings.Contains(got, "the person can clone it there themselves") {
 		t.Error(got)
 	}
 	job.By = "Nora Lindqvist"
-	if got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); !strings.Contains(got, "only who runs this computer can clone it there") {
+	if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); !strings.Contains(got, "only who runs this computer can clone it there") {
 		t.Error(got)
 	}
 	os.WriteFile(filepath.Join(job.Folder, "notes.txt"), nil, 0o600)
-	if got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); strings.Contains(got, empty) {
+	if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); strings.Contains(got, empty) {
 		t.Error(got)
 	}
 }
 
 func TestNoWindowForAnAgentOfSomeoneElse(t *testing.T) {
-	r := &Runner{Screen: func() []string { return nil }}
+	r := &Runner{Keeper: &keep.Keeper{Screen: func() []string { return nil }}}
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn} // not even with these settings
-	if browser.Supported && r.newPage(job, &host{}, t.TempDir(), &project{}) == nil {
+	if browser.Supported && r.NewPage(job, &host{}, t.TempDir(), keep.NewProject("")) == nil {
 		t.Error("the runner has none")
 	}
-	if job.By = "Nora Lindqvist"; r.newPage(job, &host{}, t.TempDir(), &project{}) != nil {
+	if job.By = "Nora Lindqvist"; r.NewPage(job, &host{}, t.TempDir(), keep.NewProject("")) != nil {
 		t.Error("it has one")
 	}
 }
@@ -1535,7 +1536,7 @@ func TestToldAboutTheGraphicsCard(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	for is, want := range map[protocol.Permission]bool{protocol.Never: false, protocol.Allow: true} {
 		job.Settings.Graphics = is
-		if got := instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); strings.Contains(got, "can use the graphics card") != want {
+		if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); strings.Contains(got, "can use the graphics card") != want {
 			t.Errorf("%s: %s", is, got)
 		}
 	}

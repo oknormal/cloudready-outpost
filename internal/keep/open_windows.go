@@ -1,4 +1,4 @@
-package claude
+package keep
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ const nonblock = 0
 
 // followed is a path without links, of a file or folder that is there. It also follows junctions, which filepath.EvalSymlinks leaves as they are, and
 // which a command can make without any rights.
-func followed(path string) (string, error) {
+func Followed(path string) (string, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return "", err

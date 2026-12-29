@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -130,7 +131,7 @@ func TestProjectsThatAreRefused(t *testing.T) {
 		t.Error(r.projects)
 	}
 	// A link that appears after the check
-	if text := ofProject(r.job.Folder, filepath.Join(r.folder, "link")); text != "" {
+	if text := keep.InstructionsOf(r.job.Folder, filepath.Join(r.folder, "link")); text != "" {
 		t.Error(text)
 	}
 }
@@ -167,8 +168,8 @@ func TestProtectedInEveryProject(t *testing.T) {
 				r, _ := projects(t, false)
 				link(t, filepath.Join(r.folder, ".git"), filepath.Join(r.job.Folder, "innocent"))
 				r.write("dev/shop/.git/config", "")
-				s := &session{runner: r.runner, job: r.job, host: r.host, project: &project{path: r.folder}}
-				s.job.Settings.Permissions.Edit, s.job.Sandbox = edit, sandbox
+				s := &session{Agent: &keep.Agent{Keeper: r.runner.Keeper, Job: r.job, Host: r.host, Project: keep.NewProject(r.folder)}}
+				s.Job.Settings.Permissions.Edit, s.Job.Sandbox = edit, sandbox
 				paths := []string{"a/b/.git/config", "a/b/.git", "a/.GIT/hooks/x", "a/.MCP.json", ".mcp.json", "a/b/.claude/settings.json", "a/.Claude/Settings.local.json", "innocent/config",
 					"a/x/../.git/config", "shop/.git/modules/x/config"}
 				if runtime.GOOS == "windows" {
@@ -176,7 +177,7 @@ func TestProtectedInEveryProject(t *testing.T) {
 				}
 				for _, path := range paths {
 					v := s.file(t.Context(), []byte(fmt.Sprintf(`{"file_path": %q}`, r.job.Folder+string(filepath.Separator)+path)), true)
-					if v.allow || !strings.Contains(v.why, "can't change") {
+					if v.Allow || !strings.Contains(v.Why, "can't change") {
 						t.Error(path, v)
 					}
 				}
@@ -184,7 +185,7 @@ func TestProtectedInEveryProject(t *testing.T) {
 					t.Error("somebody was asked", r.questions())
 				}
 				for _, path := range []string{"a/.github/x", "a/.gitignore", "a/mcp.json", "a/settings.json", "a/.claude/skills/x"} {
-					if protected(filepath.Join(r.job.Folder, path)) {
+					if keep.Protected(filepath.Join(r.job.Folder, path)) {
 						t.Error(path, "is closed")
 					}
 				}
@@ -212,7 +213,7 @@ func TestTheRepositoriesInTheInstructions(t *testing.T) {
 	}
 	job := computer(t, false).job
 	job.Folder, job.Settings = folder, settings.Defaults()
-	text := instructions(job, found, folder, nil, false)
+	text := keep.Instructions(job, found, folder, nil, false)
 	if !strings.Contains(text, filepath.Join(folder, "r098")+", and 2 more") || strings.Contains(text, filepath.Join(folder, "tree")) || strings.Contains(text, filepath.Join(folder, "part")) {
 		t.Error(text)
 	}

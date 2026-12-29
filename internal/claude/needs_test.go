@@ -14,6 +14,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -272,10 +273,10 @@ func onTheClock(t *testing.T, do func(r *timed)) {
 		}
 		defer in.Close()
 		r := &timed{t, &host{back: make(chan struct{}), answers: make(chan bool), choices: make(chan protocol.Choice)}, make(chan message)}
-		s := &session{runner: &Runner{}, job: agents.Job{Settings: settings.Defaults()}, host: r.host, project: &project{}, in: in, waiting: map[string]chan response{},
+		s := &session{Agent: &keep.Agent{Job: agents.Job{Settings: settings.Defaults()}, Host: r.host, Project: keep.NewProject("")}, runner: &Runner{}, in: in, waiting: map[string]chan response{},
 			open: map[string]context.CancelFunc{}, tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
-		s.job.Settings.Permissions.Commands = protocol.Ask
-		r.counts = func() settings.Settings { return s.job.Settings }
+		s.Job.Settings.Permissions.Commands = protocol.Ask
+		r.counts = func() settings.Settings { return s.Job.Settings }
 		ctx, stop := context.WithCancel(t.Context())
 		var working sync.WaitGroup
 		working.Go(func() { s.follow(ctx, r.lines, make(chan error, 1), &tail{}, &working) })

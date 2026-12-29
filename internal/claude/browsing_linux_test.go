@@ -14,6 +14,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/browser"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -79,14 +80,14 @@ func TestAnAgentBrowses(t *testing.T) {
 
 			// Another agent of the product has it
 			which := "prod_shop\n" + test.by
-			second := &holder{name: "Christmas sale", yield: func() bool { return false }}
-			if err := r.runner.browsers.take(which, second); err != nil {
+			second := &keep.Holder{Name: "Christmas sale", Yield: func() bool { return false }}
+			if err := r.runner.Browsers.Take(which, second); err != nil {
 				t.Fatal(err)
 			}
 			if text, ok := r.tool("browser", nil); ok || !strings.Contains(text, `of the chat "Christmas sale", has the browser now`) {
 				t.Error(text)
 			}
-			r.runner.browsers.free(which, second)
+			r.runner.Browsers.Free(which, second)
 
 			text, ok := r.tool("browser", nil)
 			address := addressOf.FindString(text)
@@ -96,7 +97,7 @@ func TestAnAgentBrowses(t *testing.T) {
 			if strings.Contains(address, fmt.Sprintf(":%d/", sandbox.BrowserPort)) != test.boxed {
 				t.Error(address)
 			}
-			if err := r.runner.browsers.take(which, second); err == nil {
+			if err := r.runner.Browsers.Take(which, second); err == nil {
 				t.Error("two agents have the browser")
 			}
 			drive := func(page string, script ...string) string {
@@ -150,10 +151,10 @@ func TestAnAgentBrowses(t *testing.T) {
 			if text, ok := r.tool("close_browser", nil); !ok || len(r.windows()) != 0 {
 				t.Error(text, len(r.windows()))
 			}
-			if err := r.runner.browsers.take(which, second); err != nil {
+			if err := r.runner.Browsers.Take(which, second); err != nil {
 				t.Error(err)
 			}
-			r.runner.browsers.free(which, second)
+			r.runner.Browsers.Free(which, second)
 			if out := drive("data:text/html,x"); !strings.Contains(out, "not connected") {
 				t.Error("the address still works:", out)
 			}
@@ -178,7 +179,7 @@ func TestAnAgentBrowses(t *testing.T) {
 			if n := len(r.windows()); n != 0 {
 				t.Error(n, "browsers stayed")
 			}
-			if err := r.runner.browsers.take(which, second); err != nil {
+			if err := r.runner.Browsers.Take(which, second); err != nil {
 				t.Error("it still has the browser:", err)
 			}
 		})
@@ -198,13 +199,13 @@ func TestAnAgentBrowses(t *testing.T) {
 		r.runner.Rests = 0 // the second one keeps it, however long the rest takes
 		job := r.job
 		job.Name = "Labels"
-		second := r.runner.newBrowsing(job, r.host, t.TempDir())
-		defer second.browser.End()
-		if _, _, err := second.browser.Open(t.Context()); err == nil || !strings.Contains(err.Error(), `of the chat "Christmas sale", has the browser now`) {
+		second := r.runner.NewBrowsing(job, r.host, t.TempDir())
+		defer second.Browser.End()
+		if _, _, err := second.Browser.Open(t.Context()); err == nil || !strings.Contains(err.Error(), `of the chat "Christmas sale", has the browser now`) {
 			t.Error("it has it at once:", err)
 		}
 		time.Sleep(rests + 100*time.Millisecond)
-		if _, _, err := second.browser.Open(t.Context()); err != nil {
+		if _, _, err := second.Browser.Open(t.Context()); err != nil {
 			t.Fatal(err, r.logged())
 		}
 		if n := len(r.windows()); n != 1 {
@@ -214,7 +215,7 @@ func TestAnAgentBrowses(t *testing.T) {
 		if text, ok := r.tool("browser", nil); ok || !strings.Contains(text, told) || !strings.Contains(text, `of the chat "Labels", has the browser now`) {
 			t.Error(text)
 		}
-		second.browser.Close()
+		second.Browser.Close()
 		if text, ok := r.tool("browser", nil); !ok || strings.Contains(text, told) || !addressOf.MatchString(text) {
 			t.Error(text)
 		}

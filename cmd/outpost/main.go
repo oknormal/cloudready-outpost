@@ -20,6 +20,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/desktop"
 	"github.com/oknormal/cloudready-outpost/internal/docker"
 	"github.com/oknormal/cloudready-outpost/internal/hold"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/private"
@@ -81,7 +82,7 @@ func run() error {
 	person := &desktop.Desktop{Program: program, Version: version, Folder: filepath.Join(store.Folder, "window")}
 	return app.App{
 		Version: version, Out: os.Stdout, Store: store, Folder: folder, Program: program, Updates: updates, Administrator: private.Administrator(),
-		Desktop: person, Icon: person, Open: person.Open, Runner: &claude.Runner{Store: store, Screen: desktop.Screen}, Service: background.AtLogin{}, Apps: apps.OfPerson{Icon: desktop.AppIcon, Folder: store.Folder}, Tell: person.Tell, Times: link.Usual, Problems: sandbox.Problems,
+		Desktop: person, Icon: person, Open: person.Open, Runner: &claude.Runner{Keeper: &keep.Keeper{Store: store, Screen: desktop.Screen}}, Service: background.AtLogin{}, Apps: apps.OfPerson{Icon: desktop.AppIcon, Folder: store.Folder}, Tell: person.Tell, Times: link.Usual, Problems: sandbox.Problems,
 		PageProblems:   func() []sandbox.Problem { return browser.Problems(desktop.Screen()) },
 		WindowProblems: person.WindowProblems,
 		Browser:        func(preferred protocol.Permission) string { return lacks(preferred == settings.Debugger) },

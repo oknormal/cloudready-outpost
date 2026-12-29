@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 )
@@ -163,14 +164,14 @@ func TestAWorktreeOfAnotherFolder(t *testing.T) {
 func TestInstructionsSayWhereItCanWork(t *testing.T) {
 	job := computer(t, false).job
 	job.Folder = t.TempDir()
-	got := instructions(job, repositories.Found{}, job.Folder, nil, false)
+	got := keep.Instructions(job, repositories.Found{}, job.Folder, nil, false)
 	for _, want := range []string{"You start in " + job.Folder, "There is no sandbox. The folder is where you start, and not a limit", "They work for the repositories of the person on this computer, wherever they are", "Your tools for files can't change .git", "in your folder and elsewhere", "Nothing is in this folder yet"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q isn't in %s", want, got)
 		}
 	}
 	job.Sandbox = protocol.SandboxOn
-	got = instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
+	got = keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
 	for _, want := range []string{"Your folder: " + job.Folder + ". Only work in there.", "in a sandbox", "They work for any repository in your folder that was there when you started"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q isn't in %s", want, got)
@@ -181,11 +182,11 @@ func TestInstructionsSayWhereItCanWork(t *testing.T) {
 	}
 	for _, change := range []func(){func() { job.Sandbox = protocol.SandboxNone }, func() { job.Sandbox, job.By = protocol.SandboxOff, "Nora Lindqvist" }} {
 		change()
-		if got := instructions(job, repositories.Found{}, job.Folder, nil, false); !strings.Contains(got, "your folder is the limit all the same") || strings.Contains(got, "not a limit") {
+		if got := keep.Instructions(job, repositories.Found{}, job.Folder, nil, false); !strings.Contains(got, "your folder is the limit all the same") || strings.Contains(got, "not a limit") {
 			t.Error(got)
 		}
 	}
-	if data, _ := json.Marshal(ownTools); strings.Contains(string(data), "in your folder that was there") {
+	if data, _ := json.Marshal(keep.Tools); strings.Contains(string(data), "in your folder that was there") {
 		t.Error("a tool says something else")
 	}
 }
@@ -217,9 +218,7 @@ func TestAnAnswerIsForOneAddress(t *testing.T) {
 
 func TestAProjectOfAnotherUser(t *testing.T) {
 	r, _, tools := away(t, false)
-	was := mine
-	mine = func(path string) bool { return path != tools }
-	t.Cleanup(func() { mine = was })
+	r.runner.Mine = func(path string) bool { return path != tools }
 	r.start()
 	if text, ok := r.tool("project", map[string]any{"folder": tools}); ok || !strings.Contains(text, "another user") || strings.Contains(text, "PAPAYA") {
 		t.Error(text)

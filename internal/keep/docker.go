@@ -1,4 +1,4 @@
-package claude
+package keep
 
 import (
 	"sync"
@@ -17,6 +17,9 @@ type dockers struct {
 	store docker.Store
 	fetch *docker.Fetcher
 }
+
+// Uses is called for as long as an agent runs: see use.
+func (k *Keeper) Uses() (end func()) { return k.docker.use(k.Store) }
 
 // use is called for as long as an agent runs. Before the first one, what nobody uses any more is deleted.
 func (d *dockers) use(store settings.Store) (end func()) {
