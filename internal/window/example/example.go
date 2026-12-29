@@ -78,7 +78,7 @@ func All() []Example {
 			a.Note = "Other agents can’t run here while the sandbox is on. On a Mac it only holds the commands of an agent, not the agent itself. The sandbox is one setting for all agents, under Permissions."
 		})},
 		{"testing", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 testing", Title: "Testing Quill …",
-			Texts:   []string{"It works in an empty folder. Now it looks whether Quill asks before it changes a file."},
+			Texts:   []string{"Testing file edit approval in Quill in a temporary folder."},
 			Answers: []window.Choice{{Value: "end", Label: "Stop the test", Link: true}}})},
 		{"tested", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 works", Title: "Quill works. Turn it on?", Facts: []window.Fact{{What: "Works with CloudReady", Is: "Yes"},
 			{What: "Asks before edits and commands", Is: "Yes"}, {What: "Continues after a restart", Is: "No, it starts anew"}, {What: "Reads new messages while it works", Is: "Not at once"},
@@ -296,7 +296,7 @@ func FolderWrong() window.Question {
 
 func Split() window.Question {
 	return window.Question{ID: "split_1", Title: "3 products are in ~/dev",
-		Texts: []string{"Your own agents go on like that. Give a product a folder of its own, so that its agents see nothing else and others can use it."},
+		Texts: []string{"Your agents can use the shared folder. Assign a dedicated folder to isolate a product’s agents and share this Outpost with your team."},
 		Folders: []window.Folder{
 			{ID: "product_1", Name: "Photo prints", About: "Worked in photo-prints and prints-api"},
 			{ID: "product_2", Name: "Orchard", About: "Worked in orchard"},

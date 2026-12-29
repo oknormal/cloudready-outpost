@@ -29,7 +29,7 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			if err != nil || found.Can != want || found.Version != "1.0" {
 				t.Errorf("%q: %+v %v", flags, found, err)
 			}
-			if len(doing) != 5 || doing[3] != "Now it looks whether Quill asks before it changes a file." {
+			if len(doing) != 5 || doing[3] != "Testing file edit approval in Quill" {
 				t.Error(doing)
 			}
 			if files, _ := os.ReadDir(r.folder); len(files) != 2 {

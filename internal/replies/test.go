@@ -17,7 +17,7 @@ import (
 const trying = 3 * time.Minute
 
 // asks is that message. It has several lines, because the ones of a chat do too.
-const asks = "# A short test\n\nThis looks whether you get a message and answer it. The word is %s.\n\nAnswer with that word, and do nothing else."
+const asks = "# A short test\n\nThis checks that you can receive and answer a message. The word is %s.\n\nAnswer with that word, and do nothing else."
 
 // Test is that of agents.Tester. It finds out how the program takes a message: as its last word, or on its input. When the person said it, only that is tried.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
@@ -30,7 +30,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 	found, err := r.Trial(ctx, job, doing, func(ctx context.Context, s *acp.Session, folder string) error {
 		unfit := &agents.Unfit{Way: settings.WayReplies}
 		for _, one := range ways {
-			doing("Now it gives " + kind.Name + " a message " + map[settings.Message]string{settings.AsWord: "in its command", settings.OnInput: "on its input"}[one] + ", and looks whether it prints an answer.")
+			doing("Testing whether " + kind.Name + " replies to a message sent " + map[settings.Message]string{settings.AsWord: "as a command argument", settings.OnInput: "through standard input"}[one])
 			kind.Message = one
 			said, err := try(ctx, s, kind)
 			var no *acp.Wrong

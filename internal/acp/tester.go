@@ -116,14 +116,14 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		return err
 	}
 	name := job.Kind.Name
-	t.tells("It starts " + name + ".")
+	t.tells("Starting " + name)
 	word := t.word()
 	err := life(func(s *Session) error {
-		t.tells("Now it looks whether " + name + " can use the tools of CloudReady.")
+		t.tells("Testing " + name + "’s access to CloudReady tools")
 		if err := t.tools(ctx, s, word); err != nil {
 			return err
 		}
-		t.tells("Now it looks whether " + name + " asks before it runs a command.")
+		t.tells("Testing command approval in " + name)
 		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u Use, word string) bool {
 			said, ok := read(u.Input).command()
 			return ok && strings.Contains(said, word)
@@ -131,7 +131,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if err != nil {
 			return err
 		}
-		t.tells("Now it looks whether " + name + " asks before it changes a file.")
+		t.tells("Testing file edit approval in " + name)
 		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
 			in := read(u.Input)
 			paths := u.paths(in, t.folder)
@@ -153,7 +153,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		}
 		found.Can.Steer = protocol.Doesnt
 		if way, ok := s.way.(Steers); ok {
-			t.tells("Now it looks whether " + name + " reads a message while it works.")
+			t.tells("Testing whether " + name + " can receive messages mid-task")
 			found.Can.Steer, err = t.steers(ctx, s, way)
 		}
 		return err
@@ -161,7 +161,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 	if err != nil {
 		return err
 	}
-	t.tells("Now it starts " + name + " again, and looks whether it still knows what was said.")
+	t.tells("Testing session recovery after restarting " + name)
 	found.Can.Resume = protocol.Doesnt
 	if err := life(func(s *Session) error {
 		if s.fresh {
@@ -182,7 +182,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if ctx.Err() != nil {
 			return err
 		}
-		t.Log("It couldn't go on after it was started again: %v", err)
+		t.Log("Session recovery failed after restart: %v", err)
 	}
 	return nil
 }

@@ -331,7 +331,7 @@ nav small { font-weight: 700; }
     },
 
     terminals() {
-      return [back('Migrate terminal agents', 'home'), el('section', { key: 'terminals' }, el('p', { class: 'text small' }, 'Each writes a handover, and an agent of Outpost goes on in its chat.'),
+      return [back('Migrate terminal agents', 'home'), el('section', { key: 'terminals' }, el('p', { class: 'text small' }, 'Each terminal agent writes a handoff. An Outpost agent then continues in the same chat.'),
         state.terminals?.map((t) => el('div', { class: 'line', key: t.id }, el('div', { class: 'agent' }, el('b', { class: 'name' }, t.folder), t.asked && el('small', {}, 'Moves once it has finished its task')),
           !t.asked && button('btn', 'Migrate', () => act('migrate', t.id), { 'aria-label': `Migrate the agent in ${t.folder}` }))))];
     },
@@ -541,7 +541,7 @@ nav small { font-weight: 700; }
       mark: () => state.settings.shared,
       parts() {
         const s = state.settings;
-        return [el('section', { key: 'folders' }, el('p', { class: 'text small' }, s.shared ? 'Your own agents go on in a folder that products share. Give a product a folder of its own, so that its agents see nothing else and others can use it.' : 'Agents see only the folder of their product.'),
+        return [el('section', { key: 'folders' }, el('p', { class: 'text small' }, s.shared ? 'Your agents can use the shared folder. Assign a dedicated folder to isolate a product’s agents and share this Outpost with your team.' : 'Agents can access their product’s folder.'),
           el('div', { class: 'text whole' }, folders(s.folders, false, s.locked))),
           s.moves?.length && el('section', { key: 'moves' }, el('h2', {}, 'Moved projects'), s.moves.map((m) => el('div', { class: 'line', key: m.id },
             el('div', { class: 'agent' }, el('b', { class: 'name' }, m.name), el('small', {}, m.about)),
@@ -552,7 +552,7 @@ nav small { font-weight: 700; }
     sites: {
       name: 'Refused websites',
       is: () => state.settings.refused?.length,
-      parts: () => el('section', { key: 'sites' }, el('p', { class: 'text small' }, 'Agents couldn’t open these. Add the ones that they may.'),
+      parts: () => el('section', { key: 'sites' }, el('p', { class: 'text small' }, 'Allow the domains your agents need to access.'),
         state.settings.refused.map((site) => el('div', { class: 'set', key: site }, el('span', { class: 'grow' }, site), button('link', 'Add', () => act('add-site', site), { 'aria-label': `Add ${site}`, disabled: state.settings.locked })))),
     },
   };
