@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"maps"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -87,6 +88,22 @@ func merged(before, now jsontext.Value) jsontext.Value {
 	}
 	return both
 }
+
+// named has the command from its title, when that is the only place where the agent says it, as Gemini CLI does.
+func (u Use) named() Use {
+	command := strings.TrimSpace(behind.ReplaceAllString(u.Title, ""))
+	if u.Kind != "execute" || !empty(u.Input) || !empty(u.Content) || command == "" || sentence(command) || slices.Contains(runners, command) {
+		return u
+	}
+	input, err := json.Marshal(map[string]string{"command": command})
+	if err == nil {
+		u.Input = input
+	}
+	return u
+}
+
+// behind is what comes after the command in such a title: the folder, and what it is for.
+var behind = regexp.MustCompile(`(?s) \[(?:current working directory|in) [^\]]*\](?: \(.*\))?$`)
 
 // about is what somebody said yes to. Some agents ask twice about one use of a tool: whether it may leave the folder, and whether it may run.
 // One of the two can leave out that it is in the folder of the project.
@@ -241,8 +258,10 @@ var (
 	// formats are what else can be under such a name.
 	formats = strings.Fields("json jsonl yaml yml xml html csv tsv text txt plain raw markdown md table wide pdf png jpg jpeg svg gif webp base64 stdout stderr console clipboard yes no auto none default")
 	// runners are words in the name of what a tool runs, and programs those for the first word of that.
-	runners  = []string{"command", "cmd", "commandline", "cmdline", "script", "exec", "execute", "run", "shell", "bash"}
+	runners  = []string{"command", "cmd", "commandline", "cmdline", "script", "exec", "execute", "run", "shell", "bash", "line", "keys", "chars", "stdin"}
 	programs = []string{"program", "executable", "binary", "bin", "tool", "command", "cmd"}
+	// typed are those of what is written somewhere, which is a command when that is a terminal.
+	typed = []string{"text", "content", "element"}
 	// labels are words in the name of something that is only called so, or how a tool does it. What is under any other name could be a command.
 	labels = strings.Fields(`id label tag name ref branch channel status state mode type kind version format encoding timeout language lang locale region country model user agent session decision priority environment`)
 	// several are names of a list with more about each file.
@@ -320,7 +339,7 @@ func (s protocolOf) permission(ctx context.Context, l Line, working *sync.WaitGr
 		s.uses[w.Tool.ID] = w.Tool
 	}
 	s.reading.Unlock()
-	s.Question(ctx, working, w.Tool, func(ctx context.Context, allow bool) {
+	s.Question(ctx, working, w.Tool.named(), func(ctx context.Context, allow bool) {
 		kind := "reject_once"
 		if allow {
 			kind = "allow_once"
@@ -415,6 +434,9 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 			more, ok = in.others(command)
 			set = append(in.variables(command), more...)
 		}
+		if ok && s.Box == nil && commands.Lone(command) && !commands.Look(command).Has(u.titled()) {
+			ok = false
+		}
 		if ok {
 			v = s.Asked(ctx, command, in.folder(), set...)
 		} else if !(s.Box != nil && may.Commands != protocol.Never) && // the gate sees which one it is
@@ -437,6 +459,11 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	kind, known := u.Kind, u.plainUse(in)
 	switch {
 	case writes:
+		for _, of := range needsOf(u.onGitHub()) {
+			if v := s.Permitted(ctx, of, what, project); !v.Allow {
+				return v
+			}
+		}
 		if len(paths) == 0 {
 			if may.Edit == protocol.Allow {
 				return yes
@@ -491,17 +518,16 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 func (u Use) hidden() (needs []protocol.Asked, runs bool) {
 	var is commands.Found
 	look := func(text string) { is = is.And(commands.Look(text)) }
-	sentence := func(text string) bool { // and not a variable in front of a command
-		first, _, _ := strings.Cut(strings.TrimSpace(text), " ")
-		return first == "" || unicode.IsUpper([]rune(first)[0]) && !strings.Contains(first, "=")
-	}
 	var in func(v jsontext.Value, as sort)
 	in = func(v jsontext.Value, as sort) {
 		var text string
 		var several []jsontext.Value
 		if json.Unmarshal(v, &text) == nil {
-			if runs = runs || as == aCommand && text != ""; as == aCommand || !as.skips(text) && !sentence(text) {
+			if as == aCommand {
+				runs = runs || text != ""
 				look(text)
+			} else if !as.skips(text) {
+				is = is.And(guess(text))
 			}
 			return
 		}
@@ -536,21 +562,22 @@ func (u Use) hidden() (needs []protocol.Asked, runs bool) {
 			in(one, sortOf(name, as))
 		}
 	}
-	if empty(u.Input) && !sentence(u.Title) {
-		look(u.Title)
-	}
-	if !strings.Contains(u.Title, " ") { // the name of a tool, such as mcp__git__git_commit
-		parts := strings.FieldsFunc(u.Title, func(r rune) bool { return strings.ContainsRune(":./", r) })
-		if len(parts) > 0 {
-			name := parts[len(parts)-1]
-			look(strings.ReplaceAll(name[strings.LastIndex(name, "__")+1:], "_", " "))
+	if empty(u.Input) {
+		if !sentence(u.Title) {
+			look(u.Title)
 		}
 	}
+	is = is.And(u.titled())
 	as := anything
 	if json.Unmarshal(u.Input, new(string)) == nil {
 		as = aCommand
 	}
 	in(u.Input, as)
+	return needsOf(is), runs
+}
+
+// needsOf are the permissions besides commands, what matters most first.
+func needsOf(is commands.Found) (needs []protocol.Asked) {
 	for _, one := range []struct {
 		has bool
 		of  protocol.Asked
@@ -559,14 +586,71 @@ func (u Use) hidden() (needs []protocol.Asked, runs bool) {
 			needs = append(needs, one.of)
 		}
 	}
-	return needs, runs
+	return needs
+}
+
+// titled is what the name of a tool says, such as mcp__git__git_commit or "git: git push", also together with its command, such as "apply" for one of Terraform.
+func (u Use) titled() (is commands.Found) {
+	words := strings.FieldsFunc(u.Title, func(r rune) bool { return strings.ContainsRune(" _:./", r) })
+	for i := range words {
+		is = is.And(guess(strings.Join(words[i:], " ")))
+	}
+	if command := read(u.Input).verb(); command != "" && commands.Lone(command) {
+		for _, word := range words {
+			for _, word := range parts(word) {
+				is = is.And(guess(word + " " + command))
+			}
+		}
+	}
+	return is.And(u.onGitHub())
+}
+
+// guess looks at what could be a command, or only be about one.
+func guess(text string) commands.Found {
+	if sentence(text) {
+		return commands.Found{}
+	}
+	is := commands.Look(magic.ReplaceAllString(text, "$1"))
+	if !slices.ContainsFunc(is.Deploys, func(words string) bool { return strings.Contains(words, " ") }) { // "deploy" alone is a word like others
+		is.Deploy = false
+	}
+	return is
+}
+
+func (u Use) onGitHub() (is commands.Found) {
+	for _, one := range onGitHub {
+		if one.name.MatchString(u.Title) {
+			is = is.And(one.is)
+		}
+	}
+	return is
+}
+
+// onGitHub are the tools of GitHub's own server that change a repository there.
+var onGitHub = []struct {
+	name *regexp.Regexp
+	is   commands.Found
+}{
+	{regexp.MustCompile(`(^|[^a-z])(push_files|(create_or_update|create|update|delete)_file|create_branch)$`), commands.Found{Push: true}},
+	{regexp.MustCompile(`(^|[^a-z])create_pull_request$`), commands.Found{PullRequest: true}},
+	{regexp.MustCompile(`(^|[^a-z])merge_pull_request$`), commands.Found{Merge: true}},
+}
+
+// magic is how a notebook begins a line for a shell.
+var magic = regexp.MustCompile(`(?m)(^\s*)!+`)
+
+// sentence says that this is written for people, and is no command: neither a variable in front of one, nor several of PowerShell.
+func sentence(text string) bool {
+	first, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+	return first == "" || unicode.IsUpper([]rune(first)[0]) && !strings.ContainsAny(first, "=-") && !strings.ContainsAny(text, ";|&\r\n")
 }
 
 // sort is what something is, by its name.
 type sort int
 
 const (
-	aText    sort = iota // for people or a model
+	aText    sort = iota // for people or a model, or where something is
+	aTyped               // the same, unless it ends with Enter
 	aLabel               // a word that means nothing to a shell
 	anything             // nobody knows, so it could be a command
 	aCommand
@@ -585,8 +669,10 @@ func sortOf(name string, in sort) sort {
 		return min(in, aLabel)
 	case has(runners):
 		return aCommand
-	case isProse(parts):
+	case isProse(parts) || len(parts) > 0 && (isFile(parts[len(parts)-1]) || slices.Contains([]string{"url", "uri", "href"}, parts[len(parts)-1])):
 		return aText
+	case has(typed):
+		return min(in, aTyped)
 	case has(labels):
 		return min(in, aLabel)
 	}
@@ -595,7 +681,8 @@ func sortOf(name string, in sort) sort {
 
 // skips says that nobody has to look at this text. A label is one word.
 func (s sort) skips(text string) bool {
-	return s == aText || s == aLabel && !strings.ContainsAny(strings.TrimSpace(text), " \t\r\n")
+	entered := strings.HasSuffix(text, "\n") || strings.HasSuffix(text, "\r")
+	return s == aText || s == aTyped && !entered || s == aLabel && !strings.ContainsAny(strings.TrimSpace(text), " \t\r\n")
 }
 
 // texts are all in a value that could be a command, or a part of one.
@@ -762,7 +849,11 @@ func (in input) others(command string) (list []string, clear bool) {
 			slices.Contains(folders, strings.TrimSuffix(parts[len(parts)-1], "s")) || turned.MatchString(string(in[name])) || name == "shell" && commands.IsShell(in.text(name)) {
 			continue
 		}
-		as := sortOf(name, anything)
+		last := parts[len(parts)-1]
+		as, file := sortOf(name, anything), isFile(last) || last == "url" || last == "uri" || slices.Contains(files, name) && strings.ContainsAny(in.text(name), `/\`)
+		if file {
+			as = anything
+		}
 		all := texts(in[name], as)
 		if len(all) == 0 { // a label, which can only be the next word of a program that has none yet
 			if value := in.text(name); parts[len(parts)-1] != "id" && value != "" && commands.Lone(command) && !is.Has(commands.Look(command+" "+value)) {
@@ -770,7 +861,6 @@ func (in input) others(command string) (list []string, clear bool) {
 			}
 			continue
 		}
-		file := isFile(parts[len(parts)-1]) || slices.Contains(files, name) && strings.ContainsAny(in.text(name), `/\`)
 		again := !slices.ContainsFunc(all, func(text string) bool { return !strings.Contains(command, text) }) // some say the parts of their command once more
 		if !(again && as == aCommand) && !is.Has(commands.Look(command+" "+strings.Join(all, " "))) || !file && slices.ContainsFunc(all, func(text string) bool { return !is.Has(commands.Look(text)) }) {
 			return nil, false
@@ -812,6 +902,11 @@ func (in input) files(withFolders bool) (list []string) {
 	}
 	for _, name := range files {
 		under(in[name])
+	}
+	for _, name := range []string{"uri", "url", "file_uri", "fileUri"} {
+		if at, err := url.Parse(in.text(name)); err == nil && at.Scheme == "file" {
+			list = append(list, at.Path)
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		parts := parts(name)

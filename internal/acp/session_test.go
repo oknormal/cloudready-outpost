@@ -167,7 +167,7 @@ func TestAReadIsPlain(t *testing.T) {
 // A variable in front of a command makes it no other one.
 func TestAVariableHidesNothing(t *testing.T) {
 	r := computer(t, false).asks(func(p *protocol.Permissions) {
-		p.Commands, p.Commit, p.PullRequest, p.PushMain, p.Deploy = protocol.Allow, protocol.Never, protocol.Never, protocol.Never, protocol.Never
+		p.Edit, p.Commands, p.Commit, p.PullRequest, p.PushMain, p.Deploy = protocol.Allow, protocol.Allow, protocol.Never, protocol.Never, protocol.Never, protocol.Never
 	})
 	r.start()
 	for i, command := range []string{"! git commit -m x", "for i in 1; do npm publish; done"} {
@@ -224,6 +224,17 @@ func TestAVariableHidesNothing(t *testing.T) {
 		`"kind":"execute","rawInput":{"command":"git -C .","rest":"commit -m x"}`,
 		`"kind":"execute","rawInput":{"command":"git","rest":["commit","-m","x"]}`,
 		`"kind":"execute","rawInput":{"command":"git","rest":{"0":"commit"}}`,
+		`"kind":"execute","title":"mcp__terraform__ExecuteTerraformCommand","rawInput":{"command":"apply","working_directory":"."}`,
+		`"kind":"other","title":"git: git commit","rawInput":{"message":"x"}`,
+		`"kind":"other","title":"git_git_commit","rawInput":{"repo_path":"a","message":"x"}`,
+		`"kind":"other","title":"Tool: git/git_push","rawInput":{"server":"git","tool":"git_push","arguments":{"path":"a","remote":"origin","branch":"main"}}`,
+		`"kind":"other","title":"mcp__github__push_files","rawInput":{"branch":"main","files":[{"path":"a.txt","content":"x"}],"message":"x"}`,
+		`"kind":"other","title":"mcp__github__merge_pull_request","rawInput":{"pull_number":1}`,
+		`"kind":"other","title":"execute_code","rawInput":{"code":"x = 1\n!git push origin main"}`,
+		`"kind":"other","title":"write_stdin","rawInput":{"session_id":1,"chars":"Set-Location app; git push origin main\r"}`,
+		`"kind":"other","title":"interact","rawInput":{"pid":1,"input":"Set-Location app; terraform apply"}`,
+		`"kind":"other","title":"send","rawInput":{"text":"git push origin main\n"}`,
+		`"kind":"execute","title":"git commit -m x [current working directory /a] (Commits it)","content":[]`,
 		`"kind":"read","rawInput":{"path":"link/../a"}`,
 	} {
 		if runtime.GOOS == "windows" && strings.Contains(use, "link/..") { // Windows takes the two away before it looks at any link
@@ -246,6 +257,14 @@ func TestAVariableHidesNothing(t *testing.T) {
 		`"kind":"execute","rawInput":{"command":"ls","args":["-la"],"description":"Looks","timeout":5,"shell":"/bin/bash"}`,
 		`"kind":"execute","rawInput":{"command":"bash","args":["-c","ls && pwd"]}`,
 		`"kind":"other","rawInput":{"city":"Paris"}`,
+		`"kind":"other","rawInput":{"path":"scripts/deploy.sh"}`,
+		`"kind":"other","rawInput":{"owner":"o","repo":"deploy"}`,
+		`"kind":"other","rawInput":{"q":"deploy language:go"}`,
+		`"kind":"other","rawInput":{"owner":"o","repo":"r","sha":"release"}`,
+		`"kind":"other","rawInput":{"channel_id":"C1","text":"git push is done"}`,
+		`"kind":"other","rawInput":{"url":"https://app.test/deploy"}`,
+		`"kind":"other","rawInput":{"element":"publish button","ref":"e1"}`,
+		`"kind":"other","rawInput":{"element":"Search box","ref":"e1","text":"git commit"}`,
 	} {
 		if said, _ := r.does("FINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: true") {
 			t.Error(use, said)

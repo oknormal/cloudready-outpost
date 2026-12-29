@@ -262,6 +262,7 @@ The permissions and the sandbox are the same for all agents of a computer. Any o
 - Some agents say nothing at their usage limit, and try again and again. The chat can't say why it waits then.
 - Whether an agent is logged in is only known from its test or its last message.
 - With the sandbox off, nothing holds an agent that doesn't ask, although it did before.
+- With the sandbox off, Outpost only knows what a request says. It finds `git push` in a command, in the usual tools for git and GitHub, and in what a tool gets as a command. It can't see what a script or a program does that was allowed, or a tool that calls it something else.
 
 ## Agents in a terminal
 
