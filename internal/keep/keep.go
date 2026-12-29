@@ -2,6 +2,7 @@
 // Outpost gives it, and what it is told about all that. A runner, such as internal/claude, starts its agent with it and talks to it.
 //
 //	keep.go          what an agent has, and what the agents of this computer share
+//	place.go         what stays when it is started once more
 //	box.go           its folder and its sandbox
 //	decide.go        answers what it wants to do
 //	logins.go        opens a login of the computer for one command
@@ -40,7 +41,8 @@ type Keeper struct {
 	// Mine is for tests, which can't make something that belongs to someone else. It says whether a folder belongs to the person.
 	Mine func(string) bool
 
-	docker dockers
+	docker  dockers
+	cleaned sync.Once
 	// Browsers are those that they have now.
 	Browsers InUse
 }

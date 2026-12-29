@@ -596,7 +596,7 @@ func TestHowItStarts(t *testing.T) {
 		}
 		r.stop()
 		r.ends()
-		if _, err := os.Stat(r.runner.folder()); err == nil {
+		if _, err := os.Stat(r.runner.Store.Agents()); err == nil {
 			t.Error("its files stayed")
 		}
 	})
@@ -856,7 +856,7 @@ func TestTheSandbox(t *testing.T) {
 	if got := r.run("echo x > new; cat new"); got != "x\n" {
 		t.Error(got)
 	}
-	files, _ := filepath.Glob(r.runner.folder() + "/*/box/agent/mcp.json")
+	files, _ := filepath.Glob(r.runner.Store.Agents() + "/*/box/agent/mcp.json")
 	if len(files) != 1 {
 		t.Fatal("there is no file with the key", files)
 	}

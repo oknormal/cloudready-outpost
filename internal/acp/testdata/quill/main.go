@@ -1,0 +1,283 @@
+// Quill stands in for an agent that Outpost knows nothing about. It speaks the Agent Client Protocol, and has no model: it does what the lines of a message say
+// that begin with "quill ". What it writes says what came of that.
+//
+//	quill say TEXT               writes a text
+//	quill run COMMAND            runs a command in a shell, and writes what that said
+//	quill open FILE              opens a file itself
+//	quill tool SERVER NAME JSON  uses a tool of one of its servers
+//	quill may COMMAND            asks whether it may run a command, and only writes the answer
+//	quill turns                  writes how many turns its session had
+//	quill wait                   goes on until it is stopped
+//	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end
+package main
+
+import (
+	"bufio"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+type line struct {
+	ID     jsontext.Value `json:"id,omitzero"`
+	Method string         `json:"method,omitzero"`
+	Params jsontext.Value `json:"params,omitzero"`
+	Result jsontext.Value `json:"result,omitzero"`
+	Error  jsontext.Value `json:"error,omitzero"`
+}
+
+// talk is JSON-RPC, with Outpost or with a server.
+type talk struct {
+	mu      sync.Mutex
+	out     io.Writer
+	number  int
+	waiting map[string]chan line
+}
+
+func (t *talk) send(what map[string]any) {
+	what["jsonrpc"] = "2.0"
+	data, err := json.Marshal(what)
+	if err != nil {
+		panic(err)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.out.Write(append(data, '\n'))
+}
+
+func (t *talk) ask(method string, params any) line {
+	came := make(chan line, 1)
+	t.mu.Lock()
+	t.number++
+	id := fmt.Sprintf(`"q%d"`, t.number)
+	t.waiting[id] = came
+	t.mu.Unlock()
+	t.send(map[string]any{"id": jsontext.Value(id), "method": method, "params": params})
+	return <-came
+}
+
+func (t *talk) read(from io.Reader, got func(line)) {
+	r := bufio.NewReader(from)
+	for {
+		text, err := r.ReadBytes('\n')
+		if err != nil {
+			return
+		}
+		var l line
+		if err := json.Unmarshal(text, &l); err != nil {
+			fmt.Fprintln(os.Stderr, "not understood:", err)
+			continue
+		}
+		if l.Method != "" {
+			got(l)
+			continue
+		}
+		t.mu.Lock()
+		came := t.waiting[string(l.ID)]
+		delete(t.waiting, string(l.ID))
+		t.mu.Unlock()
+		if came != nil {
+			came <- l
+		}
+	}
+}
+
+type quill struct {
+	*talk
+	session string
+	servers map[string]*talk
+	hello   map[string]string // what each server said first
+	stop    chan struct{}
+}
+
+var has = func(flag string) bool { return slices.Contains(os.Args[1:], flag) }
+
+func main() {
+	if len(os.Args) < 2 || os.Args[1] != "acp" {
+		fmt.Fprintln(os.Stderr, "Quill talks to people in here. Start it with acp for a program")
+		os.Exit(2)
+	}
+	fmt.Println("Quill 1.0, a line that isn't JSON")
+	q := &quill{talk: &talk{out: os.Stdout, waiting: map[string]chan line{}}, servers: map[string]*talk{}, hello: map[string]string{}}
+	q.read(os.Stdin, q.got)
+}
+
+func home() string { return filepath.Join(os.Getenv("HOME"), ".quill") }
+
+func (q *quill) got(l line) {
+	var p struct {
+		Session string `json:"sessionId"`
+		Servers []struct {
+			Name    string   `json:"name"`
+			Command string   `json:"command"`
+			Args    []string `json:"args"`
+		} `json:"mcpServers"`
+		Prompt []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"prompt"`
+	}
+	json.Unmarshal(l.Params, &p)
+	begin := func() {
+		for _, s := range p.Servers {
+			q.serve(s.Name, s.Command, s.Args)
+		}
+	}
+	no := func(code int, text string) {
+		q.send(map[string]any{"id": l.ID, "error": map[string]any{"code": code, "message": text}})
+	}
+	switch l.Method {
+	case "initialize":
+		sessions := map[string]any{}
+		if !has("--forgets") {
+			sessions["resume"] = map[string]any{}
+		}
+		q.send(map[string]any{"id": l.ID, "result": map[string]any{"protocolVersion": 1, "agentInfo": map[string]any{"name": "quill", "version": "1.0"},
+			"agentCapabilities": map[string]any{"loadSession": false, "sessionCapabilities": sessions}}})
+	case "session/new":
+		if _, err := os.ReadFile(filepath.Join(home(), "login")); err != nil {
+			no(-32000, "Authentication required")
+			return
+		}
+		begin()
+		q.session = fmt.Sprintf("session-%d", time.Now().UnixNano())
+		q.keep("")
+		q.send(map[string]any{"id": l.ID, "result": map[string]any{"sessionId": q.session}})
+	case "session/resume":
+		if _, err := os.Stat(q.file(p.Session)); err != nil {
+			no(-32602, "no such session")
+			return
+		}
+		begin()
+		q.session = p.Session
+		q.send(map[string]any{"id": l.ID, "result": map[string]any{}})
+	case "session/prompt":
+		text := ""
+		for _, b := range p.Prompt {
+			text += b.Text + "\n"
+		}
+		q.stop = make(chan struct{})
+		go q.turn(l.ID, text, q.stop, no)
+	case "session/cancel":
+		close(q.stop)
+	default:
+		if len(l.ID) > 0 {
+			no(-32601, "not known")
+		}
+	}
+}
+
+func (q *quill) file(session string) string {
+	return filepath.Join(home(), "sessions", filepath.Base(session))
+}
+
+// keep writes down what was said to it.
+func (q *quill) keep(text string) {
+	os.MkdirAll(filepath.Dir(q.file(q.session)), 0o700)
+	f, err := os.OpenFile(q.file(q.session), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return
+	}
+	defer f.Close()
+	if text != "" {
+		fmt.Fprintf(f, "==== turn\n%s", text)
+	}
+}
+
+func (q *quill) update(what map[string]any) {
+	q.send(map[string]any{"method": "session/update", "params": map[string]any{"sessionId": q.session, "update": what}})
+}
+
+func (q *quill) say(format string, values ...any) {
+	q.update(map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": fmt.Sprintf(format, values...)}})
+}
+
+func (q *quill) uses(title string) {
+	q.update(map[string]any{"sessionUpdate": "tool_call", "toolCallId": title, "title": title, "status": "pending"})
+}
+
+func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func(int, string)) {
+	q.keep(text)
+	why := "end_turn"
+	for _, l := range strings.Split(text, "\n") {
+		l, ok := strings.CutPrefix(l, "quill ")
+		if !ok {
+			continue
+		}
+		do, with, _ := strings.Cut(l, " ")
+		switch do {
+		case "say":
+			q.say("%s", with)
+		case "run":
+			q.uses(with)
+			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
+		case "open":
+			q.uses(with)
+			data, err := os.ReadFile(with)
+			q.say("[%s] %v\n", strings.TrimSpace(string(data)), err)
+		case "tool":
+			parts := strings.SplitN(with, " ", 3)
+			q.uses(with)
+			q.say("%s\n", q.tool(parts[0], parts[1], parts[2]))
+		case "tools":
+			q.say("%s\n%s\n", q.hello[with], q.servers[with].ask("tools/list", map[string]any{}).Result)
+		case "may":
+			said := q.ask("session/request_permission", map[string]any{"sessionId": q.session, "toolCall": map[string]any{"toolCallId": "may", "kind": "execute", "title": "Runs something harmless",
+				"rawInput": map[string]any{"command": with}}, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
+				map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
+			q.say("%s\n", said.Result)
+		case "turns":
+			data, err := os.ReadFile(q.file(q.session))
+			q.say("%d turns %v\n", strings.Count(string(data), "==== turn"), err)
+		case "wait":
+			<-stop
+			why = "cancelled"
+		case "fail":
+			no(-32603, "The model is busy")
+			return
+		case "login":
+			no(-32000, "Authentication required")
+			return
+		case "crash":
+			fmt.Fprintln(os.Stderr, "Quill fell over")
+			os.Exit(3)
+		}
+	}
+	q.send(map[string]any{"id": id, "result": map[string]any{"stopReason": why}})
+}
+
+func (q *quill) serve(name, command string, args []string) {
+	cmd := exec.Command(command, args...)
+	cmd.Stderr = os.Stderr
+	in, _ := cmd.StdinPipe()
+	out, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(os.Stderr, "no server:", err)
+		return
+	}
+	t := &talk{out: in, waiting: map[string]chan line{}}
+	go t.read(out, func(line) {})
+	q.servers[name] = t
+	said := t.ask("initialize", map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "quill", "version": "1.0"}})
+	q.hello[name] = string(said.Result) + string(said.Error)
+	t.send(map[string]any{"method": "notifications/initialized"})
+}
+
+func (q *quill) tool(server, name, with string) string {
+	t := q.servers[server]
+	if t == nil {
+		return "no server " + server
+	}
+	said := t.ask("tools/call", map[string]any{"name": name, "arguments": jsontext.Value(with)})
+	return string(said.Result) + string(said.Error)
+}

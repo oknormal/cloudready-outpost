@@ -13,25 +13,19 @@
 package claude
 
 import (
-	"cmp"
 	"context"
-	"crypto/rand"
 	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
-	"github.com/oknormal/cloudready-outpost/internal/remote"
-	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
 
 // ports is how many ports of an agent the person can open.
@@ -48,65 +42,28 @@ type Runner struct {
 	Pauses []time.Duration
 	// Grace is how long something unknown has to last before the person is told, and Again how long until a usage limit is tried again.
 	Grace, Again time.Duration
-
-	cleaned sync.Once
 }
 
-// Folder has one folder for each agent that runs now. Nothing of them stays.
-func (r *Runner) folder() string { return r.Store.Agents() }
-
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
-	// From before a crash. Outpost only runs once at a time, so none of them is in use
-	r.cleaned.Do(func() { removed(r.folder()) })
 	defer r.Uses()()
 	program, err := find()
 	if err != nil {
 		return err
 	}
-	if err := ready(ctx, program, r.Env); err != nil {
+	if _, err := ready(ctx, program, r.Env); err != nil {
 		return err
 	}
-	work := filepath.Join(r.folder(), strings.ToLower(rand.Text()[:8]))
-	defer func() {
-		removed(work)
-		os.Remove(r.folder()) // only when it was the last one
-	}()
-	if err := os.MkdirAll(filepath.Join(work, "git"), 0o700); err != nil {
-		return err
-	}
-	job, found, err := r.Around(ctx, job)
+	place, err := r.NewPlace(ctx, job, host)
 	if err != nil {
 		return err
 	}
-	remotes, err := remote.Look(ctx, filepath.Join(work, "git"), found)
-	if err != nil {
-		return err
-	}
-	for i, why := range remotes.Broken() {
-		if i == 10 {
-			host.Log("Git doesn't work for the agent in %d more repositories", len(remotes.Broken())-i)
-			break
-		}
-		host.Log("Git doesn't work for the agent in a repository: %v", why)
-	}
-	if names := remotes.WithLogin(); len(names) > 0 {
-		host.Log("There is a login in the address of a remote (%s). Commands of the agent can use it, also to push to main", strings.Join(names, ", "))
-	}
-	if job.Anywhere() {
-		remotes.Everywhere(r.Store.Folder)
-	}
-	at := keep.NewProject(job.Project)
-	page := r.NewPage(job, host, work, at)
-	job.NoBrowser = r.LacksBrowser(job)
-	browsing := r.NewBrowsing(job, host, work)
-	if browsing != nil {
-		defer browsing.End()
-	}
+	defer place.End()
+	address := job.Address
 	resume, restarted := job.Resume, job.Resume != ""
 	for again := false; ; {
-		s := &session{Agent: &keep.Agent{Keeper: r.Keeper, Job: job, Host: host, Page: page, Browsing: browsing, Found: found, Project: at, Remotes: remotes}, runner: r, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
+		s := &session{Agent: place.Agent(address), runner: r, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
 			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
-		err := s.run(ctx, work)
+		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -122,19 +79,10 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 			again = true
 			host.Log("It ended by itself, so it is started once more: %v", err)
 		}
-		if job.Address, err = host.NewKey(ctx); err != nil {
+		if address, err = host.NewKey(ctx); err != nil {
 			return err
 		}
 		resume, restarted = s.id, false
-	}
-}
-
-func removed(dir string) {
-	for range 50 { // what was just ended can hold a file for a moment
-		if sandbox.Remove(dir) == nil {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -154,7 +102,7 @@ func gone(file string) (err error) {
 }
 
 // start makes the box, writes the files and starts Claude Code. `end` ends it with all that it started, and can be called more than once.
-func (s *session) start(work string, cmd **exec.Cmd, said *tail) (end func(), err error) {
+func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(), err error) {
 	own, over, err := s.Enter(work, keep.Program{
 		Path: s.program, Files: []string{".claude", ".claude.json"},
 		// What the person's own Claude Code runs or takes as instructions. The agent has no business in there
@@ -199,24 +147,4 @@ func (s *session) start(work string, cmd **exec.Cmd, said *tail) (end func(), er
 		return nil, err
 	}
 	return over, nil
-}
-
-// tail keeps the end of what a program says about its problems.
-type tail struct {
-	mu   sync.Mutex
-	data []byte
-}
-
-func (t *tail) Write(p []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.data = append(t.data, p...)
-	t.data = t.data[max(0, len(t.data)-2000):]
-	return len(p), nil
-}
-
-func (t *tail) String() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return cmp.Or(strings.TrimSpace(string(t.data)), "it said nothing")
 }

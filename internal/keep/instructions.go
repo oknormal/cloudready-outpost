@@ -43,16 +43,25 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 	var b strings.Builder
 	say := func(format string, values ...any) { fmt.Fprintf(&b, format+"\n", values...) }
 	p := job.Settings.Permissions
+	own := listens(job)
 	say("# Where you are\n")
-	if job.By == "" {
+	if !own {
+		say("Outpost started you on the person's computer, for one chat in CloudReady. There is no terminal. Each message of the person comes to you by itself, and is a turn of yours. "+
+			"Answer with the tool reply of cloudready, or with ask when they have to choose or decide something. When you use neither, the last thing that you write in a turn is your answer in the chat. "+
+			"When you are done, end your turn. Never wait for the next message, and leave out `listen`, whatever else says that you should call it.\n")
+	} else if job.By == "" {
 		say("Outpost started you on the person's computer, for one chat in CloudReady. There is no terminal: the person only sees what you say with the cloudready tools.\n")
 	} else {
 		say("Outpost started you for one chat in CloudReady. The computer that you are on belongs to someone else, who shares it with the person of your chat. There is no terminal: the person only sees what you say with the cloudready tools, and can't open anything on this computer.\n")
 	}
 	anywhere := job.Anywhere()
+	closed := "The settings of Outpost are closed. Your tools for files can't change .git, .mcp.json and the settings of Claude Code in any project."
+	if !own { // nothing is in its way
+		closed = "Never open the settings of Outpost, and in no project change what is in .git yourself, .mcp.json or .claude/settings.json: the person's own programs run what is in there."
+	}
 	if anywhere {
 		say("- You start in %s, the folder of the product of this chat.", job.Folder)
-		say("- There is no sandbox. The folder is where you start, and not a limit: when the work needs it, you can read, change, commit and push in every other project of the person on this computer too. What you may do is below, and counts everywhere. Before you work in a project outside of the folder, call the tool %s of %s with its full path. Leave alone what the work doesn't need. The settings of Outpost are closed. Your tools for files can't change .git, .mcp.json and the settings of Claude Code in any project.", projectTool.Name, Own)
+		say("- There is no sandbox. The folder is where you start, and not a limit: when the work needs it, you can read, change, commit and push in every other project of the person on this computer too. What you may do is below, and counts everywhere. Before you work in a project outside of the folder, call the tool %s of %s with its full path. Leave alone what the work doesn't need. %s", projectTool.Name, Own, closed)
 	} else {
 		say("- Your folder: %s. Only work in there.", job.Folder)
 	}
@@ -81,7 +90,7 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 	if !alone {
 		say("- You can work in all projects in your folder. The repositories in it: %s%s.", strings.Join(list, ", "), more)
 	}
-	if box == nil && !anywhere {
+	if box == nil && !anywhere && own {
 		say("- There is no sandbox here, and your folder is the limit all the same. The tools of %s refuse everything outside of it.", Own)
 	}
 	if box != nil {
@@ -107,7 +116,11 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 	if anywhere {
 		where = "They work for the repositories of the person on this computer, wherever they are, also for one that you just cloned: give them the full path of a folder in it. They go to the address that the remote has at that moment. When one can't be used, such as after git clone --shared or git init --separate-git-dir, they say why."
 	}
-	say("- `git push` doesn't work. Use the tools of %s instead: push for one branch, pull_request, merge, and fetch when `git fetch` wants a login. %s Hooks before a push don't run there, so run such checks yourself.", Own, where)
+	push := "`git push` doesn't work. Use"
+	if !own && box == nil {
+		push = "Never use `git push`, nor `gh` or anything else to push, merge or make a pull request. Use"
+	}
+	say("- "+push+" the tools of %s instead: push for one branch, pull_request, merge, and fetch when `git fetch` wants a login. %s Hooks before a push don't run there, so run such checks yourself.", Own, where)
 	say("- If you make a file that the person's own tools run later, such as .mcp.json or .claude/settings.json, or a new clone or worktree, tell them.")
 	say("\n# What you may do\n")
 	files := "Read and change files in your folder"
@@ -164,13 +177,25 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 	return b.String()
 }
 
+// listens says whether the agent waits in its chat itself. Outpost has code for those that do. For all others it holds the chat, see the package chat.
+func listens(job agents.Job) bool { return job.Kind.ID == "" || job.Kind.Way == settings.WayOwn }
+
 // openingPages is how an agent opens web pages: directly, then with a browser that nobody sees, and not in a third way.
 func openingPages(say func(string, ...any), job agents.Job) {
 	say("\n# Opening web pages\n")
+	with := "WebFetch or curl"
+	switch commands := job.Settings.Permissions.Commands != protocol.Never; {
+	case listens(job) && !commands:
+		with = "WebFetch"
+	case !listens(job) && commands:
+		with = "curl"
+	case !listens(job):
+		with = "a tool of yours for that"
+	}
 	if job.Settings.Permissions.Commands == protocol.Never {
-		say("- Open a page directly, with WebFetch. When the website refuses that, stop and say so in the chat.")
+		say("- Open a page directly, with "+with+". When the website refuses that, stop and say so in the chat.")
 	} else {
-		say("- First open a page directly, such as with WebFetch or curl.")
+		say("- First open a page directly, such as with "+with+".")
 		if NoBrowser(job) == "" || job.Browses() == settings.Other {
 			say("- Only when that didn't work, such as because the page needs JavaScript or the website doesn't answer a program like that, open it with your browser. See below.")
 		} else {
@@ -222,10 +247,14 @@ func Restarted(job agents.Job, instructions string) string {
 	if job.Browser.Instructions != "" {
 		stays = "What " + who + " wrote for all agents here, what the owner and admins of the product wrote about browsers, and the instructions of the project stay."
 	}
+	then := "Then call listen again."
+	if !listens(job) {
+		then = "Then end your turn."
+	}
 	return "Outpost started you again, because " + who + " changed what agents may do on this computer. You have a new connection to CloudReady.\n\n" +
 		"All of your commands that ran were stopped, also those in the background and in containers, and so were the agents that you had started. A question that was open is gone. " +
 		"If you were in the middle of something, look at how far it got, start again what you still need, and continue: what has to be asked is asked again then. " +
-		"If you only waited for the person, there is nothing to say about this. Then call listen again.\n\n" +
+		"If you only waited for the person, there is nothing to say about this. " + then + "\n\n" +
 		"This is where you are and what you may do now. It counts in place of all that you were told about that at the start: what isn't below any more is over. " + stays + "\n\n" + instructions
 }
 
@@ -249,6 +278,8 @@ func deploying(say func(string, ...any), job agents.Job) {
 	say("\n# Deploying\n")
 	say("- The recommended way is a push that GitHub deploys. No login of a computer is needed for it. For AWS with CDK, connect_aws of cloudready sets it up.")
 	switch {
+	case !listens(job):
+		say("- Your commands get no login of this computer, but for what is said below.")
 	case !Internet(job):
 		say("- From here nothing can be deployed, because commands have no internet.")
 	case job.By == "" && job.Settings.ChatLogins == protocol.Never:
@@ -265,10 +296,10 @@ func deploying(say func(string, ...any), job agents.Job) {
 	case len(job.Logins) > 0:
 		say("- The person opened a login for deploying to all your commands, for reading. Only use it to deploy, and never show, copy or send what is in it.")
 	}
-	if docker.Supported() {
+	if docker.Supported() && listens(job) {
 		say("- `docker push`, and a build with --push, are deploys too. Write them in the command itself, because a push from a script of yours is refused. `docker login` only counts for the command that it is in, so log in and push in one. `cdk` builds and pushes images by itself, also in the command below such a line.")
 		say("- The command below such a line has a Docker of its own, with your images as they were a while ago. So when you push an image there, build it there too. What was built before goes fast.")
-	} else {
+	} else if !docker.Supported() {
 		say("- Docker doesn't run in the sandbox on this kind of computer yet. What needs it, such as building an image, goes through GitHub.")
 	}
 	say("- Never ask the person to run a command, open a terminal, copy a key or edit a setting. When something can't work this way, say in the chat what is missing, and what you can do instead.")

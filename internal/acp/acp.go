@@ -1,0 +1,113 @@
+// Package acp runs any agent that speaks the Agent Client Protocol, which is JSON-RPC over the input and output of the program that who runs this computer
+// added. Nothing in here is about one of them.
+//
+//	acp.go      starts it, once more after a crash, and stops it
+//	session.go  gives it one message after another, and ends its turn when the person has something to read now
+//	permits.go  answers what it asks permission for
+//	talk.go     the lines
+//
+// It doesn't connect to CloudReady: Outpost holds its chat, see the package chat, and it gets the tools over the package bridge.
+package acp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/chat"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+// Runner is an agents.Runner. main has to call bridge.Hook first, and those that claude.Runner needs.
+type Runner struct {
+	*keep.Keeper
+	Version string // of Outpost
+	// Env is for tests: further variables for the agent.
+	Env []string
+	// Patience is how long the agent has to end a turn after that was stopped.
+	Patience time.Duration
+}
+
+// Look says whether an agent can start, as far as that is known without starting it.
+func Look(kind settings.Kind) error {
+	if len(kind.Command) == 0 {
+		return &agents.Failure{Reason: protocol.NotInstalled, Err: fmt.Errorf("%s has no command", kind.Name)}
+	}
+	info, err := os.Stat(kind.Command[0])
+	if err == nil && info.IsDir() {
+		err = fmt.Errorf("%s is a folder", kind.Command[0])
+	}
+	if err != nil {
+		return &agents.Failure{Reason: protocol.NotInstalled, Err: fmt.Errorf("the program of %s isn't there: %w", kind.Name, err)}
+	}
+	return nil
+}
+
+func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
+	defer r.Uses()()
+	if err := Look(job.Kind); err != nil {
+		return err
+	}
+	files, err := logins(job)
+	if err != nil {
+		return err
+	}
+	place, err := r.NewPlace(ctx, job, host)
+	if err != nil {
+		return err
+	}
+	defer place.End()
+	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
+	for again := false; ; again = true {
+		s := &session{Agent: place.Agent(""), talks: its, runner: r, files: files}
+		err := s.run(ctx, place.Work)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		var failure *agents.Failure
+		if errors.As(err, &failure) {
+			return err
+		}
+		if again {
+			return &agents.Failure{Reason: protocol.Crashed, Err: err}
+		}
+		host.Log("%s ended by itself, so it is started once more: %v", job.Kind.Name, err)
+		its.crashed = true
+	}
+}
+
+// logins gives what the agent needs from the home folder, as paths in there. In the sandbox it would only look as if nobody was logged in when one is missing.
+func logins(job agents.Job) (files []string, err error) {
+	if job.Sandbox != protocol.SandboxOn {
+		return nil, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	for _, path := range job.Kind.Login {
+		rel, err := filepath.Rel(home, path)
+		if err != nil || !filepath.IsLocal(rel) || rel == "." {
+			return nil, &agents.Failure{Reason: protocol.Other, Err: fmt.Errorf("the login of %s in %s isn't in the home folder", job.Kind.Name, path)}
+		}
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, &agents.Failure{Reason: protocol.NotLoggedIn, Err: fmt.Errorf("%s isn't there. Log in to %s in a terminal", path, job.Kind.Name)}
+		}
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return nil, &agents.Failure{Reason: protocol.Other, Err: fmt.Errorf("%s is a link now, which isn't opened in the sandbox. Add %s again with the folder that it leads to", path, job.Kind.Name)}
+		}
+		files = append(files, rel)
+	}
+	return files, nil
+}

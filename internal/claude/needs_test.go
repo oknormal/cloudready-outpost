@@ -279,7 +279,7 @@ func onTheClock(t *testing.T, do func(r *timed)) {
 		r.counts = func() settings.Settings { return s.Job.Settings }
 		ctx, stop := context.WithCancel(t.Context())
 		var working sync.WaitGroup
-		working.Go(func() { s.follow(ctx, r.lines, make(chan error, 1), &tail{}, &working) })
+		working.Go(func() { s.follow(ctx, r.lines, make(chan error, 1), &keep.Tail{}, &working) })
 		r.writes(`{"type": "system", "subtype": "init"}`)
 		do(r)
 		stop()

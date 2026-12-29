@@ -83,7 +83,7 @@ func TestAnAgentShowsAPage(t *testing.T) {
 
 			// Its commands can't get at the window
 			for _, command := range []string{
-				"ls " + r.runner.folder(), "ls /tmp/.X11-unix/*", "echo $DISPLAY$WAYLAND_DISPLAY$XAUTHORITY | grep .", "pgrep -f guarded-browser", "pgrep chrome",
+				"ls " + r.runner.Store.Agents(), "ls /tmp/.X11-unix/*", "echo $DISPLAY$WAYLAND_DISPLAY$XAUTHORITY | grep .", "pgrep -f guarded-browser", "pgrep chrome",
 				"kill -9 " + r.windows()[0], "curl -sS -m 2 http://127.0.0.1:48124/", "ls /run/user/" + fmt.Sprint(os.Getuid()),
 				fmt.Sprintf(`python3 -c "import socket; socket.socket(socket.AF_UNIX).connect('\0/tmp/.X11-unix/X%s')"`, strings.TrimPrefix(screen[0], "DISPLAY=:")),
 			} {
@@ -121,7 +121,7 @@ func TestAnAgentShowsAPage(t *testing.T) {
 			if n := len(r.windows()); n != 0 {
 				t.Error("windows stayed:", n)
 			}
-			if _, err := os.Stat(r.runner.folder()); err == nil {
+			if _, err := os.Stat(r.runner.Store.Agents()); err == nil {
 				t.Error("files stayed")
 			}
 		})

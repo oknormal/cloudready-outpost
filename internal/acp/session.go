@@ -1,0 +1,569 @@
+package acp
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/bridge"
+	"github.com/oknormal/cloudready-outpost/internal/chat"
+	"github.com/oknormal/cloudready-outpost/internal/filter"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
+)
+
+const (
+	// speaks is the version of the protocol.
+	speaks = 1
+	// begins is how long it has to begin. Some of them look for a newer version of themselves first.
+	begins = 2 * time.Minute
+	// cut is how long it has to end a turn that was stopped.
+	cut = 30 * time.Second
+	// short is how long Outpost listens while the agent works. What it was told of is there already.
+	short = 10 * time.Second
+)
+
+// talks is what stays when the agent is started once more: its chat, and what it hasn't done yet.
+type talks struct {
+	chat    *chat.Chat
+	session string // of the agent, to go on with
+	changed bool   // it has that from an earlier Job, with other settings
+	crashed bool
+	turn    []chat.Block // what the turn that runs was started with, when that came from the chat
+
+	mu      sync.Mutex
+	pending []chat.Block // what the person sent while it worked
+	spoke   bool         // it said something in the chat since the last message
+}
+
+// waits hands over what the person sent while it worked.
+func (t *talks) waits() []chat.Block {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	blocks := t.pending
+	t.pending = nil
+	if len(blocks) > 0 {
+		t.spoke = false
+	}
+	return blocks
+}
+
+func (t *talks) waiting(more []chat.Block) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.pending = append(t.pending, more...)
+}
+
+func (t *talks) said(is bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.spoke = is
+}
+
+func (t *talks) silent() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return !t.spoke
+}
+
+// speaking are the tools with which it says something in the chat.
+var speaking = []string{"reply", "ask"}
+
+// session is the agent while it runs.
+type session struct {
+	*keep.Agent
+	*talks
+	runner *Runner
+	files  []string // from the home folder
+
+	talk     *talk
+	tools    *chat.Tools
+	sockets  map[string]string // by the names of the servers
+	pictures bool              // it takes them
+	fresh    bool              // it hasn't heard yet where it is
+	failed   func()            // takes back that a turn failed
+
+	reading sync.Mutex
+	text    strings.Builder // what it wrote since its last use of a tool
+	last    string          // the same before that, when it wrote nothing since
+	open    map[string]context.CancelFunc
+}
+
+// run is one life of the agent. It only returns when nothing of it is left.
+func (s *session) run(ctx context.Context, work string) error {
+	ctx, over := context.WithCancelCause(ctx)
+	defer over(nil)
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		inR.Close()
+		inW.Close()
+		return err
+	}
+	// When it doesn't read any more, a line for it could wait forever, and with it the end
+	defer context.AfterFunc(ctx, func() { inW.Close() })()
+	var said *keep.Tail
+	var cmd *exec.Cmd
+	var end func()
+	for tries := 1; ; tries++ {
+		said = &keep.Tail{}
+		cmd, end, err = s.start(ctx, work, keep.Streams{In: inR, Out: outW, Err: said})
+		if tries == 5 || !errors.Is(err, sandbox.ErrPortTaken) {
+			break
+		}
+		s.Host.Log("Trying again with other ports: %v", err)
+	}
+	inR.Close()
+	outW.Close()
+	if err != nil {
+		inW.Close()
+		outR.Close()
+		return err
+	}
+	s.talk = &talk{out: inW, waiting: map[string]chan line{}}
+	s.open = map[string]context.CancelFunc{}
+	var working sync.WaitGroup
+	ended := make(chan error, 1)
+	working.Go(func() {
+		err := cmd.Wait()
+		if err == nil {
+			err = errors.New("it ended without an error")
+		}
+		over(fmt.Errorf("%w: %s", err, said))
+		ended <- err
+	})
+	working.Go(func() {
+		s.talk.read(outR, func(l line) { s.got(ctx, l, &working) })
+		select { // its end says more
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+			over(fmt.Errorf("%w: %s", errGone, said))
+		}
+	})
+	err = s.live(ctx)
+	if errors.Is(err, errGone) || errors.Is(err, syscall.EPIPE) { // how it ended comes right after
+		select {
+		case <-ctx.Done():
+		case <-time.After(3 * time.Second):
+		}
+	}
+	if why := context.Cause(ctx); why != nil {
+		var failure *agents.Failure
+		if !errors.As(err, &failure) {
+			err = why
+		}
+	}
+	if s.failed != nil {
+		s.failed()
+	}
+	over(nil)
+	end()
+	inW.Close()
+	<-ended
+	outR.Close()
+	working.Wait()
+	return err
+}
+
+// start makes its place and starts it. `end` ends it with all that it started.
+func (s *session) start(ctx context.Context, work string, with keep.Streams) (_ *exec.Cmd, end func(), err error) {
+	kind := s.Job.Kind
+	argv, its := slices.Clone(kind.Command), keep.Program{Path: kind.Command[0], Files: s.files, Refused: s.refused, Instead: "Add the program that it starts in place of it"}
+	if s.Job.Sandbox == protocol.SandboxOn {
+		if argv[0], its.Path, its.More, err = sandbox.Program(argv[0]); err != nil {
+			return nil, nil, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
+		}
+	}
+	own, over, err := s.Enter(work, its)
+	if err != nil {
+		return nil, nil, err
+	}
+	var closing []func()
+	end = func() {
+		for _, f := range closing {
+			f()
+		}
+		over()
+	}
+	defer func() {
+		if err != nil {
+			end()
+		}
+	}()
+	s.tools = &chat.Tools{Chat: s.chat, Waits: s.waits, Called: func(tool string) {
+		if slices.Contains(speaking, tool) {
+			s.said(true)
+		}
+	}}
+	s.sockets = map[string]string{}
+	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": s.tools.Serve, keep.Own: s.serve} {
+		socket := filepath.Join(own, name)
+		os.Remove(socket) // from before a crash, where the folder stays
+		close, err := bridge.Serve(ctx, socket, serve)
+		if err != nil {
+			return nil, nil, fmt.Errorf("the tools of the agent can't be offered: %w", err)
+		}
+		closing = append(closing, close)
+		s.sockets[name] = socket
+	}
+	cmd, err := s.Start(argv, s.runner.Env, with)
+	return cmd, end, err
+}
+
+// refused hears of each website that the filter refused, once. It must not wait for anything.
+func (s *session) refused(r filter.Refusal) {
+	go func() {
+		s.Host.Log("Refused for the agent: %s", r)
+		if s.Job.Settings.Permissions.Internet == protocol.Listed && r.Why == filter.NotListed {
+			s.Host.Refused(r.Name)
+		}
+	}()
+}
+
+// can is what the agent says about itself when it begins.
+type can struct {
+	Version int `json:"protocolVersion"`
+	Can     struct {
+		Load    bool `json:"loadSession"`
+		Prompts struct {
+			Image bool `json:"image"`
+		} `json:"promptCapabilities"`
+		Sessions struct {
+			Resume jsontext.Value `json:"resume"`
+		} `json:"sessionCapabilities"`
+	} `json:"agentCapabilities"`
+}
+
+// begin has it open a session, the one from before when it can.
+func (s *session) begin(ctx context.Context) error {
+	ctx, over := context.WithTimeoutCause(ctx, begins, errors.New("it didn't begin"))
+	defer over()
+	var is can
+	if err := s.talk.ask(ctx, "initialize", map[string]any{"protocolVersion": speaks, "clientInfo": map[string]any{"name": keep.Own, "title": "Outpost", "version": s.runner.Version},
+		"clientCapabilities": map[string]any{"fs": map[string]any{"readTextFile": false, "writeTextFile": false}, "terminal": false}}, &is); err != nil {
+		return s.why(err)
+	}
+	if is.Version != speaks {
+		return &agents.Failure{Reason: protocol.Other, Err: fmt.Errorf("%s speaks version %d of the Agent Client Protocol, and Outpost version %d", s.Job.Kind.Name, is.Version, speaks)}
+	}
+	s.pictures = is.Can.Prompts.Image
+	servers, err := s.servers()
+	if err != nil {
+		return err
+	}
+	session := map[string]any{"cwd": s.Project.Now(), "mcpServers": servers}
+	if s.session != "" {
+		how := ""
+		if len(is.Can.Sessions.Resume) > 0 && !slices.Contains([]string{"null", "false"}, string(is.Can.Sessions.Resume)) {
+			how = "session/resume"
+		} else if is.Can.Load { // it tells all that was said again, which nobody needs
+			how = "session/load"
+		}
+		if how != "" {
+			session["sessionId"] = s.session
+			err := s.talk.ask(ctx, how, session, nil)
+			if err == nil {
+				return nil
+			}
+			var no *wrong
+			if !errors.As(err, &no) || no.Code == needsLogin {
+				return s.why(err)
+			}
+			s.Host.Log("%s can't go on with its session, so it starts anew: %v", s.Job.Kind.Name, err)
+			delete(session, "sessionId")
+		}
+	}
+	var made struct {
+		ID string `json:"sessionId"`
+	}
+	if err := s.talk.ask(ctx, "session/new", session, &made); err != nil {
+		return s.why(err)
+	}
+	if made.ID == "" {
+		return errors.New("it opened no session")
+	}
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	s.session, s.fresh = made.ID, true
+	return nil
+}
+
+// why says it when the agent wants a login first.
+func (s *session) why(err error) error {
+	if no := (*wrong)(nil); errors.As(err, &no) && no.Code == needsLogin {
+		return &agents.Failure{Reason: protocol.NotLoggedIn, Err: fmt.Errorf("%s isn't logged in. Log in to it in a terminal: %w", s.Job.Kind.Name, err)}
+	}
+	return err
+}
+
+// servers are the two that it gets its tools from. The variables are there because the protocol wants a list.
+func (s *session) servers() (list []any, err error) {
+	self, err := s.Itself()
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range []string{"cloudready", keep.Own} {
+		list = append(list, map[string]any{"name": name, "command": self, "args": bridge.Arguments(s.sockets[name]), "env": []any{}})
+	}
+	return list, nil
+}
+
+// live gives it one message after another.
+func (s *session) live(ctx context.Context) error {
+	if err := s.begin(ctx); err != nil {
+		return err
+	}
+	s.Host.Running(s.session)
+	s.Host.Left(false)
+	next := s.first()
+	for {
+		if len(next) == 0 {
+			next = s.waits()
+		}
+		if len(next) == 0 {
+			s.Host.Working(false)
+			heard, err := s.chat.Listen(ctx)
+			if err != nil {
+				return err
+			}
+			if s.Page != nil {
+				s.Page.Heard(heard.Content)
+			}
+			next = heard.Blocks
+			s.turn = next
+			// It was told of what it has now. When there is more, the end of this turn brings it
+			for _, signal := range []<-chan struct{}{s.Host.Interrupted(), s.Host.Notified()} {
+				select {
+				case <-signal:
+				default:
+				}
+			}
+		}
+		s.said(false)
+		s.Host.Working(true)
+		if err := s.take(ctx, next); err != nil {
+			return err
+		}
+		next, s.turn = nil, nil
+	}
+}
+
+// first is what it hears without a message of the person: that it was started again.
+func (s *session) first() []chat.Block {
+	defer func() { s.changed, s.crashed = false, false }()
+	switch {
+	case s.crashed && s.fresh && len(s.turn) > 0:
+		return append([]chat.Block{chat.Text("You were started again, because you ended while you worked on what is below. Look at how far that got, and continue.")}, s.turn...)
+	case s.crashed && len(s.turn) > 0:
+		return []chat.Block{chat.Text("You were started again, because you ended in the middle of something. Look at how far it got, and continue.")}
+	case s.changed && !s.fresh:
+		return []chat.Block{chat.Text(keep.Restarted(s.Job, s.instructions(false)))}
+	}
+	return nil
+}
+
+// instructions are those of Outpost and, with `all`, those of the person and of the project after them.
+func (s *session) instructions(all bool) string {
+	text := func() string { return keep.Instructions(s.Job, s.Found, s.Project.Now(), s.Box, s.Page != nil) }
+	if !all { // the agent writes down what is said to it, and these stay as they are
+		job := s.Job
+		defer func() { s.Job = job }()
+		s.Job.Settings.Prompt, s.Job.Browser.Instructions = "", ""
+		return text()
+	}
+	whole := keep.WithPrompt(s.Job, text())
+	if of := s.OfProject(s.Project.Now()); of != "" {
+		whole += "\n" + of + "\n"
+	}
+	return whole
+}
+
+// take is one turn. It ends early when the person has something to read now.
+func (s *session) take(ctx context.Context, blocks []chat.Block) error {
+	if s.fresh {
+		blocks = append([]chat.Block{chat.Text(s.instructions(true) + "\n# What is new in the chat\n")}, blocks...)
+		s.fresh = false
+	}
+	prompt := []jsontext.Value{}
+	for _, b := range blocks {
+		if b.Type != "text" && !(b.Type == "image" && s.pictures) {
+			b = chat.Text("Here was something of the type " + b.Type + ", which you can't take. Say so in the chat when it matters.")
+		}
+		prompt = append(prompt, b.Raw)
+	}
+	s.reading.Lock()
+	s.text.Reset()
+	s.last = ""
+	s.reading.Unlock()
+	type end struct {
+		Why string `json:"stopReason"`
+		err error
+	}
+	ended := make(chan end, 1)
+	go func() {
+		var e end
+		e.err = s.talk.ask(ctx, "session/prompt", map[string]any{"sessionId": s.session, "prompt": prompt}, &e)
+		ended <- e
+	}()
+	stopped, hearing := false, false
+	heard := make(chan []chat.Block, 1)
+	var late <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-late:
+			return errors.New("it didn't end a turn that was stopped")
+		case <-s.Host.Interrupted():
+			if stopped {
+				continue
+			}
+			stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
+			s.talk.tell("session/cancel", map[string]any{"sessionId": s.session})
+			s.withdraw()
+		case <-s.Host.Notified():
+			if hearing || stopped {
+				continue
+			}
+			hearing = true
+			go func() {
+				listening, over := context.WithTimeout(ctx, short)
+				defer over()
+				h, _ := s.chat.Listen(listening)
+				if s.Page != nil {
+					s.Page.Heard(h.Content)
+				}
+				heard <- h.Blocks
+			}()
+		case blocks := <-heard:
+			hearing = false
+			s.waiting(blocks)
+		case e := <-ended:
+			if hearing { // what comes of it is for the next turn
+				s.waiting(<-heard)
+			}
+			return s.ended(ctx, e.Why, e.err, stopped)
+		}
+	}
+}
+
+// ended is about the end of a turn. When the agent said nothing in the chat, what it wrote last goes there.
+func (s *session) ended(ctx context.Context, why string, err error, stopped bool) error {
+	s.withdraw()
+	var no *wrong
+	switch {
+	case err != nil && !errors.As(err, &no):
+		return err
+	case err != nil && no.Code == needsLogin:
+		return s.why(err)
+	case err != nil && !stopped:
+		s.Host.Log("A turn ended with an error: %v", err)
+		if s.failed == nil {
+			s.failed = s.Host.Needs(protocol.TurnFailed, time.Time{})
+		}
+		return nil
+	}
+	if s.failed != nil {
+		s.failed()
+		s.failed = nil
+	}
+	s.reading.Lock()
+	text := strings.TrimSpace(s.text.String())
+	if text == "" {
+		text = s.last
+	}
+	s.reading.Unlock()
+	if stopped || !s.silent() {
+		return nil
+	}
+	if text == "" {
+		s.Host.Log("A turn ended (%s), and the agent said nothing", why)
+		return nil
+	}
+	if err := s.tools.Reply(ctx, text); err != nil {
+		s.Host.Log("What the agent wrote couldn't be said in the chat: %v", err)
+	}
+	return nil
+}
+
+// got is each request and each notification of the agent.
+func (s *session) got(ctx context.Context, l line, working *sync.WaitGroup) {
+	switch l.Method {
+	case "session/update":
+		s.updated(l.Params)
+	case "session/request_permission":
+		s.permission(ctx, l, working)
+	default:
+		if len(l.ID) > 0 {
+			s.talk.answer(l.ID, nil, &wrong{Code: unknownMethod, Message: "not known"})
+		}
+	}
+}
+
+// updated follows what it writes.
+func (s *session) updated(params jsontext.Value) {
+	var is struct {
+		Session string `json:"sessionId"`
+		Update  struct {
+			Kind    string         `json:"sessionUpdate"`
+			Content jsontext.Value `json:"content"` // of a text, a block, and of a tool, a list
+		} `json:"update"`
+	}
+	if json.Unmarshal(params, &is) != nil {
+		return
+	}
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	if is.Session != s.session { // such as of an agent that it started itself
+		return
+	}
+	switch is.Update.Kind {
+	case "agent_message_chunk":
+		var block struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(is.Update.Content, &block) == nil && s.text.Len() < 1<<20 {
+			s.text.WriteString(block.Text)
+		}
+	case "tool_call":
+		if text := strings.TrimSpace(s.text.String()); text != "" {
+			s.last = text
+		}
+		s.text.Reset()
+	}
+}
+
+// serve answers for the tools of Outpost. Each call is asked about before it runs.
+func (s *session) serve(ctx context.Context, message jsontext.Value) any {
+	var m struct {
+		ID     jsontext.Value `json:"id"`
+		Method string         `json:"method"`
+		Params struct {
+			Name      string         `json:"name"`
+			Arguments jsontext.Value `json:"arguments"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(message, &m) == nil && m.Method == "tools/call" {
+		if v := s.AllowTool(ctx, m.Params.Name, m.Params.Arguments); !v.Allow {
+			s.Host.Log("Refused %s: %s", m.Params.Name, v.Why)
+			return map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": v.Why}}, "isError": true}}
+		}
+	}
+	return s.Serve(ctx, message)
+}

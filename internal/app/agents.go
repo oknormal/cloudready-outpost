@@ -12,8 +12,10 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/control"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/local"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -110,6 +112,19 @@ func adding(k settings.Kind, now settings.Settings) (string, error) {
 	}
 	if now.Sandbox == protocol.SandboxOn && now.InFolders(k.Command[0]) {
 		parts = append(parts, "The program is in a folder where agents work, so one of them could change it.")
+	}
+	if now.Sandbox == protocol.SandboxOn {
+		_, _, open, err := sandbox.Program(k.Command[0])
+		if err != nil {
+			return "", err
+		}
+		usual := sandbox.Programs()
+		open = slices.DeleteFunc(open, func(path string) bool {
+			return path == k.Command[0] || slices.ContainsFunc(usual, func(folder string) bool { return keep.Within(path, folder) })
+		})
+		if len(open) > 0 {
+			parts = append(parts, fmt.Sprintf("It runs with what is in %s, so its commands can read all of that too.", shown(open)))
+		}
 	}
 	return strings.Join(parts, "\n\n"), nil
 }

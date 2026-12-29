@@ -1,0 +1,470 @@
+//go:build linux
+
+package acp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+// The variables are those of the tests of the sandbox. See internal/claude.
+var self, quill string
+
+func TestMain(m *testing.M) {
+	if tools := os.Getenv("OUTPOST_TEST_TOOLS"); tools != "" {
+		os.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+	}
+	dir, err := os.MkdirTemp("", "op-acp-")
+	if err != nil {
+		panic(err)
+	}
+	self, quill = filepath.Join(dir, "self"), filepath.Join(dir, "quill")
+	for to, from := range map[string]string{self: "./testdata/self", quill: "./testdata/quill"} {
+		build := exec.Command("go", "build", "-o", to, from)
+		build.Env = append(os.Environ(), "CGO_ENABLED=0")
+		if out, err := build.CombinedOutput(); err != nil {
+			panic(string(out))
+		}
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+// try is a computer with a home folder of its own, a chat, and one agent. It is the agents.Host too.
+type try struct {
+	*testing.T
+	*fake.Chat
+	home, folder string
+	job          agents.Job
+	runner       *Runner
+	stop         context.CancelFunc
+	over         chan error
+
+	mu       sync.Mutex
+	log      []string
+	needs    []string
+	sessions []string
+	working  bool
+	keys     int
+	back     chan struct{}
+	now      chan struct{}
+	sent     chan struct{}
+}
+
+func (r *try) Running(session string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sessions = append(r.sessions, session)
+}
+func (r *try) Working(is bool)              { r.mu.Lock(); defer r.mu.Unlock(); r.working = is }
+func (r *try) Left(bool)                    {}
+func (r *try) May() settings.Settings       { return r.job.Settings }
+func (r *try) Page(func() error)            {}
+func (r *try) Refused(string)               {}
+func (r *try) Project(string) error         { return nil }
+func (r *try) Wake()                        {}
+func (r *try) Interrupted() <-chan struct{} { return r.now }
+func (r *try) Notified() <-chan struct{}    { return r.sent }
+func (r *try) Reconnected() <-chan struct{} { return r.back }
+func (r *try) Ask(context.Context, protocol.Asked, string, string, ...protocol.Why) (agents.Answer, error) {
+	return agents.Answer{}, errors.New("nobody is here")
+}
+func (r *try) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
+	return agents.Answer{}, errors.New("nobody is here")
+}
+func (r *try) Choose(context.Context) (protocol.Choice, error) { return "", agents.ErrCantAsk }
+func (r *try) Needs(kind protocol.Need, _ time.Time) func() {
+	note := func(what string) { r.mu.Lock(); defer r.mu.Unlock(); r.needs = append(r.needs, what) }
+	note("+" + string(kind))
+	return func() { note("-" + string(kind)) }
+}
+func (r *try) NewKey(context.Context) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.keys++
+	return r.Address(fmt.Sprintf("NEWKEY%d", r.keys)), nil
+}
+func (r *try) Log(f string, v ...any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.log = append(r.log, fmt.Sprintf(f, v...))
+}
+func (r *try) logged() string { r.mu.Lock(); defer r.mu.Unlock(); return strings.Join(r.log, "\n") }
+func (r *try) busy() bool     { r.mu.Lock(); defer r.mu.Unlock(); return r.working }
+
+// computer has Quill and its login, and others. Nothing runs yet.
+func computer(t *testing.T, boxed bool) *try {
+	t.Helper()
+	if boxed {
+		if p := sandbox.Problems(t.Context()); len(p) > 0 {
+			if os.Getenv("OUTPOST_TEST_REQUIRE") != "" {
+				t.Fatal(p)
+			}
+			t.Skip(p)
+		}
+	}
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home+"/.config")
+	store := settings.Store{Folder: filepath.Join(home, ".config", "cloudready-outpost")}
+	t.Setenv("OUTPOST_HOME", store.Folder)
+	r := &try{T: t, Chat: fake.NewChat(t), home: home, folder: home + "/dev/shop", back: make(chan struct{}), now: make(chan struct{}, 1), sent: make(chan struct{}, 1),
+		runner: &Runner{Keeper: &keep.Keeper{Store: store, Self: self}, Version: "1.2.3", Patience: 2 * time.Second}}
+	r.write(".quill/login", "SECRET-OF-QUILL")
+	r.write(".claude/.credentials.json", "SECRET-OF-ANOTHER")
+	r.write(".ssh/id", "SECRET-KEY")
+	r.write("dev/shop/README.md", "A shop\n")
+	r.write("dev/shop/AGENTS.md", "The code word is TANGERINE.\n")
+	program, err := os.ReadFile(quill)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.write("apps/quill-1.0/quill", string(program))
+	os.Chmod(home+"/apps/quill-1.0/quill", 0o700)
+	if _, err := store.Change(func(*settings.Settings) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	may := settings.Defaults()
+	may.Permissions = protocol.Permissions{Edit: protocol.Allow, Commands: protocol.Allow, Commit: protocol.Allow, PullRequest: protocol.Allow, PushMain: protocol.Allow, Deploy: protocol.Allow, Internet: protocol.Allow}
+	r.job = agents.Job{Start: "start_1", Product: protocol.Product{ID: "prod_shop", Name: "Shop"}, Address: r.Address("FIRSTKEY"), Folder: r.folder, Project: r.folder, Settings: may, Sandbox: protocol.SandboxOff,
+		Kind: settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Command: []string{home + "/apps/quill-1.0/quill", "acp"}, Login: []string{home + "/.quill"}, On: true}}
+	if boxed {
+		r.job.Sandbox = protocol.SandboxOn
+	}
+	return r
+}
+
+func (r *try) write(path, text string) {
+	r.Helper()
+	path = filepath.Join(r.home, path)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		r.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		r.Fatal(err)
+	}
+}
+
+func (r *try) start() *try {
+	r.Helper()
+	ctx, stop := context.WithCancel(r.Context())
+	r.stop, r.over = stop, make(chan error, 1)
+	go func() { r.over <- r.runner.Run(ctx, r.job, r) }()
+	r.Cleanup(func() {
+		stop()
+		if r.over != nil {
+			r.ends()
+		}
+	})
+	return r
+}
+
+func (r *try) ends() error {
+	r.Helper()
+	select {
+	case err := <-r.over:
+		r.over = nil
+		return err
+	case <-time.After(30 * time.Second):
+		r.Fatalf("it didn't end. %s", r.logged())
+		return nil
+	}
+}
+
+// answers waits for something new in the chat that has this in it.
+func (r *try) answers(part string) string {
+	r.Helper()
+	found := ""
+	defer func() {
+		if r.Failed() {
+			r.Logf("in the chat:\n%s\nlog:\n%s", strings.Join(r.Said(), "\n"), r.logged())
+		}
+	}()
+	fake.Eventually(r.T, "an answer with "+part, func() bool {
+		said := r.Said()
+		i := slices.IndexFunc(said, func(s string) bool { return strings.Contains(s, part) })
+		if i >= 0 {
+			found = said[i]
+		}
+		return i >= 0
+	})
+	return found
+}
+
+func both(t *testing.T, test func(t *testing.T, boxed bool)) {
+	t.Run("without a sandbox", func(t *testing.T) { test(t, false) })
+	t.Run("in the sandbox", func(t *testing.T) { test(t, true) })
+}
+
+func TestAnAgentThatNobodyKnows(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed)
+		r.start()
+		// What it writes is the answer, when it uses no tool for that
+		r.Say("quill say Hello from Quill")
+		r.answers(`reply {"text":"Hello from Quill"}`)
+		// Otherwise only the tool is
+		r.Say("quill tool cloudready ask {\"text\":\"Which one?\"}\nquill say Done with it")
+		r.answers(`ask {"text":"Which one?"}`)
+		// It is the same talk, and it was told where it is once
+		r.Say("quill turns")
+		r.answers("3 turns")
+		talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+		if len(talks) != 1 {
+			t.Fatal(talks)
+		}
+		data, _ := os.ReadFile(talks[0])
+		first, rest, _ := strings.Cut(strings.TrimPrefix(string(data), "==== turn"), "==== turn")
+		for _, part := range []string{"# Where you are", "TANGERINE", "the last thing that you write in a turn is your answer", "Hello from Quill"} {
+			if !strings.Contains(first, part) {
+				t.Errorf("the first turn has no %q", part)
+			}
+		}
+		if strings.Contains(first, "WebFetch") || strings.Contains(first, "Claude Code") || strings.Contains(first, "call listen again") || strings.Contains(rest, "# Where you are") {
+			t.Error("it was told:", string(data))
+		}
+		if got := strings.Contains(first, "You and your commands are in a sandbox"); got != boxed {
+			t.Error("it was told of a sandbox:", got)
+		}
+		for _, s := range r.Said() {
+			if strings.Contains(s, "Done with it") {
+				t.Error("it said this twice")
+			}
+		}
+		// The tools of both
+		r.Say("quill tools cloudready\nquill tools outpost")
+		got := r.answers("pull_request")
+		if strings.Contains(got, "sent_now") || !strings.Contains(got, "Not needed here") || !strings.Contains(got, "You don't have to listen") {
+			t.Error(got)
+		}
+		r.Say("quill tool cloudready listen {}\nquill say LISTENED")
+		if got := r.answers("LISTENED"); !strings.Contains(got, "comes by itself") {
+			t.Error(got)
+		}
+		r.Say("quill tool outpost push {\"branch\":\"none\"}\nquill say PUSHED")
+		if got := r.answers("PUSHED"); !strings.Contains(got, `\"isError\":true`) {
+			t.Error(got)
+		}
+		fake.Eventually(t, "it listens", func() bool { return !r.busy() })
+		if r.Pings() == 0 {
+			t.Error("CloudReady asked whether anyone is there, and nobody answered")
+		}
+		r.stop()
+		r.ends()
+		if left, _ := filepath.Glob(r.runner.Store.Agents() + "/*"); len(left) > 0 {
+			t.Error("this stays:", left)
+		}
+	})
+}
+
+func TestWhatAnUnknownAgentCanOpen(t *testing.T) {
+	r := computer(t, true)
+	r.start()
+	r.Say("quill open " + r.home + "/.quill/login")
+	r.answers("[SECRET-OF-QUILL] <nil>")
+	r.Say("quill open " + r.folder + "/README.md")
+	r.answers("[A shop] <nil>")
+	for _, closed := range []string{".claude/.credentials.json", ".ssh/id"} {
+		r.Say("quill open " + r.home + "/" + closed)
+		r.answers("[] open " + r.home + "/" + closed + ": no such file or directory")
+	}
+	r.Say(fmt.Sprintf("quill run cat %[1]s/.quill/login; cat %[1]s/.ssh/id; ls -A ~; echo new > made; cat README.md\nquill say COMMANDS", r.home))
+	got := r.answers("COMMANDS")
+	if strings.Contains(got, "SECRET") || !strings.Contains(got, "A shop") {
+		t.Error("a command:", got)
+	}
+	if data, _ := os.ReadFile(r.folder + "/made"); string(data) != "new\n" {
+		t.Error("a command can't write in the folder")
+	}
+	// Neither has the key of the chat, and no command reaches the tools
+	r.Say("quill run cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline | tr '\\0' '\\n' | grep -c FIRST[K]EY; ls " + r.runner.Store.Agents() + "; echo KEYS\n")
+	if got := r.answers("KEYS"); !strings.Contains(got, `[0\n`) || !strings.Contains(got, "No such file") {
+		t.Error(got)
+	}
+	r.stop()
+	r.ends()
+	if data, _ := os.ReadFile(r.home + "/.quill/login"); string(data) != "SECRET-OF-QUILL" {
+		t.Error("its login changed")
+	}
+}
+
+func TestTheKeyIsNowhere(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	r.Say("quill run cat /proc/$PPID/environ /proc/$PPID/cmdline | tr '\\0' '\\n' | grep -c FIRSTKEY; echo KEYS")
+	if got := r.answers("KEYS"); !strings.Contains(got, `[0\n`) {
+		t.Error(got)
+	}
+}
+
+func TestMessagesWhileItWorks(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	// One goes along with the next answer of a tool
+	r.Say("quill run sleep 2\nquill tool cloudready thinking {\"label\":\"x\"}\nquill say FIRST")
+	fake.Eventually(t, "it works", r.busy)
+	r.Say("and ORANGES please")
+	r.sent <- struct{}{}
+	if got := r.answers("FIRST"); !strings.Contains(got, "ORANGES") || !strings.Contains(got, "Meanwhile") {
+		t.Error(got)
+	}
+	// Or it is the next turn, when no tool was used
+	r.Say("quill run sleep 1\nquill say SECOND")
+	fake.Eventually(t, "it works", r.busy)
+	r.Say("quill say THIRD")
+	r.sent <- struct{}{}
+	r.answers("SECOND")
+	r.answers("THIRD")
+	// One to read now ends the turn, and nothing of that turn is said
+	r.Say("quill say NEVER\nquill wait")
+	fake.Eventually(t, "it works", r.busy)
+	time.Sleep(200 * time.Millisecond)
+	r.Say("quill say FOURTH")
+	r.now <- struct{}{}
+	r.answers("FOURTH")
+	for _, s := range r.Said() {
+		if strings.Contains(s, "NEVER") {
+			t.Error(s)
+		}
+	}
+}
+
+func TestItEndsByItself(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	r.Say("quill crash")
+	fake.Eventually(t, "it is there again", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return len(r.sessions) == 2 })
+	if r.sessions[0] != r.sessions[1] {
+		t.Error("it didn't go on with its session:", r.sessions)
+	}
+	if !strings.Contains(r.logged(), "Quill fell over") {
+		t.Error(r.logged())
+	}
+	r.Say("quill turns")
+	r.answers("3 turns") // with the one that says that it was started again
+	r.Say("quill crash")
+	var failure *agents.Failure
+	if err := r.ends(); !errors.As(err, &failure) || failure.Reason != protocol.Crashed {
+		t.Error(err)
+	}
+}
+
+func TestATurnFails(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	r.Say("quill fail")
+	needs := func() string { r.mu.Lock(); defer r.mu.Unlock(); return strings.Join(r.needs, " ") }
+	fake.Eventually(t, "the person hears that", func() bool { return needs() == "+turn-failed" })
+	r.Say("quill say Better now")
+	r.answers("Better now")
+	if needs() != "+turn-failed -turn-failed" || strings.Contains(r.logged(), "started once more") {
+		t.Error(needs(), r.logged())
+	}
+	r.Say("quill login")
+	var failure *agents.Failure
+	if err := r.ends(); !errors.As(err, &failure) || failure.Reason != protocol.NotLoggedIn {
+		t.Error(err)
+	}
+}
+
+func TestWhyItDoesNotStart(t *testing.T) {
+	for name, one := range map[string]struct {
+		how    func(r *try)
+		boxed  bool
+		reason protocol.Reason
+	}{
+		"no program":        {func(r *try) { r.job.Kind.Command[0] = r.home + "/nothing" }, false, protocol.NotInstalled},
+		"nobody logged in":  {func(r *try) { os.Remove(r.home + "/.quill/login") }, false, protocol.NotLoggedIn},
+		"no login folder":   {func(r *try) { os.RemoveAll(r.home + "/.quill") }, true, protocol.NotLoggedIn},
+		"a link as a login": {func(r *try) { os.Rename(r.home+"/.quill", r.home+"/q"); os.Symlink("q", r.home+"/.quill") }, true, protocol.Other},
+		"a script": {func(r *try) {
+			r.write("s", "#!/bin/sh\nexec "+r.job.Kind.Command[0]+" acp")
+			os.Chmod(r.home+"/s", 0o700)
+			r.job.Kind.Command[0] = r.home + "/s"
+		}, true, protocol.NoSandbox},
+		"another program": {func(r *try) { r.job.Kind.Command = []string{"/bin/true"} }, false, protocol.Crashed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := computer(t, one.boxed)
+			one.how(r)
+			r.start()
+			var failure *agents.Failure
+			if err := r.ends(); !errors.As(err, &failure) || failure.Reason != one.reason {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestItGoesOnWithOtherSettings(t *testing.T) {
+	r := computer(t, true)
+	r.start()
+	r.Say("quill say One")
+	r.answers("One")
+	r.stop()
+	r.ends()
+	r.job.Resume, r.job.Address = r.sessions[0], r.Address("SECONDKEY")
+	r.start()
+	r.Say("quill turns")
+	r.answers("3 turns")
+	data, _ := os.ReadFile(r.home + "/.quill/sessions/" + r.sessions[0])
+	if !strings.Contains(string(data), "changed what agents may do on this computer") || strings.Contains(string(data), "Then call listen again") {
+		t.Error(string(data))
+	}
+	r.stop()
+	r.ends()
+	// One that can't do that starts anew
+	r.job.Kind.Command = append(r.job.Kind.Command, "--forgets")
+	r.job.Address = r.Address("THIRDKEY")
+	r.start()
+	r.Say("quill turns")
+	r.answers("1 turns")
+}
+
+func TestItAsksForPermission(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	r.Say("quill may ls\nquill may git push origin main")
+	got := r.answers("outcome")
+	if !strings.Contains(got, `\"optionId\":\"yes\"`) || !strings.Contains(got, `\"optionId\":\"no\"`) || strings.Contains(got, "always") {
+		t.Error(got)
+	}
+}
+
+func TestCloudReadyForgetsTheChat(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	r.Say("quill say One")
+	r.answers("One")
+	r.Forget()
+	r.Say("quill say Two")
+	r.answers("Two")
+	if !slices.Equal(r.Clients, []string{"outpost", "outpost"}) || r.keys != 1 {
+		t.Error(r.Clients, r.keys)
+	}
+	r.Down(true)
+	time.Sleep(100 * time.Millisecond)
+	r.Down(false)
+	r.Say("quill say Three")
+	r.answers("Three")
+}

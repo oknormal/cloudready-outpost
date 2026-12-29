@@ -91,7 +91,11 @@ func TestAnAgentThatOthersCouldChange(t *testing.T) {
 	}
 	now, _ := r.Store.Load()
 	now.CommonFolder, now.Sandbox = filepath.Join(r.Folder, "dev"), "on"
-	text, err := adding(settings.Kind{Name: "Quill", Command: []string{filepath.Join(r.Folder, "dev", "quill")}}, now)
+	quill := filepath.Join(r.Folder, "dev", "quill", "bin", "quill.js")
+	os.MkdirAll(filepath.Dir(quill), 0o700)
+	os.WriteFile(quill, []byte("#!/usr/bin/env node\n"), 0o700)
+	os.WriteFile(filepath.Join(r.Folder, "dev", "quill", "package.json"), []byte("{}"), 0o600)
+	text, err := adding(settings.Kind{Name: "Quill", Command: []string{quill}}, now)
 	if err != nil {
 		t.Fatal(err)
 	}

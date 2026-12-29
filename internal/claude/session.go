@@ -182,11 +182,11 @@ func (s *session) run(ctx context.Context, work string) error {
 	s.outW = outW
 	// When it doesn't read any more, a line for it could wait forever, and with it the end
 	defer context.AfterFunc(ctx, func() { s.in.Close() })()
-	var said *tail
+	var said *keep.Tail
 	var cmd *exec.Cmd
 	var end func()
 	for tries := 1; ; tries++ {
-		said = &tail{}
+		said = &keep.Tail{}
 		end, err = s.start(work, &cmd, said)
 		if tries == 5 || !errors.Is(err, sandbox.ErrPortTaken) {
 			break
@@ -328,7 +328,7 @@ func (s *session) control(ctx context.Context, what map[string]any) error {
 }
 
 // follow does what is needed for each line, until it is over.
-func (s *session) follow(ctx context.Context, lines <-chan message, ended chan error, said *tail, working *sync.WaitGroup) error {
+func (s *session) follow(ctx context.Context, lines <-chan message, ended chan error, said *keep.Tail, working *sync.WaitGroup) error {
 	s.send(map[string]any{"type": "control_request", "request_id": keep.Own, "request": map[string]any{"subtype": "initialize", "sdkMcpServers": []string{keep.Own},
 		"supportedDialogKinds": []string{flagged}}})
 	defer s.fine()
@@ -601,7 +601,7 @@ func (s *session) renew(ctx context.Context) error {
 	return s.control(ctx, map[string]any{"subtype": "mcp_set_servers", "servers": servers(s.Reachable(address))})
 }
 
-func why(err error, said *tail) error {
+func why(err error, said *keep.Tail) error {
 	if err == nil {
 		return fmt.Errorf("it ended without an error: %s", said)
 	}

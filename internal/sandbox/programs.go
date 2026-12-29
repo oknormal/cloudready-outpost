@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -72,4 +73,79 @@ func installation(dir string) string {
 		}
 	}
 	return dir
+}
+
+// Program gives how one program is started in the box, and what has to be open for that besides Programs: `real` is its file without links. It is for one that
+// this knows nothing about, so it goes by what is there: the package that the file is in, and what a script says that it is run with.
+func Program(path string) (start, real string, open []string, err error) {
+	if real, err = filepath.EvalSymlinks(path); err != nil {
+		return "", "", nil, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", nil, err
+	}
+	if home, err = filepath.EvalSymlinks(home); err != nil {
+		return "", "", nil, err
+	}
+	add := func(file string) {
+		if whole := packageOf(file, home); whole != "" && !slices.Contains(open, whole) {
+			open = append(open, whole)
+		}
+	}
+	add(real)
+	by := interpreter(real)
+	for next, links := by, 0; next != "" && within(next, home) && links < 40; links++ { // each link on the way has to be there
+		add(next)
+		to, err := os.Readlink(next)
+		if err != nil {
+			break
+		}
+		if !filepath.IsAbs(to) {
+			to = filepath.Join(filepath.Dir(next), to)
+		}
+		next = to
+	}
+	if by == "" && filepath.Base(real) != filepath.Base(path) { // some do what the name says that they are started by
+		return path, real, append(open, path), nil
+	}
+	return real, real, open, nil
+}
+
+// packageOf is the folder that a file needs to run, when it is in one: all of its node_modules, its package, or the installation that its bin is in.
+func packageOf(file, home string) string {
+	if !within(file, home) {
+		return ""
+	}
+	for dir := filepath.Dir(file); dir != home && within(dir, home); dir = filepath.Dir(dir) {
+		if before, _, ok := strings.Cut(dir+"/", "/node_modules/"); ok && within(before, home) {
+			return filepath.Join(before, "node_modules")
+		}
+		for _, sign := range []string{"package.json", "pyvenv.cfg"} {
+			if _, err := os.Stat(filepath.Join(dir, sign)); err == nil {
+				return dir
+			}
+		}
+	}
+	if whole := installation(filepath.Dir(file)); whole != filepath.Dir(file) && whole != home {
+		return whole
+	}
+	return file
+}
+
+// interpreter is the program that runs a script, when its first line has the path of one.
+func interpreter(script string) string {
+	file, err := os.Open(script)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	data := make([]byte, 512)
+	n, _ := io.ReadFull(file, data)
+	line, _, _ := strings.Cut(string(data[:n]), "\n")
+	line, ok := strings.CutPrefix(line, "#!")
+	if fields := strings.Fields(line); ok && len(fields) > 0 && filepath.IsAbs(fields[0]) {
+		return fields[0]
+	}
+	return ""
 }
