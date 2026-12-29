@@ -84,6 +84,7 @@ func New(c Config) (Box, error) {
 }
 
 func (b *box) Limits() Limits { return Limits{Address: pageAddress} }
+func (b *box) Self() string   { return b.shell("box", "box") }
 
 func (b *box) shell(folder, name string) string {
 	return filepath.Join(b.Dir, "shell", folder, name+".exe")

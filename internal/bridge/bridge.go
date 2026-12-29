@@ -12,7 +12,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 )
@@ -35,11 +34,7 @@ func Hook() {
 func Arguments(socket string) []string { return []string{word, socket} }
 
 func pass(socket string) error {
-	// The path of a socket can't be long, and that of the folder can
-	if err := os.Chdir(filepath.Dir(socket)); err != nil {
-		return err
-	}
-	there, err := net.Dial("unix", filepath.Base(socket))
+	there, err := dial(socket)
 	if err != nil {
 		return err
 	}

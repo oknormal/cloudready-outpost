@@ -84,6 +84,7 @@ func orSelf(p string) string {
 }
 
 func (b *box) Limits() Limits { return Limits{} }
+func (b *box) Self() string   { return self }
 
 // stand puts this program where the agent looks for shells and git. The inner box is made from what is in the outer one, so
 // the real ones are there too, elsewhere, and the inner box gets them back.

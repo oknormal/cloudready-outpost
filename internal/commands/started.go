@@ -18,7 +18,17 @@ func Started(argv []string) (text string, ok bool) {
 	if len(argv) == 0 {
 		return "", false
 	}
-	if name := program(path.Base(argv[0])); slices.Contains(shells, name) {
+	name := program(path.Base(strings.ReplaceAll(argv[0], `\`, "/")))
+	switch {
+	case name == "pwsh" || name == "powershell":
+		return startedPowerShell(argv)
+	case name == "cmd": // see Prompt
+		if len(argv) != 3 || argv[1] != "/c" {
+			return "", false
+		}
+		return argv[2], true
+	}
+	if slices.Contains(shells, name) {
 		inline, file := false, false
 		rest := argv[1:]
 		for i := 0; i < len(rest) && !file; i++ {
@@ -92,8 +102,14 @@ var plain = regexp.MustCompile(`^([A-Za-z0-9.]+=(true|false|input|auto|[0-9]+|/d
 // facts are scripts of the system that only say what this computer is. Programs ask them once they start.
 var facts = []string{"/usr/bin/lsb_release", "/bin/lsb_release"}
 
+// factsThere are the same as commands of cmd.exe.
+var factsThere = []string{"ver", "chcp"}
+
 // Facts says that a shell runs one of those, and nothing else.
 func Facts(argv []string) bool {
+	if len(argv) == 3 && argv[0] == "cmd" && argv[1] == "/c" {
+		return slices.Contains(factsThere, strings.ToLower(strings.TrimSpace(argv[2])))
+	}
 	return len(argv) > 1 && slices.Contains(shells, program(path.Base(argv[0]))) && slices.Contains(facts, argv[1])
 }
 

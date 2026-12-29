@@ -10,11 +10,12 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
+func init() {
+	Tried[Place{runtime.GOOS, false}], Tried[Place{runtime.GOOS, true}] = true, true
+}
+
 // The table of what holds a permission for an agent that Outpost has no code for. `asks` says that its own question is all that does.
 func TestKeeps(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
 	const starts, asks = true, false
 	for _, c := range []struct {
 		of               protocol.Asked
@@ -44,6 +45,9 @@ func TestKeeps(t *testing.T) {
 		for _, can := range []protocol.Could{protocol.Does, protocol.Doesnt, protocol.Untried} {
 			kind := settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Can: protocol.Can{Asks: can}}
 			for sandbox, holds := range map[protocol.Sandbox]bool{protocol.SandboxOn: c.sandboxed, protocol.SandboxOff: c.alone, protocol.SandboxNone: c.alone} {
+				if runtime.GOOS == "darwin" && sandbox == protocol.SandboxOn { // see TestWhereAddedAgentsRun
+					continue
+				}
 				*all[c.of] = protocol.Allow
 				if f := Keeps(kind, s, sandbox, ""); f != nil {
 					t.Errorf("all is allowed, sandbox %s, asks %s: %v", sandbox, can, f)
@@ -64,13 +68,28 @@ func TestKeeps(t *testing.T) {
 	}
 }
 
+func TestWhereAddedAgentsRun(t *testing.T) {
+	was := Tried
+	defer func() { Tried = was }()
+	kind := settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Can: protocol.Can{Asks: protocol.Does}}
+	for _, way := range []settings.Way{settings.WayACP, settings.WayCodex, settings.WayReplies} {
+		kind.Way = way
+		Tried = was
+		if f := Keeps(kind, settings.Defaults(), protocol.SandboxOn, ""); (f != nil) != (runtime.GOOS == "darwin") || f != nil && f.Reason != protocol.NoSandbox {
+			t.Errorf("%s in the sandbox: %v", way, f)
+		}
+		Tried = nil
+		if f := Keeps(kind, settings.Defaults(), protocol.SandboxOff, ""); f == nil || f.Reason != protocol.Other {
+			t.Errorf("%s where nobody tried it: %v", way, f)
+		}
+	}
+}
+
 // Its question is worth nothing for a command that a file of the person lets through.
 func TestKeepsWithRulesOfThePerson(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	if err := os.MkdirAll(filepath.Join(home, ".codex", "rules"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +106,7 @@ func TestKeepsWithRulesOfThePerson(t *testing.T) {
 	if f := Keeps(codex, s, protocol.SandboxOff, ""); f == nil || f.Reason != protocol.CantKeep || f.Permission != protocol.AskedCommands {
 		t.Error(f)
 	}
-	if f := Keeps(codex, s, protocol.SandboxOn, ""); f != nil {
+	if f := Keeps(codex, s, protocol.SandboxOn, ""); f != nil && runtime.GOOS != "darwin" {
 		t.Error("the sandbox asks:", f)
 	}
 }

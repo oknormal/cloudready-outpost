@@ -362,22 +362,17 @@ func toPowerShell(args []string, depth int) (f Found) {
 			if i+1 >= len(args) {
 				return f
 			}
-			data, err := base64.StdEncoding.DecodeString(args[i+1])
-			if err != nil || len(data)%2 != 0 {
+			text, ok := decoded(args[i+1])
+			if !ok {
 				f.Other = true
 				return f
 			}
-			text := make([]uint16, len(data)/2)
-			for j := range text {
-				text[j] = binary.LittleEndian.Uint16(data[2*j:])
-			}
-			f.and(powershell(string(utf16.Decode(text)), depth))
+			f.and(powershell(text, depth))
 			return f
 		case option(a, "file"):
 			f.goes(first(args[i+1:]))
 			return f
-		case option(a, "executionpolicy") || strings.EqualFold(a, "-ep") || option(a, "windowstyle") || option(a, "workingdirectory") || strings.EqualFold(a, "-wd") ||
-			option(a, "inputformat") || option(a, "outputformat") || option(a, "version") || option(a, "configurationname") || option(a, "settingsfile"):
+		case valued(a):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
@@ -388,6 +383,96 @@ func toPowerShell(args []string, depth int) (f Found) {
 		}
 	}
 	return f
+}
+
+// valued says whether an option of PowerShell has a value after it.
+func valued(a string) bool {
+	return option(a, "executionpolicy") || strings.EqualFold(a, "-ep") || option(a, "windowstyle") || option(a, "workingdirectory") || strings.EqualFold(a, "-wd") ||
+		option(a, "inputformat") || option(a, "outputformat") || option(a, "version") || option(a, "configurationname") || option(a, "settingsfile")
+}
+
+// decoded is a command that PowerShell gets in base64.
+func decoded(text string) (string, bool) {
+	data, err := base64.StdEncoding.DecodeString(text)
+	if err != nil || len(data)%2 != 0 {
+		return "", false
+	}
+	units := make([]uint16, len(data)/2)
+	for i := range units {
+		units[i] = binary.LittleEndian.Uint16(data[2*i:])
+	}
+	return string(utf16.Decode(units)), true
+}
+
+// startedPowerShell is Started for one of PowerShell.
+func startedPowerShell(argv []string) (text string, ok bool) {
+	for i := 1; i < len(argv); i++ {
+		a := argv[i]
+		switch {
+		case option(a, "noexit"): // it would go on with what comes from its input
+			return "", false
+		case option(a, "command"):
+			text = strings.TrimSpace(strings.Join(argv[i+1:], " "))
+			if text == "" || text == "-" {
+				return "", false
+			}
+			return text, true
+		case option(a, "encodedcommand") || strings.EqualFold(a, "-ec"):
+			if i+1 != len(argv)-1 {
+				return "", false
+			}
+			return decoded(argv[i+1])
+		case option(a, "file"):
+			if i+1 >= len(argv) || argv[i+1] == "-" {
+				return "", false
+			}
+			return Written(argv)
+		case valued(a):
+			i++
+		case a == "-":
+			return "", false
+		case !strings.HasPrefix(a, "-"):
+			return Written(argv)
+		}
+	}
+	return "", false
+}
+
+// Prompt takes the rest of a line apart that starts cmd.exe, and gives what that runs. It isn't ok when it would read commands from its input.
+func Prompt(rest string) (text string, ok bool) {
+	strips := false
+	for {
+		rest = strings.TrimLeft(rest, " \t")
+		if len(rest) < 2 || rest[0] != '/' {
+			return "", false
+		}
+		option := rest[1] | 0x20
+		rest = rest[2:]
+		if option == 'c' || option == 'r' {
+			break
+		}
+		if option == 'k' {
+			return "", false
+		}
+		strips = strips || option == 's'
+		if end := strings.IndexAny(rest, " \t/"); end >= 0 { // some have a value, such as /v:on
+			rest = rest[end:]
+		} else {
+			rest = ""
+		}
+	}
+	text = strings.TrimSpace(rest)
+	if strings.HasPrefix(text, `"`) {
+		// Quotes around a program with a space in its name stay, and those around all of it go
+		inner, after, closed := strings.Cut(text[1:], `"`)
+		if strips || !closed || strings.Contains(after, `"`) || strings.ContainsAny(text, "&<>()@^|") || !strings.Contains(inner, " ") || !strings.ContainsAny(inner, `\/`) {
+			text = text[1:]
+			if last := strings.LastIndex(text, `"`); last >= 0 {
+				text = text[:last] + text[last+1:]
+			}
+		}
+	}
+	return text, strings.TrimSpace(text) != "" && !strings.ContainsAny(text, "\r\n")
 }
 
 // startProcess is what Start-Process, or "start" of cmd.exe, starts.

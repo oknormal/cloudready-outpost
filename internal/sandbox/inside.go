@@ -59,9 +59,6 @@ func Hook() {
 	os.Exit(0)
 }
 
-// Self is how the agent starts this program in its box on Linux.
-const Self = self
-
 func exists(p string) bool {
 	_, err := os.Lstat(p)
 	return err == nil

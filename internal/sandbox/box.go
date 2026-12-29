@@ -39,8 +39,8 @@ type inside struct {
 	Unreachable        []string // Linux: addresses of this computer
 	Bwrap, Nsenter, IP string
 	Lend               string // Linux and macOS: the socket for commands of Box.Lend
-	Gate               string // Linux: the socket of Config.Gate
-	ReadOnly           bool   // Linux: nothing in the folder can be changed
+	Gate               string // The socket of Config.Gate, or on Windows the pipe
+	ReadOnly           bool   // Nothing in the folder can be changed
 	Docker             bool   // Linux: commands have a Docker
 	Asked              string // What docker.Asked is for a command that deploys, so that its Docker knows that the permission for that was looked up
 }
@@ -91,8 +91,8 @@ func newBox(c Config) (b *box, err error) {
 	if program, _ := os.Executable(); !hooked && c.Helper == program {
 		return nil, errors.New("main has to call sandbox.Hook first") // It would do all that it does again, for each part of the sandbox
 	}
-	if runtime.GOOS != "linux" && (c.Gate != nil || c.ReadOnly) {
-		return nil, errors.New("a gate and a folder that is only for reading aren't there on this system yet")
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" && (c.Gate != nil || c.ReadOnly) {
+		return nil, errors.New("the sandbox of this system only holds the commands of an agent, and not the agent itself")
 	}
 	if c.Folder == "" {
 		return nil, errors.New("no folder for the agent")

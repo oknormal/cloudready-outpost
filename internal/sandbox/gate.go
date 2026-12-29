@@ -82,6 +82,17 @@ type denial struct{ why string }
 
 func (r denial) Error() string { return r.why }
 
+// question asks at a connection to the gate.
+func question(c io.ReadWriter, is Command) (said Answer, err error) {
+	if json.NewEncoder(c).Encode(is) != nil || json.NewDecoder(c).Decode(&said) != nil {
+		return said, errors.New("Outpost ended before it said anything about this command, so it doesn't run")
+	}
+	if !said.Allow {
+		return said, denial{said.Why}
+	}
+	return said, nil
+}
+
 // asked waits for the answer about a command, and gives what runs then.
 func (in *inside) asked(p payload, args []string) (payload, []string, error) {
 	if in.Gate == "" || p.Program == "" && slices.Equal(args, []string{self, "sandbox-check", "-"}) { // the check comes before the agent
@@ -96,12 +107,9 @@ func (in *inside) asked(p payload, args []string) (payload, []string, error) {
 	if p.Program != "" {
 		is.Argv[0] = p.Program
 	}
-	var said Answer
-	if json.NewEncoder(c).Encode(is) != nil || json.NewDecoder(c).Decode(&said) != nil {
-		return p, nil, errors.New("Outpost ended before it said anything about this command, so it doesn't run")
-	}
-	if !said.Allow {
-		return p, nil, denial{said.Why}
+	said, err := question(c, is)
+	if err != nil {
+		return p, nil, err
 	}
 	if said.Run != "" {
 		p.Program, p.Argv, args = "", []string{"/bin/bash", "-c", said.Run}, []string{said.Run}

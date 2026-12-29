@@ -7,24 +7,38 @@ import (
 
 func TestStarted(t *testing.T) {
 	for argv, want := range map[string]string{
-		"/usr/bin/bash|-c|npm test && ls": "npm test && ls",
-		"bash|-lc|ls":                     "ls",
-		"zsh|-l|-i|-c|ls":                 "ls",
-		"bash|-o|pipefail|-ec|ls":         "ls",
-		"bash|-eo|pipefail|-c|ls":         "ls",
-		"bash|--norc|--noprofile|-c|ls":   "ls",
-		"bash|-c|$0|rm":                   "bash -c '$0' rm",
-		"bash|--rcfile|x|-c|ls":           "bash --rcfile x -c ls",
-		"bash|--init-file=x|-c|ls":        "bash '--init-file=x' -c ls",
-		"/bin/sh|deploy.sh|now":           "sh deploy.sh now",
-		"bash|-x|a b":                     "bash -x 'a b'",
-		"/usr/bin/git|commit|-m|it's":     `git commit -m "it's"`,
-		"bash":                            "",
-		"bash|-i":                         "",
-		"bash|-l|-":                       "",
-		"bash|-s|ls":                      "",
-		"bash|-c":                         "",
-		"fish|--command|ls":               "fish --command ls",
+		"/usr/bin/bash|-c|npm test && ls":       "npm test && ls",
+		"bash|-lc|ls":                           "ls",
+		"zsh|-l|-i|-c|ls":                       "ls",
+		"bash|-o|pipefail|-ec|ls":               "ls",
+		"bash|-eo|pipefail|-c|ls":               "ls",
+		"bash|--norc|--noprofile|-c|ls":         "ls",
+		"bash|-c|$0|rm":                         "bash -c '$0' rm",
+		"bash|--rcfile|x|-c|ls":                 "bash --rcfile x -c ls",
+		"bash|--init-file=x|-c|ls":              "bash '--init-file=x' -c ls",
+		"/bin/sh|deploy.sh|now":                 "sh deploy.sh now",
+		"bash|-x|a b":                           "bash -x 'a b'",
+		"/usr/bin/git|commit|-m|it's":           `git commit -m "it's"`,
+		"bash":                                  "",
+		"bash|-i":                               "",
+		"bash|-l|-":                             "",
+		"bash|-s|ls":                            "",
+		"bash|-c":                               "",
+		"fish|--command|ls":                     "fish --command ls",
+		"pwsh|-NoProfile|-Command|npm test; ls": "npm test; ls",
+		`C:\Program Files\PowerShell\7\pwsh.exe|-c|npm|test`: "npm test",
+		"powershell|-ExecutionPolicy|Bypass|-Command|ls":     "ls",
+		"powershell|-NoProfile|-EncodedCommand|bABzACAALgA=": "ls .",
+		"powershell|-enc|bABzACAALgA=|x":                     "",
+		"powershell|-File|a.ps1|now":                         "powershell -File a.ps1 now",
+		"pwsh|deploy.ps1":                                    "pwsh deploy.ps1",
+		"pwsh|-NoExit|-Command|ls":                           "",
+		"pwsh|-Command|-":                                    "",
+		"pwsh|-NoLogo|-NonInteractive":                       "",
+		"pwsh":                                               "",
+		"cmd|/c|npm test":                                    "npm test",
+		"cmd":                                                "",
+		"cmd|/k|ls":                                          "",
 	} {
 		got, ok := Started(strings.Split(argv, "|"))
 		if got != want || ok != (want != "") {
@@ -36,6 +50,31 @@ func TestStarted(t *testing.T) {
 		text, _ := Started(strings.Split(argv, "|"))
 		if got := Look(text).Commit; got != want {
 			t.Errorf("%s: %v", argv, got)
+		}
+	}
+}
+
+func TestPrompt(t *testing.T) {
+	for line, want := range map[string]string{
+		`/d /s /c "npm test"`:               `npm test`,
+		`/d /s /c "npm run "a b""`:          `npm run "a b"`,
+		`/c npm test "a b"`:                 `npm test "a b"`,
+		`/C dir`:                            `dir`,
+		`/cdir`:                             `dir`,
+		`/v:on /e:on/c dir`:                 `dir`,
+		`/c "C:\Program Files\x\x.exe" now`: `"C:\Program Files\x\x.exe" now`,
+		`/c ""C:\Program Files\x\x.exe" "now then""`: `"C:\Program Files\x\x.exe" "now then"`,
+		`/s /c "C:\Program Files\x\x.exe" now`:       `C:\Program Files\x\x.exe now`,
+		`/c "npm test"`:                              `npm test`,
+		`/c "dir & git push"`:                        `dir & git push`,
+		`/k dir`:                                     "",
+		``:                                           "",
+		`/c`:                                         "",
+		`/q`:                                         "",
+		`dir`:                                        "",
+	} {
+		if got, ok := Prompt(line); ok != (want != "") || ok && got != want {
+			t.Errorf("%s: %q %v", line, got, ok)
 		}
 	}
 }

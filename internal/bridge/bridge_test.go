@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json/jsontext"
-	"net"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -25,7 +24,7 @@ func TestProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer end()
-	c, err := net.Dial("unix", socket)
+	c, err := dial(socket)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +52,14 @@ func TestProgress(t *testing.T) {
 	if told < 2 {
 		t.Error(told)
 	}
-	c.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-	if line, err := Line(r); err == nil {
-		t.Error("it goes on", string(line))
+	more := make(chan string, 1)
+	go func() {
+		line, _ := Line(r)
+		more <- string(line)
+	}()
+	select {
+	case line := <-more:
+		t.Error("it goes on", line)
+	case <-time.After(100 * time.Millisecond):
 	}
 }

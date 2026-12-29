@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -67,6 +66,8 @@ func (r *trial) kinds() string {
 	return strings.Join(said, ", ")
 }
 
+func init() { fake.Everywhere() }
+
 func (r *trial) knowsKinds(want string) {
 	r.t.Helper()
 	fake.Eventually(r.t, "CloudReady knows "+want, func() bool { return r.kinds() == want })
@@ -78,9 +79,7 @@ func allows(s *settings.Settings) {
 }
 
 func TestOneOfSeveralAgents(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	r := set(t, allows)
 	r.server.Connected(1)
 	r.knowsKinds("claude-code ready first")
@@ -123,9 +122,7 @@ func TestOneOfSeveralAgents(t *testing.T) {
 
 // The whole table is in agents.TestKeeps.
 func TestAnAddedAgentThatCantBeHeld(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	for name, change := range map[protocol.Asked]func(*protocol.Permissions){
 		protocol.AskedEdit: func(p *protocol.Permissions) { p.Edit = protocol.Ask }, protocol.AskedCommands: func(p *protocol.Permissions) { p.Commands = protocol.Never },
 		protocol.AskedCommit: func(p *protocol.Permissions) { p.Commit = protocol.Ask }, protocol.AskedPullRequest: func(p *protocol.Permissions) { p.PullRequest = protocol.Ask },
@@ -148,9 +145,7 @@ func TestAnAddedAgentThatCantBeHeld(t *testing.T) {
 }
 
 func TestAPermissionThatIsTakenWhileTheChatWaits(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	r := set(t, func(s *settings.Settings) { allows(s); waiting(s) })
 	r.adds("Quill", nil)
 	r.server.Connected(1)
@@ -238,9 +233,7 @@ func TestABrokenListOfAgents(t *testing.T) {
 
 // One of someone else ends when who runs the computer changes what it is held to. Claude Code asks Outpost each time, so it goes on.
 func TestAnAddedAgentOfSomeoneElseStops(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	for what, change := range map[string]func(*trial){
 		"edits are asked about":  func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Ask }) },
 		"nothing may change":     func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Never }) },

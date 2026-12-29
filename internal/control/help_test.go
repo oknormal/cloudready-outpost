@@ -3,7 +3,6 @@ package control_test
 import (
 	"context"
 	"errors"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -56,9 +55,7 @@ func help(a *fake.Agent, ctx context.Context, id, folder string) chan answered {
 }
 
 func onLinux(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 }
 
 func TestAnAgentHasAnotherOneHelp(t *testing.T) {

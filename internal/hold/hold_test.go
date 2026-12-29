@@ -112,3 +112,48 @@ func TestCrash(t *testing.T) {
 	exec.Command(self, "crash").Run()
 	gone(t, self)
 }
+
+// What began since is found with all below it, and only that ends.
+func TestSince(t *testing.T) {
+	self, _ := os.Executable()
+	me := os.Getpid()
+	earlier := exec.Command(self, "sleeper")
+	if err := earlier.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { earlier.Process.Kill(); earlier.Wait() }()
+	before := Now(me)
+	if _, ok := before[earlier.Process.Pid]; !ok {
+		t.Fatal("what runs isn't found", before)
+	}
+	later := exec.Command(self, "agent") // it starts one more
+	out, _ := later.StdoutPipe()
+	if err := later.Start(); err != nil {
+		t.Fatal(err)
+	}
+	bufio.NewReader(out).ReadString('\n')
+	time.Sleep(200 * time.Millisecond) // the last of them starts right after that
+	if found := before.Since(me, self); len(found) != 0 {
+		t.Error("another part of the agent counts", found)
+	}
+	if found := before.Since(me, "/none/quill", "bash"); len(found) != 0 {
+		t.Error("another program counts", found)
+	}
+	found := before.Since(me, "/none/quill")
+	if _, ok := found[later.Process.Pid]; !ok || len(found) < 2 {
+		t.Fatal("not all of it is found", found)
+	}
+	if _, ok := found[earlier.Process.Pid]; ok {
+		t.Error("what ran before counts")
+	}
+	found.End(me)
+	later.Wait()
+	for end := time.Now().Add(8 * time.Second); len(before.Since(me, "/none/quill")) > 0; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("it still runs", before.Since(me, "/none/quill"))
+		}
+	}
+	if _, ok := Now(me)[earlier.Process.Pid]; !ok {
+		t.Error("what ran before was ended")
+	}
+}

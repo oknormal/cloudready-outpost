@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -110,7 +111,8 @@ type Session struct {
 	place  *keep.Place
 	files  []string // from the home folder
 
-	pid      int // of the agent, or of what is around it
+	pid      int    // of the agent, or of what is around it
+	program  string // what it is, without what starts that
 	talk     *talk
 	way      Way
 	tools    *chat.Tools
@@ -231,8 +233,23 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 	kind := s.Job.Kind
 	argv, its := slices.Clone(argv), keep.Program{Path: kind.Command[0], Files: s.files, Hidden: known.Hidden(kind), Websites: known.Websites(kind), Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
 	_, its.ReadOnly = known.Files(kind)
-	if s.Job.Sandbox == protocol.SandboxOn {
-		if argv[0], its.Path, its.More, err = sandbox.Program(argv[0]); err != nil {
+	boxed, script := s.Job.Sandbox == protocol.SandboxOn, false
+	s.program = argv[0]
+	if runtime.GOOS == "windows" {
+		given := len(argv)
+		if argv, err = sandbox.Behind(argv, boxed); err != nil {
+			return nil, nil, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
+		}
+		n := len(argv) - given // what starts its script is a program like any other
+		script, s.program = n > 0, argv[n]
+	}
+	if boxed {
+		if argv[0], its.Path, its.More, err = sandbox.Program(argv[0]); err == nil && script {
+			var more []string
+			_, _, more, err = sandbox.Program(s.program)
+			its.More = append(its.More, more...)
+		}
+		if err != nil {
 			return nil, nil, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
 		}
 	}
@@ -472,7 +489,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 		if s.Box != nil { // where it is known how a command begins
 			names = hold.IntoBox
 		}
-		maps.Copy(running, before.Since(s.pid, s.Job.Kind.Command[0], names...))
+		maps.Copy(running, before.Since(s.pid, s.program, names...))
 	}
 	ended := make(chan end, 1)
 	go func() {

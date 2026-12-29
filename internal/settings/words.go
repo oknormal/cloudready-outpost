@@ -3,6 +3,8 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"runtime"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -63,10 +65,17 @@ func Words(line string) (words []string, err error) {
 	return words, nil
 }
 
+// path is one of Windows that Words reads as it is.
+var path = regexp.MustCompile(`^[A-Za-z0-9_./:=@,+-]+(\\[A-Za-z0-9_./:=@,+-]+)+$`)
+
 // Line writes a command so that nobody can take two words for one, and nothing in it is invisible. Words reads it again.
 func Line(words []string) string {
 	said := make([]string, len(words))
 	for i, word := range words {
+		if runtime.GOOS == "windows" && path.MatchString(word) {
+			said[i] = word
+			continue
+		}
 		quoted, err := syntax.Quote(word, syntax.LangBash)
 		if err != nil { // it has a zero byte in it, which no command can have
 			quoted = fmt.Sprintf("%q", word)

@@ -124,6 +124,8 @@ type Box interface {
 	// is a program and its arguments. On Linux and Windows it is only needed for what the agent starts without a shell: shells and git
 	// are in the box of the commands anyway. On a Mac all depends on it. On Windows it doesn't work in a command.
 	Prefix() string
+	// Self is this program, as the agent can start it.
+	Self() string
 	// Once is for one command that the person allowed, and gives the text that the agent has to run in its place.
 	// Exactly that command then runs once with Config.Once open, whatever the agent does with the text.
 	Once(command string) (string, error)

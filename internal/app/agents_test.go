@@ -17,6 +17,8 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
+func init() { fake.Everywhere() }
+
 func TestAddAnAgent(t *testing.T) {
 	r := set(t)
 	fail := error(nil)
@@ -61,7 +63,7 @@ func TestAddAnAgent(t *testing.T) {
 		t.Error(said)
 	}
 
-	if runtime.GOOS != "linux" { // where an added agent doesn't start yet
+	if runtime.GOOS == "darwin" { // where the sandbox has no place for it
 		return
 	}
 	fail = &agents.Unfit{Terminal: true, Said: "Welcome to Quill"}
@@ -147,9 +149,7 @@ func TestAnAgentThatOthersCouldChange(t *testing.T) {
 
 // One that was found is only started after a yes, and one that nobody can test yet is added all the same.
 func TestTurnOnWhatWasFound(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("an added agent doesn't start here yet")
-	}
+	fake.Holds(t)
 	r := set(t)
 	program := filepath.Join(r.Folder, "quill")
 	os.WriteFile(program, []byte("#!/usr/bin/env node\n"), 0o700)

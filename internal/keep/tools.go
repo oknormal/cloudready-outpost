@@ -219,8 +219,10 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	}
 	a.Hand(then)
 	with := ""
-	if powershell {
+	if powershell && listens(a.Job) {
 		with = " with the PowerShell tool"
+	} else if powershell {
+		with = " in PowerShell"
 	}
 	return fmt.Sprintf("%s\n\nNow run exactly this%s in %s:\n%s", done.Text, with, done.Folder, then), nil
 }

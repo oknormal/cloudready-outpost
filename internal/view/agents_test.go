@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +18,8 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/window"
 )
 
+func init() { fake.Everywhere() }
+
 func acp(id, name string, change func(*settings.Kind)) settings.Kind {
 	k := settings.Kind{ID: id, Name: name, Way: settings.WayACP, Command: []string{"/usr/bin/" + id, "--acp"}, On: true, Tested: &settings.Tested{},
 		Can: protocol.Can{Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Doesnt, Steer: protocol.Doesnt, Limit: protocol.Untried}}
@@ -29,9 +30,7 @@ func acp(id, name string, change func(*settings.Kind)) settings.Kind {
 }
 
 func TestHowAgentsAreShown(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	s := state()
 	s.Have = []settings.Kind{
 		{ID: protocol.ClaudeCode, Name: "Claude Code", Way: settings.WayOwn, On: true, First: true, Others: true},
@@ -135,11 +134,10 @@ func TestATestInWords(t *testing.T) {
 
 // What the person does on the page, from the form to an agent that is on the list.
 func TestAddingAnAgentInTheWindow(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 	quill := filepath.Join(home, "quill")
 	os.WriteFile(quill, []byte("1"), 0o700)
 	os.WriteFile(filepath.Join(home, "script"), []byte("#!/usr/bin/env bash\n"), 0o700)
@@ -196,7 +194,7 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	}
 	answer <- &agents.Unfit{Terminal: true, Said: "stdin is not a terminal"}
 	q := comes("Quill can’t be used with this command")
-	if form := page().Form; form.Command != quill+" serve --acp" || form.Name != "Quill" || form.Login != "~/.quill" {
+	if form := page().Form; form.Command != quill+" serve --acp" || form.Name != "Quill" || form.Login != filepath.Join("~", ".quill") {
 		t.Errorf("%+v", form)
 	}
 	if press(window.Action{Do: window.Answer, ID: testing.ID, Value: endIt}) == nil {

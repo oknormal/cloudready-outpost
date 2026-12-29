@@ -60,6 +60,15 @@ func (k Kinds) Help(ctx context.Context, job Job, host Host, prompt string) (str
 	return helping.Help(ctx, job, host, prompt)
 }
 
+// Place is where an agent runs.
+type Place struct {
+	System string // as in runtime.GOOS
+	Boxed  bool
+}
+
+// Tried are the places in which agents that Outpost has no code for were tried on a real computer. In all others they stay off.
+var Tried = map[Place]bool{{"linux", false}: true, {"linux", true}: true}
+
 // Keeps says why this agent can't be held to what the person chose, or nothing. Then it must not start. `by` is whose agent it is, when that isn't who runs
 // this computer.
 //
@@ -70,11 +79,11 @@ func Keeps(kind settings.Kind, s settings.Settings, sandbox protocol.Sandbox, by
 		return nil
 	}
 	boxed := sandbox == protocol.SandboxOn
-	if runtime.GOOS != "linux" {
-		if boxed {
-			return &Failure{Reason: protocol.NoSandbox, Err: fmt.Errorf("the sandbox of this system can't hold %s", kind.Name)}
-		}
-		return &Failure{Reason: protocol.Other, Err: fmt.Errorf("%s only works on Linux yet", kind.Name)}
+	if boxed && runtime.GOOS == "darwin" { // which only has the commands of an agent in it, and those only when the agent sees to it
+		return &Failure{Reason: protocol.NoSandbox, Err: fmt.Errorf("the sandbox of a Mac only holds the commands of an agent and not %s itself", kind.Name)}
+	}
+	if !Tried[Place{runtime.GOOS, boxed}] {
+		return &Failure{Reason: protocol.Other, Err: fmt.Errorf("%s doesn't work on this system yet", kind.Name)}
 	}
 	if by != "" && !boxed {
 		return &Failure{Reason: protocol.NoSandbox, Err: fmt.Errorf("%s only works for others in the sandbox", kind.Name)}

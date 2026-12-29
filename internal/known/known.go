@@ -127,7 +127,7 @@ func Of(k settings.Kind) *Agent {
 // bare is the name of a program without its folder and, on Windows, what is behind it.
 func bare(path string) string {
 	name := filepath.Base(path)
-	for _, end := range []string{".exe", ".cmd"} {
+	for _, end := range []string{".exe", ".cmd", ".bat"} {
 		if cut, ok := strings.CutSuffix(strings.ToLower(name), end); ok {
 			return cut
 		}
@@ -181,12 +181,12 @@ func where(name string) string {
 			return path
 		}
 	}
-	if runtime.GOOS == "windows" {
-		return ""
-	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return ""
+	}
+	if runtime.GOOS == "windows" {
+		return whereOnWindows(name, home)
 	}
 	places := []string{".local/bin", "." + name + "/bin", ".bun/bin", ".npm-global/bin", ".cargo/bin", "go/bin", ".local/share/pnpm", ".volta/bin"}
 	for i := range places {
@@ -199,6 +199,26 @@ func where(name string) string {
 		path := filepath.Join(folder, name)
 		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
 			return path
+		}
+	}
+	return ""
+}
+
+func whereOnWindows(name, home string) string {
+	places := []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, "."+name, "bin"), filepath.Join(home, ".bun", "bin"), filepath.Join(home, ".cargo", "bin"),
+		filepath.Join(home, "go", "bin"), filepath.Join(home, "scoop", "shims")}
+	if roaming := os.Getenv("APPDATA"); roaming != "" {
+		places = append(places, filepath.Join(roaming, "npm"))
+	}
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		places = append(places, filepath.Join(local, "pnpm"), filepath.Join(local, "Volta", "bin"), filepath.Join(local, "Microsoft", "WinGet", "Links"), filepath.Join(local, "Programs", name))
+	}
+	for _, folder := range places {
+		for _, end := range []string{".exe", ".cmd"} {
+			path := filepath.Join(folder, name+end)
+			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				return path
+			}
 		}
 	}
 	return ""
@@ -247,7 +267,9 @@ func Unasked(k settings.Kind) (files []string) {
 		return nil
 	}
 	for _, pattern := range a.Unasked {
-		if !filepath.IsAbs(pattern) {
+		if rest, ok := strings.CutPrefix(pattern, "/etc/codex/"); ok && runtime.GOOS == "windows" {
+			pattern = filepath.Join(os.Getenv("ProgramData"), "OpenAI", "Codex", rest)
+		} else if !filepath.IsAbs(pattern) {
 			pattern = filepath.Join(home, pattern)
 		}
 		found, _ := filepath.Glob(pattern)

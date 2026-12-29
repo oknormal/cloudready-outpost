@@ -3,6 +3,7 @@ package hold
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"syscall"
 )
@@ -17,8 +18,10 @@ func processes(root int) Processes {
 	found := Processes{}
 	for _, pid := range tree(root, parents) {
 		p := all[pid]
-		args, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
-		p.args = strings.Split(strings.TrimSuffix(string(args), "\x00"), "\x00")
+		line, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+		args := strings.Split(strings.TrimSuffix(string(line), "\x00"), "\x00")
+		p.bridge = len(args) == 3 && args[1] == bridge
+		p.has = func(program string) bool { return slices.Contains(args, program) }
 		found[pid] = p
 	}
 	return found

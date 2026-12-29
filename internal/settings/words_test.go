@@ -28,7 +28,7 @@ func TestWords(t *testing.T) {
 			t.Errorf("%s: %q", line, got)
 		}
 	}
-	for _, words := range [][]string{{"/bin/quill", "two words", "; rm -rf ~", "it's", `a\b`, "~", "$x", ""}} {
+	for _, words := range [][]string{{"/bin/quill", "two words", "; rm -rf ~", "it's", `a\b`, "~", "$x", ""}, {`C:\Users\Nora\quill.exe`, `C:\Program Files\q.exe`, `C:\x\`, `\\server\x`, `a\$b`}} {
 		if got, err := Words(Line(words)); err != nil || !slices.Equal(got, words) {
 			t.Errorf("%s: %q %v", Line(words), got, err)
 		}

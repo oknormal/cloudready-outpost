@@ -30,10 +30,13 @@ func agentsOf(s control.State) window.Agents {
 	switch {
 	case cant == nil:
 		w.Adds = true
+		if s.Sandbox == protocol.SandboxNone {
+			w.Note = "This computer has no sandbox, so nothing holds another agent in its folder. What it may do goes by what it asks."
+		}
 	case cant.Reason == protocol.NoSandbox:
 		w.Note = "Other agents can’t run here while the sandbox is on. On a Mac it only holds the commands of an agent, not the agent itself. The sandbox is one setting for all agents, under Permissions."
 	default:
-		w.Note = "Other agents only work on Linux yet."
+		w.Note = "Other agents don’t work on this system yet."
 	}
 	for _, k := range s.Have {
 		if !k.On {

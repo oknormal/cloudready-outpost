@@ -2,6 +2,9 @@ package hold
 
 import "slices"
 
+// bridge is the word with which this program serves the tools of Outpost to an agent. See the package bridge.
+const bridge = "bridge"
+
 // Processes are some of those that an agent started. With them, its commands are found where only the agent knows them: when the person stops it, not every agent
 // also ends what it runs.
 //
@@ -15,14 +18,15 @@ type Process struct {
 	parent int
 	began  string
 	name   string
-	args   []string
+	bridge bool                      // it is this program, as what serves the tools of Outpost
+	has    func(program string) bool // whether that is in its command
 }
 
 // Now are all that run below this one.
 func Now(root int) Processes { return processes(root) }
 
-// IntoBox are the programs that a command in the sandbox of Linux begins with, while it runs.
-var IntoBox = []string{"bash", "sh", "dash", "zsh", "ksh", "fish", "git", "nsenter", "bwrap"}
+// IntoBox are the programs that a command in the sandbox begins with, while it runs.
+var IntoBox = []string{"bash", "sh", "dash", "zsh", "ksh", "fish", "git", "nsenter", "bwrap", "cmd", "pwsh", "powershell"}
 
 // Since gives what began after `before`, with all that it started. With names, only programs with one of these count. What serves the tools of Outpost isn't one,
 // and neither is another part of the agent, whose program is `own`.
@@ -38,8 +42,7 @@ func (before Processes) Since(root int, own string, names ...string) Processes {
 		}
 		all := append(tree(pid, parents), pid)
 		if slices.ContainsFunc(all, func(pid int) bool {
-			args := now[pid].args
-			return len(args) == 3 && args[1] == "bridge" || slices.Contains(args, own)
+			return now[pid].bridge || now[pid].has(own)
 		}) {
 			continue
 		}

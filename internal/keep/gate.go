@@ -3,6 +3,7 @@ package keep
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -20,13 +21,32 @@ type yes struct {
 	verdict         Verdict
 }
 
+// shellOf is how a command is read that comes with this program.
+func shellOf(program string) Shell {
+	switch program {
+	case "pwsh", "powershell":
+		return PowerShell
+	case "cmd":
+		return Either
+	}
+	return Bash
+}
+
+// usual is how a command is read when the agent only tells of it.
+func usual() Shell {
+	if runtime.GOOS == "windows" { // it can have any of them there
+		return Either
+	}
+	return Bash
+}
+
 // Asked is what an agent asks itself before it runs a command, in this folder or, without one, in that of the project. A yes also counts at the gate, once and
 // for exactly this command there, so that nobody is asked twice.
 func (a *Agent) Asked(ctx context.Context, command, folder string) Verdict {
 	if folder = a.at(folder); folder == "" {
 		return No("This is outside of your folder, %s.", a.Job.Folder)
 	}
-	v := a.command(ctx, Bash, command, folder, false)
+	v := a.command(ctx, usual(), command, folder, false)
 	if v.Allow && v.asked && a.Box != nil {
 		a.mu.Lock()
 		a.yeses = append(a.yeses, yes{strings.TrimSpace(command), folder, v})
@@ -69,7 +89,8 @@ func (a *Agent) Gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
 }
 
 func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
-	may := a.Host.May().Permissions
+	may, shell := a.Host.May().Permissions, shellOf(is.Argv[0])
+	a.UsesPowerShell(shell == PowerShell)
 	text, ok := commands.Started(is.Argv)
 	if !ok {
 		if may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow {
@@ -90,9 +111,9 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 		return Verdict{Allow: true}
 	}
 	if i < 0 {
-		return a.command(ctx, Bash, text, is.Folder, false)
+		return a.command(ctx, shell, text, is.Folder, false)
 	}
-	for of, now := range a.required(commands.Look(text), false) { // it can have been taken away since
+	for of, now := range a.required(shell.look(text), false) { // it can have been taken away since
 		if now == protocol.Never {
 			return a.NotAllowed(label(of))
 		}

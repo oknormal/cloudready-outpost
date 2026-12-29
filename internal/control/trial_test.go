@@ -19,12 +19,27 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
+// leads makes the program one with that name, as an update does: with a link, or on Windows, where one needs rights, with another file.
+func leads(t *testing.T, name, to string) {
+	t.Helper()
+	os.Remove(name)
+	err := error(nil)
+	if runtime.GOOS != "windows" {
+		err = os.Symlink(to, name)
+	} else if data, e := os.ReadFile(to); e != nil {
+		err = e
+	} else {
+		err = os.WriteFile(name, data, 0o700)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // tested is a computer where tests say what `says` gives, and with the program of Quill.
 func tested(t *testing.T, change func(*settings.Settings), says func(agents.Job, func(string)) (agents.Found, error)) (*trial, settings.Kind, *atomic.Int32) {
 	t.Helper()
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	tests := &atomic.Int32{}
 	r := &trial{tests: func(_ context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
 		tests.Add(1)
@@ -36,9 +51,7 @@ func tested(t *testing.T, change func(*settings.Settings), says func(agents.Job,
 		t.Fatal(err)
 	}
 	link := filepath.Join(filepath.Dir(program), "quill")
-	if err := os.Symlink(program, link); err != nil {
-		t.Fatal(err)
-	}
+	leads(t, link, program)
 	k, err := r.store.NewKind("Quill", settings.WayACP, []string{link, "acp"}, "", "/")
 	if err != nil {
 		t.Fatal(err)
@@ -103,8 +116,7 @@ func TestAnAgentIsAddedAfterATest(t *testing.T) {
 		t.Error("tested again")
 	}
 	os.WriteFile(filepath.Join(filepath.Dir(quill.Command[0]), "quill-2.0"), []byte("22"), 0o700)
-	os.Remove(quill.Command[0])
-	r.must(os.Symlink("quill-2.0", quill.Command[0]))
+	leads(t, quill.Command[0], filepath.Join(filepath.Dir(quill.Command[0]), "quill-2.0"))
 	r.server.Send(startOf(2, "quill"))
 	fake.Eventually(t, "it is tested", func() bool { return tests.Load() == 2 })
 	if r.server.States("start_2") != "starting" {
@@ -115,11 +127,13 @@ func TestAnAgentIsAddedAfterATest(t *testing.T) {
 	if len(r.person.Asked()) != 0 {
 		t.Error(r.person.Asked())
 	}
+	if runtime.GOOS == "windows" { // where this needs a link
+		return
+	}
 	// Another one in its place is asked about
 	other := filepath.Join(filepath.Dir(quill.Command[0]), "something")
 	os.WriteFile(other, []byte("333"), 0o700)
-	os.Remove(quill.Command[0])
-	r.must(os.Symlink(other, quill.Command[0]))
+	leads(t, quill.Command[0], other)
 	r.person.Answers <- ask.No
 	r.server.Send(startOf(3, "quill"))
 	r.states("start_3", "starting failed:other")
@@ -252,9 +266,7 @@ func TestWebsitesThatAnAgentNeeds(t *testing.T) {
 }
 
 func TestFindingAgents(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("added agents only run on Linux yet")
-	}
+	fake.Holds(t)
 	there := atomic.Pointer[[]settings.Kind]{}
 	there.Store(&[]settings.Kind{})
 	goose := settings.Kind{ID: "goose", Name: "Goose", Way: settings.WayACP, Command: []string{"/x/goose", "acp"}, Can: settings.Untried()}

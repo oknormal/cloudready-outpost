@@ -341,7 +341,7 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 // Itself is this program, as the agent can start it where Enter made its place.
 func (a *Agent) Itself() (string, error) {
 	if a.Box != nil && !a.Box.Limits().AgentOutside {
-		return sandbox.Self, nil
+		return a.Box.Self(), nil
 	}
 	return a.Keeper.self()
 }
