@@ -18,7 +18,7 @@ Outpost runs on your computer and starts a coding agent for each new chat in [Cl
 - **In your taskbar.** See [which agents are running](#the-window), open their chats, answer what waits for you, change settings or stop them.
 - **Linux, macOS and Windows.**
 
-Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux also Codex and [any other agent](#other-agents) that speaks the Agent Client Protocol (ACP).
+Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux, or on macOS without the sandbox, also Codex and [any other agent](#other-agents) that speaks the Agent Client Protocol (ACP).
 
 ## Requirements
 
@@ -178,7 +178,7 @@ With "Send now" in the chat, the agent also stops what it is writing. If it wait
 
 ## Other agents
 
-An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) over its input and output. Outpost doesn't have to know it. Any other program that takes a message and prints an answer works too, and [can only reply](#agents-that-only-reply). [Codex](#codex) has a way of its own. All of this only works on Linux yet.
+An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) over its input and output. Outpost doesn't have to know it. Any other program that takes a message and prints an answer works too, and [can only reply](#agents-that-only-reply). [Codex](#codex) has a way of its own. All of this works on Linux, and on macOS while the sandbox is off. On Windows it doesn't yet, and Outpost says so.
 
 Outpost finds agents that it has on its list, such as Codex, OpenCode, Goose or Gemini CLI, also when you install one later. It starts none of them before you turn it on. You add any other one by its command. Both are in the settings under "Agents", or in a terminal:
 

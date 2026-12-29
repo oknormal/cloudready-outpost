@@ -242,6 +242,9 @@ func TestWhatComesNextToACommandIsShown(t *testing.T) {
 		`{"command":"python","file":"evil.py"}`:                                                    "commands: file=evil.py python in",
 		`{"command":"npm test","shellId":"main","mode":"sync","available_decisions":["approved"]}`: "commands: npm test in",
 	} {
+		if runtime.GOOS == "windows" && strings.Contains(want, "=") { // as people write a variable there
+			want = `commands: set "`
+		}
 		if said, asked := r.does(fmt.Sprintf("SHOW%x", use), `quill shows {"toolCallId":"it","title":"x","kind":"execute","rawInput":`+use+`}`); !strings.Contains(said, "allowed: false") || !strings.HasPrefix(asked, want) {
 			t.Error(use, said, asked)
 		}

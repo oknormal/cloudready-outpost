@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -342,6 +343,7 @@ func TestRealWindow(t *testing.T) {
 		}
 	}
 	w.End()
+	saw.acts = slices.DeleteFunc(saw.acts, func(a window.Action) bool { return a.Do == window.LookAgain }) // the page about agents does that when it opens
 	if len(saw.acts)+len(saw.lost)+len(saw.logs) > 0 {
 		t.Error(saw.acts, saw.lost, saw.logs)
 	}

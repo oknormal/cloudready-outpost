@@ -45,6 +45,9 @@ var terminal = regexp.MustCompile(`(?i)\btty\b|\bterminal\b|stdin is not|raw mod
 // escapes are what a program writes for a terminal, and not for people.
 var escapes = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[@-Z\\-_])|[\x00-\x08\x0b-\x1f\x7f]`)
 
+// network is what pasta says about the network of the sandbox before an agent starts, older versions also with --quiet.
+var network = regexp.MustCompile(`(?m)^(No routable interface for IPv|Couldn't get any nameserver address).*$`)
+
 var empties = regexp.MustCompile(`\s*\n\s*`)
 
 // Test is that of agents.Tester. What the way of an agent can't do isn't tried: ACP has nothing to give an agent a message while it works, nor to say when a limit
@@ -407,7 +410,7 @@ func (t *tester) unfit(s *Session, err error) error {
 
 // shown is the last of what a program wrote, for people.
 func shown(said string) string {
-	said = strings.TrimSpace(empties.ReplaceAllString(escapes.ReplaceAllString(said, ""), "\n"))
+	said = strings.TrimSpace(empties.ReplaceAllString(network.ReplaceAllString(escapes.ReplaceAllString(said, ""), ""), "\n"))
 	if runes := []rune(said); len(runes) > 600 {
 		said = "…" + string(runes[len(runes)-600:])
 	}

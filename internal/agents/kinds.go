@@ -67,7 +67,7 @@ type Place struct {
 }
 
 // Tried are the places in which agents that Outpost has no code for were tried on a real computer. In all others they stay off.
-var Tried = map[Place]bool{{"linux", false}: true, {"linux", true}: true}
+var Tried = map[Place]bool{{"linux", false}: true, {"linux", true}: true, {"darwin", false}: true}
 
 // Keeps says why this agent can't be held to what the person chose, or nothing. Then it must not start. `by` is whose agent it is, when that isn't who runs
 // this computer.

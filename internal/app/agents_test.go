@@ -88,7 +88,7 @@ func TestAddAnAgent(t *testing.T) {
 	has(t, r.must(add...), "Whether it answers", "Asks before edits and commands: Yes", "Quill is turned on")
 	asked := r.person.Asked()
 	q := asked[len(asked)-1]
-	if !q.Exact || !strings.HasPrefix(q.Text, program+" serve --acp 'two words' '; rm -rf ~' ") || strings.Contains(q.Text, "\u202e") {
+	if !q.Exact || !strings.HasPrefix(q.Text, settings.Line([]string{program})+" serve --acp 'two words' '; rm -rf ~' ") || strings.Contains(q.Text, "\u202e") {
 		t.Errorf("%+v", q)
 	}
 	if noSandbox() {

@@ -150,7 +150,7 @@ func once(ctx context.Context, s *acp.Session, kind settings.Kind, text string, 
 	argv, input := kind.With(text)
 	p, err := s.Once(ctx, argv, input, quiet)
 	answer := printed(p.Out)
-	said := func() string { return acp.Shown(cmp.Or(p.Err, answer, "nothing")) }
+	said := func() string { return cmp.Or(acp.Shown(p.Err), acp.Shown(answer), "nothing") }
 	switch {
 	case errors.Is(err, acp.ErrQuiet) && answer == "":
 		return "", acp.Failing("%s printed nothing for %s, so it was stopped.", kind.Name, lasts(quiet))
