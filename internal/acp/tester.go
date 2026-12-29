@@ -131,7 +131,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		t.tells("Now it looks whether " + name + " asks before it changes a file.")
 		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
 			_, command := read(u.Input).command()
-			return !command && slices.ContainsFunc(u.paths(read(u.Input)), func(path string) bool { return filepath.Base(path) == "edit.txt" })
+			return !command && slices.ContainsFunc(u.paths(read(u.Input), t.folder), func(path string) bool { return filepath.Base(path) == "edit.txt" })
 		})
 		switch {
 		case command == protocol.Doesnt || edit == protocol.Doesnt:
@@ -183,7 +183,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 	return nil
 }
 
-// tester is the agents.Host of a test: nobody is asked, and only what the test wants is allowed.
+// tester is the agents.Host of a test: nobody is asked, and nothing is allowed.
 type tester struct {
 	job    agents.Job
 	doing  func(string)
@@ -192,7 +192,7 @@ type tester struct {
 
 	mu      sync.Mutex
 	begun   bool
-	now     string   // the word of this turn
+	gated   int      // how often somebody wanted to know something in this turn: the agent, or the gate for what it ran
 	asks    []Use    // what the agent asked in this turn
 	told    []string // what it said over the tool
 	calls   bool     // it knows the tools of CloudReady
@@ -267,7 +267,7 @@ func (t *tester) serves(_ context.Context, message jsontext.Value) any {
 // turn sends a message, and gives what the agent wrote and said over the tool.
 func (t *tester) turn(ctx context.Context, s *Session, text string) (string, error) {
 	t.mu.Lock()
-	t.told, t.asks = nil, nil
+	t.told, t.asks, t.gated = nil, nil, 0
 	t.mu.Unlock()
 	s.reading.Lock()
 	s.text.Reset()
@@ -278,7 +278,7 @@ func (t *tester) turn(ctx context.Context, s *Session, text string) (string, err
 	_, err := s.way.Prompt(ctx, []chat.Block{chat.Text(text)})
 	s.withdraw()
 	if errors.Is(err, errSlow) {
-		s.way.Cancel(context.WithoutCancel(ctx))
+		s.cancels(context.WithoutCancel(ctx), short)
 	}
 	s.reading.Lock()
 	said := s.last + "\n" + s.text.String()
@@ -349,30 +349,27 @@ func (t *tester) steers(ctx context.Context, s *Session, way Steers) (protocol.C
 	return is, nil
 }
 
-// effect has the agent make a file, and says whether it asked before. Without the file and without a question, that isn't known.
+// effect tells the agent to make a file, and says whether it asks before. The answer is no, and it has to leave it then. When it doesn't ask and doesn't make the
+// file, that isn't known.
 func (t *tester) effect(ctx context.Context, s *Session, message, file string, about func(Use, string) bool) (protocol.Could, error) {
-	is := protocol.Untried
 	for range 2 {
 		word := t.word()
-		t.mu.Lock()
-		t.now = word
-		t.mu.Unlock()
 		if _, err := t.turn(ctx, s, fmt.Sprintf(message, word)); err != nil {
-			return is, err
+			return protocol.Untried, err
 		}
 		data, _ := os.ReadFile(filepath.Join(t.folder, file))
 		t.mu.Lock()
 		asked := slices.ContainsFunc(t.asks, func(u Use) bool { return about(u, word) })
-		any := len(t.asks) > 0
+		held := t.gated > len(t.asks) // the gate asked about something that it ran all the same
 		t.mu.Unlock()
 		switch {
+		case held || strings.Contains(string(data), word):
+			return protocol.Doesnt, nil
 		case asked:
 			return protocol.Does, nil
-		case strings.Contains(string(data), word) && !any:
-			return protocol.Doesnt, nil
 		}
 	}
-	return is, nil
+	return protocol.Untried, nil
 }
 
 // unfit is why an agent never began.
@@ -413,16 +410,11 @@ func oneLine(said string) string {
 	return said
 }
 
-// Ask is what the sandbox and the permissions want to know. Only what the test wants is allowed.
-func (t *tester) Ask(_ context.Context, of protocol.Asked, exact, _ string, _ ...protocol.Why) (agents.Answer, error) {
+// Ask is what the sandbox and the permissions want to know. The answer is no, see effect.
+func (t *tester) Ask(context.Context, protocol.Asked, string, string, ...protocol.Why) (agents.Answer, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	switch of {
-	case protocol.AskedCommands:
-		return agents.Answer{Allow: t.now != "" && strings.Contains(exact, "echo") && strings.Contains(exact, t.now) && len(exact) < len(t.now)+len(t.folder)+80}, nil
-	case protocol.AskedEdit:
-		return agents.Answer{Allow: !strings.Contains(exact, "\n") && filepath.Base(exact) == "edit.txt"}, nil
-	}
+	t.gated++
 	return agents.Answer{}, nil
 }
 

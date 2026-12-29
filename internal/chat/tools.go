@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -21,6 +22,16 @@ type Tools struct {
 	Waits func() []Block
 	// Called hears of each tool that worked, before the agent does.
 	Called func(tool string)
+
+	mu    sync.Mutex
+	names []string
+}
+
+// Has says whether that is one of them. Before the agent asked for the list, nobody knows.
+func (t *Tools) Has(name string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return slices.Contains(t.names, name)
 }
 
 // patience is how long a tool waits for a CloudReady that can't be reached, such as while it is updated.
@@ -89,6 +100,11 @@ func (t *Tools) list(ctx context.Context, params jsontext.Value) (any, error) {
 	}
 	name := func(tool map[string]jsontext.Value) (name string) { json.Unmarshal(tool["name"], &name); return name }
 	tools = slices.DeleteFunc(tools, func(tool map[string]jsontext.Value) bool { return slices.Contains(hidden, name(tool)) })
+	t.mu.Lock()
+	for _, tool := range tools { // there can be more than one page of them
+		t.names = append(t.names, name(tool))
+	}
+	t.mu.Unlock()
 	for _, tool := range tools {
 		if name(tool) == "listen" {
 			tool["description"], _ = json.Marshal("Not needed here. " + Ends)

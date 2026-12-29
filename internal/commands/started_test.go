@@ -6,6 +6,8 @@ import (
 )
 
 func TestStarted(t *testing.T) {
+	defer func(was bool) { onWindows = was }(onWindows)
+	onWindows = true
 	for argv, want := range map[string]string{
 		"/usr/bin/bash|-c|npm test && ls":       "npm test && ls",
 		"bash|-lc|ls":                           "ls",

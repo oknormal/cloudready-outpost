@@ -238,7 +238,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 		return "", No("It isn't clear which file this is about.")
 	}
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(a.Job.Project, path)
+		path = filepath.Join(a.Project.Now(), path)
 	}
 	path = Resolved(filepath.Clean(path))
 	// On Windows, the temporary folder of a sandboxed agent is beside the settings of Outpost, and it reads what it wrote there

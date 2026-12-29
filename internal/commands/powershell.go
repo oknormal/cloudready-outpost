@@ -13,10 +13,17 @@ import (
 // LookPowerShell says what is in a command of PowerShell.
 func LookPowerShell(command string) Found { return shown(powershell(command, 0), command) }
 
-// LookEither is for a command that can be of bash or of PowerShell. It finds what either of them would.
+// What cmd.exe reads over: "@" in front of a command, "^" in a word, and these signs between words.
+var (
+	silent = regexp.MustCompile(`(^|[&|(\n])[\s@;,=(]+`)
+	apart  = strings.NewReplacer("^", "", ";", " ", ",", " ", "=", " ")
+)
+
+// LookEither is for a command that can be of bash, of PowerShell or of cmd.exe. It finds what any of them would.
 func LookEither(command string) Found {
 	f := Look(command)
 	f.and(LookPowerShell(command))
+	f.and(Look(apart.Replace(silent.ReplaceAllString(command, "$1 "))))
 	return shown(f, command)
 }
 

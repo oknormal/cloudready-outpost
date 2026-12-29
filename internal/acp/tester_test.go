@@ -17,6 +17,7 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 		for flags, want := range map[string]protocol.Can{
 			"":                 {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--rash --forgets": {Tools: protocol.Does, Asks: protocol.Doesnt, Resume: protocol.Doesnt, Steer: protocol.Doesnt, Limit: protocol.Untried},
+			"--shrugs":         {Tools: protocol.Does, Asks: protocol.Doesnt, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--alone":          {Tools: protocol.Doesnt, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 		} {
 			r := computer(t, boxed)

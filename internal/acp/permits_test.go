@@ -54,7 +54,7 @@ func TestItAsksAndThePersonAnswers(t *testing.T) {
 			}
 		}
 		// What isn't understood isn't a yes by itself. The tools of Outpost look at each call themselves
-		if said, asked := r.does("THREE", "quill other launch\nquill other mcp__cloudready__reply"); strings.Count(said, "allowed: true") != 2 || asked != "commands: launch in dev/shop" {
+		if said, asked := r.does("THREE", "quill tools cloudready\nquill other launch\nquill other mcp__cloudready__reply"); strings.Count(said, "allowed: true") != 2 || asked != "commands: launch in dev/shop" {
 			t.Error(said, asked)
 		}
 		r.mu.Lock()
@@ -267,13 +267,16 @@ func TestItHearsWhyItsTurnEnded(t *testing.T) {
 
 func TestWhatAQuestionIsAbout(t *testing.T) {
 	for text, want := range map[string]string{
-		`{"rawInput":{"command":"ls -l","cwd":"/a"}}`:                   "ls -l|/a|",
-		`{"rawInput":{"command":["bash","-lc","ls -l"],"workdir":"b"}}`: "ls -l|b|",
-		`{"rawInput":{"command":["git","commit","-m","a b"]}}`:          "git commit -m 'a b'||",
-		`{"rawInput":{"cmd":"npm","args":["run","x y"]}}`:               "npm run 'x y'||",
-		`{"rawInput":{"command":["bash"]}}`:                             "||",
-		`{"rawInput":{"command":7}}`:                                    "||",
-		`{"rawInput":"ls"}`:                                             "||",
+		`{"rawInput":{"command":"ls -l","cwd":"/a"}}`:                                       "ls -l|/a|",
+		`{"rawInput":{"command":["bash","-lc","ls -l"],"workdir":"b"}}`:                     "ls -l|b|",
+		`{"rawInput":{"command":["git","commit","-m","a b"]}}`:                              "git commit -m 'a b'||",
+		`{"rawInput":{"cmd":"npm","args":["run","x y"]}}`:                                   "npm run 'x y'||",
+		`{"rawInput":{"command":["bash"]}}`:                                                 "||",
+		`{"rawInput":{"command":7}}`:                                                        "||",
+		`{"rawInput":"ls"}`:                                                                 "||",
+		`{"rawInput":{"command":"git log","env":{"GIT_EXTERNAL_DIFF":"./x y","LANG":"C"}}}`: "GIT_EXTERNAL_DIFF='./x y' git log||",
+		`{"rawInput":{"command":"ls","environment":[{"name":"PATH","value":"/a"}]}}`:        "PATH=/a ls||",
+		`{"locations":[{"path":"/a/b/c.go"}],"rawInput":{"path":"c.go"}}`:                   "||/a/b/c.go,c.go",
 		`{"locations":[{"path":"/a/b.go","line":3}],"content":[{"type":"diff","path":"/a/c.go"}],"rawInput":{"path":"b.go","file_path":"/a/c.go","new_path":"/d"}}`: "||/a/b.go,/a/c.go,/d",
 	} {
 		var u Use
@@ -282,7 +285,7 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 		}
 		in := read(u.Input)
 		command, _ := in.command()
-		if got := command + "|" + in.folder() + "|" + strings.Join(u.paths(in), ","); got != want {
+		if got := command + "|" + in.folder() + "|" + strings.Join(u.paths(in, "/a"), ","); got != want {
 			t.Errorf("%s: %s", text, got)
 		}
 	}
@@ -303,7 +306,10 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 	folder.Locations = append(folder.Locations, struct {
 		Path string `json:"path"`
 	}{"/a/b"})
-	if got := folder.paths(read(folder.Input)); !slices.Equal(got, []string{"/a/b/c.go"}) {
+	if got := (Use{Kind: "delete", Locations: folder.Locations, Input: folder.Input}).paths(read(folder.Input), "/a"); len(got) != 2 {
+		t.Error("a folder goes, and nobody says so:", got)
+	}
+	if got := folder.paths(read(folder.Input), "/a"); !slices.Equal(got, []string{"/a/b/c.go"}) {
 		t.Error(got)
 	}
 }

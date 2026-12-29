@@ -127,6 +127,21 @@ func TestHowAMessageGetsThere(t *testing.T) {
 	}
 }
 
+// Whoever writes in the chat would run commands with these.
+func TestAMessageIsNoScript(t *testing.T) {
+	for command, is := range map[string]bool{
+		"bash -c {message}": true, "/bin/sh -lc ask {message}": false, "sh -lc {message}": true, "bash -o pipefail -c x{message}": true, "env A=b bash -c {message}": true,
+		"python3 -c {message}": true, "node -e {message}": true, "node --eval={message}": true, "perl -e{message}": true, "deno eval {message}": true, "awk {message}": true,
+		"cmd.exe /c ask {message}": true, "powershell -NoProfile -Command ask {message}": true, "ssh there ask {message}": true, "powershell ask {message}": true, "pwsh -NoProfile -File ask.ps1 {message}": false, "docker exec it sh -c {message}": true,
+		"node cli.js -p {message}": false, "node --no-warnings ./cli.js -p {message}": false, "python -m aider -c {message}": false, "quill -p {message}": false, "quill -c {message}": false,
+		"bash ask.sh -c {message}": false, "bash -c ask_" + "it -- {message}": false, "powershell -File ask.ps1 -c {message}": false, "aider --yes-always --message {message}": false, "bun run ask -p {message}": false,
+	} {
+		if got := isCode(strings.Fields(command)) >= 0; got != is {
+			t.Errorf("%s: %v", command, got)
+		}
+	}
+}
+
 func TestWhatIsNoAgent(t *testing.T) {
 	home := resolved(t.TempDir())
 	t.Setenv("HOME", home)

@@ -69,7 +69,6 @@ type way struct {
 	runner *Runner
 
 	mu     sync.Mutex
-	stop   context.CancelFunc
 	before []string // what was said in the chat, the last at the end
 	open   string   // what it didn't answer yet
 }
@@ -77,14 +76,8 @@ type way struct {
 func (w *way) Begin(context.Context) error                    { return nil }
 func (w *way) Got(context.Context, acp.Line, *sync.WaitGroup) {}
 
-// Cancel ends the program. Prompt comes back then.
-func (w *way) Cancel(context.Context) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.stop != nil {
-		w.stop()
-	}
-}
+// Cancel has nothing to do: the program ends with the context of Prompt.
+func (w *way) Cancel(context.Context) {}
 
 // Hears takes only the words of the person. What CloudReady says to its agents besides is about tools that this one doesn't have.
 func (w *way) Hears(h chat.Heard) []chat.Block {
@@ -112,10 +105,7 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 		texts = append(texts, b.Text)
 	}
 	message := strings.TrimSpace(strings.Join(texts, "\n\n"))
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
 	w.mu.Lock()
-	w.stop = stop
 	if w.open != "" && !strings.Contains(message, w.open) { // otherwise it is done again now, such as after a usage limit
 		w.says(person, w.open)
 		w.says(itself, "(No answer: this was stopped, or it failed.)")

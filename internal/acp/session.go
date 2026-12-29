@@ -52,11 +52,11 @@ type talks struct {
 	changed bool   // it has that from an earlier Job, with other settings
 	crashed bool
 	turn    []chat.Block // what the turn that runs was started with, when that came from the chat
-	steered []chat.Block // what it got while that ran
 	left    []chat.Block // what a usage limit stopped
 	next    time.Time    // when that is tried again
 
 	mu      sync.Mutex
+	steered []chat.Block // what it got while that ran
 	pending []chat.Block // what the person sent while it worked
 	spoke   bool         // it said something in the chat since the last message
 }
@@ -77,6 +77,23 @@ func (t *talks) waiting(more []chat.Block) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.pending = append(t.pending, more...)
+}
+
+// gets keeps what it gets while a turn runs, for when that doesn't come to its end.
+func (t *talks) gets(blocks []chat.Block) []chat.Block {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.steered = append(t.steered, blocks...)
+	return blocks
+}
+
+// got gives that, once.
+func (t *talks) got() []chat.Block {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	blocks := t.steered
+	t.steered = nil
+	return blocks
 }
 
 func (t *talks) said(is bool) {
@@ -294,7 +311,7 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 
 // offers makes the tools of CloudReady for this agent, with which Outpost also says in the chat what the agent wrote.
 func (s *Session) offers() {
-	s.tools = &chat.Tools{Chat: s.chat, Waits: s.waits, Called: func(tool string) {
+	s.tools = &chat.Tools{Chat: s.chat, Waits: func() []chat.Block { return s.gets(s.waits()) }, Called: func(tool string) {
 		if slices.Contains(speaking, tool) {
 			s.said(true)
 		}
@@ -320,8 +337,35 @@ var limit = regexp.MustCompile(`(?i)\b429\b|too many requests|\bquota\b|\b(usage
 // secret is what nobody needs to read in an error: a number of a request, or a key.
 var secret = regexp.MustCompile(`[A-Za-z0-9_-]{24,}`)
 
-// words is an error of the agent for the person. The log has all of it.
-func words(no *Wrong) string { return secret.ReplaceAllString(no.Message, "…") }
+// place is a path of this computer. An address of a website isn't one, and neither is "and/or".
+var (
+	word  = regexp.MustCompile("[^\\s\"'`<>()|,;]+")
+	place = regexp.MustCompile(`(?:^|[=:\[{])(?:file://)?(?:~[/\\]|/[^/]+/|[A-Za-z]:[/\\]|\\\\)\S*`)
+)
+
+// words is an error of the agent for the person, without what is only for this computer. The log has all of it.
+func (s *Session) words(no *Wrong) string {
+	text := no.Message
+	home, _ := os.UserHomeDir()
+	for _, folder := range []string{s.Project.Now(), home} { // there can be a space in these
+		if len(folder) > 3 {
+			text = strings.ReplaceAll(text, folder, "~")
+		}
+	}
+	text = word.ReplaceAllStringFunc(text, func(w string) string {
+		if strings.Contains(w, "://") && !strings.Contains(w, "file://") {
+			return w
+		}
+		return place.ReplaceAllStringFunc(w, func(p string) string {
+			before := ""
+			if strings.ContainsAny(p[:1], "=:[{") {
+				before = p[:1]
+			}
+			return before + "…" + p[len(strings.TrimRight(p, ".:]}!?")):]
+		})
+	})
+	return secret.ReplaceAllString(text, "…")
+}
 
 // why says it when the agent wants a login first.
 func (s *Session) why(err error) error {
@@ -343,6 +387,7 @@ func (s *Session) live(ctx context.Context) error {
 	for {
 		if len(next) == 0 && len(s.left) == 0 {
 			next = s.waits()
+			s.turn = next
 		}
 		if len(next) == 0 {
 			s.Host.Working(false)
@@ -383,7 +428,7 @@ func (s *Session) live(ctx context.Context) error {
 			if s.fresh = fresh; len(s.left) == 0 { // nobody knows what it kept of the turn
 				s.left = next
 			}
-			s.left = append(slices.Clip(s.left), s.steered...)
+			s.left = append(slices.Clip(s.left), s.got()...)
 			if s.next = s.resets.Add(settles); s.next.Before(time.Now()) { // nobody said it, or it was wrong
 				s.next = time.Now().Round(0).Add(cmp.Or(s.runner.Again, again))
 			}
@@ -428,9 +473,12 @@ func (s *Session) fine() {
 // first is what it hears without a message of the person: that it was started again.
 func (s *Session) first() []chat.Block {
 	defer func() { s.changed, s.crashed = false, false }()
+	if s.crashed { // it can end once more before it is through with that
+		s.turn = append(slices.Clip(s.turn), s.got()...)
+	}
 	switch {
 	case s.crashed && s.fresh && len(s.turn) > 0:
-		return append([]chat.Block{chat.Text("You were started again, because you ended while you worked on what is below. Look at how far that got, and continue.")}, slices.Concat(s.turn, s.steered)...)
+		return append([]chat.Block{chat.Text("You were started again, because you ended while you worked on what is below. Look at how far that got, and continue.")}, s.turn...)
 	case s.crashed && len(s.turn) > 0:
 		return []chat.Block{chat.Text("You were started again, because you ended in the middle of something. Look at how far it got, and continue.")}
 	case s.changed && !s.fresh:
@@ -464,7 +512,8 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 		}
 		blocks = append([]chat.Block{chat.Text(text)}, blocks...)
 	}
-	s.fresh, s.steered = false, nil
+	s.fresh = false
+	s.got()
 	blocks = s.takes(blocks)
 	s.reading.Lock()
 	s.text.Reset()
@@ -491,9 +540,11 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 		}
 		maps.Copy(running, before.Since(s.pid, s.program, names...))
 	}
+	prompting, stop := context.WithCancel(ctx)
+	defer stop()
 	ended := make(chan end, 1)
 	go func() {
-		why, err := s.way.Prompt(ctx, blocks)
+		why, err := s.way.Prompt(prompting, blocks)
 		ended <- end{why, err}
 	}()
 	stopped, hearing := false, false
@@ -506,7 +557,13 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			s.Host.Log("Ended what %s still ran after it was stopped (%d)", s.Job.Kind.Name, n)
 		}
 	}()
-	heard := make(chan []chat.Block, 1)
+	heard, hears := make(chan []chat.Block, 1), context.CancelFunc(nil)
+	defer func() {
+		if hearing { // what comes of it is for the next turn, also when that is after another start
+			hears()
+			s.waiting(<-heard)
+		}
+	}()
 	var late <-chan time.Time
 	for {
 		select {
@@ -516,6 +573,9 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			}
 			return context.Cause(ctx)
 		case <-late:
+			if s.runner.Each {
+				<-ended
+			}
 			return errStuck
 		case <-s.Host.Interrupted():
 			if stopped {
@@ -524,15 +584,19 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
 			s.StopHelpers()
 			since() // now, because what a command leaves can't be told apart once its shell is gone
-			s.way.Cancel(ctx)
+			if s.runner.Each {
+				stop()
+			} else {
+				s.cancels(ctx, cmp.Or(s.runner.Patience, cut))
+			}
 			s.withdraw()
 		case <-s.Host.Notified():
 			if hearing || stopped || s.runner.Each { // nothing can bring it to the program, so it waits for the end of this turn, and the person sees that
 				continue
 			}
-			hearing = true
+			listening, over := context.WithTimeout(ctx, short)
+			hearing, hears = true, over
 			go func() {
-				listening, over := context.WithTimeout(ctx, short)
 				defer over()
 				h, _ := s.chat.Listen(listening)
 				if s.Page != nil {
@@ -546,11 +610,26 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 				s.waiting(blocks)
 			}
 		case e := <-ended:
-			if hearing { // what comes of it is for the next turn
+			if hearing { // it is told of that before the turn is over
+				hearing = false
 				s.waiting(<-heard)
 			}
 			return s.ended(ctx, e.why, e.err, stopped)
 		}
+	}
+}
+
+// cancels ends the turn. One that reads nothing any more doesn't hear of it, and isn't waited for.
+func (s *Session) cancels(ctx context.Context, most time.Duration) {
+	told := make(chan struct{})
+	go func() {
+		defer close(told)
+		s.way.Cancel(ctx)
+	}()
+	select {
+	case <-told:
+	case <-ctx.Done():
+	case <-time.After(most):
 	}
 }
 
@@ -567,7 +646,7 @@ func (s *Session) steer(ctx context.Context, blocks []chat.Block) bool {
 		return false
 	}
 	s.said(false)
-	s.steered = append(s.steered, blocks...)
+	s.gets(blocks)
 	return true
 }
 
@@ -598,17 +677,17 @@ func (s *Session) ended(ctx context.Context, why string, err error, stopped bool
 		if s.Job.Helps != "" && no.Limit {
 			return &agents.Failure{Reason: protocol.Limit, Err: err}
 		} else if s.Job.Helps != "" {
-			return &agents.Said{Text: words(no)}
+			return &agents.Said{Text: s.words(no)}
 		}
 		if no.Limit {
 			if s.limited == nil || !s.resets.Equal(no.Until) {
 				s.fine()
-				s.resets, s.limited = no.Until, s.Host.Needs(protocol.UsageLimit, no.Until, words(no))
+				s.resets, s.limited = no.Until, s.Host.Needs(protocol.UsageLimit, no.Until, s.words(no))
 			}
 			return errLimit
 		}
 		s.fine() // the words are other ones now
-		s.failed = s.Host.Needs(protocol.TurnFailed, time.Time{}, words(no))
+		s.failed = s.Host.Needs(protocol.TurnFailed, time.Time{}, s.words(no))
 		return nil
 	}
 	s.fine()

@@ -55,6 +55,7 @@ const openCodeAsks = `{"edit":"ask","bash":"ask","external_directory":"ask","tas
 var (
 	codexReads = []string{".codex/config.toml", ".codex/AGENTS.md", ".codex/AGENTS.override.md", ".codex/hooks.json", ".codex/hooks", ".codex/rules", ".codex/skills", ".codex/agents",
 		".codex/prompts", ".codex/plugins", ".codex/memories", ".codex/memories_v2", ".codex/memories_extensions", ".codex/packages", ".codex/vendor_imports", ".codex/worktrees"}
+	codexHides = []string{".codex/app-server-control", ".codex/app-server-daemon", ".codex/ipc"}
 	codexRuns  = []string{".codex/config.toml", ".codex/hooks.json", ".codex/hooks", ".codex/rules"}
 	codexRules = []string{".codex/rules/*.rules", "/etc/codex/rules/*.rules"}
 )
@@ -69,10 +70,10 @@ var Agents = []Agent{
 			`},"plan":{"permission":` + openCodeAsks + `}}}`},
 		Runs: []string{"opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc", ".opencode/plugin", ".opencode/plugins", ".opencode/tool", ".opencode/tools"}},
 	{ID: "codex", Name: "Codex", Programs: []string{"codex"}, Packages: []string{"@openai/codex"}, Way: settings.WayCodex, Args: []string{"app-server"},
-		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: []string{".codex/app-server-control", ".codex/app-server-daemon", ".codex/ipc"}, LogIn: "codex login",
+		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login",
 		Runs: codexRuns, Unasked: codexRules, Websites: []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}},
 	{ID: "codex-acp", Name: "Codex over ACP", Programs: []string{"codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"},
-		Login: []string{".codex"}, ReadOnly: codexReads, LogIn: "codex login", Runs: codexRuns, Unasked: codexRules},
+		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login", Runs: codexRuns, Unasked: codexRules},
 	{ID: "gemini", Name: "Gemini CLI", Programs: []string{"gemini"}, Packages: []string{"@google/gemini-cli"}, Args: []string{"--acp"},
 		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "gemini",
 		Runs: []string{".gemini/settings.json", ".gemini/extensions"}},
@@ -278,12 +279,32 @@ func Unasked(k settings.Kind) (files []string) {
 	return files
 }
 
-// Typed is an agent that the person described with a command. One that Outpost talks to in a way of its own is started as that needs it.
-func Typed(k settings.Kind) settings.Kind {
-	if a := Of(k); a != nil && k.Way != settings.WayReplies && a.Way != "" && slices.Contains(a.Programs, bare(k.Command[0])) {
+// Typed is an agent that the person described with a command. One that Outpost talks to in a way of its own is started as that needs it. It is an error when it
+// would get the login of another one.
+func Typed(k settings.Kind) (settings.Kind, error) {
+	is := Of(k)
+	home, _ := os.UserHomeDir()
+	if real, err := filepath.EvalSymlinks(home); err == nil {
+		home = real
+	}
+	for _, login := range k.Login {
+		for _, a := range Agents {
+			for _, path := range a.Login {
+				if at := filepath.Join(home, path); (inside(login, at) || inside(at, login)) && (is == nil || !slices.Contains(is.Login, path)) {
+					return k, fmt.Errorf("the login of %s is in %s, and only %s gets that. Choose the folder of this agent alone, or name the program %q", a.Name, settings.Show(at), a.Name, a.Programs[0])
+				}
+			}
+		}
+	}
+	if a := is; a != nil && k.Way != settings.WayReplies && a.Way != "" && slices.Contains(a.Programs, bare(k.Command[0])) {
 		k.Way, k.Command = a.Way, append(k.Command[:1:1], a.Args...)
 	}
-	return k
+	return k, nil
+}
+
+func inside(folder, path string) bool {
+	rel, err := filepath.Rel(folder, path)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // Speaks says that Outpost knows how this program is talked to with exactly this command. Then nothing else has to be tried.

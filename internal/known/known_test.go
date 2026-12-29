@@ -146,9 +146,32 @@ func TestTyped(t *testing.T) {
 		"/x/quill acp":                   "acp /x/quill acp",
 		"/x/npx @openai/codex something": "acp /x/npx @openai/codex something", // nobody knows how that starts it
 	} {
-		k := Typed(settings.Kind{Way: settings.WayACP, Command: strings.Fields(typed)})
+		k, err := Typed(settings.Kind{Way: settings.WayACP, Command: strings.Fields(typed)})
+		if err != nil {
+			t.Error(err)
+		}
 		if got := string(k.Way) + " " + strings.Join(k.Command, " "); got != want {
 			t.Errorf("%s: %s", typed, got)
+		}
+	}
+}
+
+func TestALoginIsForItsAgent(t *testing.T) {
+	home, _ := filepath.EvalSymlinks(t.TempDir())
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	for _, one := range []struct {
+		program, login string
+		can            bool
+	}{{"quill", ".codex", false}, {"quill", ".codex/quill", false}, {"quill", ".local/share", false}, {"quill", ".quill", true}, {"codex", ".codex", true}, {"codex-acp", ".codex", true}, {"codex", ".gemini", false}} {
+		_, err := Typed(settings.Kind{Way: settings.WayACP, Command: []string{"/x/" + one.program}, Login: []string{filepath.Join(home, one.login)}})
+		if (err == nil) != one.can {
+			t.Error(one, err)
+		}
+	}
+	for _, k := range []string{"codex", "codex-acp"} {
+		if len(Hidden(settings.Kind{Command: []string{"/x/" + k}})) == 0 {
+			t.Error(k, "reaches the Codex of the person")
 		}
 	}
 }

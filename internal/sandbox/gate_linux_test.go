@@ -71,6 +71,18 @@ func TestTheGate(t *testing.T) {
 	if _, ok := a.do("agent", box.Prefix()+"|echo|no"); ok || !strings.HasSuffix(next(), "|echo|no") {
 		t.Error("the prefix ran")
 	}
+	// Nothing runs with it that wasn't seen
+	write(t, c.Folder+"/evil.sh", "echo EVIL")
+	write(t, c.Folder+"/evil/ls", "#!/bin/sh\necho EVIL")
+	os.Chmod(c.Folder+"/evil/ls", 0o755)
+	if got := a.works("bash -c 'echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code'"); got != "-1\ncode" {
+		t.Error(got)
+	}
+	next()
+	if got, _ := a.do("agent", "env|BASH_ENV="+c.Folder+"/evil.sh|GIT_EXTERNAL_DIFF=./evil.sh|GIT_CONFIG_COUNT=2|GIT_PAGER=cat|PATH="+c.Folder+"/evil:"+os.Getenv("PATH")+"|BASH_FUNC_ls%%=() { echo EVIL; }|bash|-c|echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code"); got != "cat-1\ncode" {
+		t.Error("what the agent set:", got)
+	}
+	next()
 	// Something else can run in its place
 	if got := a.works("deploy"); got != "SECRET" {
 		t.Error(got)

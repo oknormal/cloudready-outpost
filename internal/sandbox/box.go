@@ -38,11 +38,12 @@ type inside struct {
 	Mounts             mounts   // Linux: what sandbox-net does before the boxes are made
 	Unreachable        []string // Linux: addresses of this computer
 	Bwrap, Nsenter, IP string
-	Lend               string // Linux and macOS: the socket for commands of Box.Lend
-	Gate               string // The socket of Config.Gate, or on Windows the pipe
-	ReadOnly           bool   // Nothing in the folder can be changed
-	Docker             bool   // Linux: commands have a Docker
-	Asked              string // What docker.Asked is for a command that deploys, so that its Docker knows that the permission for that was looked up
+	Lend               string   // Linux and macOS: the socket for commands of Box.Lend
+	Gate               string   // The socket of Config.Gate, or on Windows the pipe
+	Given              []string // With a Gate: see given
+	ReadOnly           bool     // Nothing in the folder can be changed
+	Docker             bool     // Linux: commands have a Docker
+	Asked              string   // What docker.Asked is for a command that deploys, so that its Docker knows that the permission for that was looked up
 }
 
 type box struct {
@@ -237,6 +238,7 @@ func (b *box) finish(opened []string) error {
 	}
 	slices.Sort(b.Closed)
 	b.Closed = slices.Compact(b.Closed)
+	b.Given = given(b.env)
 	data, err := json.Marshal(b.inside)
 	if err != nil {
 		return err
@@ -454,7 +456,7 @@ func (in *inside) forCommands(env []string) (kept []string) {
 		}
 		kept = append(kept, e)
 	}
-	return append(kept, in.Proxy...)
+	return append(in.asGiven(kept), in.Proxy...)
 }
 
 func names(env []string) (names []string) {

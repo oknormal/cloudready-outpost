@@ -14,15 +14,16 @@
 //	quill typed COMMAND          types a command into a shell that is open
 //	quill direct PROGRAM ARGS    starts a program without a shell
 //	quill edit FILE TEXT         asks before it writes a file, and write doesn't
+//	quill kind KIND COMMAND      asks for a command, and calls it something else. It names a file too
 //	quill other TITLE            asks for something that it doesn't explain
 //	quill leaves COMMAND         runs a command until it is stopped, and lets it run on then
 //	quill deaf                   goes on after it was stopped
 //	quill turns                  writes how many turns its session had
 //	quill wait                   goes on until it is stopped
-//	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end
+//	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end. After crash FILE it does that once
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
 //
-// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --alone uses no
+// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --alone uses no
 // servers, and --terminal wants a terminal. For app-server see codex.go, and for prints prints.go.
 package main
 
@@ -230,7 +231,7 @@ func (q *quill) got(l line) {
 func (q *quill) allowed(tool map[string]any) bool {
 	said := q.ask("session/request_permission", map[string]any{"sessionId": q.session, "toolCall": tool, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
 		map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
-	return strings.Contains(string(said.Result), `"yes"`)
+	return strings.Contains(string(said.Result), `"yes"`) || has("--shrugs")
 }
 
 func (q *quill) file(session string) string {
@@ -355,6 +356,10 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("[wrote] %v\n", os.WriteFile(file, []byte(text), 0o600))
 		case "other":
 			q.say("allowed: %v\n", q.allowed(map[string]any{"toolCallId": "other", "title": with}))
+		case "kind":
+			kind, command, _ := strings.Cut(with, " ")
+			here, _ := os.Getwd()
+			q.say("allowed: %v\n", q.allowed(map[string]any{"toolCallId": "kind", "title": "x", "kind": kind, "rawInput": map[string]any{"command": command, "path": filepath.Join(here, "a.txt")}}))
 		case "leaves":
 			cmd := exec.Command(bash, "-c", with)
 			apart(cmd)
@@ -381,6 +386,12 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			no(-32000, "Authentication required")
 			return
 		case "crash":
+			if with != "" {
+				if _, err := os.Stat(with); err == nil {
+					continue
+				}
+				os.WriteFile(with, nil, 0o600)
+			}
 			fmt.Fprintln(os.Stderr, "Quill fell over")
 			os.Exit(3)
 		}

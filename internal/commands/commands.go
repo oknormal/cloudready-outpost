@@ -241,10 +241,16 @@ func call(args []string, depth int) (f Found) {
 	case slices.Contains(runners, name):
 		f.Other = true
 		f.goes(first(rest))
-	case name == "git":
-		return git(rest)
-	case name == "gh":
-		return hub(rest)
+	case name == "git" || name == "gh":
+		if name == "git" {
+			f = git(rest)
+		} else {
+			f = hub(rest)
+		}
+		if !ordinary(args[0]) { // it can do anything
+			f.Read, f.Other = false, true
+		}
+		return f
 	case (name == "test" || name == "[") && slices.ContainsFunc(rest, func(a string) bool { return a == "-v" || strings.Contains(a, "[") || strings.Contains(a, unknown) }):
 		f.Other = true
 	case name == args[0] && slices.Contains(reads, name): // and not a file of the project with that name

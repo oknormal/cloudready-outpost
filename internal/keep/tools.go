@@ -243,6 +243,25 @@ func (a *Agent) wasHanded(command string) bool {
 	return slices.Contains(a.handed, strings.TrimSpace(command))
 }
 
+func (a *Agent) offered() []tool {
+	list := slices.Clone(Tools)
+	if a.Page != nil {
+		list = append(list, pageTool)
+	}
+	if a.Browsing != nil {
+		list = append(list, openTool, closeTool)
+	}
+	if all := a.helpers(); len(all) > 0 {
+		list = append(list, askTool(all))
+	}
+	return list
+}
+
+// Offers says whether that is one of its tools.
+func (a *Agent) Offers(name string) bool {
+	return slices.ContainsFunc(a.offered(), func(t tool) bool { return t.Name == name })
+}
+
 // Serve answers one message for the MCP server that has these tools. A notification has no id, and needs no answer.
 func (a *Agent) Serve(ctx context.Context, message jsontext.Value) any {
 	var m struct {
@@ -268,17 +287,7 @@ func (a *Agent) Serve(ctx context.Context, message jsontext.Value) any {
 	case "ping":
 		return result(map[string]any{})
 	case "tools/list":
-		list := Tools
-		if a.Page != nil {
-			list = append(slices.Clone(list), pageTool)
-		}
-		if a.Browsing != nil {
-			list = append(slices.Clone(list), openTool, closeTool)
-		}
-		if all := a.helpers(); len(all) > 0 {
-			list = append(slices.Clone(list), askTool(all))
-		}
-		return result(map[string]any{"tools": list})
+		return result(map[string]any{"tools": a.offered()})
 	case "tools/call":
 		text, err := a.use(ctx, m.Params.Name, m.Params.Arguments)
 		if err != nil {

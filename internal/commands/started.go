@@ -4,6 +4,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -13,13 +14,16 @@ import (
 var quiet = []string{"--login", "--norc", "--noprofile", "--posix"}
 
 // Started gives the text of a command from the program that an agent starts for it, so that it can be looked at and shown: what comes after -c for a shell, and
-// otherwise the program with its arguments. It isn't ok when the shell would read its commands from its input, where nobody sees them.
+// otherwise the program with its arguments. It isn't ok when the shell would read its commands from its input, where nobody sees them. What only has the name of
+// a shell is a program like any other.
 func Started(argv []string) (text string, ok bool) {
 	if len(argv) == 0 {
 		return "", false
 	}
 	name := program(path.Base(strings.ReplaceAll(argv[0], `\`, "/")))
 	switch {
+	case !ordinary(argv[0]):
+		return Written(argv)
 	case name == "pwsh" || name == "powershell":
 		return startedPowerShell(argv)
 	case name == "cmd": // see Prompt
@@ -80,11 +84,11 @@ func Unwrapped(line string) string {
 	return line
 }
 
-// Written is a program with its arguments, as somebody would type it.
+// Written is a program with its arguments, as somebody would type it. Its folder is only left out when the name alone starts the same one.
 func Written(argv []string) (string, bool) {
 	words := make([]string, len(argv))
 	for i, a := range argv {
-		if i == 0 {
+		if i == 0 && ordinary(a) {
 			a = path.Base(a)
 		}
 		word, err := syntax.Quote(a, syntax.LangBash)
@@ -96,8 +100,25 @@ func Written(argv []string) (string, bool) {
 	return strings.Join(words, " "), len(words) > 0
 }
 
+// Having is a command with variables in front, each as NAME=value.
+func Having(env []string, command string) string {
+	var b strings.Builder
+	for _, e := range env {
+		name, value, _ := strings.Cut(e, "=")
+		quoted, err := syntax.Quote(value, syntax.LangBash)
+		if err != nil {
+			quoted = strconv.Quote(value)
+		}
+		b.WriteString(name + "=" + quoted + " ")
+	}
+	return b.String() + command
+}
+
 // plain are settings of git that can't name a program.
 var plain = regexp.MustCompile(`^([A-Za-z0-9.]+=(true|false|input|auto|[0-9]+|/dev/null)|safe\.bareRepository=(explicit|all))$`)
+
+// starts are those that name one with any value, such as true, which is a program too.
+var starts = regexp.MustCompile(`(?i)^(diff\.external|core\.(pager|editor|sshcommand|askpass|gitproxy|hookspath|alternaterefscommand)|sequence\.editor|gpg\.|credential\.|pager\.|alias\.|filter\.|(diff|merge)tool\.|diff\..*\.(command|textconv)|merge\..*\.driver|interactive\.difffilter|uploadpack\.|ssh\.)`)
 
 // facts are scripts of the system that only say what this computer is. Programs ask them once they start.
 var facts = []string{"/usr/bin/lsb_release", "/bin/lsb_release"}
@@ -110,7 +131,7 @@ func Facts(argv []string) bool {
 	if len(argv) == 3 && argv[0] == "cmd" && argv[1] == "/c" {
 		return slices.Contains(factsThere, strings.ToLower(strings.TrimSpace(argv[2])))
 	}
-	return len(argv) > 1 && slices.Contains(shells, program(path.Base(argv[0]))) && slices.Contains(facts, argv[1])
+	return len(argv) > 1 && ordinary(argv[0]) && slices.Contains(shells, program(path.Base(argv[0]))) && slices.Contains(facts, argv[1])
 }
 
 // looks are commands of git that only look at what is there, besides those of git.
@@ -119,7 +140,7 @@ var looks = []string{"symbolic-ref", "diff-files", "diff-index", "diff-tree", "c
 // Git is about git as a program starts it, without a shell. It gives the folder with the repository when that is named, and whether git only reads there. It isn't ok
 // for any other program, and when an option in front could make git start one.
 func Git(argv []string) (folder string, reads, ok bool) {
-	if len(argv) == 0 || path.Base(argv[0]) != "git" {
+	if len(argv) == 0 || path.Base(argv[0]) != "git" || !ordinary(argv[0]) {
 		return "", false, false
 	}
 	args := argv[1:]
@@ -142,7 +163,7 @@ func Git(argv []string) (folder string, reads, ok bool) {
 			case "--git-dir":
 				folder = value
 			case "-C", "-c":
-				if joined || name == "-c" && !plain.MatchString(value) {
+				if joined || name == "-c" && (!plain.MatchString(value) || starts.MatchString(value) && !strings.HasSuffix(value, "=/dev/null")) {
 					return "", false, false
 				}
 			}
