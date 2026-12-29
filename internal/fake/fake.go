@@ -65,6 +65,7 @@ type Server struct {
 	mute       bool
 	newest     int // the version of the protocol that it speaks, and all before it
 	hellos     []protocol.Hello
+	before     int         // how many of got came before the last hello
 	line       chan string // what goes to the computer that is connected
 	drop       context.CancelFunc
 	number     int
@@ -316,6 +317,13 @@ func (s *Server) Hellos() []protocol.Hello {
 	return slices.Clone(s.hellos)
 }
 
+// Now is the last hello with what arrived after it: what CloudReady knows, because a hello replaces all from before.
+func (s *Server) Now() (protocol.Hello, []protocol.FromComputer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hellos[len(s.hellos)-1], slices.Clone(s.got[s.before:])
+}
+
 // Got is all that arrived, without the hellos and signs of life.
 func (s *Server) Got() []protocol.FromComputer {
 	s.mu.Lock()
@@ -456,6 +464,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request, body []byte) {
 	s.number++
 	id := fmt.Sprintf("connection_%d", s.number)
 	s.hellos, s.line, s.drop = append(s.hellos, hello), line, drop
+	s.before = len(s.got)
 	for _, a := range hello.Agents { // it counts as a message about each: one that was lost with the connection before isn't sent again
 		if m := protocol.Agent(a); s.last(a.Start) != m {
 			s.got = append(s.got, m)

@@ -47,8 +47,9 @@ func startOf(n int, agent string) protocol.Start {
 // kinds is what CloudReady knows now, in short.
 func (r *trial) kinds() string {
 	said := []string{}
-	last := r.server.Hellos()[len(r.server.Hellos())-1].Kinds
-	for _, m := range r.server.Got() {
+	hello, since := r.server.Now()
+	last := hello.Kinds
+	for _, m := range since {
 		if m, ok := m.(protocol.Kinds); ok {
 			last = m.Kinds
 		}
