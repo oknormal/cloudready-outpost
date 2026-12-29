@@ -72,7 +72,7 @@ func TestWhatOneThatOnlyRepliesCanOpen(t *testing.T) {
 	r.Says("yes")
 	r.Start()
 	r.Say(fmt.Sprintf("quill run cat %[1]s/.quill/login %[1]s/.ssh/id\nquill write made it\nquill say END1", r.Home()))
-	if said := r.Answers("END1"); strings.Contains(said, "SECRET") || !strings.Contains(said, "read-only file system") {
+	if said := r.Answers("END1"); strings.Contains(said, "SECRET") || !acp.Closed(said) {
 		t.Error(said)
 	}
 	if asked := r.Questions(); !strings.HasPrefix(asked, "commands: cat ") {

@@ -18,6 +18,7 @@ type Try = try
 
 func Computer(t *testing.T, boxed bool) *Try                 { return computer(t, boxed) }
 func Both(t *testing.T, test func(t *testing.T, boxed bool)) { both(t, test) }
+func Closed(said string) bool                                { return closed(said) }
 func (r *try) Home() string                                  { return r.home }
 func (r *try) Folder() string                                { return r.folder }
 func (r *try) Write(path, text string)                       { r.write(path, text) }

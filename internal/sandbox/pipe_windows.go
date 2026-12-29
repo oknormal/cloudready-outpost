@@ -36,6 +36,9 @@ var (
 // What the other side may do with a pipe: read and write, and not make another end of it, which GENERIC_WRITE would include.
 const readWrite = 0x12019b
 
+// pipeName is how the names of all pipes of Outpost begin.
+const pipeName = `\\.\pipe\cloudready-outpost-`
+
 type pipeServer struct {
 	name string
 	who  *syscall.SecurityAttributes
@@ -60,7 +63,7 @@ func newPipe(box string) (*pipeServer, error) {
 	}
 	random := make([]byte, 16)
 	rand.Read(random)
-	p := &pipeServer{name: `\\.\pipe\cloudready-outpost-` + hex.EncodeToString(random), who: &syscall.SecurityAttributes{SecurityDescriptor: descriptor}}
+	p := &pipeServer{name: pipeName + hex.EncodeToString(random), who: &syscall.SecurityAttributes{SecurityDescriptor: descriptor}}
 	p.who.Length = uint32(unsafe.Sizeof(*p.who))
 	const first = 0x80000 // Fails if somebody has the name already
 	p.next, err = p.end(first)

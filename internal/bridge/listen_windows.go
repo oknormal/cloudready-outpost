@@ -8,8 +8,8 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
 
-// listen answers at a pipe that only the person can open. The file `socket` has its name. In the sandbox, that is changed to one for the agent: see
-// sandbox.PipeFile.
+// listen answers at a pipe that only the person can open. The file `socket` has its name. The sandbox puts that of
+// one for the agent in its place.
 func listen(socket string) (net.Listener, error) {
 	l, err := sandbox.ListenPipe()
 	if err != nil {

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -46,6 +47,19 @@ func main() {
 	cmd.Wait()
 }
 
+func said(name string) ([]byte, error) {
+	pipe, err := os.OpenFile(name, os.O_RDWR, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer pipe.Close()
+	if _, err := pipe.WriteString("hi\n"); err != nil {
+		return nil, err
+	}
+	line, err := bufio.NewReader(pipe).ReadString('\n')
+	return []byte(line), err
+}
+
 // agent runs what it is told on its input, one after the other. It is the agent in the tests on Windows.
 func agent() {
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
@@ -71,6 +85,11 @@ func agent() {
 				err = cmd.Run()
 				out.Close()
 				text, _ = os.ReadFile(out.Name())
+			}
+		case "pipe": // Says something at a pipe whose name is in a file, and gives the answer
+			name, e := os.ReadFile(argv[1])
+			if err = e; err == nil {
+				text, err = said(string(name))
 			}
 		case "kill": // Starts something, and ends it after a moment as Node.js does
 			cmd = exec.Command(argv[1], argv[2:]...)

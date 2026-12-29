@@ -116,13 +116,13 @@ func TestCodex(t *testing.T) {
 		if boxed {
 			// Its login is for itself, and what leads out of the sandbox isn't there
 			r.Says("yes")
-			if said, _ := does(21, "quill run ls -A ~/.codex"); !strings.Contains(said, "No such file") {
+			if said, _ := does(21, "quill run ls -A ~/.codex"); !acp.Closed(said) {
 				t.Error(said)
 			}
 			if said, _ := does(22, "quill open "+r.Home()+"/.codex/auth.json"); !strings.Contains(said, "SECRET-OF-CODEX") {
 				t.Error(said)
 			}
-			if said, _ := does(23, "quill open "+r.Home()+"/.codex/ipc/socket"); !strings.Contains(said, "no such file") {
+			if said, _ := does(23, "quill open "+r.Home()+"/.codex/ipc/socket"); !acp.Closed(said) {
 				t.Error(said)
 			}
 		}

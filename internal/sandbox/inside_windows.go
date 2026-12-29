@@ -106,6 +106,9 @@ func outer(dir string, argv []string) error {
 
 	// The home folder of the agent is the real one, where all is closed but its login. So what programs put in there otherwise goes elsewhere
 	folders := []string{"APPDATA=" + filepath.Join(o.plan.Temp, "agent", "Roaming"), "LOCALAPPDATA=" + filepath.Join(o.plan.Temp, "agent", "Local"), "TEMP=" + o.plan.Temp, "TMP=" + o.plan.Temp}
+	if o.plan.Data != "" {
+		folders[0], folders[1] = "APPDATA="+filepath.Join(o.plan.Data, "Roaming"), "LOCALAPPDATA="+filepath.Join(o.plan.Data, "Local")
+	}
 	own, commands := make(chan error, 1), make(chan error, 1)
 	var agent *room
 	go func() {
@@ -148,6 +151,10 @@ func outer(dir string, argv []string) error {
 				return err
 			}
 		}
+	}
+
+	if err := o.toTools(agent.identity); err != nil {
+		return fmt.Errorf("the agent has no tools: %w", err)
 	}
 
 	env := append(os.Environ(), "HOME="+o.inside.Home, "USERPROFILE="+o.inside.Home, "HOMEDRIVE="+filepath.VolumeName(o.inside.Home), "HOMEPATH="+strings.TrimPrefix(o.inside.Home, filepath.VolumeName(o.inside.Home)),
@@ -337,35 +344,45 @@ type request struct {
 type response struct {
 	Code  int
 	Error string // Said on the error output of the command
+	// Refused says that the Error is an answer of Config.Gate
+	Refused bool
 }
 
 func (o *outside) answer(f *os.File, h syscall.Handle) {
-	r, err := o.run(f, h)
+	client, pid, err := clientOf(h)
+	var asked request
+	if err == nil {
+		if err = json.NewDecoder(f).Decode(&asked); err != nil {
+			syscall.CloseHandle(client)
+		}
+	}
+	gone := make(chan struct{})
+	go func() { // Nothing more comes, so this ends with the program that asked
+		io.Copy(io.Discard, f)
+		close(gone)
+	}()
+	var r response
+	if err == nil {
+		r, err = o.run(asked, client, pid, gone)
+	}
 	if err != nil {
-		r = response{Code: 126, Error: err.Error()}
+		r = response{Code: 126, Error: err.Error(), Refused: errors.As(err, new(denial))}
 	}
 	json.NewEncoder(f).Encode(r)
-	f.Read(make([]byte, 1)) // Until the other side has it
+	<-gone // Until the other side has it
 }
 
 // An agent ends a command by the number of its process, which is that of sandbox-pass.
 var killing = regexp.MustCompile(`(?i)\btaskkill(?:\.exe)?\b.*?/pid\s+(\d+)`)
 
-func (o *outside) run(f *os.File, h syscall.Handle) (response, error) {
-	client, pid, err := clientOf(h)
-	if err != nil {
-		return response{}, err
-	}
+// run takes client over.
+func (o *outside) run(r request, client syscall.Handle, pid uint32, gone <-chan struct{}) (response, error) {
 	handed := false
 	defer func() {
 		if !handed {
 			syscall.CloseHandle(client)
 		}
 	}()
-	var r request
-	if err := json.NewDecoder(f).Decode(&r); err != nil {
-		return response{}, err
-	}
 	if m := killing.FindStringSubmatch(r.Name + " " + r.Tail); m != nil && (r.Name == "taskkill" || r.Name == "cmd") {
 		n, _ := strconv.ParseUint(m[1], 10, 32)
 		o.mu.Lock()
@@ -378,16 +395,25 @@ func (o *outside) run(f *os.File, h syscall.Handle) (response, error) {
 			return response{}, nil
 		}
 	}
+	unusable := slices.Contains(o.broken, r.Name) || r.Name == "sh" && slices.Contains(o.broken, "bash")
+	program, line := "", ""
+	if o.Gate != "" && !unusable {
+		var err error
+		if program, line, err = o.gated(&r, gone); err != nil {
+			return response{}, err
+		}
+	}
 	if used, err := os.OpenFile(filepath.Join(o.dir, "used"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err != nil {
 		return response{}, err
 	} else {
 		used.WriteString(".")
 		used.Close()
 	}
-	if slices.Contains(o.broken, r.Name) || r.Name == "sh" && slices.Contains(o.broken, "bash") {
+	if unusable {
 		return response{}, fmt.Errorf("the installed %s doesn't start in the sandbox of Windows. Use %s for commands", r.Name, o.shell)
 	}
 	in, c := o.commands, psec.Command{Dir: r.Cwd}
+	var err error
 	env := o.env(o.forCommands(r.Env), o.plan.Home)
 	if m := loginToken.FindStringSubmatch(r.Tail + decoded(r.Tail)); m != nil {
 		l, err := o.lend(m[1])
@@ -408,6 +434,8 @@ func (o *outside) run(f *os.File, h syscall.Handle) (response, error) {
 		}
 		env = append(o.env(o.forCommands(r.Env), o.plan.HomeOnce), g.Env...)
 		c.Program, c.Line = o.text(o.shellFor(r.Name), g.Command)
+	} else if program != "" {
+		c.Program, c.Line = program, line
 	} else if r.Name != prefixName {
 		c.Program = o.plan.Shells[r.Name]
 		if r.Name == "taskkill" {
@@ -646,7 +674,7 @@ func (o *outside) forOnce() (*room, error) {
 	if o.once != nil {
 		return o.once, nil
 	}
-	look := inside{Folder: o.Folder, Start: o.Start, Way: o.inside.Way}
+	look := inside{Folder: o.Folder, Start: o.Start, Way: o.inside.Way, ReadOnly: o.ReadOnly}
 	r, err := o.room(o.plan.Once, look, o.env(o.forCommands(os.Environ()), o.plan.HomeOnce), o.plan.Way, ownServers, false)
 	if err == nil {
 		o.once = r
@@ -788,6 +816,9 @@ func (c *stayConfig) look(a *stayAnswer) (err error) {
 		open <- ""
 	}
 	err = c.check()
+	if err == nil && c.ReadOnly && changes(c.Start) {
+		err = fmt.Errorf("a command could change %s. So the agent isn't started", c.Start)
+	}
 	for range 2 {
 		if what := <-open; what != "" && err == nil {
 			err = fmt.Errorf("a command could open %s. So the agent isn't started", what)
@@ -882,7 +913,11 @@ func pass() error {
 		return err
 	}
 	if a.Error != "" {
-		fmt.Fprintln(os.Stderr, said+a.Error)
+		from := said
+		if a.Refused {
+			from = "Outpost: "
+		}
+		fmt.Fprintln(os.Stderr, from+a.Error)
 	}
 	os.Exit(a.Code)
 	return nil

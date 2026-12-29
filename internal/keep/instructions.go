@@ -153,13 +153,13 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 			word = "no"
 		}
 		if one.of == protocol.AskedEdit && one.is == protocol.Never && !own && box != nil {
-			word = "no. You can read them, and write in /tmp"
+			word = "no. You can read them, and write in " + map[bool]string{false: "/tmp", true: "the folder that $TEMP names, which is /tmp in Git Bash"}[runtime.GOOS == "windows"]
 		}
 		say("- %s: %s", one.what, word)
 	}
 	if any := slices.ContainsFunc([]protocol.Permission{p.Edit, p.Commands, p.Commit, p.Deploy}, func(is protocol.Permission) bool { return is != protocol.Allow }); any && !own {
 		if box != nil {
-			say("- Give each command to a shell with it, such as `bash -c \"ls\"`, and not to one that is open already. When the person has to be asked, it waits for that, so give it time. One that may not run says why, and ends with 126.")
+			say("- Give each command to a shell with it, such as `bash -c \"ls\"`%s, and not to one that is open already. When the person has to be asked, it waits for that, so give it time. One that may not run says why, and ends with 126.", map[bool]string{true: " or `powershell -Command \"ls\"`"}[runtime.GOOS == "windows"])
 		}
 		say("- Before you change a file or run a command, ask for permission the way you always do, also when your settings say that you don't need to.")
 	}

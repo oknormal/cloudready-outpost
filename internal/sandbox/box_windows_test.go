@@ -89,6 +89,11 @@ func start(t *testing.T, c Config) *agent {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return began(t, box)
+}
+
+func began(t *testing.T, box Box) *agent {
+	t.Helper()
 	a := &agent{Box: box, t: t, cmd: box.Agent(helper, "agent")}
 	in, _ := a.cmd.StdinPipe()
 	out, _ := a.cmd.StdoutPipe()

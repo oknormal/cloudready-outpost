@@ -118,7 +118,7 @@ func packageOf(file, home string) string {
 		return ""
 	}
 	for dir := filepath.Dir(file); dir != home && within(dir, home); dir = filepath.Dir(dir) {
-		if before, _, ok := strings.Cut(dir+"/", "/node_modules/"); ok && within(before, home) {
+		if before, _, ok := strings.Cut(filepath.ToSlash(dir)+"/", "/node_modules/"); ok && within(before, home) {
 			return filepath.Join(before, "node_modules")
 		}
 		for _, sign := range []string{"package.json", "pyvenv.cfg"} {

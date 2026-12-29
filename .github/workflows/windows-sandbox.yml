@@ -4,7 +4,7 @@ on:
   workflow_call:
   push:
     branches-ignore: [release] # the workflow "Release" runs this one there
-    paths: ['internal/sandbox/**', 'internal/filter/**', 'internal/claude/**', 'internal/commands/**', 'internal/remote/**', 'internal/app/**', 'internal/hold/**', '.github/workflows/windows-sandbox.yml']
+    paths: ['internal/sandbox/**', 'internal/filter/**', 'internal/claude/**', 'internal/commands/**', 'internal/remote/**', 'internal/app/**', 'internal/hold/**', 'internal/acp/**', 'internal/codex/**', 'internal/replies/**', 'internal/keep/**', 'internal/bridge/**', 'internal/known/**', '.github/workflows/windows-sandbox.yml']
 concurrency:
   group: windows-sandbox-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -37,7 +37,9 @@ jobs:
           go build -o C:\op\helper\helper.exe ./internal/sandbox/testdata/helper
           go build -o C:\op\built\self.exe ./internal/claude/testdata/self
           go build -o C:\op\built\claude.exe ./internal/claude/testdata/claude
-          foreach ($package in 'sandbox', 'claude', 'app') {
+          go build -o C:\op\built\self-acp.exe ./internal/acp/testdata/self
+          go build -o C:\op\built\quill.exe ./internal/acp/testdata/quill
+          foreach ($package in 'sandbox', 'claude', 'app', 'acp') {
             go test -c -o "C:\op\$package.test.exe" "./internal/$package"
           }
           Copy-Item -Recurse internal\sandbox\testdata C:\op\testdata
@@ -60,7 +62,7 @@ jobs:
           $LASTEXITCODE > sandbox.code
           # The others start commands as Claude Code does without a sandbox: with the bash of Git
           $env:PATH = 'C:\op\git\bin;' + $env:PATH
-          foreach ($package in 'claude', 'app') {
+          foreach ($package in 'claude', 'app', 'acp') {
             & ".\$package.test.exe" '-test.timeout=15m' *> "$package.txt"
             $LASTEXITCODE > "$package.code"
           }
@@ -73,7 +75,7 @@ jobs:
           Start-Process pwsh -Credential ([pscredential]::new('person', $password)) -LoadUserProfile -UseNewEnvironment -WorkingDirectory C:\op -ArgumentList '-NoProfile', '-File', 'C:\op\test.ps1'
           for ($i = 0; $i -lt 480 -and -not (Test-Path C:\op\finished); $i++) { Start-Sleep 5 }
           $failed = $false
-          foreach ($package in 'sandbox', 'claude', 'app') {
+          foreach ($package in 'sandbox', 'claude', 'app', 'acp') {
             $out = Get-Content "C:\op\$package.txt" -ErrorAction SilentlyContinue
             "--- $package"; $out
             if ((Get-Content "C:\op\$package.code" -ErrorAction SilentlyContinue) -ne '0') {

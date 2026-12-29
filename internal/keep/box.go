@@ -76,7 +76,7 @@ type Program struct {
 	// person's own agent runs or takes as instructions. What isn't there, or is a link, is left out. With "/*" it is all that is in a folder: the agent can make
 	// something new beside that, which goes with the sandbox.
 	Files, ReadOnly []string
-	// Hidden are folders in Files that are empty for it.
+	// Hidden are folders in Files that it can't look into.
 	Hidden []string
 	// Websites are those that the agent itself needs, also when its commands have no internet: its model and its login.
 	Websites []string

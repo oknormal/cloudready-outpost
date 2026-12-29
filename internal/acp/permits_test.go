@@ -114,7 +114,7 @@ func TestTheGateHoldsOneThatDoesNotAsk(t *testing.T) {
 		}
 	}
 	// What is started without a shell doesn't come by, and the sandbox still holds it
-	if said, asked := r.does("EIGHT", "quill direct cat "+r.home+"/.ssh/id"); !strings.Contains(said, "No such file") || asked != "" {
+	if said, asked := r.does("EIGHT", "quill direct cat "+r.home+"/.ssh/id"); !closed(said) || asked != "" {
 		t.Error(said, asked)
 	}
 }
@@ -124,7 +124,7 @@ func TestNothingInTheFolderChanges(t *testing.T) {
 	r.job.Kind.Can.Asks = protocol.Doesnt
 	r.start()
 	for i, line := range []string{"write " + r.folder + "/no x", "run echo x > no", "run rm README.md", "direct rm README.md"} {
-		if said, _ := r.does("LINE"+string(rune('A'+i)), "quill "+line); !strings.Contains(said, "ead-only") {
+		if said, _ := r.does("LINE"+string(rune('A'+i)), "quill "+line); !closed(said) {
 			t.Error(line, said)
 		}
 	}
@@ -134,6 +134,15 @@ func TestNothingInTheFolderChanges(t *testing.T) {
 	if files, _ := os.ReadDir(r.folder); len(files) != 2 {
 		t.Error(files)
 	}
+}
+
+// closed says whether the sandbox refused something, in the words of the system. On Windows the agent has none of the programs of Git either.
+func closed(said string) bool {
+	words := []string{"No such file", "no such file", "ead-only"}
+	if runtime.GOOS == "windows" {
+		words = append(words, "denied", "cannot find", "not found")
+	}
+	return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(said, w) })
 }
 
 // runs says whether a program runs with this argument.
