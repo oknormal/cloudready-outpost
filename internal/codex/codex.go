@@ -24,6 +24,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/acp"
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/chat"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
@@ -263,6 +264,8 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		Thread struct {
 			ID string `json:"id"`
 		} `json:"thread"`
+		Model    string         `json:"model"`
+		Effort   *string        `json:"reasoningEffort"`
 		Policy   jsontext.Value `json:"approvalPolicy"`
 		Reviewer string         `json:"approvalsReviewer"`
 		Sandbox  struct {
@@ -290,6 +293,11 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		}
 		w.Host.Log("Codex keeps %q on, which was turned off for this agent", f.Name)
 	}
+	runtime := chat.Runtime{Model: is.Model}
+	if is.Effort != nil {
+		runtime.Effort = *is.Effort
+	}
+	w.RunsWith(runtime)
 	return is.Thread.ID, nil
 }
 

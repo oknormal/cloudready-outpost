@@ -15,18 +15,19 @@ import (
 // Chat is CloudReady as an agent sees it: the MCP server of one chat, whose `listen` waits for what the test says.
 type Chat struct {
 	*httptest.Server
-	mu       sync.Mutex
-	keys     map[string]bool   // those that can connect, once
-	sessions map[string]string // with their keys
-	said     []string          // each call of a tool but listen: its name and what it was called with
-	waiting  []Said
-	came     chan struct{}
-	listens  int
-	open     int // the listens that wait now
-	pings    int
-	number   int
-	Clients  []string // the names of those that connected
-	down     bool
+	mu         sync.Mutex
+	keys       map[string]bool   // those that can connect, once
+	sessions   map[string]string // with their keys
+	said       []string          // each call of a tool but listen: its name and what it was called with
+	waiting    []Said
+	came       chan struct{}
+	listens    int
+	listenArgs string
+	open       int // the listens that wait now
+	pings      int
+	number     int
+	Clients    []string // the names of those that connected
+	down       bool
 }
 
 // Said is what a listen gives. Words are what it says for an agent without tools, see chat.Said.
@@ -95,6 +96,9 @@ func (c *Chat) Said() []string {
 }
 
 func (c *Chat) Listens() int { c.mu.Lock(); defer c.mu.Unlock(); return c.listens }
+
+// ListenArgs are the arguments of the last listen.
+func (c *Chat) ListenArgs() string { c.mu.Lock(); defer c.mu.Unlock(); return c.listenArgs }
 
 // Gone waits until nobody listens any more. A listen whose agent has just ended can still take what is said next, and nobody hears it then.
 func (c *Chat) Gone(t *testing.T) {
@@ -173,6 +177,7 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.listens++
+	c.listenArgs = string(m.Params.Arguments)
 	c.open++
 	defer func() { c.open-- }()
 	w.Header().Set("Content-Type", "text/event-stream")

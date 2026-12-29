@@ -94,6 +94,9 @@ func (s *Session) Opened(id string, fresh bool) {
 	s.session, s.fresh = id, fresh
 }
 
+// RunsWith records what the client reported for the session it just opened.
+func (s *Session) RunsWith(runtime chat.Runtime) { s.runtime = &runtime }
+
 // Is says which version it is, and whether it takes pictures.
 func (s *Session) Is(version string, pictures bool) { s.version, s.pictures = version, pictures }
 

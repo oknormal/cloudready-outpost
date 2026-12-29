@@ -140,7 +140,14 @@ func (c *codex) got(l line) {
 		if has("--never") {
 			p.Policy = "never"
 		}
-		yes(map[string]any{"thread": map[string]any{"id": c.session}, "approvalPolicy": p.Policy, "approvalsReviewer": p.Reviewer, "sandbox": map[string]any{"type": "dangerFullAccess"}})
+		result := map[string]any{"thread": map[string]any{"id": c.session}, "approvalPolicy": p.Policy, "approvalsReviewer": p.Reviewer, "sandbox": map[string]any{"type": "dangerFullAccess"}}
+		if has("--runtime") {
+			result["model"], result["reasoningEffort"] = "gpt-6", nil
+			if l.Method == "thread/start" {
+				result["reasoningEffort"] = "medium"
+			}
+		}
+		yes(result)
 	case "turn/start":
 		c.mu.Lock()
 		defer c.mu.Unlock()

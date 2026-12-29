@@ -137,6 +137,7 @@ type Session struct {
 	pictures bool              // it takes them
 	fresh    bool              // it hasn't heard yet where it is
 	knows    bool              // the way tells it that when it begins
+	runtime  *chat.Runtime     // reported for this session before its first listen
 	resets   time.Time         // when its limit is over, as the person was told
 	failed   func()            // takes back that a turn failed
 	limited  func()            // takes back that it is at its limit
@@ -393,7 +394,7 @@ func (s *Session) live(ctx context.Context) error {
 		if len(next) == 0 {
 			s.Host.Working(false)
 			listening, over := s.until(ctx)
-			heard, err := s.chat.Listen(listening)
+			heard, err := s.chat.Listen(listening, s.runtime)
 			over()
 			if err != nil && (ctx.Err() != nil || listening.Err() == nil) {
 				return err
@@ -605,7 +606,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			hearing, hears = true, over
 			go func() {
 				defer over()
-				h, _ := s.chat.Listen(listening)
+				h, _ := s.chat.Listen(listening, s.runtime)
 				if s.Page != nil {
 					s.Page.Heard(h.Content)
 				}

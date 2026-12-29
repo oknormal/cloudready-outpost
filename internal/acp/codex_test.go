@@ -131,6 +131,25 @@ func TestCodex(t *testing.T) {
 	})
 }
 
+func TestCodexReportsSessionModelAndEffort(t *testing.T) {
+	r := codexHere(t, false, "--runtime")
+	check := func(model, effort string) {
+		t.Helper()
+		var args struct {
+			Runtime *struct{ Model, Effort string }
+		}
+		fake.Eventually(t, "CloudReady has the Codex session metadata", func() bool {
+			args.Runtime = nil
+			return json.Unmarshal([]byte(r.ListenArgs()), &args, json.MatchCaseInsensitiveNames(true)) == nil &&
+				args.Runtime != nil && args.Runtime.Model == model && args.Runtime.Effort == effort
+		})
+	}
+	r.Start()
+	check("gpt-6", "medium")
+	r.Again()
+	check("gpt-6", "")
+}
+
 func TestCodexGetsMessagesWhileItWorks(t *testing.T) {
 	acp.Both(t, func(t *testing.T, boxed bool) {
 		r := codexHere(t, boxed)

@@ -49,14 +49,24 @@ const steady = 10 * time.Second
 // closed is how long it waits before it looks again whether a chat is open, such as after the product wasn't paid.
 const closed = 5 * time.Minute
 
+// Runtime is the current chat session's model and effort, as reported by the agent client.
+type Runtime struct {
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+}
+
 // Listen waits until there is something for the agent, however long that takes, and through all that breaks meanwhile. It only fails when ctx ends, or when
 // CloudReady refuses the agent.
-func (c *Chat) Listen(ctx context.Context) (Heard, error) {
+func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
+	args := map[string]any{}
+	if runtime != nil {
+		args["runtime"] = runtime
+	}
 	quick := 0
 	for {
 		back := c.host.Reconnected()
 		begun := time.Now()
-		heard, is, err := c.listen(ctx)
+		heard, is, err := c.listen(ctx, args)
 		if err == nil && is == message { // also when ctx ended right then: nobody sends it again
 			return heard, nil
 		}
@@ -95,8 +105,8 @@ func (c *Chat) Listen(ctx context.Context) (Heard, error) {
 	}
 }
 
-func (c *Chat) listen(ctx context.Context) (h Heard, is string, err error) {
-	result, err := c.Ask(ctx, "tools/call", map[string]any{"name": "listen", "arguments": map[string]any{}})
+func (c *Chat) listen(ctx context.Context, args map[string]any) (h Heard, is string, err error) {
+	result, err := c.Ask(ctx, "tools/call", map[string]any{"name": "listen", "arguments": args})
 	if err != nil {
 		return h, "", err
 	}
