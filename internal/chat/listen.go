@@ -45,6 +45,9 @@ func (c *Chat) Listen(ctx context.Context) (Heard, error) {
 		back := c.host.Reconnected()
 		begun := time.Now()
 		heard, is, err := c.listen(ctx)
+		if err == nil && is == message { // also when ctx ended right then: nobody sends it again
+			return heard, nil
+		}
 		if ctx.Err() != nil {
 			return Heard{}, ctx.Err()
 		}
@@ -54,8 +57,6 @@ func (c *Chat) Listen(ctx context.Context) (Heard, error) {
 		var wrong *Error
 		pause := time.Duration(0)
 		switch {
-		case err == nil && is == message:
-			return heard, nil
 		case err == nil && is == over:
 			pause = closed
 			c.host.Log("The chat is closed for the agent: %s", heard.text())

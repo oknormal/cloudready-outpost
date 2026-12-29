@@ -38,6 +38,10 @@ const (
 	cut = 30 * time.Second
 	// short is how long Outpost listens while the agent works. What it was told of is there already.
 	short = 10 * time.Second
+	// again is how often a usage limit is tried. Few of them say when it is over, and none in a way that is the same for all.
+	again = 30 * time.Minute
+	// checks is how often the clock on the wall is looked at. A timer stands still while the computer sleeps.
+	checks = time.Minute
 )
 
 // talks is what stays when the agent is started once more: its chat, and what it hasn't done yet.
@@ -47,6 +51,8 @@ type talks struct {
 	changed bool   // it has that from an earlier Job, with other settings
 	crashed bool
 	turn    []chat.Block // what the turn that runs was started with, when that came from the chat
+	left    []chat.Block // what a usage limit stopped
+	next    time.Time    // when that is tried again
 
 	mu      sync.Mutex
 	pending []chat.Block // what the person sent while it worked
@@ -86,6 +92,9 @@ func (t *talks) silent() bool {
 // errStuck says that it was stopped and went on. It is started again then, which ends all that it ran.
 var errStuck = errors.New("it didn't end a turn that was stopped")
 
+// errLimit says that a usage limit ended a turn. What it was about is done later.
+var errLimit = errors.New("it is at its usage limit")
+
 // mostGiven is how many turns in a row can end because of a refusal before the agent isn't asked to go on any more.
 const mostGiven = 3
 
@@ -106,6 +115,7 @@ type session struct {
 	pictures bool              // it takes them
 	fresh    bool              // it hasn't heard yet where it is
 	failed   func()            // takes back that a turn failed
+	limited  func()            // takes back that it is at its limit
 
 	reading sync.Mutex
 	text    strings.Builder            // what it wrote since its last use of a tool
@@ -196,9 +206,7 @@ func (s *session) run(ctx context.Context, work string) error {
 			err = why
 		}
 	}
-	if s.failed != nil {
-		s.failed()
-	}
+	s.fine()
 	over(nil)
 	end()
 	inW.Close()
@@ -342,6 +350,15 @@ func (s *session) begin(ctx context.Context) error {
 // login is how agents and the services of their models say that nobody is logged in. There is no other way to know it from many of them.
 var login = regexp.MustCompile(`(?i)\b401\b|unauthori[sz]ed|not (logged|signed) in|(log|sign) ?in (first|again|to )|please (log|sign) ?in|(invalid|missing|no|incorrect) (api[ _-]?key|credentials)|api[ _-]?key (is )?(missing|required|invalid|not set)|authentication (required|failed|error)|(token|session) (has |is )?expired`)
 
+// limit is the same for a usage limit. How long a text can be is also called one, and is something else.
+var limit = regexp.MustCompile(`(?i)\b429\b|too many requests|\bquota\b|\b(usage|rate|session|spend(ing)?|hourly|daily|weekly|monthly)[ _-]?limit|(out of|insufficient|not enough) (credits?|balance|funds)|resource[ _]exhausted`)
+
+// secret is what nobody needs to read in an error: a number of a request, or a key.
+var secret = regexp.MustCompile(`[A-Za-z0-9_-]{24,}`)
+
+// words is an error of the agent for the person. The log has all of it.
+func words(no *wrong) string { return secret.ReplaceAllString(no.Message, "…") }
+
 // why says it when the agent wants a login first.
 func (s *session) why(err error) error {
 	if no := (*wrong)(nil); errors.As(err, &no) && (no.Code == needsLogin || login.MatchString(no.Error())) {
@@ -370,14 +387,17 @@ func (s *session) live(ctx context.Context) error {
 	s.Host.Running(s.session)
 	s.Host.Left(false)
 	next := s.first()
+	s.next = time.Time{} // one that was started again tries what is left at once
 	for {
-		if len(next) == 0 {
+		if len(next) == 0 && len(s.left) == 0 {
 			next = s.waits()
 		}
 		if len(next) == 0 {
 			s.Host.Working(false)
-			heard, err := s.chat.Listen(ctx)
-			if err != nil {
+			listening, over := s.until(ctx)
+			heard, err := s.chat.Listen(listening)
+			over()
+			if err != nil && (ctx.Err() != nil || listening.Err() == nil) {
 				return err
 			}
 			if s.Page != nil {
@@ -385,6 +405,11 @@ func (s *session) live(ctx context.Context) error {
 			}
 			next = heard.Blocks
 			s.turn = next
+			if len(s.left) > 0 { // a new message is a try too
+				s.left = slices.Concat(s.left, s.waits(), next)
+				next = append([]chat.Block{chat.Text("A usage limit stopped you at what is below. Look at how far you got with it, and continue.")}, s.left...)
+				s.turn = s.left
+			}
 			// It was told of what it has now. When there is more, the end of this turn brings it
 			for _, signal := range []<-chan struct{}{s.Host.Interrupted(), s.Host.Notified()} {
 				select {
@@ -395,10 +420,48 @@ func (s *session) live(ctx context.Context) error {
 		}
 		s.said(false)
 		s.Host.Working(true)
-		if err := s.take(ctx, next); err != nil {
+		fresh := s.fresh
+		switch err := s.take(ctx, next); {
+		case errors.Is(err, errLimit):
+			if s.fresh = fresh; len(s.left) == 0 { // nobody knows what it kept of the turn
+				s.left = next
+			}
+			s.next = time.Now().Round(0).Add(cmp.Or(s.runner.Again, again))
+		case err != nil:
 			return err
+		default:
+			s.left = nil
 		}
 		next, s.turn = nil, nil
+	}
+}
+
+// until ends when a usage limit is tried again. Without one, that is never.
+func (s *session) until(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, over := context.WithCancel(ctx)
+	if len(s.left) > 0 {
+		at := s.next
+		go func() {
+			for time.Now().Before(at) {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(min(checks, time.Until(at))):
+				}
+			}
+			over()
+		}()
+	}
+	return ctx, over
+}
+
+// fine takes back all that the person was told.
+func (s *session) fine() {
+	for _, over := range []*func(){&s.failed, &s.limited} {
+		if *over != nil {
+			(*over)()
+			*over = nil
+		}
 	}
 }
 
@@ -533,15 +596,18 @@ func (s *session) ended(ctx context.Context, why string, err error, stopped bool
 		return s.why(err)
 	case err != nil && !stopped:
 		s.Host.Log("A turn ended with an error: %v", err)
-		if s.failed == nil {
-			s.failed = s.Host.Needs(protocol.TurnFailed, time.Time{})
+		if limit.MatchString(no.Error()) {
+			if s.limited == nil {
+				s.fine()
+				s.limited = s.Host.Needs(protocol.UsageLimit, time.Time{}, words(no))
+			}
+			return errLimit
 		}
+		s.fine() // the words are other ones now
+		s.failed = s.Host.Needs(protocol.TurnFailed, time.Time{}, words(no))
 		return nil
 	}
-	if s.failed != nil {
-		s.failed()
-		s.failed = nil
-	}
+	s.fine()
 	s.reading.Lock()
 	text := strings.TrimSpace(s.text.String())
 	if text == "" {

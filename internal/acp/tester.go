@@ -372,16 +372,16 @@ func (t *tester) Log(format string, values ...any) {
 func (t *tester) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
 	return agents.Answer{}, agents.ErrLoginsClosed
 }
-func (t *tester) Choose(context.Context) (protocol.Choice, error) { return "", agents.ErrCantAsk }
-func (t *tester) NewKey(context.Context) (string, error)          { return "", errors.New("a test has no chat") }
-func (t *tester) Needs(protocol.Need, time.Time) func()           { return func() {} }
-func (t *tester) May() settings.Settings                          { return t.job.Settings }
-func (t *tester) Project(string) error                            { return errors.New("the test stays in its folder") }
-func (t *tester) Running(string)                                  {}
-func (t *tester) Working(bool)                                    {}
-func (t *tester) Left(bool)                                       {}
-func (t *tester) Page(func() error)                               {}
-func (t *tester) Wake()                                           {}
-func (t *tester) Reconnected() <-chan struct{}                    { return nil }
-func (t *tester) Interrupted() <-chan struct{}                    { return nil }
-func (t *tester) Notified() <-chan struct{}                       { return nil }
+func (t *tester) Choose(context.Context) (protocol.Choice, error)  { return "", agents.ErrCantAsk }
+func (t *tester) NewKey(context.Context) (string, error)           { return "", errors.New("a test has no chat") }
+func (t *tester) Needs(protocol.Need, time.Time, ...string) func() { return func() {} }
+func (t *tester) May() settings.Settings                           { return t.job.Settings }
+func (t *tester) Project(string) error                             { return errors.New("the test stays in its folder") }
+func (t *tester) Running(string)                                   {}
+func (t *tester) Working(bool)                                     {}
+func (t *tester) Left(bool)                                        {}
+func (t *tester) Page(func() error)                                {}
+func (t *tester) Wake()                                            {}
+func (t *tester) Reconnected() <-chan struct{}                     { return nil }
+func (t *tester) Interrupted() <-chan struct{}                     { return nil }
+func (t *tester) Notified() <-chan struct{}                        { return nil }

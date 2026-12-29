@@ -1422,7 +1422,7 @@ func (h host) Running(session string) {
 		return
 	}
 	h.a.session = session
-	if of := h.c.doing[h.a.kind.ID]; of.state != "" && of.now() != protocol.AtLimit { // so it could start
+	if h.c.doing[h.a.kind.ID].state != "" && h.c.stateOf(h.a.kind.ID) != protocol.AtLimit { // so it could start
 		h.c.is(h.a.kind.ID, doing{})
 	}
 	if h.a.back != nil {
@@ -1653,8 +1653,9 @@ func (h host) Choose(ctx context.Context) (protocol.Choice, error) {
 	return "", err
 }
 
-func (h host) Needs(kind protocol.Need, resets time.Time) (over func()) {
+func (h host) Needs(kind protocol.Need, resets time.Time, says ...string) (over func()) {
 	n := h.need(kind, nil)
+	n.message.Says = protocol.OneLine(strings.Join(says, " "), protocol.MaxSays)
 	if !resets.IsZero() && kind == protocol.UsageLimit {
 		n.message.Resets = moment(resets)
 	}

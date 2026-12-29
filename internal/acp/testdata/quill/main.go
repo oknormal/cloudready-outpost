@@ -19,6 +19,7 @@
 //	quill turns                  writes how many turns its session had
 //	quill wait                   goes on until it is stopped
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end
+//	quill limit FILE             end the turn with an error of its model, for as long as there is this file
 //
 // It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --alone uses no
 // servers, and --terminal wants a terminal.
@@ -335,6 +336,11 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 		case "fail":
 			no(-32603, "The model is busy")
 			return
+		case "limit":
+			if _, err := os.Stat(with); err == nil {
+				no(-32603, "You have reached your usage limit.\nIt resets at 5pm. (request 0123456789abcdef0123456789)")
+				return
+			}
 		case "login":
 			no(-32000, "Authentication required")
 			return

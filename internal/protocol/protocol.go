@@ -958,6 +958,20 @@ func line(name, value string, least, most int) error {
 	return text(name, value, least, most)
 }
 
+// OneLine makes one line of a text from outside, with at most so many characters, for a field that has to be one.
+func OneLine(value string, most int) string {
+	value = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if hidden(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(value, " "))), " ")
+	if all := []rune(value); len(all) > most {
+		value = strings.TrimSpace(string(all[:most-1])) + "…"
+	}
+	return value
+}
+
 func hidden(r rune) bool {
 	return r < 0x20 || r >= 0x7f && r <= 0x9f || r == 0x061c || r == 0x200e || r == 0x200f ||
 		r >= 0x2028 && r <= 0x202e || r >= 0x2066 && r <= 0x2069

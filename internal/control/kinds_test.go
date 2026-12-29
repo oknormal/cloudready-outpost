@@ -191,6 +191,14 @@ func TestHowTheAgentsAre(t *testing.T) {
 	r.knowsKinds("claude-code limit first resets, quill ready")
 	over()
 	r.knowsKinds("claude-code ready first, quill ready")
+	// What it said about it is one line, and not too long
+	claude.Host.Needs(protocol.TurnFailed, time.Time{}, "The model\n is \x1b[31mbusy ", strings.Repeat("é", 400))()
+	fake.Eventually(t, "what it said", func() bool {
+		return slices.ContainsFunc(r.server.Got(), func(m protocol.FromComputer) bool {
+			n, ok := m.(protocol.Needs)
+			return ok && strings.HasPrefix(n.Says, "The model is [31mbusy éé") && strings.HasSuffix(n.Says, "é…") && len([]rune(n.Says)) == protocol.MaxSays
+		})
+	})
 	// One that is stopped at its limit says nothing about the limit
 	claude.Host.Needs(protocol.UsageLimit, time.Time{})
 	r.knowsKinds("claude-code limit first, quill ready")

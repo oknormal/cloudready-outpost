@@ -114,9 +114,9 @@ func (r *try) AskLogins(context.Context, []string, string, string, ...protocol.W
 	return agents.Answer{}, errors.New("nobody is here")
 }
 func (r *try) Choose(context.Context) (protocol.Choice, error) { return "", agents.ErrCantAsk }
-func (r *try) Needs(kind protocol.Need, _ time.Time) func() {
+func (r *try) Needs(kind protocol.Need, _ time.Time, says ...string) func() {
 	note := func(what string) { r.mu.Lock(); defer r.mu.Unlock(); r.needs = append(r.needs, what) }
-	note("+" + string(kind))
+	note(strings.TrimSpace("+" + string(kind) + " " + strings.Join(says, " ")))
 	return func() { note("-" + string(kind)) }
 }
 func (r *try) NewKey(context.Context) (string, error) {
@@ -398,16 +398,81 @@ func TestATurnFails(t *testing.T) {
 	r.start()
 	r.Say("quill fail")
 	needs := func() string { r.mu.Lock(); defer r.mu.Unlock(); return strings.Join(r.needs, " ") }
-	fake.Eventually(t, "the person hears that", func() bool { return needs() == "+turn-failed" })
+	fake.Eventually(t, "the person hears that", func() bool { return needs() == "+turn-failed The model is busy" })
 	r.Say("quill say Better now")
 	r.answers("Better now")
-	if needs() != "+turn-failed -turn-failed" || strings.Contains(r.logged(), "started once more") {
+	if needs() != "+turn-failed The model is busy -turn-failed" || strings.Contains(r.logged(), "started once more") {
 		t.Error(needs(), r.logged())
 	}
 	r.Say("quill login")
 	var failure *agents.Failure
 	if err := r.ends(); !errors.As(err, &failure) || failure.Reason != protocol.NotLoggedIn {
 		t.Error(err)
+	}
+}
+
+// It goes on by itself, with what the limit stopped. A message in between is a try too.
+func TestAUsageLimit(t *testing.T) {
+	r := computer(t, false)
+	r.write("limit", "")
+	r.runner.Again = 24 * time.Hour
+	needs := func() string { r.mu.Lock(); defer r.mu.Unlock(); return strings.Join(r.needs, " ") }
+	said := func(part string) int { return strings.Count(strings.Join(r.Said(), "\n"), part) }
+	r.start()
+	work := "quill limit " + r.home + "/limit\nquill say The first is done"
+	r.Say(work)
+	reached := "+usage-limit You have reached your usage limit.\nIt resets at 5pm. (request …)"
+	fake.Eventually(t, "the person hears that", func() bool { return needs() == reached && !r.busy() })
+	r.Say("quill say The second is done")
+	turns := func() int {
+		talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+		data, _ := os.ReadFile(talks[0])
+		return strings.Count(string(data), "==== turn")
+	}
+	fake.Eventually(t, "it tries again", func() bool { return turns() == 2 && !r.busy() })
+	if said("done") != 0 || needs() != reached {
+		t.Fatal(r.Said(), needs())
+	}
+	os.Remove(r.home + "/limit")
+	r.Say("quill say The third is done")
+	all := r.answers("The third is done")
+	if !strings.Contains(all, "The first is done") || !strings.Contains(all, "The second is done") || needs() != reached+" -usage-limit" {
+		t.Error(all, needs())
+	}
+	// What it was told at the start came again, because nobody knows what it kept
+	talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+	if data, _ := os.ReadFile(talks[0]); len(talks) != 1 || strings.Count(string(data), "What is new in the chat") != 3 {
+		t.Errorf("%d %s", len(talks), data)
+	}
+	r.Say("quill turns")
+	r.answers("4 turns")
+}
+
+func TestAUsageLimitEnds(t *testing.T) {
+	r := computer(t, false)
+	r.write("limit", "")
+	r.runner.Again = 50 * time.Millisecond
+	r.start()
+	r.Say("quill limit " + r.home + "/limit\nquill say Done at last")
+	fake.Eventually(t, "it tries again and again", func() bool { return strings.Count(r.logged(), "usage limit") > 2 })
+	r.mu.Lock()
+	needs := len(r.needs)
+	r.mu.Unlock()
+	if needs != 1 {
+		t.Error(r.needs)
+	}
+	os.Remove(r.home + "/limit")
+	r.answers("Done at last")
+}
+
+func TestWhatIsAUsageLimit(t *testing.T) {
+	for text, is := range map[string]bool{
+		"You have reached your usage limit": true, "Rate limit exceeded": true, "rate_limit_error": true, "AI_APICallError: 429": true, "You exceeded your current quota": true, "Insufficient balance": true,
+		"RESOURCE_EXHAUSTED": true, "the context limit was exceeded": false, "maximum token limit is 200000": false, "the model is overloaded": false, "error 14290": false,
+	} {
+		if limit.MatchString(text) != is {
+			t.Errorf("%s: %v", text, !is)
+		}
 	}
 }
 

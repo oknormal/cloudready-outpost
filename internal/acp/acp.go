@@ -34,6 +34,8 @@ type Runner struct {
 	Env []string
 	// Patience is how long the agent has to end a turn after that was stopped.
 	Patience time.Duration
+	// Again is how often a usage limit is tried.
+	Again time.Duration
 }
 
 // Look says whether an agent can start, as far as that is known without starting it.

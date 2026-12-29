@@ -118,8 +118,8 @@ type Host interface {
 	Choose(ctx context.Context) (protocol.Choice, error)
 	// Needs says in the chat that the agent can't go on by itself, and why. With protocol.UsageLimit, `resets` is when the limit is over, or zero when that
 	// isn't known. It is taken back with the function that this gives, which can be called more than once. It isn't for protocol.Safeguard, and there is
-	// only one of each kind at a time.
-	Needs(kind protocol.Need, resets time.Time) (over func())
+	// only one of each kind at a time. `says` is what the agent itself said about it, when the person should read that.
+	Needs(kind protocol.Need, resets time.Time, says ...string) (over func())
 	// NewKey gives another Address, for an agent that lost its chat or is started again. It waits for the connection if there is none.
 	NewKey(ctx context.Context) (string, error)
 	// Reconnected is closed the next time that the connection with CloudReady is back. An agent can have lost its chat then. Get it before you

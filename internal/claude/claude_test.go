@@ -183,7 +183,7 @@ func (h *host) Choose(ctx context.Context) (protocol.Choice, error) {
 	}
 }
 
-func (h *host) Needs(kind protocol.Need, resets time.Time) func() {
+func (h *host) Needs(kind protocol.Need, resets time.Time, _ ...string) func() {
 	h.note("+" + string(kind))
 	if !resets.IsZero() {
 		h.note("until " + resets.UTC().Format(time.RFC3339))

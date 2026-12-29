@@ -21,8 +21,8 @@ const (
 	// looks is how often Outpost looks for the program and the login of each, and looksAgain how often while one of them isn't ready.
 	looks      = 5 * time.Minute
 	looksAgain = time.Minute
-	// limits is how long one counts as at its limit that doesn't say when that is over.
-	limits = 15 * time.Minute
+	// limits is how long one counts as at its limit that doesn't say when that is over, unless one of its agents still waits for that.
+	limits = time.Hour
 )
 
 // doing is how one of them is. The zero value is ready.
@@ -35,9 +35,12 @@ type doing struct {
 	mark string
 }
 
-// now is the state at this moment: a limit ends by itself.
-func (d doing) now() protocol.KindState {
-	if d.state == protocol.AtLimit && !time.Now().Before(d.until) {
+// stateOf is the state at this moment. A limit ends by itself, but not while an agent waits for its end: that one tries again and again.
+func (c *Control) stateOf(kind string) protocol.KindState {
+	d := c.doing[kind]
+	if d.state == protocol.AtLimit && !time.Now().Before(d.until) && !slices.ContainsFunc(c.live, func(a *agent) bool {
+		return a.kind.ID == kind && slices.ContainsFunc(a.needs, func(n *need) bool { return n.message.Kind == protocol.UsageLimit })
+	}) {
 		return protocol.Ready
 	}
 	return cmp.Or(d.state, protocol.Ready)
@@ -61,9 +64,9 @@ func (c *Control) toldKinds() []protocol.Kind {
 			continue
 		}
 		d := c.doing[k.ID]
-		one := k.Told(d.now())
+		one := k.Told(c.stateOf(k.ID))
 		one.Version = cmp.Or(c.versions[k.ID], one.Version)
-		if one.State == protocol.AtLimit && d.known {
+		if one.State == protocol.AtLimit && d.known && time.Now().Before(d.until) {
 			one.Resets = moment(d.until)
 		}
 		list = append(list, one)
@@ -159,7 +162,7 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 		c.tellKinds()
 	}
 	var failure *agents.Failure
-	was, before := c.doing[k.ID].now(), c.doing[k.ID].mark
+	was, before := c.stateOf(k.ID), c.doing[k.ID].mark
 	switch {
 	case errors.As(err, &failure) && failure.Reason == protocol.NotLoggedIn:
 		c.is(k.ID, doing{state: protocol.NeedsLogin})
@@ -170,7 +173,7 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 	default:
 		c.is(k.ID, doing{})
 	}
-	now := c.doing[k.ID].now()
+	now := c.stateOf(k.ID)
 	if err != nil && was != now {
 		c.log("%s isn't ready: %v", k.Name, err)
 	} else if was != now {
