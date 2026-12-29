@@ -119,9 +119,7 @@ func TestAnAgentIsAddedAfterATest(t *testing.T) {
 	leads(t, quill.Command[0], filepath.Join(filepath.Dir(quill.Command[0]), "quill-2.0"))
 	r.server.Send(startOf(2, "quill"))
 	fake.Eventually(t, "it is tested", func() bool { return tests.Load() == 2 })
-	if r.server.States("start_2") != "starting" {
-		t.Error(r.server.States("start_2"))
-	}
+	r.states("start_2", "starting")
 	goes <- true
 	r.states("start_2", "starting running")
 	if len(r.person.Asked()) != 0 {

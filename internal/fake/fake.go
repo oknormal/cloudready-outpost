@@ -37,7 +37,13 @@ var Quick = link.Times{
 // Eventually waits until something is true.
 func Eventually(t *testing.T, what string, is func() bool) {
 	t.Helper()
-	for end := time.Now().Add(patience); !is(); time.Sleep(2 * time.Millisecond) {
+	EventuallyWithin(t, patience, what, is)
+}
+
+// EventuallyWithin waits for a condition with its own time budget.
+func EventuallyWithin(t *testing.T, wait time.Duration, what string, is func() bool) {
+	t.Helper()
+	for end := time.Now().Add(wait); !is(); time.Sleep(2 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatalf("never happened: %s", what)
 		}

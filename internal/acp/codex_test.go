@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -158,16 +159,28 @@ func TestCodexGetsMessagesWhileItWorks(t *testing.T) {
 
 func TestCodexSaysWhenItsLimitEnds(t *testing.T) {
 	r := codexHere(t, false)
+	defer func() {
+		if t.Failed() {
+			t.Logf("in the chat:\n%s\nlog:\n%s", strings.Join(r.Said(), "\n"), r.Logged())
+		}
+	}()
+	r.Start()
+	fake.Eventually(t, "Codex is listening", func() bool { return r.Listens() > 0 })
 	file, ends := r.Home()+"/limit", time.Now().Add(3*time.Second).Truncate(time.Second)
 	r.Write("limit", fmt.Sprint(ends.Unix()))
-	r.Start()
 	r.Say("quill limit " + file + "\nquill say AFTER")
 	fake.Eventually(t, "it needs that", func() bool { return r.Needed() != "" })
 	if !r.Until().Equal(ends) || r.Needed() != "+usage-limit You are at your limit" {
 		t.Error(r.Until(), ends, r.Needed())
 	}
-	os.Remove(file)
-	r.Answers("AFTER")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	// Outpost waits another five seconds after the reset before it retries.
+	// Leave time for the retry to get through both processes on a busy runner.
+	fake.EventuallyWithin(t, time.Until(ends)+20*time.Second, "it answers after the limit", func() bool {
+		return slices.ContainsFunc(r.Said(), func(reply string) bool { return strings.Contains(reply, "AFTER") })
+	})
 	if early := time.Until(ends); early > 0 {
 		t.Error("it tried too early", early)
 	}
