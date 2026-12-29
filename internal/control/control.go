@@ -379,6 +379,8 @@ type State struct {
 	// Held are the products that start no new agents here, because the person paused or stopped that in CloudReady. Each has its name, and which of both.
 	Held   []Held  `json:"held"`
 	Agents []Agent `json:"agents"`
+	// Kinds are the agents that are turned on here, as CloudReady hears about them.
+	Kinds []protocol.Kind `json:"kinds"`
 	// Lost are agents that didn't come back when they were started again with other settings.
 	Lost []Lost `json:"lost"`
 	// Terminals are the agents of the person that run in terminals, and that CloudReady can migrate now.
@@ -458,7 +460,7 @@ func (c *Control) Look() State {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := State{Link: c.status, Settings: c.settings, Sandbox: c.sandbox(c.settings), Graphics: c.config.offersGraphics(), Users: c.users(), Held: c.held(), Agents: []Agent{}, Ending: c.ending, Notice: c.notice, Update: c.update, Called: cmp.Or(c.called, c.config.Computer),
-		Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
+		Kinds: c.toldKinds(), Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
 	s.Browser, s.NoBrowser = c.config.agentBrowser(c.settings), map[protocol.Permission]string{}
 	for _, one := range []protocol.Permission{settings.Headless, settings.Debugger} {
 		if lacks := c.config.lacksFor(one); lacks != "" {

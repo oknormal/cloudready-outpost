@@ -52,7 +52,9 @@ type App struct {
 	Desktop       ask.Person
 	Terminal      ask.Terminal
 	Runner        agents.Runner
-	Service       background.Service
+	// Look says whether an agent of this computer can start, for control.Config.
+	Look    func(ctx context.Context, kind settings.Kind) (version string, err error)
+	Service background.Service
 	// Apps is where people find Outpost to open its window. Without it, it isn't put there.
 	Apps  apps.Place
 	Icon  Icon
@@ -110,6 +112,7 @@ func commands() []command {
 		{"connect", "Answer whether this computer is connected to a product, who can use it, and where its folder is", App.connect},
 		{"folders", "Show the folder of each product, give them others, and move their projects there or back", App.folders},
 		{"folder", "Change the folder of a product, such as: folder --product Shop ~/products/shop", App.folder},
+		{"agents", "Show which agents this computer has, or add any other one by its command, such as: agents add quill --login ~/.quill -- quill --acp", App.agents},
 		{"permissions", "Show what agents may do, or change it, such as: permissions --deploy ask. With --user, for the agents of one other person", App.permissions},
 		{"limit", "Show how many agents run at a time, or change it, such as: limit 10", App.limit},
 		{"prompt", "Show what Outpost tells every agent here first. Your part of it is changed in CloudReady", App.prompt},
@@ -975,7 +978,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 			} else if one.Asks > 0 || one.Needs == protocol.Safeguard {
 				state = "asks you something in the chat"
 			} else if one.Needs == protocol.UsageLimit {
-				state = "reached the usage limit of Claude Code"
+				state = "reached the usage limit of " + one.Kind
 			} else if one.Needs != "" {
 				state = "can't continue by itself. Look in the chat"
 			}
@@ -1175,7 +1178,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 		}
 	}
 	c, err = control.New(control.Config{
-		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner,
+		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner, Look: a.Look,
 		Desktop: a.Desktop, Times: a.Times, Programs: a.programs(), Repositories: a.Repositories, Terminals: a.Terminals, Machine: a.Machine, Open: a.Open,
 		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press, Check: check,
 	})
