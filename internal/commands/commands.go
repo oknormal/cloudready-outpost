@@ -370,6 +370,18 @@ func oddOption(a string) bool {
 	})
 }
 
+// behindTheRemote is what "git fetch" gets from there.
+func behindTheRemote(args []string) []string {
+	for i := 0; i < len(args); i++ {
+		if slices.Contains([]string{"--depth", "--deepen", "-j", "--jobs", "-o", "--server-option", "--shallow-since", "--shallow-exclude"}, args[i]) {
+			i++ // its value
+		} else if !strings.HasPrefix(args[i], "-") {
+			return args[i+1:]
+		}
+	}
+	return nil
+}
+
 // toABranch finds what "git fetch" makes or moves, as in "main:other". A branch of a remote only says what is there.
 func toABranch(a string) bool {
 	_, to, both := strings.Cut(a, ":")
@@ -409,7 +421,7 @@ func git(args []string) (f Found) {
 			f.Other = true
 		} else if sub == "fetch" && starting(rest, "--std") { // it reads there what comes where
 			f.Other = true
-		} else if sub == "fetch" && slices.ContainsFunc(rest, func(a string) bool { return a != first(rest) && toABranch(a) }) { // the first one is where it comes from
+		} else if sub == "fetch" && (starting(rest, "--refm") || slices.ContainsFunc(behindTheRemote(rest), toABranch)) {
 			f.Commit = true
 		} else {
 			f.Read = true
@@ -432,6 +444,7 @@ func git(args []string) (f Found) {
 		}
 	case "commit", "merge", "cherry-pick", "revert", "am", "pull", "commit-tree", "update-ref", "init", "notes":
 		f.Commit = true
+		f.Other = f.Other || sub == "init" && starting(rest, "--te", unknown) // with a template, it has settings that start something
 	case "rebase":
 		f.Commit = true
 		f.Other = f.Other || starting(rest, "-x", "--exec", "-i", "--interactive")

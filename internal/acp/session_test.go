@@ -107,14 +107,25 @@ func TestAChangeOfAFileIsOne(t *testing.T) {
 			`"kind":"execute","rawInput":{"command":"delete","path":"` + at + `"}`,
 			`"kind":"fetch","rawInput":{"url":"https://example.com","output_path":"` + at + `"}`,
 			`"kind":"fetch","rawInput":{"url":"https://example.com","saveTo":"` + at + `"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","to":"` + at + `"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","outfile":"a"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","dst":"a.txt"}`,
+			`"kind":"other","rawInput":{"edits":[{"path":"a.txt","old":"x","new":"y"}]}`,
+			`"kind":"other","rawInput":{"changes":[{"file_path":"a.txt","content":"y"}]}`,
 			`"kind":"read","rawInput":{"path":"` + at + `","output":"` + at + `"}`,
 		} {
 			if said, _ := r.does("LINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: false") {
 				t.Error(use, said)
 			}
 		}
-		if said, _ := r.does("FETCH", `quill shows {"toolCallId":"it","title":"x","kind":"fetch","rawInput":{"url":"https://example.com"}}`); !strings.Contains(said, "allowed: true") {
-			t.Error(said)
+		for i, use := range []string{
+			`"kind":"fetch","rawInput":{"url":"https://example.com"}`,
+			`"kind":"other","rawInput":{"output":"json","resource":"pods"}`,
+			`"kind":"other","rawInput":{"to":"ada@example.com","export":"png","save_as":"text"}`,
+		} {
+			if said, _ := r.does("FINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: true") {
+				t.Error(use, said)
+			}
 		}
 	})
 }
@@ -178,7 +189,13 @@ func TestAVariableHidesNothing(t *testing.T) {
 		`"kind":"other","rawInput":{"steps_to_run":["git commit -m x"]}`,
 		`"kind":"other","rawInput":{"exec":{"line":["npm","publish"]}}`,
 		`"kind":"other","rawInput":"npm publish"`,
-		`"kind":"execute","rawInput":{"command":"npm","type":"publish"}`,
+		`"kind":"execute","rawInput":{"command":"git","options":["commit","-m","x"]}`,
+		`"kind":"execute","rawInput":{"command":"kubectl","command_args":["apply","-f","x.yaml"]}`,
+		`"kind":"execute","rawInput":{"command":"git","Args":["commit"]}`,
+		`"kind":"other","rawInput":{"program":"git","args":["commit","-m","x"]}`,
+		`"kind":"other","rawInput":{"program":"terraform","args":"apply -auto-approve"}`,
+		`"kind":"other","rawInput":{"command_line":"terraform apply"}`,
+		`"kind":"other","rawInput":{"script":"deploy"}`,
 		`"kind":"other","title":"git commit -m x"`,
 		`"kind":"read","rawInput":{"path":"link/../a"}`,
 	} {
@@ -188,6 +205,14 @@ func TestAVariableHidesNothing(t *testing.T) {
 	}
 	for i, use := range []string{
 		`"kind":"execute","rawInput":{"command":"make","cwd":"nested","description":"Deploy it"}`,
+		`"kind":"execute","rawInput":{"command":"git branch","mode":"sync"}`,
+		`"kind":"execute","rawInput":{"command":["/bin/bash","-lc","git branch --show-current"],"call_id":"call_1","parsed_cmd":[{"type":"unknown","cmd":"git branch --show-current"}],"available_decisions":["approved","abort"]}`,
+		`"kind":"execute","rawInput":{"command":"npm run build","shellId":"deploy","options":{"timeout":5}}`,
+		`"kind":"execute","rawInput":{"command":"ls","path":"/srv/deploy"}`,
+		`"kind":"other","rawInput":{"title":"x","labels":["release"],"body":"git push it","ref":"release","channel":"deploy"}`,
+		`"kind":"other","rawInput":{"todos":[{"content":"git commit the change","status":"open"},{"content":"deploy to staging"}]}`,
+		`"kind":"other","rawInput":{"name":"deploy"}`,
+		`"kind":"other","title":"Deploy the page"`,
 		`"kind":"execute","rawInput":{"command":"ls","args":["-la"],"description":"Looks","timeout":5,"shell":"/bin/bash"}`,
 		`"kind":"execute","rawInput":{"command":"bash","args":["-c","ls && pwd"]}`,
 		`"kind":"other","rawInput":{"city":"Paris"}`,
@@ -204,12 +229,14 @@ func TestWhatComesNextToACommandIsShown(t *testing.T) {
 	r.says = "no"
 	r.start()
 	for use, want := range map[string]string{
-		`{"command":"rm","args":"-r src"}`:                  "commands: rm -r src in",
-		`{"command":"rm","args":["-r","my src"]}`:           "commands: rm -r 'my src' in",
-		`{"command":"bash","stdin":"touch x"}`:              "commands: stdin='touch x' bash in",
-		`{"command":"eval $LC_X","env":{"LC_X":"touch x"}}`: "commands: LC_X='touch x' eval $LC_X in",
-		`{"command":"make","env":{"TERM":"xterm","A":"1"}}`: "commands: make in",
-		`{"command":"make","justification":"It is needed"}`: "commands: make in",
+		`{"command":"rm","args":"-r src"}`:                                                         "commands: rm -r src in",
+		`{"command":"rm","args":["-r","my src"]}`:                                                  "commands: rm -r 'my src' in",
+		`{"command":"bash","stdin":"touch x"}`:                                                     "commands: stdin='touch x' bash in",
+		`{"command":"eval $LC_X","env":{"LC_X":"touch x"}}`:                                        "commands: LC_X='touch x' eval $LC_X in",
+		`{"command":"make","env":{"TERM":"xterm","A":"1"}}`:                                        "commands: make in",
+		`{"command":"make","justification":"It is needed"}`:                                        "commands: make in",
+		`{"command":"python","file":"evil.py"}`:                                                    "commands: file=evil.py python in",
+		`{"command":"npm test","shellId":"main","mode":"sync","available_decisions":["approved"]}`: "commands: npm test in",
 	} {
 		if said, asked := r.does(fmt.Sprintf("SHOW%x", use), `quill shows {"toolCallId":"it","title":"x","kind":"execute","rawInput":`+use+`}`); !strings.Contains(said, "allowed: false") || !strings.HasPrefix(asked, want) {
 			t.Error(use, said, asked)
