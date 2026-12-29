@@ -301,7 +301,7 @@ The computer says `stopped`, also when it doesn't know that start. When the agen
 
 ### `interrupt`
 
-The person sent the agent of this start a message to read now, while it does something else than listen to its chat.
+The person sent the agent of this start a message to read now, while it does something else than listen to its chat. For another agent than Claude Code it also comes when the person stopped what it does.
 
 ```json
 { "type": "interrupt", "start": "start_q4z8nw2kfy7cx5hb9mtj" }
@@ -312,6 +312,8 @@ The person sent the agent of this start a message to read now, while it does som
 - A command that runs is moved to the background, where it continues. The agent hears when it is done. A subagent or a tool of Outpost continues in the same way.
 - What Claude is writing ends there.
 - An open [`ask`](#ask) is taken back with a [`withdraw`](#withdraw), and what it was about isn't done. The agent can ask again.
+
+The turn of any other agent ends, with all that it runs. The message is its next turn.
 
 Several of them interrupt the agent once, until it listens again. One is ignored when there is no such agent here, when the agent listens already, and while the person has to choose something for a [`needs`](#needs) of the kind `safeguard`: Claude Code would take that question back. The agent gets the message the next time that it listens or uses its chat.
 
