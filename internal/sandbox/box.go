@@ -213,8 +213,8 @@ func newBox(c Config) (b *box, err error) {
 	// Otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
 	count := "GIT_CONFIG_COUNT=1"
 	if c.Gate != nil { // a folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
-		count = "GIT_CONFIG_COUNT=2"
-		b.env = append(b.env, "GIT_CONFIG_KEY_1=safe.bareRepository", "GIT_CONFIG_VALUE_1=explicit")
+		count = "GIT_CONFIG_COUNT=3"
+		b.env = append(b.env, "GIT_CONFIG_KEY_1=safe.bareRepository", "GIT_CONFIG_VALUE_1=explicit", "GIT_CONFIG_KEY_2=core.fsmonitor", "GIT_CONFIG_VALUE_2=false")
 	}
 	b.env = append(b.env, count, "GIT_CONFIG_KEY_0=branch.autoSetupMerge", "GIT_CONFIG_VALUE_0=false")
 	b.env = append(append(b.env, c.Env...), c.Open.Env...)

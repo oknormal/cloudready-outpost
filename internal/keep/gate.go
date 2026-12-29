@@ -65,7 +65,7 @@ func (a *Agent) Asked(ctx context.Context, command, folder string, set ...string
 	if folder = a.at(folder); folder == "" {
 		return No("This is outside of your folder, %s.", a.Job.Folder)
 	}
-	v := a.command(ctx, usual(), command, folder, false, set...)
+	v := a.command(ctx, usual(), command, folder, false, false, set...)
 	if v.Allow && v.asked && a.Box != nil {
 		a.mu.Lock()
 		a.yeses = append(a.yeses, yes{Bash.with(set, strings.TrimSpace(command)), folder, v})
@@ -79,7 +79,10 @@ func (a *Agent) at(folder string) string {
 	if folder == "" {
 		return a.Project.Now()
 	}
-	folder = Resolved(commands.In(a.Project.Now(), folder))
+	folder, clear := Where(a.Project.Now(), folder)
+	if !clear {
+		return ""
+	}
 	if a.Box == nil && !a.Job.Anywhere() && !Within(folder, a.Job.Folder) {
 		return ""
 	}
@@ -96,16 +99,24 @@ func (a *Agent) Forget() {
 // Gate says whether a shell or git may start in the sandbox.
 func (a *Agent) Gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
 	<-a.entered
-	is.Argv[0] = commands.Named(is.Argv[0])
+	is.Argv[0], is.Folder = commands.Named(is.Argv[0]), Resolved(is.Folder)
 	all := strings.Join(is.Argv, " ")
-	is.Set = slices.DeleteFunc(slices.Clone(is.Set), func(e string) bool { return !sandbox.Reaches(e, all) })
+	var quiet, set []string
+	for _, e := range is.Set {
+		if sandbox.Reaches(e, all) {
+			set = append(set, e)
+		} else if sandbox.Quiet(e, all) {
+			quiet = append(quiet, e)
+		}
+	}
+	is.Set = set
 	slices.Sort(is.Set)
 	v := a.gate(ctx, is)
 	if !v.Allow && ctx.Err() == nil {
 		text, _ := commands.Written(is.Argv)
 		a.Host.Log("Refused a command: %s (%s)", v.Why, text)
 	}
-	return sandbox.Answer{Allow: v.Allow, Run: v.Run, Why: v.Why, Set: is.Set}
+	return sandbox.Answer{Allow: v.Allow, Run: v.Run, Why: v.Why, Set: append(quiet, is.Set...)}
 }
 
 func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
@@ -128,11 +139,12 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 		a.yeses = slices.Delete(a.yeses, i, i+1)
 	}
 	a.mu.Unlock()
-	if i < 0 && may.Commands != protocol.Never && a.itsOwn(is) {
-		return Verdict{Allow: true}
-	}
 	if i < 0 {
-		return a.command(ctx, shell, text, is.Folder, false, is.Set...)
+		own, odd := a.itsOwn(is)
+		if own && may.Commands != protocol.Never {
+			return Verdict{Allow: true}
+		}
+		return a.command(ctx, shell, text, is.Folder, false, odd, is.Set...)
 	}
 	for of, now := range a.required(shell.look(text), false) { // it can have been taken away since
 		if now == protocol.Never {
@@ -144,14 +156,15 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 
 // itsOwn says that the program of the agent looks after itself, and that this isn't a command of its model, which comes with a shell: it starts git, and that only
 // reads in a repository whose settings nobody could change, or keeps its files in a folder of the agent. Commands don't have that one, so nothing can come of it.
-// Some do this before each turn. Or it looks which system this is.
-func (a *Agent) itsOwn(is sandbox.Command) bool {
+// Some do this before each turn. Or it looks which system this is. It is `odd` when git starts in a repository that wasn't there before: its settings can name any
+// program.
+func (a *Agent) itsOwn(is sandbox.Command) (own, odd bool) {
 	if commands.Facts(is.Argv) {
-		return len(is.Set) == 0
+		return len(is.Set) == 0, false
 	}
 	in, git, reads, ok := commands.Git(is.Argv)
 	if !ok {
-		return false
+		return false, false // the text says so
 	}
 	others := 0
 	for _, e := range is.Set {
@@ -161,15 +174,16 @@ func (a *Agent) itsOwn(is sandbox.Command) bool {
 			git = value
 		}
 	}
-	folder := commands.In(is.Folder, in)
-	if git != "" {
-		if git = Resolved(commands.In(folder, git)); slices.ContainsFunc(a.owns, func(own string) bool { return Within(git, Resolved(own)) }) {
-			return true
+	folder, clear := Where(is.Folder, in)
+	if git != "" && clear {
+		if git, clear = Where(folder, git); clear && slices.ContainsFunc(a.owns, func(own string) bool { return Within(git, Resolved(own)) }) {
+			return true, false
 		}
 	}
-	if !reads || others > 0 {
-		return false
+	if !clear {
+		return false, true
 	}
-	known, err := a.Found.Of(folder)
-	return err == nil && (git == "" || git == known.Git || git == known.Common) || git == "" && a.Found.None(folder)
+	place, err := a.Found.Of(folder)
+	known := err == nil && (git == "" || git == place.Git || git == place.Common) || git == "" && a.Found.None(folder)
+	return known && reads && others == 0, !known
 }

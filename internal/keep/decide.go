@@ -112,11 +112,12 @@ func (s Shell) look(command string) commands.Found {
 
 // Command says whether the agent may run a command. With `alone`, it can't get a login, because what runs it has another purpose.
 func (a *Agent) Command(ctx context.Context, shell Shell, command string, alone bool) Verdict {
-	return a.command(ctx, shell, command, "", alone)
+	return a.command(ctx, shell, command, "", alone, false)
 }
 
 // command is Command in a folder, when that isn't the one of the project, and with variables that the agent set for it, as NAME=value. Somebody has to see these.
-func (a *Agent) command(ctx context.Context, shell Shell, command, folder string, alone bool, set ...string) Verdict {
+// It is `odd` when more can come of it than its text says.
+func (a *Agent) command(ctx context.Context, shell Shell, command, folder string, alone, odd bool, set ...string) Verdict {
 	if strings.TrimSpace(command) == "" {
 		return No("There is no command in it.")
 	}
@@ -129,6 +130,7 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 		return No("%s", why)
 	}
 	f := shell.look(command)
+	f.Other = f.Other || odd
 	if len(set) > 0 {
 		if names != nil {
 			return No("A command with a login can't have variables from outside of its text. Write them into the command.")
@@ -177,7 +179,7 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 			return v
 		}
 		if !maps.Equal(is, a.required(f, false)) { // something else that it needs was taken away while it was asked
-			return a.command(ctx, shell, asked, folder, alone, set...)
+			return a.command(ctx, shell, asked, folder, alone, odd, set...)
 		}
 		logins, wasAsked = v.Logins, true
 	}
@@ -311,6 +313,31 @@ func Resolved(path string) string {
 		return filepath.Join(Resolved(above), filepath.Base(path))
 	}
 	return path
+}
+
+// Where gives what a path names from this folder, without links. It isn't clear when it goes through a link and up again: some programs go by its text there, and
+// others go up from where the link leads.
+func Where(folder, path string) (to string, clear bool) {
+	folder = Resolved(folder)
+	to = Resolved(commands.In(folder, path))
+	if runtime.GOOS == "windows" || !commands.Climbs(path) {
+		return to, true
+	}
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		if part != ".." {
+			continue
+		}
+		up := strings.Join(parts[:i+1], "/")
+		whole := up
+		if !filepath.IsAbs(up) {
+			whole = folder + "/" + up
+		}
+		if real, err := filepath.EvalSymlinks(whole); err == nil && real != Resolved(commands.In(folder, up)) {
+			return "", false
+		}
+	}
+	return to, true
 }
 
 func Within(path, folder string) bool {

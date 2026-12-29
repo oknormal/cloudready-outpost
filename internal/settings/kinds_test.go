@@ -145,6 +145,9 @@ func TestAMessageIsNoScript(t *testing.T) {
 		"node -e x {message}": false, "python3 -X utf8 ask.py -c {message}": false,
 		"perl -MEncode -e {message}": true, "ruby -rdate -e {message}": true, "npx -p x -c {message}": true, "docker run --entrypoint sh img -c {message}": true, "tsx -e {message}": true, "env -u X -S {message}": true,
 		"expect -c {message}": true, "groovy -e {message}": true, "make ask MSG={message}": true, "docker run --entrypoint quill img -c {message}": false,
+		"docker run --entrypoint=sh img -c {message}": true, "docker run --entrypoint=/bin/bash img -lc {message}": true, "docker run --entrypoint=quill img -c {message}": false, "docker run --rm bash -c {message}": true,
+		"docker run --rm python -c {message}": true, "npx ask --shell bash -p {message}": false, "vim -c {message}": true, "nvim --cmd {message}": true, "emacs --batch --eval {message}": true, "erl -noshell -eval {message}": true,
+		"iex -e {message}": true, "R -e {message}": true,
 		"awk -v m={message} prog": false, "node --inspect a.js {message}": false, "node --experimental-strip-types agent.ts {message}": false, "bun --bun quill {message}": false, "node --title x cli.js {message}": false,
 	} {
 		if got := isCode(strings.Fields(command)) >= 0; got != is {

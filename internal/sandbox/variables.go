@@ -25,6 +25,8 @@ var (
 	calls   = regexp.MustCompile(`(?i)PAGER|EDITOR|VISUAL|ASKPASS`)
 	nothing = []string{"", "cat", "true", "false", ":", "echo"}
 	word    = regexp.MustCompile(`^[\w.:-]{0,30}$`)
+	// simple is a value of a free one with which nothing else starts, whatever a command makes of it.
+	simple = regexp.MustCompile(`^[\w.:@+-]{0,80}$`)
 	// turned is a value that only turns something on or off, or counts.
 	turned = regexp.MustCompile(`(?i)^(\d{0,9}|true|false|yes|no|on|off)$`)
 	// ofGit say where git works.
@@ -36,7 +38,7 @@ func harmless(e string) bool {
 	name, value, _ := strings.Cut(e, "=")
 	switch {
 	case free.MatchString(name):
-		return true
+		return simple.MatchString(value)
 	case words.MatchString(name):
 		return word.MatchString(value)
 	case calls.MatchString(name):
@@ -46,16 +48,32 @@ func harmless(e string) bool {
 }
 
 // Shows says whether a variable that comes with a command, as NAME=value, belongs to what the person is asked, where no Gate holds it back.
-func Shows(e string) bool { return !harmless(e) }
+func Shows(e, command string) bool { return !harmless(e) && !Quiet(e, command) }
 
-// Reaches says the same behind a Gate: the command has it when somebody sees it. It is one that this command names, or that says where git works. Of the others
-// it hears nothing.
+// Quiet says that one only says how something is written, or by whom, and that this command doesn't make anything else of it. It has it then, and nobody is
+// asked about it.
+func Quiet(e, command string) bool {
+	name, _, _ := strings.Cut(e, "=")
+	return free.MatchString(name) && !namedIn(name, command)
+}
+
+// Reaches is Shows behind a Gate: the command has it when somebody sees it. It is one that this command names, or that says where git works. Of the others it
+// hears nothing.
 func Reaches(e, command string) bool {
 	name, _, _ := strings.Cut(e, "=")
 	if ofGit.MatchString(name) {
 		return true
 	}
-	return !harmless(e) && !leads.MatchString(name) && regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(name)+`\b`).MatchString(command)
+	return !harmless(e) && (free.MatchString(name) || !leads.MatchString(name)) && namedIn(name, command)
+}
+
+// ownOfShell are variables that a shell sets itself before its command runs.
+var ownOfShell = regexp.MustCompile(`^(PWD|SHLVL)$`)
+
+// namedIn says that a command can read this variable: it has its name in it, or takes the name from somewhere else, as in ${!x}.
+func namedIn(name, command string) bool {
+	return !ownOfShell.MatchString(name) && (strings.Contains(command, "${!") || strings.Contains(command, "(P") ||
+		regexp.MustCompile(`(?i)(^|\W)`+regexp.QuoteMeta(name)+`(\W|$)`).MatchString(command))
 }
 
 func isPath(name string) bool { return strings.EqualFold(name, "PATH") }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -101,7 +102,11 @@ func (u Use) about(project string) string {
 			return ""
 		}
 		folder := commands.In(project, in.folder())
-		if about = u.ID + "\x00" + folder + "\x00" + commands.Having(in.variables(sandbox.Shows), command); !writes {
+		more, ok := in.others(command)
+		if !ok {
+			return ""
+		}
+		if about = u.ID + "\x00" + folder + "\x00" + commands.Having(slices.Concat(in.variables(command), more), command); !writes {
 			return about
 		}
 	} else if !writes && u.Kind != "" && u.Kind != "other" { // nobody looked at a file for these
@@ -127,8 +132,11 @@ func (u Use) writes(in input, paths []string) bool {
 			return true
 		}
 	}
-	if u.changes() || len(paths) == 0 {
-		return u.changes()
+	if u.changes() || slices.ContainsFunc(slices.Collect(maps.Keys(in)), in.saves) {
+		return true
+	}
+	if len(paths) == 0 {
+		return false
 	}
 	for name, value := range in {
 		if contents.MatchString(name) && string(value) != "null" {
@@ -149,22 +157,57 @@ func (u Use) plainUse(in input) bool {
 		return empty(u.Input)
 	}
 	for name, value := range in {
-		if !harmless.MatchString(name) && !turned.MatchString(string(value)) && !slices.Contains(files, name) && !(name == "command" && slices.Contains(looks, in.verb())) {
+		if !harmless(name) && !turned.MatchString(string(value)) && !slices.Contains(files, name) && !(name == "command" && slices.Contains(looks, in.verb())) {
 			return false
 		}
 	}
 	return true
 }
 
+// harmless says that a name of what a tool takes has only words of things that do nothing.
+func harmless(name string) bool {
+	parts := parts(name)
+	return len(parts) > 0 && !slices.ContainsFunc(parts, func(part string) bool {
+		return !slices.Contains(quiet, part) && !slices.Contains(quiet, strings.TrimSuffix(part, "s")) && !number.MatchString(part)
+	})
+}
+
+// parts are the words of a name, such as output and path of "outputPath".
+func parts(name string) []string {
+	return strings.FieldsFunc(strings.ToLower(hump.ReplaceAllString(name, "${1}_$2")), func(r rune) bool { return strings.ContainsRune("_-. ", r) })
+}
+
+func isProse(parts []string) bool {
+	return slices.ContainsFunc(parts, func(part string) bool { return slices.Contains(prose, part) })
+}
+
+// saves says that this is the name of a file that the tool writes, as in "output_path".
+func (in input) saves(name string) bool {
+	parts := parts(name)
+	return in.text(name) != "" && !turned.MatchString(string(in[name])) && slices.ContainsFunc(parts, func(part string) bool { return slices.Contains(saving, part) }) &&
+		!slices.Contains(how, parts[len(parts)-1])
+}
+
 var (
 	// contents are names for what a tool writes.
 	contents = regexp.MustCompile(`(?i)^(((new|old|file|insert|replace|replacement|code)_?)?(text|string|str|contents?|code)|(new|old|cell)_?source|(code_?)?(edits?|patch|diff)|insert_?line)$`)
-	// harmless are names of what those tools take that do nothing, and turned is a value that only turns something on or off, or counts.
-	harmless = regexp.MustCompile(`(?i)(pattern|query|queries|glob|regex|url|uri|include|exclude|ignore|filter|limit|offset|range|line|depth|count|max|min|sort|order|case|lang|page|format|mode|type|kind|name|title|description|reason|explanation|` +
-		`prompt|question|thought|thinking|think|plan|todo|task|step|goal|summary|note|topic|domain|search|symbol|keyword|agent|skill|id|path|dir|directory|folder|cwd|encoding|timeout)s?$`)
-	turned = regexp.MustCompile(`^(-?[\d.]+|true|false|null|""|\[\]|\{\})$`)
+	// quiet are words in the names of what those tools take that do nothing, and turned is a value that only turns something on or off, or counts.
+	quiet = strings.Fields(`pattern query queries glob regex regexp url uri include exclude ignore filter limit offset range depth count max min sort order case lang language page format mode type kind name title
+		description reason explanation justification prompt question thought thinking think plan todo task step goal summary note topic domain search symbol keyword term agent subagent skill id path dir directory directories folder
+		cwd workdir working encoding timeout ms sec seconds and of the to from in is num number total result head tail before after start end first last context character char length size token output file sensitive insensitive
+		allowed blocked hidden recursive needed next revise branch view show level detail risk security safety interactive background wait until user model message locale region country`)
+	turned = regexp.MustCompile(`^(-?[\d.]+|true|false|null|"[\d.,:-]*"|\[\]|\{\})$`)
 	// files are the names for one.
 	files = []string{"path", "file_path", "filePath", "absolute_path", "notebook_path", "source", "destination", "old_path", "new_path", "filename", "fileName", "file_name", "file", "target_file", "targetFile", "target"}
+	// prose are words in the name of a text for people or a model, which can be about a command.
+	prose = []string{"title", "description", "reason", "explanation", "justification", "prompt", "question", "thought", "thinking", "message", "summary", "goal", "note", "topic", "query", "body", "comment"}
+	// folders are the last words in the name of one.
+	folders = []string{"dir", "directory", "directorie", "folder", "cwd", "workdir"}
+	// saving are words in the name of one that is written, but not when it ends with how that is done.
+	saving = []string{"output", "out", "save", "saved", "dest", "destination", "download", "write", "export"}
+	how    = []string{"mode", "format", "type", "style", "limit", "encoding", "count", "lines", "tokens", "length", "size", "id", "language", "schema"}
+	hump   = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+	number = regexp.MustCompile(`^\d+$`)
 )
 
 // verbs are what editors of files take as a command, next to the path, and looks those that change nothing.
@@ -183,7 +226,7 @@ func (u Use) runs(in input, paths []string) bool {
 	if empty(in["command"]) && empty(in["cmd"]) {
 		return false
 	}
-	return !(u.changes() || u.Kind == "read" || len(paths) > 0) || !slices.Contains(verbs, in.verb()) || !empty(in["args"])
+	return !(u.changes() || u.Kind == "read" || len(paths) > 0) || !slices.Contains(verbs, in.verb()) || slices.ContainsFunc(words, func(name string) bool { return !empty(in[name]) })
 }
 
 // twice says whether this use was just allowed. That counts once.
@@ -317,24 +360,33 @@ func (s *Session) gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
 func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	yes := keep.Verdict{Allow: true}
 	may := s.Host.May().Permissions
-	all := may.Edit == protocol.Allow && may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow
 	in, project := read(u.Input), s.Project.Now()
 	paths := u.paths(in, project)
 	writes := u.writes(in, paths)
 	if u.runs(in, paths) {
 		v := yes
-		if command, ok := in.command(); ok {
-			counts := sandbox.Shows
-			if s.Box != nil {
-				counts = func(e string) bool { return sandbox.Reaches(e, command) }
-			}
-			v = s.Asked(ctx, command, in.folder(), in.variables(counts)...)
+		command, ok := in.command()
+		var set []string
+		if ok && s.Box != nil { // the gate sees all of it once it runs
+			set = slices.DeleteFunc(in.variables(command), func(e string) bool { return !sandbox.Reaches(e, command) })
+		} else if ok {
+			var more []string
+			more, ok = in.others(command)
+			set = append(in.variables(command), more...)
+		}
+		if ok {
+			v = s.Asked(ctx, command, in.folder(), set...)
 		} else if !(s.Box != nil && may.Commands != protocol.Never) && // the gate sees which one it is
 			!(may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow) {
 			v = keep.No("It isn't clear which command this is about.")
 		}
 		if !v.Allow || !writes {
 			return v
+		}
+	}
+	for _, path := range paths {
+		if _, clear := keep.Where(project, path); !clear {
+			return keep.No("It isn't clear where %s leads, because it goes through a link and up again.", path)
 		}
 	}
 	what := cmp.Or(u.Title, "A tool")
@@ -369,10 +421,61 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	case known && slices.Contains([]string{"fetch", "think", "switch_mode"}, kind):
 		return yes
 	}
-	if all || s.ours(u.Title) { // Outpost looks at each call of these itself
+	if s.ours(u.Title) { // Outpost looks at each call of these itself
 		return yes
 	}
-	return s.Permitted(ctx, protocol.AskedCommands, what, project)
+	needs := append(u.hidden(), protocol.AskedCommands)
+	for _, of := range needs {
+		if now := s.Host.May().Of(of); now != protocol.Allow && now != protocol.Ask {
+			return s.Permitted(ctx, of, what, project)
+		}
+	}
+	for _, of := range needs {
+		if s.Host.May().Of(of) != protocol.Allow {
+			return s.Permitted(ctx, of, what, project)
+		}
+	}
+	return yes
+}
+
+// hidden is what a tool that nobody knows needs besides commands, because of a command in what it takes, what matters most first.
+func (u Use) hidden() (needs []protocol.Asked) {
+	var is commands.Found
+	if empty(u.Input) {
+		is = commands.Look(u.Title)
+	}
+	var in func(v jsontext.Value)
+	in = func(v jsontext.Value) {
+		var text string
+		var several []jsontext.Value
+		if json.Unmarshal(v, &text) == nil {
+			is = is.And(commands.Look(text))
+		} else if json.Unmarshal(v, &several) == nil {
+			var argv []string
+			if json.Unmarshal(v, &argv) == nil {
+				is = is.And(commands.Called(argv))
+			}
+			for _, one := range several {
+				in(one)
+			}
+		} else {
+			for name, one := range read(v) {
+				if !isProse(parts(name)) {
+					in(one)
+				}
+			}
+		}
+	}
+	in(u.Input)
+	for _, one := range []struct {
+		has bool
+		of  protocol.Asked
+	}{{is.Deploy, protocol.AskedDeploy}, {is.Push || is.Merge, protocol.AskedPushMain}, {is.PullRequest, protocol.AskedPullRequest}, {is.Commit, protocol.AskedCommit}} {
+		if one.has {
+			needs = append(needs, one.of)
+		}
+	}
+	return needs
 }
 
 // served is how agents name a tool of a server, such as "mcp__cloudready__reply" or "outpost: push".
@@ -409,7 +512,8 @@ func (in input) text(names ...string) string {
 }
 
 // variables are those that it sets for its command, as NAME=value, as far as they count.
-func (in input) variables(counts func(string) bool) (list []string) {
+func (in input) variables(command string) (list []string) {
+	counts := func(e string) bool { return sandbox.Shows(e, command) }
 	for _, name := range []string{"env", "environment"} {
 		if empty(in[name]) {
 			continue
@@ -449,19 +553,107 @@ func (in input) command() (string, bool) {
 	for _, name := range []string{"command", "cmd"} {
 		var argv []string
 		if json.Unmarshal(in[name], &argv) == nil && len(argv) > 0 {
+			if slices.ContainsFunc(words, func(name string) bool { return !empty(in[name]) }) {
+				return "", false
+			}
 			return commands.Started(argv)
 		}
 	}
 	text := in.text("command", "cmd")
-	var args []string
-	if json.Unmarshal(in["args"], &args) == nil && len(args) > 0 && text != "" {
-		return commands.Started(append([]string{text}, args...))
+	if strings.TrimSpace(text) == "" || !empty(in["command"]) && !empty(in["cmd"]) && string(in["command"]) != string(in["cmd"]) {
+		return "", false
 	}
-	return text, strings.TrimSpace(text) != ""
+	joined := text // as a shell reads it when the agent only puts the words behind each other
+	for _, name := range words {
+		if empty(in[name]) {
+			continue
+		}
+		var line string
+		var args []string
+		switch {
+		case json.Unmarshal(in[name], &line) == nil:
+			text += " " + line
+			joined += " " + line
+		case json.Unmarshal(in[name], &args) != nil:
+			return "", false
+		default:
+			joined += " " + strings.Join(args, " ")
+			if commands.Lone(text) {
+				started, ok := commands.Started(append([]string{text}, args...))
+				if !ok {
+					return "", false
+				}
+				text = started
+			} else if more, ok := commands.Quoted(args); ok {
+				text += " " + more
+			} else {
+				return "", false
+			}
+		}
+	}
+	return text, commands.Look(text).Has(commands.Look(joined))
+}
+
+// words are the names of what comes behind a program.
+var words = []string{"subcommand", "args", "arguments", "argv", "parameters", "params", "flags"}
+
+// others is what else comes with a command, as NAME=value: the person sees it, because nobody knows what the agent does with it. It isn't clear when it makes
+// something else of the command.
+func (in input) others(command string) (list []string, clear bool) {
+	is := commands.Look(command)
+	for _, name := range slices.Sorted(maps.Keys(in)) {
+		value, parts := plain(in[name]), parts(name)
+		if turned.MatchString(string(in[name])) || slices.Contains(slices.Concat(words, []string{"command", "cmd", "env", "environment"}), name) || isProse(parts) ||
+			len(parts) > 0 && slices.Contains(folders, strings.TrimSuffix(parts[len(parts)-1], "s")) || name == "shell" && commands.IsShell(value) {
+			continue
+		}
+		if !is.Has(commands.Look(value)) || !is.Has(commands.Look(command+" "+value)) {
+			return nil, false
+		}
+		if !harmless(name) && !slices.Contains(files, name) {
+			list = append(list, name+"="+value)
+		}
+	}
+	return list, true
 }
 
 func (in input) folder() string {
 	return in.text("cwd", "workdir", "working_directory", "workingDirectory", "directory", "dir_path")
+}
+
+// files are what it has under the name of one, also several, and those with more about each. `withFolders`, those count too.
+func (in input) files(withFolders bool) (list []string) {
+	var under func(v jsontext.Value)
+	under = func(v jsontext.Value) {
+		var text string
+		var several []jsontext.Value
+		if empty(v) {
+			return
+		}
+		if json.Unmarshal(v, &text) == nil {
+			list = append(list, text)
+		} else if json.Unmarshal(v, &several) == nil {
+			for _, one := range several {
+				under(one)
+			}
+		} else if more := read(v); more != nil {
+			list = append(list, more.files(withFolders)...)
+		}
+	}
+	for _, name := range files {
+		under(in[name])
+	}
+	for _, name := range slices.Sorted(maps.Keys(in)) {
+		parts := parts(name)
+		if slices.Contains(files, name) || len(parts) == 0 {
+			continue
+		}
+		last := strings.TrimSuffix(parts[len(parts)-1], "s")
+		if slices.Contains([]string{"path", "file", "filename", "filepath"}, last) || in.saves(name) || withFolders && slices.Contains(folders, last) {
+			under(in[name])
+		}
+	}
+	return list
 }
 
 // paths are all files that it names, wherever it does. Some name one twice, and once from the folder of the project.
@@ -485,8 +677,8 @@ func (u Use) paths(in input, project string) (list []string) {
 			add(c.Path)
 		}
 	}
-	for _, name := range files {
-		add(in.text(name))
+	for _, path := range in.files(u.Kind != "execute" && empty(in["command"]) && empty(in["cmd"])) {
+		add(path)
 	}
 	if u.Kind == "delete" || u.Kind == "move" { // of a folder too
 		return list

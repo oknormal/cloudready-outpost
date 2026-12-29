@@ -4,6 +4,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,6 +102,38 @@ func Written(argv []string) (string, bool) {
 	return strings.Join(words, " "), len(words) > 0
 }
 
+// Quoted are words as somebody would type them behind a command.
+func Quoted(words []string) (string, bool) {
+	quoted := make([]string, len(words))
+	for i, w := range words {
+		q, err := syntax.Quote(w, syntax.LangBash)
+		if err != nil {
+			return "", false
+		}
+		quoted[i] = q
+	}
+	return strings.Join(quoted, " "), true
+}
+
+// Lone says that a text is only the name of a program.
+func Lone(text string) bool {
+	return !strings.ContainsAny(text, " \t\r\n;|&<>()$`\"'") && (onWindows || !strings.Contains(text, `\`))
+}
+
+// IsShell says that this is a shell, by its name or as the system has it.
+func IsShell(program string) bool {
+	name := path.Base(strings.ReplaceAll(program, `\`, "/"))
+	if onWindows {
+		name = strings.TrimSuffix(strings.ToLower(name), ".exe")
+	}
+	return ordinary(program) && (slices.Contains(shells, name) || name == "pwsh" || name == "powershell" || name == "cmd")
+}
+
+// Has says that all that needs a permission in the other one is in this one too.
+func (f Found) Has(o Found) bool {
+	return (f.Push || !o.Push) && (f.PullRequest || !o.PullRequest) && (f.Merge || !o.Merge) && (f.Deploy || !o.Deploy) && (f.Commit || !o.Commit)
+}
+
 // Having is a command with variables in front, each as NAME=value.
 func Having(env []string, command string) string {
 	var b strings.Builder
@@ -154,13 +187,31 @@ func In(folder, path string) string {
 	return filepath.Join(folder, path)
 }
 
+// Climbs says that one of these paths, each from the one before it, has ".." behind the name of a folder. When that is a link, systems go up from where it leads,
+// and the text of the path says something else.
+func Climbs(paths ...string) bool {
+	down := false
+	for _, p := range paths {
+		if runtime.GOOS == "windows" {
+			p = strings.ReplaceAll(p, ":", "/")
+		}
+		for _, part := range strings.Split(filepath.ToSlash(p), "/") {
+			if part == ".." && down {
+				return true
+			}
+			down = down || part != ".." && part != "." && part != ""
+		}
+	}
+	return false
+}
+
 // Git is about git as a program starts it, without a shell. It gives the folder that it is told to go to and the one with the repository, when these are named, and
-// whether git only reads there. It isn't ok for any other program, and when an option in front could make git start one.
+// whether git only reads there. It isn't ok for any other program, when an option in front could make git start one, and when it isn't clear where one of them leads.
 func Git(argv []string) (in, folder string, reads, ok bool) {
 	if len(argv) == 0 || path.Base(argv[0]) != "git" || !ordinary(argv[0]) {
 		return "", "", false, false
 	}
-	args := argv[1:]
+	args, into := argv[1:], []string{}
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		name, value, joined := strings.Cut(args[0], "=")
 		used := 1
@@ -178,9 +229,11 @@ func Git(argv []string) (in, folder string, reads, ok bool) {
 			}
 			switch name {
 			case "--git-dir":
-				folder = value
+				if folder = value; Climbs(value) {
+					return "", "", false, false
+				}
 			case "-C":
-				if joined {
+				if into = append(into, value); joined || Climbs(into...) {
 					return "", "", false, false
 				}
 				in = In(in, value)

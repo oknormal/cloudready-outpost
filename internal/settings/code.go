@@ -18,7 +18,8 @@ var (
 		{regexp.MustCompile(`^perl[\d.]*$`), regexp.MustCompile(`^-[0-7aclnpstuwFiTUWX]*[eE]$`), regexp.MustCompile(`^-I$`)},
 		{regexp.MustCompile(`^ruby[\d.]*$`), regexp.MustCompile(`^-[0-7acdilnpsvwFSUW]*e$`), regexp.MustCompile(`^-[IrC]$`)},
 		{regexp.MustCompile(`^php[\d.]*$`), regexp.MustCompile(`^(?:-[rBRE]|--(?:run|process-(?:begin|code|end)))$`), regexp.MustCompile(`^-[cdz]$`)},
-		{regexp.MustCompile(`^(?:lua[\d.]*|luajit|osascript|rscript|elixir|julia|groovy|expect)$`), regexp.MustCompile(`^(?:-[eEc]|--(?:eval|print|rpc-eval))$`), regexp.MustCompile(`^(?:-[lLrS]|-p[ar]|--project)$`)},
+		{regexp.MustCompile(`^(?:lua[\d.]*|luajit|osascript|r|rscript|elixir|iex|julia|groovy|expect)$`), regexp.MustCompile(`^(?:-[eEc]|--(?:eval|print|rpc-eval))$`), regexp.MustCompile(`^(?:-[lLrS]|-p[ar]|--project)$`)},
+		{regexp.MustCompile(`^(?:g?n?vim?|emacs|erl)$`), regexp.MustCompile(`^(?:-c|--cmd|--?eval|--?execute|--?insert)$`), regexp.MustCompile(`^(?:-[uTlsLf]|--?(?:load|funcall|pa|pz|sname|name|config))$`)},
 		{regexp.MustCompile(`^(?:[gmn]?awk|g?sed)$`), regexp.MustCompile(`^(?:-[a-z]*e|--(?:source|expression))$`), regexp.MustCompile(`^-[Fl]$`)},
 	}
 	// onOff are flags without a value, so what comes next is the script. With named it is one by its name.
@@ -57,9 +58,14 @@ func isCode(command []string) int {
 			first = name
 		}
 		started := i == 0 || starters.MatchString(first)
-		// Such as "--shell bash", which only says something to the agent
-		value := !started && strings.HasPrefix(command[i-1], "-") && command[i-1] != "--" && !strings.Contains(command[i-1], "=")
-		if i > 0 && strings.HasPrefix(command[i-1], "--entrypoint") { // of a container, which has its name and more before what is for this program
+		entry := i > 0 && command[i-1] == "--entrypoint"
+		if of, ok := strings.CutPrefix(program, "--entrypoint="); ok {
+			name, entry = strings.TrimSuffix(strings.ToLower(filepath.Base(of)), ".exe"), true
+		}
+		// Such as "--shell bash", which only says something to the agent. Behind a program that starts others it can be the one that it starts
+		value := i > 0 && strings.HasPrefix(command[i-1], "-") && command[i-1] != "--" && !strings.Contains(command[i-1], "=") &&
+			(!started || strings.HasPrefix(command[i-1], "--") && shells.MatchString(name))
+		if entry { // of a container, which has its name and more before what is for this program
 			at := slices.IndexFunc(command[i+1:], func(w string) bool { return strings.HasPrefix(w, "-") && strings.ContainsAny(w[len(w)-1:], "cep") })
 			if at >= 0 && takesCode(name, command[i+1+at:], true, false) {
 				return i

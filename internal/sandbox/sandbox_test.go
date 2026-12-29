@@ -162,4 +162,16 @@ func TestVariablesForCommands(t *testing.T) {
 	if want := []string{"SHOP_TOKEN=x y", "WHERE=/srv/a b", "MODE=1", "NODE_ENV=test", "PAGER=cat", "PATH=/bin", "HOME=/home/ada"}; !slices.Equal(got, want) {
 		t.Error(got)
 	}
+	// Who writes a commit has any name. It is only shown when the command could make something else of it
+	for _, c := range []struct {
+		e, command string
+		reaches    bool
+	}{
+		{"GIT_AUTHOR_NAME=Ada L", "git commit -m x", false}, {"LC_X=touch x", "eval $LC_X", true}, {"LC_X=touch x", "ls", false}, {"LC_X=touch x", "eval ${!TERM}", true}, {"TERM=xterm-256color", "echo $TERM", false},
+		{"PWD=/a b", "ls $PWD", false}, {"_=/x y", "eval $_", true}, {"_=/x y", "eval $a_b", false},
+	} {
+		if Reaches(c.e, c.command) != c.reaches || Shows(c.e, c.command) != c.reaches || !c.reaches && !harmless(c.e) && !Quiet(c.e, c.command) {
+			t.Error(c)
+		}
+	}
 }

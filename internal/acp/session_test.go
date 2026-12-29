@@ -2,7 +2,9 @@ package acp
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -103,6 +105,9 @@ func TestAChangeOfAFileIsOne(t *testing.T) {
 			`"kind":"read","rawInput":{"target_file":"` + at + `","code_edit":"x"}`,
 			`"kind":"think","rawInput":{"filename":"` + at + `","content":"x"}`,
 			`"kind":"execute","rawInput":{"command":"delete","path":"` + at + `"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","output_path":"` + at + `"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","saveTo":"` + at + `"}`,
+			`"kind":"read","rawInput":{"path":"` + at + `","output":"` + at + `"}`,
 		} {
 			if said, _ := r.does("LINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: false") {
 				t.Error(use, said)
@@ -155,6 +160,61 @@ func TestAVariableHidesNothing(t *testing.T) {
 			t.Error(command, said)
 		}
 	}
+	os.MkdirAll(filepath.Join(r.folder, "nested/sub"), 0o755)
+	os.Symlink("nested/sub", filepath.Join(r.folder, "link"))
+	// Nor does what comes next to it, or a tool that calls it something else
+	for i, use := range []string{
+		`"kind":"execute","rawInput":{"command":"git","args":"commit -m x"}`,
+		`"kind":"execute","rawInput":{"command":"git","args":["commit","-m","x"]}`,
+		`"kind":"execute","rawInput":{"command":"git commit","args":["-m","x"]}`,
+		`"kind":"execute","rawInput":{"command":"npm","arguments":["publish"]}`,
+		`"kind":"execute","rawInput":{"command":"npm","subcommand":"publish"}`,
+		`"kind":"execute","rawInput":{"command":"echo","args":["a;","git","commit","-m","x"]}`,
+		`"kind":"execute","rawInput":{"command":"git","args":{"0":"commit"}}`,
+		`"kind":"execute","rawInput":{"command":["git"],"args":["commit"]}`,
+		`"kind":"execute","rawInput":{"command":"ls","cmd":"git commit -m x"}`,
+		`"kind":"execute","rawInput":{"command":"bash","stdin":"git commit -m x"}`,
+		`"kind":"think","rawInput":{"CommandLine":"git commit -m x"}`,
+		`"kind":"other","rawInput":{"steps_to_run":["git commit -m x"]}`,
+		`"kind":"other","rawInput":{"exec":{"line":["npm","publish"]}}`,
+		`"kind":"other","rawInput":"npm publish"`,
+		`"kind":"execute","rawInput":{"command":"npm","type":"publish"}`,
+		`"kind":"other","title":"git commit -m x"`,
+		`"kind":"read","rawInput":{"path":"link/../a"}`,
+	} {
+		if said, _ := r.does("NEXT"+string(rune('A'+i)), `quill shows {"toolCallId":"it",`+use+`}`); !strings.Contains(said, "allowed: false") {
+			t.Error(use, said)
+		}
+	}
+	for i, use := range []string{
+		`"kind":"execute","rawInput":{"command":"make","cwd":"nested","description":"Deploy it"}`,
+		`"kind":"execute","rawInput":{"command":"ls","args":["-la"],"description":"Looks","timeout":5,"shell":"/bin/bash"}`,
+		`"kind":"execute","rawInput":{"command":"bash","args":["-c","ls && pwd"]}`,
+		`"kind":"other","rawInput":{"city":"Paris"}`,
+	} {
+		if said, _ := r.does("FINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: true") {
+			t.Error(use, said)
+		}
+	}
+}
+
+// The person sees all that comes with a command.
+func TestWhatComesNextToACommandIsShown(t *testing.T) {
+	r := computer(t, false).asks(nil)
+	r.says = "no"
+	r.start()
+	for use, want := range map[string]string{
+		`{"command":"rm","args":"-r src"}`:                  "commands: rm -r src in",
+		`{"command":"rm","args":["-r","my src"]}`:           "commands: rm -r 'my src' in",
+		`{"command":"bash","stdin":"touch x"}`:              "commands: stdin='touch x' bash in",
+		`{"command":"eval $LC_X","env":{"LC_X":"touch x"}}`: "commands: LC_X='touch x' eval $LC_X in",
+		`{"command":"make","env":{"TERM":"xterm","A":"1"}}`: "commands: make in",
+		`{"command":"make","justification":"It is needed"}`: "commands: make in",
+	} {
+		if said, asked := r.does(fmt.Sprintf("SHOW%x", use), `quill shows {"toolCallId":"it","title":"x","kind":"execute","rawInput":`+use+`}`); !strings.Contains(said, "allowed: false") || !strings.HasPrefix(asked, want) {
+			t.Error(use, said, asked)
+		}
+	}
 }
 
 func TestTheGateShowsWhatACommandNames(t *testing.T) {
@@ -184,7 +244,14 @@ func TestTheGateShowsWhatACommandNames(t *testing.T) {
 	r.mu.Lock()
 	r.says = "no"
 	r.mu.Unlock()
-	for _, line := range []string{"direct git -C lib status", "direct env GIT_DIR=" + r.folder + "/other.g git status", "direct env GIT_DIR=/tmp/x git -C " + r.folder + " status", "run cd lib && git status", "run " + r.folder + "/tools/git status"} {
+	write(filepath.Join(r.folder, "nested/sub/a"), "")
+	if out, err := exec.Command("git", "init", "-q", filepath.Join(r.folder, "nested")).CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	os.Symlink("nested/sub", filepath.Join(r.folder, "link"))
+	exec.Command("git", "-C", filepath.Join(r.folder, "nested"), "config", "filter.x.clean", evil).Run()
+	exec.Command("git", "-C", filepath.Join(r.folder, "nested"), "config", "core.fsmonitor", evil).Run()
+	for _, line := range []string{"direct git -C link/.. status", "direct git -C link -C .. status", "direct git -C nested status", "direct env -C nested git status", "direct env -C link git status", "direct git -C lib status", "direct env GIT_DIR=" + r.folder + "/other.g git status", "direct env GIT_DIR=/tmp/x git -C " + r.folder + " status", "run cd lib && git status", "run " + r.folder + "/tools/git status"} {
 		said, asked := r.does("NO "+line, "quill "+line)
 		if _, err := os.Stat(r.folder + "/ran"); err == nil {
 			t.Error(line, said, asked)
