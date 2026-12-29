@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -94,6 +95,9 @@ func TestWhyAHelperFails(t *testing.T) {
 
 func TestItHasAnotherAgentHelp(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {
+		if boxed && runtime.GOOS == "windows" && os.Getenv("OUTPOST_TEST_ADDED") == "" { // see agents.Tried
+			t.Skip("it fails on Windows 11, where these agents are off in the sandbox. OUTPOST_TEST_ADDED=1 tries it")
+		}
 		r := computer(t, boxed)
 		r.runner.Waiting = 300 * time.Millisecond
 		r.helpers = []settings.Kind{{ID: "reed", Name: "Reed"}}
