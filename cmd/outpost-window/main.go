@@ -43,6 +43,9 @@ func run() error {
 			os.Unsetenv(name)
 		}
 	}
+	// WebKit can initialize EGL before the view's hardware acceleration policy takes effect.
+	// Use software rendering from startup so a broken graphics driver can't abort the window.
+	os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
 	// Libraries write to the output too, such as messages of GLib. What Outpost reads has only what is written here
 	said, err := syscall.Dup(1)
 	if err == nil {
