@@ -243,7 +243,7 @@ func (c *codex) does(l string, stop chan struct{}) (said, status string, failure
 		} else if _, ok := c.decided(method, about); !ok {
 			return "NOT ALLOWED\n", status, nil
 		}
-		out, err := exec.Command("bash", "-lc", with).CombinedOutput()
+		out, err := exec.Command(bash, "-lc", with).CombinedOutput()
 		said = fmt.Sprintf("[%s] %v\n", strings.TrimSpace(string(out)), err)
 	case "open":
 		data, err := os.ReadFile(with)

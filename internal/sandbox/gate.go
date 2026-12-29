@@ -65,8 +65,8 @@ func (g gate) answer(ctx context.Context, c net.Conn) {
 	c.SetDeadline(time.Time{})
 	ctx, gone := context.WithCancel(ctx)
 	defer gone()
-	go func() { // Nothing more comes, so this returns when the agent stopped the command
-		c.Read(make([]byte, 1))
+	go func() { // Nothing more comes but the end of the line, so this returns when the agent stopped the command
+		io.Copy(io.Discard, c)
 		gone()
 	}()
 	said := g.ask(ctx, asked)

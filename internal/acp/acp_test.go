@@ -1,5 +1,3 @@
-//go:build linux
-
 package acp
 
 import (
@@ -9,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -26,20 +25,27 @@ import (
 // The variables are those of the tests of the sandbox. See internal/claude.
 var self, quill string
 
+// ending is that of a program.
+var ending = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
+
 func TestMain(m *testing.M) {
 	if tools := os.Getenv("OUTPOST_TEST_TOOLS"); tools != "" {
-		os.Setenv("PATH", tools+":"+os.Getenv("PATH"))
+		os.Setenv("PATH", tools+string(filepath.ListSeparator)+os.Getenv("PATH"))
 	}
 	dir, err := os.MkdirTemp("", "op-acp-")
 	if err != nil {
 		panic(err)
 	}
-	self, quill = filepath.Join(dir, "self"), filepath.Join(dir, "quill")
-	for to, from := range map[string]string{self: "./testdata/self", quill: "./testdata/quill"} {
-		build := exec.Command("go", "build", "-o", to, from)
-		build.Env = append(os.Environ(), "CGO_ENABLED=0")
-		if out, err := build.CombinedOutput(); err != nil {
-			panic(string(out))
+	self, quill = filepath.Join(dir, "self"+ending), filepath.Join(dir, "quill"+ending)
+	if built := os.Getenv("OUTPOST_TEST_BUILT"); built != "" {
+		self, quill = filepath.Join(built, "self-acp"+ending), filepath.Join(built, "quill"+ending)
+	} else {
+		for to, from := range map[string]string{self: "./testdata/self", quill: "./testdata/quill"} {
+			build := exec.Command("go", "build", "-o", to, from)
+			build.Env = append(os.Environ(), "CGO_ENABLED=0")
+			if out, err := build.CombinedOutput(); err != nil {
+				panic(string(out))
+			}
 		}
 	}
 	code := m.Run()
@@ -92,7 +98,7 @@ func (r *try) Reconnected() <-chan struct{} { return r.back }
 // Ask says what the test wants, or waits until the question is taken back.
 func (r *try) Ask(ctx context.Context, of protocol.Asked, exact, folder string, _ ...protocol.Why) (agents.Answer, error) {
 	r.mu.Lock()
-	r.asked = append(r.asked, fmt.Sprintf("%s: %s in %s", of, exact, strings.TrimPrefix(folder, r.home+"/")))
+	r.asked = append(r.asked, fmt.Sprintf("%s: %s in %s", of, slashes(exact), strings.TrimPrefix(slashes(folder), slashes(r.home)+"/")))
 	says := r.says
 	r.mu.Unlock()
 	if says == "" {
@@ -103,6 +109,14 @@ func (r *try) Ask(ctx context.Context, of protocol.Asked, exact, folder string, 
 		return agents.Answer{}, ctx.Err()
 	}
 	return agents.Answer{Allow: says == "yes"}, nil
+}
+
+// slashes makes a text of Windows the same as elsewhere.
+func slashes(text string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ReplaceAll(text, `\`, "/")
+	}
+	return text
 }
 
 // questions are those since the last call.
@@ -143,6 +157,7 @@ func (r *try) busy() bool     { r.mu.Lock(); defer r.mu.Unlock(); return r.worki
 func computer(t *testing.T, boxed bool) *try {
 	t.Helper()
 	if boxed {
+		fake.Holds(t)
 		if p := sandbox.Problems(t.Context()); len(p) > 0 {
 			if os.Getenv("OUTPOST_TEST_REQUIRE") != "" {
 				t.Fatal(p)
@@ -155,10 +170,11 @@ func computer(t *testing.T, boxed bool) *try {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
-	t.Setenv("XDG_CONFIG_HOME", home+"/.config")
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	store := settings.Store{Folder: filepath.Join(home, ".config", "cloudready-outpost")}
 	t.Setenv("OUTPOST_HOME", store.Folder)
-	r := &try{T: t, Chat: fake.NewChat(t), home: home, folder: home + "/dev/shop", back: make(chan struct{}), now: make(chan struct{}, 1), sent: make(chan struct{}, 1),
+	r := &try{T: t, Chat: fake.NewChat(t), home: home, folder: filepath.Join(home, "dev", "shop"), back: make(chan struct{}), now: make(chan struct{}, 1), sent: make(chan struct{}, 1),
 		runner: &Runner{Keeper: &keep.Keeper{Store: store, Self: self}, Version: "1.2.3", Patience: 2 * time.Second}}
 	r.write(".quill/login", "SECRET-OF-QUILL")
 	r.write(".claude/.credentials.json", "SECRET-OF-ANOTHER")
@@ -169,15 +185,15 @@ func computer(t *testing.T, boxed bool) *try {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.write("apps/quill-1.0/quill", string(program))
-	os.Chmod(home+"/apps/quill-1.0/quill", 0o700)
+	r.write("apps/quill-1.0/quill"+ending, string(program))
+	os.Chmod(filepath.Join(home, "apps/quill-1.0/quill"+ending), 0o700)
 	if _, err := store.Change(func(*settings.Settings) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	may := settings.Defaults()
 	may.Permissions = protocol.Permissions{Edit: protocol.Allow, Commands: protocol.Allow, Commit: protocol.Allow, PullRequest: protocol.Allow, PushMain: protocol.Allow, Deploy: protocol.Allow, Internet: protocol.Allow}
 	r.job = agents.Job{Start: "start_1", Product: protocol.Product{ID: "prod_shop", Name: "Shop"}, Address: r.Address("FIRSTKEY"), Folder: r.folder, Project: r.folder, Settings: may, Sandbox: protocol.SandboxOff,
-		Kind: settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Command: []string{home + "/apps/quill-1.0/quill", "acp"}, Login: []string{home + "/.quill"}, On: true}}
+		Kind: settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Command: []string{filepath.Join(home, "apps/quill-1.0/quill"+ending), "acp"}, Login: []string{filepath.Join(home, ".quill")}, On: true}}
 	if boxed {
 		r.job.Sandbox = protocol.SandboxOn
 	}
@@ -316,7 +332,11 @@ func TestWhatAnUnknownAgentCanOpen(t *testing.T) {
 	r.answers("[A shop] <nil>")
 	for _, closed := range []string{".claude/.credentials.json", ".ssh/id"} {
 		r.Say("quill open " + r.home + "/" + closed)
-		r.answers("[] open " + r.home + "/" + closed + ": no such file or directory")
+		if runtime.GOOS == "windows" {
+			r.answers("[] open ")
+		} else {
+			r.answers("[] open " + r.home + "/" + closed + ": no such file or directory")
+		}
 	}
 	r.Say(fmt.Sprintf("quill run cat %[1]s/.quill/login; cat %[1]s/.ssh/id; ls -A ~; echo new > made; cat README.md\nquill say COMMANDS", r.home))
 	got := r.answers("COMMANDS")
@@ -325,6 +345,9 @@ func TestWhatAnUnknownAgentCanOpen(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(r.folder + "/made"); string(data) != "new\n" {
 		t.Error("a command can't write in the folder")
+	}
+	if runtime.GOOS != "linux" {
+		return
 	}
 	// Neither has the key of the chat, and no command reaches the tools
 	r.Say("quill run cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline | tr '\\0' '\\n' | grep -c FIRST[K]EY; ls " + r.runner.Store.Agents() + "; echo KEYS\n")
@@ -339,6 +362,9 @@ func TestWhatAnUnknownAgentCanOpen(t *testing.T) {
 }
 
 func TestTheKeyIsNowhere(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("there is no /proc")
+	}
 	r := computer(t, false)
 	r.start()
 	r.Say("quill run cat /proc/$PPID/environ /proc/$PPID/cmdline | tr '\\0' '\\n' | grep -c FIRSTKEY; echo KEYS")
@@ -483,6 +509,10 @@ func TestWhatIsAUsageLimit(t *testing.T) {
 }
 
 func TestWhyItDoesNotStart(t *testing.T) {
+	other, err := exec.LookPath(map[bool]string{true: "whoami", false: "true"}[runtime.GOOS == "windows"])
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, one := range map[string]struct {
 		how    func(r *try)
 		boxed  bool
@@ -496,11 +526,14 @@ func TestWhyItDoesNotStart(t *testing.T) {
 			r.write("s", "#!/bin/sh\nexec "+r.job.Kind.Command[0]+" acp")
 			os.Chmod(r.home+"/s", 0o700)
 			r.job.Kind.Command[0] = r.home + "/s"
-		}, true, protocol.NoSandbox},
-		"another program": {func(r *try) { r.job.Kind.Command = []string{"/bin/true"} }, false, protocol.Crashed},
+		}, runtime.GOOS == "linux", map[bool]protocol.Reason{true: protocol.NoSandbox, false: protocol.NotInstalled}[runtime.GOOS == "linux"]},
+		"another program": {func(r *try) { r.job.Kind.Command = []string{other} }, false, protocol.Crashed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := computer(t, one.boxed)
+			if name == "a script" && runtime.GOOS != "linux" {
+				t.Skip("this is only about a shell in the sandbox of Linux")
+			}
 			one.how(r)
 			r.start()
 			var failure *agents.Failure

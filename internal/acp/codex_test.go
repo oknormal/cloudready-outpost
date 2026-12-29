@@ -1,5 +1,3 @@
-//go:build linux
-
 package acp_test
 
 import (

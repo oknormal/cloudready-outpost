@@ -42,7 +42,7 @@ func prints() {
 		fmt.Println("usage: quill prints MESSAGE")
 		return
 	}
-	if _, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), ".quill", "login")); err != nil {
+	if _, err := os.ReadFile(filepath.Join(home(), "login")); err != nil {
 		fmt.Fprintln(os.Stderr, "Please log in first")
 		os.Exit(1)
 	}
@@ -65,7 +65,7 @@ func prints() {
 		case "say":
 			fmt.Println(with)
 		case "run":
-			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			out, err := exec.Command(bash, "-c", with).CombinedOutput()
 			fmt.Printf("[%s] %v\n", strings.TrimSpace(string(out)), err)
 		case "write":
 			file, text, _ := strings.Cut(with, " ")
@@ -83,7 +83,7 @@ func prints() {
 				fmt.Print(strings.Repeat("All of this is an answer. ", 1200))
 			}
 		case "never":
-			exec.Command("bash", "-c", "sleep 300 && echo later > later").Run()
+			exec.Command(bash, "-c", "sleep 300 && echo later > later").Run()
 			time.Sleep(time.Hour)
 		case "quiet":
 			fmt.Fprintln(os.Stderr, "I have nothing to say")

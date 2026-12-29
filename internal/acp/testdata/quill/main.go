@@ -36,10 +36,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -144,8 +144,21 @@ func home() string {
 	if has("app-server") {
 		return os.Getenv("CODEX_HOME")
 	}
-	return filepath.Join(os.Getenv("HOME"), ".quill")
+	at, _ := os.UserHomeDir()
+	return filepath.Join(at, ".quill")
 }
+
+// bash is the one of Git on Windows, where the first in PATH is often another one.
+var bash = func() string {
+	if git, err := exec.LookPath("git"); err == nil && runtime.GOOS == "windows" {
+		if there := filepath.Join(filepath.Dir(git), "..", "bin", "bash.exe"); exists(there) {
+			return there
+		}
+	}
+	return "bash"
+}()
+
+func exists(file string) bool { _, err := os.Stat(file); return err == nil }
 
 func (q *quill) got(l line) {
 	var p struct {
@@ -265,7 +278,7 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("%s", with)
 		case "run":
 			q.uses(with)
-			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			out, err := exec.Command(bash, "-c", with).CombinedOutput()
 			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
 		case "open":
 			q.uses(with)
@@ -305,7 +318,7 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				q.say("NOT ALLOWED\n")
 				continue
 			}
-			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			out, err := exec.Command(bash, "-c", with).CombinedOutput()
 			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
 		case "asks", "lies", "quits":
 			tells := with
@@ -322,10 +335,10 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				q.say("NOT ALLOWED\n")
 				continue
 			}
-			out, err := exec.Command("bash", "-c", with).CombinedOutput()
+			out, err := exec.Command(bash, "-c", with).CombinedOutput()
 			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
 		case "typed":
-			cmd := exec.Command("bash")
+			cmd := exec.Command(bash)
 			cmd.Stdin = strings.NewReader(with + "\n")
 			out, err := cmd.CombinedOutput()
 			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
@@ -343,13 +356,13 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 		case "other":
 			q.say("allowed: %v\n", q.allowed(map[string]any{"toolCallId": "other", "title": with}))
 		case "leaves":
-			cmd := exec.Command("bash", "-c", with)
-			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			cmd := exec.Command(bash, "-c", with)
+			apart(cmd)
 			cmd.Start()
 			<-stop
 			why = "cancelled"
 		case "deaf":
-			exec.Command("bash", "-c", "sleep 300").Run()
+			exec.Command(bash, "-c", "sleep 300").Run()
 		case "turns":
 			data, err := os.ReadFile(q.file(q.session))
 			q.say("%d turns %v\n", strings.Count(string(data), "==== turn"), err)
