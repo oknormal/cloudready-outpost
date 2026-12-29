@@ -114,6 +114,9 @@ func TestAChangeOfAFileIsOne(t *testing.T) {
 			`"kind":"other","rawInput":{"edits":[{"path":"a.txt","old":"x","new":"y"}]}`,
 			`"kind":"other","rawInput":{"changes":[{"file_path":"a.txt","content":"y"}]}`,
 			`"kind":"read","rawInput":{"path":"` + at + `","output":"` + at + `"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","output":"Makefile"}`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","output":"/x@y"}`,
+			`"kind":"move","rawInput":{"source":"a","to":"b"}`,
 		} {
 			if said, _ := r.does("LINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: false") {
 				t.Error(use, said)
@@ -164,7 +167,7 @@ func TestAReadIsPlain(t *testing.T) {
 // A variable in front of a command makes it no other one.
 func TestAVariableHidesNothing(t *testing.T) {
 	r := computer(t, false).asks(func(p *protocol.Permissions) {
-		p.Commands, p.Commit, p.Deploy = protocol.Allow, protocol.Never, protocol.Never
+		p.Commands, p.Commit, p.PullRequest, p.PushMain, p.Deploy = protocol.Allow, protocol.Never, protocol.Never, protocol.Never, protocol.Never
 	})
 	r.start()
 	for i, command := range []string{"! git commit -m x", "for i in 1; do npm publish; done"} {
@@ -198,12 +201,35 @@ func TestAVariableHidesNothing(t *testing.T) {
 		`"kind":"other","rawInput":{"command_line":"terraform apply"}`,
 		`"kind":"other","rawInput":{"script":"deploy"}`,
 		`"kind":"other","title":"git commit -m x"`,
+		`"kind":"other","rawInput":{"commands":["git commit -m x"]}`,
+		`"kind":"other","rawInput":{"commands":"git push origin main"}`,
+		`"kind":"other","rawInput":{"scripts":["npm publish"]}`,
+		`"kind":"other","rawInput":{"cmds":["git commit"]}`,
+		`"kind":"other","rawInput":{"language":"bash","code":"git commit -m x"}`,
+		`"kind":"other","rawInput":{"pid":12,"input":"git commit -m x\n"}`,
+		`"kind":"other","rawInput":{"session":"s","keys":"git commit -m x\n"}`,
+		`"kind":"other","rawInput":{"line":"npm publish"}`,
+		`"kind":"other","rawInput":{"name":"npm publish"}`,
+		`"kind":"other","rawInput":{"script":"X=1 git commit -m x"}`,
+		`"kind":"other","rawInput":{"shell_command":"CI=1 npm publish"}`,
+		`"kind":"other","title":"CI=1 npm publish"`,
+		`"kind":"other","title":"mcp__git__git_commit","rawInput":{"repo_path":"a","message":"x"}`,
+		`"kind":"other","rawInput":{"tool":"git","action":"commit"}`,
+		`"kind":"other","rawInput":{"path":"a.txt","script":"git commit -m x"}`,
+		`"kind":"execute","rawInput":{"command":"git","sub_command":"commit"}`,
+		`"kind":"execute","rawInput":{"command":"git","action":"commit"}`,
+		`"kind":"execute","rawInput":{"command":"git","mode":"commit"}`,
+		`"kind":"execute","rawInput":{"command":"make","target":"deploy"}`,
+		`"kind":"execute","rawInput":{"command":"terraform","tail":"apply -auto-approve"}`,
+		`"kind":"execute","rawInput":{"command":"git -C .","rest":"commit -m x"}`,
+		`"kind":"execute","rawInput":{"command":"git","rest":["commit","-m","x"]}`,
+		`"kind":"execute","rawInput":{"command":"git","rest":{"0":"commit"}}`,
 		`"kind":"read","rawInput":{"path":"link/../a"}`,
 	} {
 		if runtime.GOOS == "windows" && strings.Contains(use, "link/..") { // Windows takes the two away before it looks at any link
 			continue
 		}
-		if said, _ := r.does("NEXT"+string(rune('A'+i)), `quill shows {"toolCallId":"it",`+use+`}`); !strings.Contains(said, "allowed: false") {
+		if said, _ := r.does("NEXT"+fmt.Sprintf("%03d", i), `quill shows {"toolCallId":"it",`+use+`}`); !strings.Contains(said, "allowed: false") {
 			t.Error(use, said)
 		}
 	}
@@ -240,6 +266,7 @@ func TestWhatComesNextToACommandIsShown(t *testing.T) {
 		`{"command":"make","env":{"TERM":"xterm","A":"1"}}`:                                        "commands: make in",
 		`{"command":"make","justification":"It is needed"}`:                                        "commands: make in",
 		`{"command":"python","file":"evil.py"}`:                                                    "commands: file=evil.py python in",
+		`{"command":"npm","rest":["run","x y"]}`:                                                   `commands: rest='["run","x y"]' npm in`,
 		`{"command":"npm test","shellId":"main","mode":"sync","available_decisions":["approved"]}`: "commands: npm test in",
 	} {
 		if runtime.GOOS == "windows" && strings.Contains(want, "=") { // as people write a variable there

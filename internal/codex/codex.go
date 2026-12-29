@@ -173,7 +173,7 @@ func (w *way) config(ctx context.Context) (map[string]any, error) {
 	}
 	use := map[string]any{}
 	for _, f := range features {
-		if slices.Contains(off, f.Name) {
+		if slices.Contains(off, f.Name) || f.Name == "view_image" && w.Host.May().Permissions.Edit == protocol.Never { // which opens a file without a question
 			use[f.Name] = false
 		} else if f.Enabled != f.Defaults { // some that are tried out run commands in another way
 			use[f.Name] = f.Defaults

@@ -197,7 +197,14 @@ func (in input) saves(name string) bool {
 	if value == "" || !isSaving(parts) {
 		return false
 	}
-	return isFile(parts[len(parts)-1]) || !strings.Contains(value, "://") && !strings.Contains(value, "@") && aPath.MatchString(value)
+	if isFile(parts[len(parts)-1]) {
+		return true
+	}
+	if slices.Contains(formats, strings.ToLower(value)) || aURL.MatchString(value) && !strings.HasPrefix(strings.ToLower(value), "file:") {
+		return false
+	}
+	// "to" and "into" are also for people, places and languages
+	return aPath.MatchString(value) && !anAddress.MatchString(value) || slices.ContainsFunc(parts, func(part string) bool { return slices.Contains(saving, part) && part != "to" && part != "into" })
 }
 
 func isSaving(parts []string) bool {
@@ -222,16 +229,22 @@ var (
 	// files are the names for one.
 	files = []string{"path", "file_path", "filePath", "absolute_path", "notebook_path", "source", "destination", "old_path", "new_path", "filename", "fileName", "file_name", "file", "target_file", "targetFile", "target"}
 	// prose are words in the name of a text for people or a model, which can be about a command.
-	prose = []string{"title", "description", "reason", "explanation", "justification", "prompt", "question", "thought", "thinking", "message", "summary", "goal", "note", "topic", "query", "body", "comment"}
+	prose = []string{"title", "description", "reason", "explanation", "justification", "prompt", "question", "thought", "thinking", "message", "summary", "goal", "note", "topic", "query", "body", "comment", "todo", "todos"}
 	// folders are the last words in the name of one.
 	folders = []string{"dir", "directory", "directorie", "folder", "cwd", "workdir"}
 	// saving are words in the name of one that is written, but not when it ends with how that is done.
-	saving = []string{"output", "out", "outfile", "save", "saved", "dest", "dst", "destination", "download", "write", "export", "to", "into"}
-	how    = []string{"mode", "format", "type", "style", "limit", "encoding", "count", "lines", "tokens", "length", "size", "id", "language", "schema"}
-	aPath  = regexp.MustCompile(`[/\\]|^[^\s]*\.[A-Za-z0-9]{1,8}$`)
+	saving    = []string{"output", "out", "outfile", "save", "saved", "dest", "dst", "destination", "download", "write", "export", "to", "into"}
+	how       = []string{"mode", "format", "type", "style", "limit", "encoding", "count", "lines", "tokens", "length", "size", "id", "language", "schema"}
+	aPath     = regexp.MustCompile(`[/\\]|^[^\s]*\.[A-Za-z0-9]{1,8}$`)
+	aURL      = regexp.MustCompile(`^(?i)[a-z][a-z0-9+.-]+://`)
+	anAddress = regexp.MustCompile(`^[^@/\\\s]+@[^@/\\\s]+\.[A-Za-z]{2,}$`)
+	// formats are what else can be under such a name.
+	formats = strings.Fields("json jsonl yaml yml xml html csv tsv text txt plain raw markdown md table wide pdf png jpg jpeg svg gif webp base64 stdout stderr console clipboard yes no auto none default")
 	// runners are words in the name of what a tool runs, and programs those for the first word of that.
 	runners  = []string{"command", "cmd", "commandline", "cmdline", "script", "exec", "execute", "run", "shell", "bash"}
-	programs = []string{"program", "executable", "binary", "command", "cmd"}
+	programs = []string{"program", "executable", "binary", "bin", "tool", "command", "cmd"}
+	// labels are words in the name of something that is only called so, or how a tool does it. What is under any other name could be a command.
+	labels = strings.Fields(`id label tag name ref branch channel status state mode type kind version format encoding timeout language lang locale region country model user agent session decision priority environment`)
 	// several are names of a list with more about each file.
 	several = []string{"edits", "changes", "files", "operations", "replacements", "patches", "modifications"}
 	hump    = regexp.MustCompile(`([a-z0-9])([A-Z])`)
@@ -443,7 +456,13 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 		}
 		return yes
 	case len(paths) > 0: // such as what it loads into a file
-		if v := s.Files(ctx, paths, true); !v.Allow || known || u.Kind == "" || u.Kind == "other" {
+		needs, runs := u.hidden()
+		for _, of := range needs { // so that nobody is asked about the file first
+			if now := s.Host.May().Of(of); now != protocol.Allow && now != protocol.Ask {
+				return s.Permitted(ctx, of, what, project)
+			}
+		}
+		if v := s.Files(ctx, paths, true); !v.Allow || known || (u.Kind == "" || u.Kind == "other") && !runs && len(needs) == 0 {
 			return v
 		}
 	case known && slices.Contains([]string{"fetch", "think", "switch_mode"}, kind):
@@ -452,7 +471,8 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	if s.ours(u.Title) { // Outpost looks at each call of these itself
 		return yes
 	}
-	needs := append(u.hidden(), protocol.AskedCommands)
+	needs, _ := u.hidden()
+	needs = append(needs, protocol.AskedCommands)
 	for _, of := range needs {
 		if now := s.Host.May().Of(of); now != protocol.Allow && now != protocol.Ask {
 			return s.Permitted(ctx, of, what, project)
@@ -466,55 +486,71 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	return yes
 }
 
-// hidden is what a tool that nobody knows needs besides commands, because it runs a command that needs it, what matters most first.
-func (u Use) hidden() (needs []protocol.Asked) {
+// hidden is what a tool that nobody knows needs besides commands, because it runs a command that needs it, what matters most first. It `runs` something when the
+// name of what it takes says so.
+func (u Use) hidden() (needs []protocol.Asked, runs bool) {
 	var is commands.Found
-	look := func(text string) {
-		if text = strings.TrimSpace(text); text != "" && !unicode.IsUpper([]rune(text)[0]) { // which is a sentence
-			is = is.And(commands.Look(text))
-		}
+	look := func(text string) { is = is.And(commands.Look(text)) }
+	sentence := func(text string) bool { // and not a variable in front of a command
+		first, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+		return first == "" || unicode.IsUpper([]rune(first)[0]) && !strings.Contains(first, "=")
 	}
-	var in func(v jsontext.Value, runs bool)
-	in = func(v jsontext.Value, runs bool) {
+	var in func(v jsontext.Value, as sort)
+	in = func(v jsontext.Value, as sort) {
 		var text string
 		var several []jsontext.Value
 		if json.Unmarshal(v, &text) == nil {
-			if runs {
+			if runs = runs || as == aCommand && text != ""; as == aCommand || !as.skips(text) && !sentence(text) {
 				look(text)
 			}
-		} else if json.Unmarshal(v, &several) == nil {
+			return
+		}
+		if json.Unmarshal(v, &several) == nil {
 			var argv []string
-			if runs && json.Unmarshal(v, &argv) == nil {
+			if as >= anything && json.Unmarshal(v, &argv) == nil {
 				is = is.And(commands.Called(argv))
 			}
 			for _, one := range several {
-				in(one, runs)
+				in(one, as)
 			}
-		} else {
-			all := read(v)
-			for _, name := range programs {
-				line := all.text(name)
-				for _, name := range all.words() {
-					var args []string
-					if json.Unmarshal(all[name], &args) == nil {
-						line += " " + strings.Join(args, " ")
-					} else {
-						line += " " + all.text(name)
-					}
-				}
-				if all.text(name) != "" {
-					look(line)
-				}
+			return
+		}
+		all := read(v)
+		for _, name := range programs {
+			program := all.text(name)
+			if program == "" {
+				continue
 			}
-			for name, one := range all {
-				in(one, runs || slices.ContainsFunc(parts(name), func(part string) bool { return slices.Contains(runners, part) }))
+			line := program
+			for _, name := range all.words() {
+				line += " " + strings.Join(texts(all[name], aCommand), " ")
+			}
+			look(line)
+			for other, one := range all {
+				if other != name {
+					look(program + " " + strings.Join(texts(one, sortOf(other, anything)), " "))
+				}
 			}
 		}
+		for name, one := range all {
+			in(one, sortOf(name, as))
+		}
 	}
-	if empty(u.Input) {
+	if empty(u.Input) && !sentence(u.Title) {
 		look(u.Title)
 	}
-	in(u.Input, json.Unmarshal(u.Input, new(string)) == nil)
+	if !strings.Contains(u.Title, " ") { // the name of a tool, such as mcp__git__git_commit
+		parts := strings.FieldsFunc(u.Title, func(r rune) bool { return strings.ContainsRune(":./", r) })
+		if len(parts) > 0 {
+			name := parts[len(parts)-1]
+			look(strings.ReplaceAll(name[strings.LastIndex(name, "__")+1:], "_", " "))
+		}
+	}
+	as := anything
+	if json.Unmarshal(u.Input, new(string)) == nil {
+		as = aCommand
+	}
+	in(u.Input, as)
 	for _, one := range []struct {
 		has bool
 		of  protocol.Asked
@@ -523,7 +559,64 @@ func (u Use) hidden() (needs []protocol.Asked) {
 			needs = append(needs, one.of)
 		}
 	}
-	return needs
+	return needs, runs
+}
+
+// sort is what something is, by its name.
+type sort int
+
+const (
+	aText    sort = iota // for people or a model
+	aLabel               // a word that means nothing to a shell
+	anything             // nobody knows, so it could be a command
+	aCommand
+)
+
+// sortOf is that of what has this name in something else.
+func sortOf(name string, in sort) sort {
+	parts := parts(name)
+	has := func(words []string) bool {
+		return slices.ContainsFunc(parts, func(part string) bool {
+			return slices.Contains(words, part) || slices.Contains(words, strings.TrimSuffix(part, "s"))
+		})
+	}
+	switch {
+	case len(parts) > 0 && strings.TrimSuffix(parts[len(parts)-1], "s") == "id":
+		return min(in, aLabel)
+	case has(runners):
+		return aCommand
+	case isProse(parts):
+		return aText
+	case has(labels):
+		return min(in, aLabel)
+	}
+	return in
+}
+
+// skips says that nobody has to look at this text. A label is one word.
+func (s sort) skips(text string) bool {
+	return s == aText || s == aLabel && !strings.ContainsAny(strings.TrimSpace(text), " \t\r\n")
+}
+
+// texts are all in a value that could be a command, or a part of one.
+func texts(v jsontext.Value, as sort) (list []string) {
+	var text string
+	var several []jsontext.Value
+	if json.Unmarshal(v, &text) == nil {
+		if text != "" && !as.skips(text) {
+			list = append(list, text)
+		}
+	} else if json.Unmarshal(v, &several) == nil {
+		for _, one := range several {
+			list = append(list, texts(one, as)...)
+		}
+	} else {
+		in := read(v)
+		for _, name := range slices.Sorted(maps.Keys(in)) {
+			list = append(list, texts(in[name], sortOf(name, as))...)
+		}
+	}
+	return list
 }
 
 // served is how agents name a tool of a server, such as "mcp__cloudready__reply" or "outpost: push".
@@ -660,22 +753,32 @@ func (in input) words() (names []string) {
 var ofWords = []string{"subcommand", "option", "options", "flag", "flags", "param", "params", "parameter", "parameters", "arg", "args", "argument", "arguments", "argv"}
 
 // others is what else comes with a command and can matter for it, as NAME=value, for the person to see. It isn't clear when that is a command too, for which more
-// is needed.
+// is needed, or when it makes another one of this command.
 func (in input) others(command string) (list []string, clear bool) {
 	is := commands.Look(command)
 	for _, name := range slices.Sorted(maps.Keys(in)) {
-		value, parts := in.text(name), parts(name)
-		if value == "" || len(parts) == 0 || slices.Contains([]string{"command", "cmd", "env", "environment"}, name) || slices.Contains(in.words(), name) || isProse(parts) ||
-			slices.Contains(folders, strings.TrimSuffix(parts[len(parts)-1], "s")) || turned.MatchString(string(in[name])) || name == "shell" && commands.IsShell(value) {
+		parts := parts(name)
+		if len(parts) == 0 || empty(in[name]) || slices.Contains([]string{"command", "cmd", "env", "environment"}, name) || slices.Contains(in.words(), name) || isProse(parts) ||
+			slices.Contains(folders, strings.TrimSuffix(parts[len(parts)-1], "s")) || turned.MatchString(string(in[name])) || name == "shell" && commands.IsShell(in.text(name)) {
 			continue
 		}
-		reads := slices.Contains([]string{"stdin", "input", "script"}, name)
-		if (reads || strings.Contains(value, " ")) && !is.Has(commands.Look(value)) {
+		as := sortOf(name, anything)
+		all := texts(in[name], as)
+		if len(all) == 0 { // a label, which can only be the next word of a program that has none yet
+			if value := in.text(name); parts[len(parts)-1] != "id" && value != "" && commands.Lone(command) && !is.Has(commands.Look(command+" "+value)) {
+				return nil, false
+			}
+			continue
+		}
+		file := isFile(parts[len(parts)-1]) || slices.Contains(files, name) && strings.ContainsAny(in.text(name), `/\`)
+		again := !slices.ContainsFunc(all, func(text string) bool { return !strings.Contains(command, text) }) // some say the parts of their command once more
+		if !(again && as == aCommand) && !is.Has(commands.Look(command+" "+strings.Join(all, " "))) || !file && slices.ContainsFunc(all, func(text string) bool { return !is.Has(commands.Look(text)) }) {
 			return nil, false
 		}
-		if reads || !is.Read && strings.ContainsAny(value, "/ ") || !is.Read && isFile(parts[len(parts)-1]) {
-			list = append(list, name+"="+value)
+		if file && is.Read || again && as == aCommand {
+			continue
 		}
+		list = append(list, name+"="+plain(in[name]))
 	}
 	return list, true
 }
@@ -750,6 +853,13 @@ func (u Use) paths(in input, project string) (list []string) {
 	}
 	for _, path := range in.files(u.Kind != "execute" && empty(in["command"]) && empty(in["cmd"])) {
 		add(path)
+	}
+	if u.changes() { // whatever is under such a name is a file then
+		for _, name := range slices.Sorted(maps.Keys(in)) {
+			if value := in.text(name); isSaving(parts(name)) && !slices.Contains(formats, strings.ToLower(value)) {
+				add(value)
+			}
+		}
 	}
 	if u.Kind == "delete" || u.Kind == "move" { // of a folder too
 		return list
