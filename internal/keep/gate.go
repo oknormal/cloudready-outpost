@@ -2,7 +2,6 @@ package keep
 
 import (
 	"context"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -71,10 +70,7 @@ func (a *Agent) at(folder string) string {
 	if folder == "" {
 		return a.Project.Now()
 	}
-	if !filepath.IsAbs(folder) {
-		folder = filepath.Join(a.Project.Now(), folder)
-	}
-	folder = Resolved(filepath.Clean(folder))
+	folder = Resolved(commands.In(a.Project.Now(), folder))
 	if a.Box == nil && !a.Job.Anywhere() && !Within(folder, a.Job.Folder) {
 		return ""
 	}
@@ -148,10 +144,7 @@ func (a *Agent) itsOwn(is sandbox.Command) bool {
 	if folder == "" {
 		folder = is.GitFolder
 	}
-	if !filepath.IsAbs(folder) {
-		folder = filepath.Join(is.Folder, folder)
-	}
-	folder = Resolved(filepath.Clean(folder))
+	folder = Resolved(commands.In(is.Folder, folder))
 	if reads && Within(folder, a.Job.Folder) { // nobody can change the settings of git there
 		return true
 	}

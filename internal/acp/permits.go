@@ -100,11 +100,8 @@ func (u Use) about(project string) string {
 		if !ok {
 			return ""
 		}
-		folder := in.folder()
-		if !filepath.IsAbs(folder) {
-			folder = filepath.Join(project, folder)
-		}
-		if about = u.ID + "\x00" + filepath.Clean(folder) + "\x00" + command; !writes {
+		folder := commands.In(project, in.folder())
+		if about = u.ID + "\x00" + folder + "\x00" + command; !writes {
 			return about
 		}
 	} else if !writes && u.Kind != "" && u.Kind != "other" { // nobody looked at a file for these
@@ -433,12 +430,7 @@ func (in input) folder() string {
 
 // paths are all files that it names, wherever it does. Some name one twice, and once from the folder of the project.
 func (u Use) paths(in input, project string) (list []string) {
-	whole := func(path string) string {
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(project, path)
-		}
-		return filepath.Clean(path)
-	}
+	whole := func(path string) string { return commands.In(project, path) }
 	add := func(path string) {
 		if path != "" && !slices.ContainsFunc(list, func(has string) bool { return whole(has) == whole(path) }) {
 			list = append(list, path)

@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -127,8 +129,20 @@ func TestGitWithoutAShell(t *testing.T) {
 		"gitk":                                {"", false, false},
 	} {
 		folder, reads, ok := Git(strings.Fields(command))
-		if folder != want.folder || reads != want.reads || ok != want.ok {
+		if filepath.ToSlash(folder) != want.folder || reads != want.reads || ok != want.ok {
 			t.Errorf("%s: %q %v %v", command, folder, reads, ok)
+		}
+	}
+}
+
+func TestIn(t *testing.T) {
+	cases := [][3]string{{"/a", "b", "/a/b"}, {"/a", "", "/a"}, {"/a", "../b", "/b"}, {"/a", "/b/../c", "/c"}}
+	if runtime.GOOS == "windows" {
+		cases = [][3]string{{`C:\a`, "b", `C:\a\b`}, {`C:\a`, "/b", `C:\b`}, {`C:\a`, `\b`, `C:\b`}, {`C:\a`, "D:b", `D:\b`}, {`C:\a`, "D:/b", `D:\b`}, {`C:\a`, "", `C:\a`}}
+	}
+	for _, c := range cases {
+		if got := In(c[0], c[1]); got != c[2] {
+			t.Error(c, got)
 		}
 	}
 }

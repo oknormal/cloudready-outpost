@@ -138,6 +138,20 @@ func Facts(argv []string) bool {
 // looks are commands of git that only look at what is there, besides those of git.
 var looks = []string{"symbolic-ref", "diff-files", "diff-index", "diff-tree", "cat-file", "check-ignore", "check-attr", "var"}
 
+// In is where a path leads that something in this folder names. On Windows it can begin at the top without saying its drive, or say only that.
+func In(folder, path string) string {
+	drive := filepath.VolumeName(path)
+	switch top := strings.HasPrefix(filepath.ToSlash(path), "/"); {
+	case filepath.IsAbs(path):
+		return filepath.Clean(path)
+	case drive != "":
+		return filepath.Clean(drive + string(filepath.Separator) + path[len(drive):])
+	case top:
+		return filepath.Clean(filepath.VolumeName(folder) + path)
+	}
+	return filepath.Join(folder, path)
+}
+
 // Git is about git as a program starts it, without a shell. It gives the folder with the repository when that is named, and whether git only reads there. It isn't ok
 // for any other program, and when an option in front could make git start one.
 func Git(argv []string) (folder string, reads, ok bool) {
@@ -146,8 +160,8 @@ func Git(argv []string) (folder string, reads, ok bool) {
 	}
 	args, in := argv[1:], "" // where it is told to go
 	defer func() {
-		if in != "" && !filepath.IsAbs(folder) {
-			folder = filepath.Join(in, folder)
+		if in != "" {
+			folder = In(in, folder)
 		}
 	}()
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
@@ -172,9 +186,7 @@ func Git(argv []string) (folder string, reads, ok bool) {
 				if joined {
 					return "", false, false
 				}
-				if in = filepath.Join(in, value); filepath.IsAbs(value) {
-					in = value
-				}
+				in = In(in, value)
 			case "-c":
 				if joined || (!plain.MatchString(value) || starts.MatchString(value) && !strings.HasSuffix(value, "=/dev/null")) {
 					return "", false, false
