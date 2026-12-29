@@ -44,20 +44,22 @@ func input(blocks []chat.Block) []any {
 }
 
 func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
-	over := make(chan turn, 10)
+	over, known := make(chan turn, 10), make(chan struct{})
 	w.mu.Lock()
-	w.begun, w.stopped, w.over, w.text, w.aside = "", false, over, "", nil
+	w.begun, w.stopped, w.known, w.over, w.text, w.aside = "", false, known, over, "", nil
 	w.mu.Unlock()
 	var started struct {
 		Turn turn `json:"turn"`
 	}
 	if err := w.Ask(ctx, "turn/start", map[string]any{"threadId": w.Before(), "input": input(blocks)}, &started); err != nil {
+		close(known)
 		return "", err
 	}
 	w.mu.Lock()
 	w.begun = started.Turn.ID
 	stopped := w.stopped
 	w.mu.Unlock()
+	close(known)
 	if stopped {
 		w.Cancel(ctx)
 	}
@@ -170,6 +172,16 @@ func (w *way) Limits(ctx context.Context) bool {
 
 // Steer is that of acp.Steers.
 func (w *way) Steer(ctx context.Context, blocks []chat.Block) error {
+	w.mu.Lock()
+	known := w.known
+	w.mu.Unlock()
+	if known != nil { // the turn can use a tool before its beginning was read here
+		select {
+		case <-known:
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
 	w.mu.Lock()
 	turn := w.begun
 	w.mu.Unlock()

@@ -53,6 +53,7 @@ type way struct {
 	changes map[string][]string // the files of each change that it is about to make, by its id
 	begun   string              // the turn of the last Prompt, once it is known
 	stopped bool                // before it was
+	known   chan struct{}       // closed once begun is, or once that turn couldn't begin
 	over    chan turn
 	text    string   // what it wrote last
 	aside   []string // what it wrote for the person while it went on
