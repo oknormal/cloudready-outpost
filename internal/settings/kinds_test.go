@@ -135,6 +135,14 @@ func TestAMessageIsNoScript(t *testing.T) {
 		"cmd.exe /c ask {message}": true, "powershell -NoProfile -Command ask {message}": true, "ssh there ask {message}": true, "powershell ask {message}": true, "pwsh -NoProfile -File ask.ps1 {message}": false, "docker exec it sh -c {message}": true,
 		"node cli.js -p {message}": false, "node --no-warnings ./cli.js -p {message}": false, "python -m aider -c {message}": false, "quill -p {message}": false, "quill -c {message}": false,
 		"bash ask.sh -c {message}": false, "bash -c ask_" + "it -- {message}": false, "powershell -File ask.ps1 -c {message}": false, "aider --yes-always --message {message}": false, "bun run ask -p {message}": false,
+		"script -qc ask_{message} log": true, "script log -c {message}": true, "wsl ask {message}": true, "wsl -e ask {message}": false, "pwsh -WorkingDirectory x -Command ask {message}": true,
+		"bash --rcfile f -ic {message}": true, "bash -c -l {message}": true, "bash -c -- {message}": true, "su bob -c {message}": true, "tmux new-session ask_{message}": true, "nix-shell -p x --run {message}": true,
+		"npx -c {message}": true, "npx aider -c {message}": false, "env -S ask_{message}": true, "env A=b ask -S {message}": false, "flock f -c {message}": true, "mksh -c {message}": true, "rbash -c {message}": true,
+		"cmd /s/c {message}": true, "cmd /d /s /c ask {message}": true, "node --env-file .env -e {message}": true, "docker run --rm node -e {message}": true, "timeout --foreground 5 bash -c {message}": true,
+		"perl -ne {message}": true, "python -uc {message}": true, "bash {message}": true, "bun exec ask_{message}": true, "hold --tty bash -c {message}": true,
+		"sh -c ask -- -p {message}": false, "bash -lc ask agent -p {message}": false, "quill --shell bash -p {message}": false, "quill --sandbox node -p {message}": false, "bash -e ./ask.sh -p {message}": false,
+		"python -u ask -p {message}": false, "powershell -f ask.ps1 {message}": false, "pwsh -CommandWithArgs ask {message}": false, "pwsh -CommandWithArgs ask_{message}": true, "quill watch {message}": false,
+		"node -e x {message}": false, "python3 -X utf8 ask.py -c {message}": false,
 	} {
 		if got := isCode(strings.Fields(command)) >= 0; got != is {
 			t.Errorf("%s: %v", command, got)

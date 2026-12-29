@@ -83,3 +83,28 @@ func TestTheKindOfAUseIsOnlyAWord(t *testing.T) {
 		t.Error("it is there")
 	}
 }
+
+// Neither does it when it says that it only looks, or calls an editor of files a command.
+func TestAChangeOfAFileIsOne(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed).asks(func(p *protocol.Permissions) { p.Commands, p.Edit = protocol.Allow, protocol.Never })
+		r.start()
+		at := filepath.ToSlash(filepath.Join(r.folder, "a.txt"))
+		for i, use := range []string{
+			`"kind":"other","rawInput":{"command":"create","path":"` + at + `","file_text":"x"}`,
+			`"rawInput":{"command":"str_replace","path":"` + at + `","old_str":"x","new_str":"y"}`,
+			`"kind":"execute","rawInput":{"command":"ls","path":"` + at + `","file_text":"x"}`,
+			`"kind":"read","content":[{"type":"diff","path":"` + at + `","oldText":"","newText":"x"}]`,
+			`"kind":"think","content":[{"type":"diff","path":"` + at + `","oldText":"","newText":"x"}]`,
+			`"kind":"fetch","rawInput":{"url":"https://example.com","path":"` + at + `"}`,
+			`"kind":"search","rawInput":{"path":"` + at + `","new_string":"x"}`,
+		} {
+			if said, _ := r.does("LINE"+string(rune('A'+i)), `quill shows {"toolCallId":"it","title":"x",`+use+`}`); !strings.Contains(said, "allowed: false") {
+				t.Error(use, said)
+			}
+		}
+		if said, _ := r.does("FETCH", `quill shows {"toolCallId":"it","title":"x","kind":"fetch","rawInput":{"url":"https://example.com"}}`); !strings.Contains(said, "allowed: true") {
+			t.Error(said)
+		}
+	})
+}

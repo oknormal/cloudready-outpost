@@ -93,8 +93,10 @@ func (u Use) about(project string) string {
 		return ""
 	}
 	in, about := read(u.Input), ""
-	if u.runs(in) {
-		command, ok := in.command()
+	paths := u.paths(in, project)
+	writes := u.writes(in, paths)
+	if u.runs(in, paths) {
+		command, ok := in.command(true)
 		if !ok {
 			return ""
 		}
@@ -102,13 +104,13 @@ func (u Use) about(project string) string {
 		if !filepath.IsAbs(folder) {
 			folder = filepath.Join(project, folder)
 		}
-		if about = u.ID + "\x00" + filepath.Clean(folder) + "\x00" + command; !u.changes() {
+		if about = u.ID + "\x00" + filepath.Clean(folder) + "\x00" + command; !writes {
 			return about
 		}
-	} else if !u.changes() && u.Kind != "" && u.Kind != "other" { // nobody looked at a file for these
+	} else if !writes && u.Kind != "" && u.Kind != "other" { // nobody looked at a file for these
 		return ""
 	}
-	if paths := u.paths(in, project); len(paths) > 0 {
+	if len(paths) > 0 {
 		return about + "\x00" + u.ID + "\x00" + strings.Join(paths, "\x00")
 	}
 	return about
@@ -117,18 +119,39 @@ func (u Use) about(project string) string {
 // changes says that it is about files, by its kind.
 func (u Use) changes() bool { return slices.Contains([]string{"edit", "delete", "move"}, u.Kind) }
 
-// verbs are what editors of files take as a command, next to the path.
-var verbs = []string{"view", "create", "str_replace", "insert", "undo_edit", "read", "write", "edit", "delete", "rename", "move"}
+// writes says that it changes files, also when the agent calls it something else: there is a difference in it, or what comes into a file.
+func (u Use) writes(in input, paths []string) bool {
+	var content []struct {
+		Type string `json:"type"`
+	}
+	json.Unmarshal(u.Content, &content)
+	for _, c := range content {
+		if c.Type == "diff" {
+			return true
+		}
+	}
+	return u.changes() || len(paths) > 0 && (slices.ContainsFunc(contents, func(name string) bool { return len(in[name]) > 0 && string(in[name]) != "null" }) ||
+		u.Kind != "execute" && slices.Contains(verbs, in.verb()) && !slices.Contains(looks, in.verb()))
+}
+
+// contents are names for what a tool writes. verbs are what editors of files take as a command, next to the path, and looks those that change nothing.
+var (
+	contents = []string{"file_text", "content", "contents", "new_string", "newString", "new_str", "newText", "new_text", "old_string", "oldString", "old_str", "oldText", "old_text", "insert_line", "insert_text", "patch", "diff", "edits"}
+	verbs    = []string{"view", "create", "str_replace", "insert", "undo_edit", "read", "write", "edit", "delete", "rename", "move"}
+	looks    = []string{"view", "read"}
+)
+
+func (in input) verb() string { return in.text("command", "cmd") }
 
 // runs says that there is a command in it, whatever kind of use the agent calls it.
-func (u Use) runs(in input) bool {
+func (u Use) runs(in input, paths []string) bool {
 	if u.Kind == "execute" {
 		return true
 	}
 	if empty(in["command"]) && empty(in["cmd"]) {
 		return false
 	}
-	return !(u.changes() || u.Kind == "read") || !slices.Contains(verbs, in.text("command", "cmd"))
+	return !(u.changes() || u.Kind == "read" || len(paths) > 0) || !slices.Contains(verbs, in.verb())
 }
 
 // twice says whether this use was just allowed. That counts once.
@@ -262,21 +285,22 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	may := s.Host.May().Permissions
 	all := may.Edit == protocol.Allow && may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow
 	in, project := read(u.Input), s.Project.Now()
-	if u.runs(in) {
+	paths := u.paths(in, project)
+	writes := u.writes(in, paths)
+	if u.runs(in, paths) {
 		v := yes
-		if command, ok := in.command(); ok {
+		if command, ok := in.command(s.Box == nil); ok {
 			v = s.Asked(ctx, command, in.folder())
 		} else if !(s.Box != nil && may.Commands != protocol.Never) && // the gate sees which one it is
 			!(may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow) {
 			v = keep.No("It isn't clear which command this is about.")
 		}
-		if !v.Allow || !u.changes() {
+		if !v.Allow || !writes {
 			return v
 		}
 	}
-	switch u.Kind {
-	case "edit", "delete", "move":
-		paths := u.paths(in, project)
+	switch kind := u.Kind; {
+	case writes:
 		if len(paths) == 0 {
 			if may.Edit == protocol.Allow {
 				return yes
@@ -284,22 +308,21 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 			return keep.No("It isn't clear which file this is about.")
 		}
 		return s.Files(ctx, paths, true)
-	case "read", "search":
+	case kind == "read", kind == "search", len(paths) > 0 && slices.Contains(looks, in.verb()):
 		if s.Box != nil { // it opens what is in there, and nothing else
 			return yes
 		}
-		if paths := u.paths(in, project); len(paths) > 0 {
+		if len(paths) > 0 {
 			return s.Files(ctx, paths, false)
 		}
 		if may.Edit == protocol.Never {
 			return s.NotAllowed("read and edit files")
 		}
 		return yes
-	case "fetch", "think", "switch_mode":
-		return yes
-	}
-	if paths := u.paths(in, project); len(paths) > 0 {
+	case len(paths) > 0: // such as what it loads into a file
 		return s.Files(ctx, paths, true)
+	case slices.Contains([]string{"fetch", "think", "switch_mode"}, kind):
+		return yes
 	}
 	if all || s.ours(u.Title) { // Outpost looks at each call of these itself
 		return yes
@@ -323,7 +346,7 @@ func (s *Session) ours(title string) bool {
 	if is[1] == keep.Own {
 		return s.Offers(is[2])
 	}
-	return s.tools == nil || s.tools.Has(is[2])
+	return s.tools == nil || s.serves != nil || s.tools.Has(is[2])
 }
 
 // input is what a tool of the agent takes. The names are those that agents use for the same things.
@@ -347,20 +370,23 @@ func (in input) text(names ...string) string {
 // variables are those that it sets for its command and that the person has to see, as NAME=value.
 func (in input) variables() (list []string) {
 	for _, name := range []string{"env", "environment"} {
-		var set map[string]string
-		var pairs []struct{ Name, Value string }
+		if empty(in[name]) {
+			continue
+		}
+		var set map[string]jsontext.Value
+		var pairs []struct{ Name, Value jsontext.Value }
 		var lines []string
 		if json.Unmarshal(in[name], &set) == nil {
 			for name, value := range set {
-				lines = append(lines, name+"="+value)
+				lines = append(lines, name+"="+plain(value))
 			}
 		} else if json.Unmarshal(in[name], &pairs, json.MatchCaseInsensitiveNames(true)) == nil {
 			for _, p := range pairs {
-				lines = append(lines, p.Name+"="+p.Value)
+				lines = append(lines, plain(p.Name)+"="+plain(p.Value))
 			}
-		} else {
-			lines = nil
-			json.Unmarshal(in[name], &lines)
+		} else if lines = nil; json.Unmarshal(in[name], &lines) != nil { // it isn't clear what the agent makes of it
+			list = append(list, name+"="+string(in[name]))
+			continue
 		}
 		list = append(list, slices.DeleteFunc(lines, func(e string) bool { return !sandbox.Shows(e) })...)
 	}
@@ -368,10 +394,22 @@ func (in input) variables() (list []string) {
 	return list
 }
 
-// command is a text for a shell, or a program with its arguments.
-func (in input) command() (string, bool) {
+// plain is a value as a text, whatever it is.
+func plain(v jsontext.Value) string {
+	var text string
+	if json.Unmarshal(v, &text) == nil {
+		return text
+	}
+	return string(v)
+}
+
+// command is a text for a shell, or a program with its arguments. `all` is with the variables that count. Behind the gate of the sandbox none of these reach it.
+func (in input) command(all bool) (string, bool) {
 	text, ok := in.bare()
-	return commands.Having(in.variables(), text), ok
+	if all {
+		text = commands.Having(in.variables(), text)
+	}
+	return text, ok
 }
 
 func (in input) bare() (string, bool) {

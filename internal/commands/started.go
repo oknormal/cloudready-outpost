@@ -2,6 +2,7 @@ package commands
 
 import (
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -143,7 +144,12 @@ func Git(argv []string) (folder string, reads, ok bool) {
 	if len(argv) == 0 || path.Base(argv[0]) != "git" || !ordinary(argv[0]) {
 		return "", false, false
 	}
-	args := argv[1:]
+	args, in := argv[1:], "" // where it is told to go
+	defer func() {
+		if in != "" && !filepath.IsAbs(folder) {
+			folder = filepath.Join(in, folder)
+		}
+	}()
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		name, value, joined := strings.Cut(args[0], "=")
 		used := 1
@@ -162,8 +168,15 @@ func Git(argv []string) (folder string, reads, ok bool) {
 			switch name {
 			case "--git-dir":
 				folder = value
-			case "-C", "-c":
-				if joined || name == "-c" && (!plain.MatchString(value) || starts.MatchString(value) && !strings.HasSuffix(value, "=/dev/null")) {
+			case "-C":
+				if joined {
+					return "", false, false
+				}
+				if in = filepath.Join(in, value); filepath.IsAbs(value) {
+					in = value
+				}
+			case "-c":
+				if joined || (!plain.MatchString(value) || starts.MatchString(value) && !strings.HasSuffix(value, "=/dev/null")) {
 					return "", false, false
 				}
 			}

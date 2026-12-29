@@ -275,6 +275,8 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 		`{"rawInput":{"command":7}}`:                                                        "||",
 		`{"rawInput":"ls"}`:                                                                 "||",
 		`{"rawInput":{"command":"git log","env":{"GIT_EXTERNAL_DIFF":"./x y","LANG":"C"}}}`: "GIT_EXTERNAL_DIFF='./x y' git log||",
+		`{"rawInput":{"command":"ls","env":{"PATH":"/a","DEBUG":1,"X":["/b"]}}}`:            "PATH=/a X='[\"/b\"]' ls||",
+		`{"rawInput":{"command":"ls","env":[["PATH","/a"]]}}`:                               "env='[[\"PATH\",\"/a\"]]' ls||",
 		`{"rawInput":{"command":"ls","environment":[{"name":"PATH","value":"/a"}]}}`:        "PATH=/a ls||",
 		`{"locations":[{"path":"/a/b/c.go"}],"rawInput":{"path":"c.go"}}`:                   "||/a/b/c.go,c.go",
 		`{"locations":[{"path":"/a/b.go","line":3}],"content":[{"type":"diff","path":"/a/c.go"}],"rawInput":{"path":"b.go","file_path":"/a/c.go","new_path":"/d"}}`: "||/a/b.go,/a/c.go,/d",
@@ -284,7 +286,7 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 			t.Fatal(err)
 		}
 		in := read(u.Input)
-		command, _ := in.command()
+		command, _ := in.command(true)
 		if got := command + "|" + in.folder() + "|" + strings.Join(u.paths(in, "/a"), ","); got != want {
 			t.Errorf("%s: %s", text, got)
 		}

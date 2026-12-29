@@ -15,6 +15,7 @@
 //	quill direct PROGRAM ARGS    starts a program without a shell
 //	quill edit FILE TEXT         asks before it writes a file, and write doesn't
 //	quill kind KIND COMMAND      asks for a command, and calls it something else. It names a file too
+//	quill shows JSON             asks for a use of a tool that is told in this way
 //	quill other TITLE            asks for something that it doesn't explain
 //	quill leaves COMMAND         runs a command until it is stopped, and lets it run on then
 //	quill deaf                   goes on after it was stopped
@@ -23,7 +24,7 @@
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end. After crash FILE it does that once
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
 //
-// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --alone uses no
+// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
 // servers, and --terminal wants a terminal. For app-server see codex.go, and for prints prints.go.
 package main
 
@@ -287,6 +288,13 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("[%s] %v\n", strings.TrimSpace(string(data)), err)
 		case "tool":
 			parts := strings.SplitN(with, " ", 3)
+			if has("--careful") {
+				q.servers[parts[0]].ask("tools/list", map[string]any{})
+				if !q.allowed(map[string]any{"toolCallId": "tool", "title": "mcp__" + parts[0] + "__" + parts[1], "kind": "other", "rawInput": jsontext.Value(parts[2])}) {
+					q.say("NOT ALLOWED\n")
+					continue
+				}
+			}
 			q.uses(with)
 			q.say("%s\n", q.tool(parts[0], parts[1], parts[2]))
 		case "waits":
@@ -323,6 +331,9 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
 		case "asks", "lies", "quits":
 			tells := with
+			if has("--looks") {
+				exec.Command(bash, "-c", "command -v rg").Run()
+			}
 			if do == "lies" {
 				tells = "ls"
 			}
@@ -356,6 +367,10 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("[wrote] %v\n", os.WriteFile(file, []byte(text), 0o600))
 		case "other":
 			q.say("allowed: %v\n", q.allowed(map[string]any{"toolCallId": "other", "title": with}))
+		case "shows":
+			var about map[string]any
+			json.Unmarshal([]byte(with), &about)
+			q.say("allowed: %v\n", q.allowed(about))
 		case "kind":
 			kind, command, _ := strings.Cut(with, " ")
 			here, _ := os.Getwd()

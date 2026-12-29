@@ -40,7 +40,7 @@ type inside struct {
 	Bwrap, Nsenter, IP string
 	Lend               string   // Linux and macOS: the socket for commands of Box.Lend
 	Gate               string   // The socket of Config.Gate, or on Windows the pipe
-	Given              []string // With a Gate: see given
+	Given, Same        []string // With a Gate: see given
 	ReadOnly           bool     // Nothing in the folder can be changed
 	Docker             bool     // Linux: commands have a Docker
 	Asked              string   // What docker.Asked is for a command that deploys, so that its Docker knows that the permission for that was looked up
@@ -238,7 +238,7 @@ func (b *box) finish(opened []string) error {
 	}
 	slices.Sort(b.Closed)
 	b.Closed = slices.Compact(b.Closed)
-	b.Given = given(b.env)
+	b.Given, b.Same = b.given(b.env)
 	data, err := json.Marshal(b.inside)
 	if err != nil {
 		return err
@@ -448,15 +448,16 @@ var secretName = regexp.MustCompile(`(?i)TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|
 
 // forCommands takes away what only the agent may have, also what it set by itself.
 func (in *inside) forCommands(env []string) (kept []string) {
-	instead := names(in.Proxy)
-	for _, e := range env {
-		name, _, _ := strings.Cut(e, "=")
-		if slices.Contains(instead, name) || slices.Contains(in.EnvOnly, name) || secretName.MatchString(name) && !slices.Contains(in.EnvPass, name) {
-			continue
+	for _, e := range in.asGiven(env) {
+		if name, _, _ := strings.Cut(e, "="); in.passes(name) {
+			kept = append(kept, e)
 		}
-		kept = append(kept, e)
 	}
-	return append(in.asGiven(kept), in.Proxy...)
+	return append(kept, in.Proxy...)
+}
+
+func (in *inside) passes(name string) bool {
+	return !slices.Contains(names(in.Proxy), name) && !slices.Contains(in.EnvOnly, name) && (!secretName.MatchString(name) || slices.Contains(in.EnvPass, name))
 }
 
 func names(env []string) (names []string) {

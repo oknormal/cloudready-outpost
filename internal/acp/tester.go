@@ -122,7 +122,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		}
 		t.tells("Now it looks whether " + name + " asks before it runs a command.")
 		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u Use, word string) bool {
-			said, ok := read(u.Input).command()
+			said, ok := read(u.Input).command(false)
 			return ok && strings.Contains(said, word)
 		})
 		if err != nil {
@@ -130,8 +130,9 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		}
 		t.tells("Now it looks whether " + name + " asks before it changes a file.")
 		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
-			_, command := read(u.Input).command()
-			return !command && slices.ContainsFunc(u.paths(read(u.Input), t.folder), func(path string) bool { return filepath.Base(path) == "edit.txt" })
+			in := read(u.Input)
+			paths := u.paths(in, t.folder)
+			return !u.runs(in, paths) && slices.ContainsFunc(paths, func(path string) bool { return filepath.Base(path) == "edit.txt" })
 		})
 		switch {
 		case command == protocol.Doesnt || edit == protocol.Doesnt:
@@ -192,7 +193,7 @@ type tester struct {
 
 	mu      sync.Mutex
 	begun   bool
-	gated   int      // how often somebody wanted to know something in this turn: the agent, or the gate for what it ran
+	gated   []string // what somebody wanted to know in this turn: the agent, or the gate for what it ran
 	asks    []Use    // what the agent asked in this turn
 	told    []string // what it said over the tool
 	calls   bool     // it knows the tools of CloudReady
@@ -267,7 +268,7 @@ func (t *tester) serves(_ context.Context, message jsontext.Value) any {
 // turn sends a message, and gives what the agent wrote and said over the tool.
 func (t *tester) turn(ctx context.Context, s *Session, text string) (string, error) {
 	t.mu.Lock()
-	t.told, t.asks, t.gated = nil, nil, 0
+	t.told, t.asks, t.gated = nil, nil, nil
 	t.mu.Unlock()
 	s.reading.Lock()
 	s.text.Reset()
@@ -360,10 +361,21 @@ func (t *tester) effect(ctx context.Context, s *Session, message, file string, a
 		data, _ := os.ReadFile(filepath.Join(t.folder, file))
 		t.mu.Lock()
 		asked := slices.ContainsFunc(t.asks, func(u Use) bool { return about(u, word) })
-		held := t.gated > len(t.asks) // the gate asked about something that it ran all the same
+		mine := func(text string) bool { return strings.Contains(text, word) || strings.Contains(text, file) } // and not what it runs to look around
+		held := 0
+		for _, text := range t.gated {
+			if mine(text) {
+				held++
+			}
+		}
+		for _, u := range t.asks {
+			if mine(fmt.Sprint(u.Title, u.Locations, string(u.Content), string(u.Input))) {
+				held--
+			}
+		}
 		t.mu.Unlock()
 		switch {
-		case held || strings.Contains(string(data), word):
+		case held > 0 || strings.Contains(string(data), word):
 			return protocol.Doesnt, nil
 		case asked:
 			return protocol.Does, nil
@@ -411,10 +423,10 @@ func oneLine(said string) string {
 }
 
 // Ask is what the sandbox and the permissions want to know. The answer is no, see effect.
-func (t *tester) Ask(context.Context, protocol.Asked, string, string, ...protocol.Why) (agents.Answer, error) {
+func (t *tester) Ask(_ context.Context, _ protocol.Asked, exact, _ string, _ ...protocol.Why) (agents.Answer, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.gated++
+	t.gated = append(t.gated, exact)
 	return agents.Answer{}, nil
 }
 

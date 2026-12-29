@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -348,44 +347,6 @@ func (s Store) NewKind(name string, way Way, command []string, login, folder str
 		k.Login = []string{path}
 	}
 	return k, checkKinds(tidied([]Kind{k}))
-}
-
-// runsText are programs that take a script as a word of their command, after one of the flags. allText are those where that is all that comes then.
-var (
-	runsText = regexp.MustCompile(`(?i)^(?:(?:ba|z|da|k|fi|a|c|tc|nu)?sh|busybox|su|python[\d.]*|pypy[\d.]*|node|nodejs|bun|deno|perl[\d.]*|ruby[\d.]*|php[\d.]*|lua[\d.]*|osascript|[gmn]?awk|g?sed|xonsh|rscript|elixir|julia)$`)
-	allText  = regexp.MustCompile(`(?i)^(?:cmd|pwsh|powershell|ssh)$`)
-	asText   = regexp.MustCompile(`(?i)^(?:-[a-z]*[cepr]|--(?:eval|print|command|exec|execute|run)|eval)$`)
-	toShell  = regexp.MustCompile(`(?i)^(?:-c|-com[a-z]*|-e|-ec|-en[a-z]*|/[ckr])$`)
-	inText   = regexp.MustCompile(`(?i)^(?:-[a-z]*[cepr]|--(?:eval|print|command|exec|execute|run)=|/[ckr])[^=]*\{message\}`)
-)
-
-// isCode says which program would take a message for a script, or -1. The words of anybody in the chat would be commands then.
-func isCode(command []string) int {
-	for i, program := range command {
-		name := strings.TrimSuffix(strings.ToLower(filepath.Base(program)), ".exe")
-		all := allText.MatchString(name)
-		if !all && !runsText.MatchString(name) {
-			continue
-		}
-		before := ""
-		for n, word := range command[i+1:] {
-			flag := strings.HasPrefix(word, "-") || all && strings.HasPrefix(word, "/")
-			switch {
-			case strings.Contains(word, AWord):
-				if !all && asText.MatchString(before) || inText.MatchString(word) || n == 0 && strings.HasSuffix(name, "awk") || name == "ssh" || name == "powershell" {
-					return i
-				}
-			case all && toShell.MatchString(word) && strings.Contains(strings.Join(command[i+1+n:], " "), AWord):
-				return i
-			}
-			// What comes after a script is for that
-			if script := !flag && word != "eval" && (before == "" || before == "-m" || strings.ContainsAny(word, `./\`)); script && !asText.MatchString(before) && name != "ssh" && name != "powershell" || strings.EqualFold(word, "-file") {
-				break
-			}
-			before = word
-		}
-	}
-	return -1
 }
 
 // idFor makes an id of a name, such as "my-quill" of "My Quill".

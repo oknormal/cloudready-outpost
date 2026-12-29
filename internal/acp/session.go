@@ -425,10 +425,13 @@ func (s *Session) live(ctx context.Context) error {
 		fresh := s.fresh
 		switch err := s.take(ctx, next); {
 		case errors.Is(err, errLimit):
-			if s.fresh = fresh; len(s.left) == 0 { // nobody knows what it kept of the turn
-				s.left = next
+			s.fresh = fresh
+			for _, all := range [][]chat.Block{s.turn, s.left, next} { // nobody knows what it kept of the turn
+				if len(all) > 0 {
+					s.left = append(slices.Clip(all), s.got()...)
+					break
+				}
 			}
-			s.left = append(slices.Clip(s.left), s.got()...)
 			if s.next = s.resets.Add(settles); s.next.Before(time.Now()) { // nobody said it, or it was wrong
 				s.next = time.Now().Round(0).Add(cmp.Or(s.runner.Again, again))
 			}
@@ -587,7 +590,7 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 			if s.runner.Each {
 				stop()
 			} else {
-				s.cancels(ctx, cmp.Or(s.runner.Patience, cut))
+				s.cancels(ctx, min(cmp.Or(s.runner.Patience, cut), 2*time.Second)) // the questions of the turn are open until then
 			}
 			s.withdraw()
 		case <-s.Host.Notified():

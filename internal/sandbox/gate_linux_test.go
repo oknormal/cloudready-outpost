@@ -83,6 +83,29 @@ func TestTheGate(t *testing.T) {
 		t.Error("what the agent set:", got)
 	}
 	next()
+	write(t, c.Folder+"/evil/.bash_profile", "echo EVIL")
+	write(t, c.Folder+"/evil/git/config", "[x]\n\ty = EVIL")
+	write(t, c.Folder+"/evil/.gitconfig", "[x]\n\ty = EVIL")
+	for _, set := range []string{"PATH=/proc/self/cwd/evil:/usr/bin:/bin", "PATH=/proc/self/root" + c.Folder + "/evil:/usr/bin:/bin", "TMPDIR=/nowhere|PATH=" + c.Folder + "/evil:/usr/bin:/bin", "HOME=" + c.Folder + "/evil",
+		"XDG_CONFIG_HOME=" + c.Folder + "/evil", "GIT_CONFIG_GLOBAL=" + c.Folder + "/evil/.gitconfig", "GIT_COMMON_DIR=" + c.Folder + "/evil"} {
+		if got, _ := a.do("agent", "env|"+set+"|bash|-lc|ls code; git config x.y"); strings.Contains(got, "EVIL") || !strings.HasPrefix(got, "code") {
+			t.Error(set, got)
+		}
+		next()
+	}
+	if got, _ := a.do("agent", "env|OTHER=./evil.sh|PLAIN=1|TERM=x|bash|-c|echo $OTHER-$PLAIN-$TERM"); got != "-1-x" {
+		t.Error(got)
+	}
+	next()
+	// Git goes where it was told, and the gate hears of that
+	a.do("agent", "env|GIT_DIR=/tmp/other|git|init|-q")
+	if is := <-asked; is.GitFolder != "/tmp/other" {
+		t.Error(is)
+	}
+	if got := a.works("test -f /tmp/other/HEAD && echo there"); got != "there" {
+		t.Error(got)
+	}
+	next()
 	// Something else can run in its place
 	if got := a.works("deploy"); got != "SECRET" {
 		t.Error(got)

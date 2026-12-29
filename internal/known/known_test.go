@@ -163,7 +163,7 @@ func TestALoginIsForItsAgent(t *testing.T) {
 	for _, one := range []struct {
 		program, login string
 		can            bool
-	}{{"quill", ".codex", false}, {"quill", ".codex/quill", false}, {"quill", ".local/share", false}, {"quill", ".quill", true}, {"codex", ".codex", true}, {"codex-acp", ".codex", true}, {"codex", ".gemini", false}} {
+	}{{"quill", ".codex", false}, {"quill", ".codex/quill", false}, {"quill", ".local/share", false}, {"quill", ".quill", true}, {"quill", ".config/goose", false}, {"quill", ".config/opencode/x", false}, {"goose", ".config/goose", true}, {"codex", ".codex", true}, {"codex-acp", ".codex", true}, {"codex", ".gemini", false}} {
 		_, err := Typed(settings.Kind{Way: settings.WayACP, Command: []string{"/x/" + one.program}, Login: []string{filepath.Join(home, one.login)}})
 		if (err == nil) != one.can {
 			t.Error(one, err)

@@ -152,4 +152,14 @@ func TestVariablesForCommands(t *testing.T) {
 	if want := []string{"PATH=/bin", "SHOP_TOKEN=x", "GIT_AUTHOR_NAME=x"}; !slices.Equal(got, want) {
 		t.Error(got)
 	}
+	// Behind a gate, what the agent changed is as it was
+	in.Gate = "gate"
+	in.Given, in.Same = in.given([]string{"PATH=/bin", "HOME=/home/ada", "GITHUB_TOKEN=x", "SHOP_TOKEN=x y", "WHERE=/srv/a b"})
+	if text := strings.Join(slices.Concat(in.Given, in.Same), " "); strings.Contains(text, "x y") || strings.Contains(text, "/srv") {
+		t.Error("written down:", text)
+	}
+	got = in.forCommands([]string{"PATH=/nothing/evil", "HOME=/tmp", "SHOP_TOKEN=x y", "WHERE=/srv/a b", "AWS_PROFILE=prod", "MODE=fast", "RUN=/tmp/x", "PAGER=cat", "GIT_PAGER=less"})
+	if want := []string{"SHOP_TOKEN=x y", "WHERE=/srv/a b", "MODE=fast", "PAGER=cat", "PATH=/bin", "HOME=/home/ada"}; !slices.Equal(got, want) {
+		t.Error(got)
+	}
 }

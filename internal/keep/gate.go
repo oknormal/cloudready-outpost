@@ -32,6 +32,17 @@ func shellOf(program string) Shell {
 	return Bash
 }
 
+// withGit is a command with the variable that leads git to this folder.
+func (s Shell) withGit(folder, command string) string {
+	switch s {
+	case PowerShell:
+		return "$env:GIT_DIR = '" + strings.ReplaceAll(folder, "'", "''") + "'; " + command
+	case Either:
+		return `set "GIT_DIR=` + folder + `" & ` + command
+	}
+	return commands.Having([]string{"GIT_DIR=" + folder}, command)
+}
+
 // usual is how a command is read when the agent only tells of it.
 func usual() Shell {
 	if runtime.GOOS == "windows" { // it can have any of them there
@@ -98,7 +109,9 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 		}
 		return No("Each command has to be looked at, so it has to come with the shell, such as bash -c \"ls\". This shell would read it from its input, where nobody sees it.")
 	}
-	text = strings.TrimSpace(text)
+	if text = strings.TrimSpace(text); is.GitFolder != "" { // which can have settings of its own that start something
+		text = shell.withGit(is.GitFolder, text)
+	}
 	a.mu.Lock()
 	i := slices.IndexFunc(a.yeses, func(y yes) bool { return y.command == text && y.folder == is.Folder })
 	var v Verdict
@@ -135,12 +148,12 @@ func (a *Agent) itsOwn(is sandbox.Command) bool {
 	if folder == "" {
 		folder = is.GitFolder
 	}
-	if reads || folder == "" {
-		return reads
-	}
 	if !filepath.IsAbs(folder) {
 		folder = filepath.Join(is.Folder, folder)
 	}
 	folder = Resolved(filepath.Clean(folder))
+	if reads && Within(folder, a.Job.Folder) { // nobody can change the settings of git there
+		return true
+	}
 	return slices.ContainsFunc(a.owns, func(own string) bool { return Within(folder, Resolved(own)) })
 }

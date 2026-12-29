@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -21,6 +22,14 @@ func ofWindows() (in []string) {
 		in = append(in, os.Getenv(name), "$env:"+name, "${env:"+name+"}")
 	}
 	return append(in, `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`)
+}
+
+// real is a program without the links in its path, as the sandbox names it.
+func real(program string) string {
+	if at, err := filepath.EvalSymlinks(program); err == nil {
+		program = at
+	}
+	return strings.ReplaceAll(program, `\`, "/")
 }
 
 // ordinary says whether a program is the one that its name stands for: it comes with the name alone, is a part of the computer, or is what that name starts. Any
@@ -47,6 +56,9 @@ func ordinary(program string) bool {
 	found, err := exec.LookPath(path.Base(at))
 	if err != nil {
 		return false
+	}
+	if real(found) == real(program) {
+		return true
 	}
 	found = strings.ReplaceAll(found, `\`, "/")
 	return found == at || onWindows && strings.EqualFold(found, at)

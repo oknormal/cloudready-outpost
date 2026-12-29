@@ -289,8 +289,9 @@ func Typed(k settings.Kind) (settings.Kind, error) {
 	}
 	for _, login := range k.Login {
 		for _, a := range Agents {
-			for _, path := range a.Login {
-				if at := filepath.Join(home, path); (inside(login, at) || inside(at, login)) && (is == nil || !slices.Contains(is.Login, path)) {
+			for _, path := range slices.Concat(a.Login, a.ReadOnly) {
+				at := filepath.Join(home, strings.TrimSuffix(path, "/*"))
+				if (inside(login, at) || inside(at, login)) && (is == nil || !slices.Contains(is.Login, path) && !slices.Contains(is.ReadOnly, path)) {
 					return k, fmt.Errorf("the login of %s is in %s, and only %s gets that. Choose the folder of this agent alone, or name the program %q", a.Name, settings.Show(at), a.Name, a.Programs[0])
 				}
 			}
