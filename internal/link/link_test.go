@@ -176,8 +176,8 @@ func TestSendsAgainUntilItArrives(t *testing.T) {
 		}
 		return 0
 	})
-	r.out.Put(protocol.Agent{Start: "start_1", State: protocol.Running})
-	r.out.Put(protocol.Agent{Start: "start_1", State: protocol.Stopped})
+	r.out.Put(protocol.Agent{Start: "start_1", State: protocol.Running, Agent: protocol.ClaudeCode})
+	r.out.Put(protocol.Agent{Start: "start_1", State: protocol.Stopped, Agent: protocol.ClaudeCode})
 	ctx, done := context.WithTimeout(context.Background(), 5*time.Second)
 	defer done()
 	r.out.Empty(ctx)
@@ -192,8 +192,8 @@ func TestSendsAgainUntilItArrives(t *testing.T) {
 		return 0
 	})
 	tries.Store(99)
-	r.out.Put(protocol.Agent{Start: "start_2", State: protocol.Running})
-	r.out.Put(protocol.Agent{Start: "start_2", State: protocol.Stopped})
+	r.out.Put(protocol.Agent{Start: "start_2", State: protocol.Running, Agent: protocol.ClaudeCode})
+	r.out.Put(protocol.Agent{Start: "start_2", State: protocol.Stopped, Agent: protocol.ClaudeCode})
 	r.out.Empty(ctx)
 	fake.Eventually(t, "the second", func() bool { return r.server.States("start_2") == "stopped" })
 	if len(r.server.Hellos()) != 1 {

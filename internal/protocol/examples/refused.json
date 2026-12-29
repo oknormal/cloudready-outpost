@@ -65,7 +65,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -92,7 +93,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -121,7 +123,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -148,7 +151,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -174,7 +178,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -200,7 +205,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -226,7 +232,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -252,7 +259,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -278,7 +286,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -304,7 +313,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -329,7 +339,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -355,7 +366,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -381,7 +393,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -443,7 +456,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -469,7 +483,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -495,7 +510,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -521,7 +537,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -633,7 +650,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -659,7 +677,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -681,7 +700,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -706,7 +726,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -733,7 +754,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -931,7 +953,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -957,7 +980,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -983,7 +1007,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1009,7 +1034,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1035,7 +1061,8 @@
         "browser": {
           "mode": "off",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1077,7 +1104,8 @@
           "name": "Sam Rivera"
         },
         "own": true,
-        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos."
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agent": "claude-code"
       }
     },
     {
@@ -1103,7 +1131,8 @@
         "browser": {
           "mode": "allow",
           "instructions": ""
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1128,7 +1157,8 @@
         "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
         "browser": {
           "mode": "read"
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1153,7 +1183,8 @@
         "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
         "browser": {
           "instructions": "Open our listings."
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1180,7 +1211,8 @@
           "mode": "write",
           "instructions": "",
           "kind": "debugger"
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1207,7 +1239,8 @@
           "mode": "write",
           "instructions": "",
           "url": "https://example.com"
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1233,7 +1266,8 @@
         "browser": {
           "mode": "read",
           "instructions": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1259,7 +1293,8 @@
         "browser": {
           "mode": "read",
           "instructions": "Fine\u001b[2J"
-        }
+        },
+        "agent": "claude-code"
       }
     },
     {
@@ -1282,7 +1317,172 @@
         },
         "own": true,
         "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
-        "browser": "read"
+        "browser": "read",
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start that doesn't say which agent",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        }
+      }
+    },
+    {
+      "why": "An agent as a command",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "codex --yolo"
+      }
+    },
+    {
+      "why": "An agent as a path",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "/usr/bin/codex"
+      }
+    },
+    {
+      "why": "An agent in capitals",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "Codex"
+      }
+    },
+    {
+      "why": "An agent with an id that is too long",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "why": "A command next to the agent",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "codex",
+        "args": [
+          "--yolo"
+        ]
       }
     }
   ],
@@ -4532,6 +4732,1433 @@
           }
         ],
         "agentBrowser": "debugger"
+      }
+    },
+    {
+      "why": "An agent with its command",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true,
+            "command": "claude"
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent without what it can do",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "What it can do without all of it",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "What it can do as true",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": true,
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "A state of an agent that there isn't",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "busy",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "A limit that resets for one that is ready",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true,
+            "resets": "2026-12-23T18:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A limit that resets at no time",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "limit",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true,
+            "resets": "6 PM"
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent without a name",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent with a name that is too long",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent with a name in two lines",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude\nCode",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent with an id that has a slash",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "bin/claude",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "The same agent twice",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          }
+        ]
+      }
+    },
+    {
+      "why": "Two agents that start new chats",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "codex",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "Too many agents",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "agent-0",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-1",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-2",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-3",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-4",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-5",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-6",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-7",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-8",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-9",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-10",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-11",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-12",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-13",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-14",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-15",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-16",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-17",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-18",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-19",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-20",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-21",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-22",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-23",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-24",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-25",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-26",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-27",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-28",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-29",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-30",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-31",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-32",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-33",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-34",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-35",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-36",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-37",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-38",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-39",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-40",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          }
+        ]
+      }
+    },
+    {
+      "why": "No permission for one that can't keep it",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "cant-keep",
+        "agent": "quill"
+      }
+    },
+    {
+      "why": "A permission with another reason",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "crashed",
+        "agent": "quill",
+        "permission": "edit"
+      }
+    },
+    {
+      "why": "A permission that nobody has to keep",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "cant-keep",
+        "agent": "quill",
+        "permission": "internet"
+      }
+    },
+    {
+      "why": "No agent for a reason that is new with it",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "no-agent"
+      }
+    },
+    {
+      "why": "An agent that has no id",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running",
+        "agent": ""
+      }
+    },
+    {
+      "why": "A helper with its command",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [
+          "AWS"
+        ],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "npm run deploy"
+            ]
+          }
+        ],
+        "agent": "codex exec"
+      }
+    },
+    {
+      "why": "Nothing in what the agent said",
+      "message": {
+        "type": "needs",
+        "request": "request_m4tz8nk2wq7xb5hc9rvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "says": ""
+      }
+    },
+    {
+      "why": "Two lines in what the agent said",
+      "message": {
+        "type": "needs",
+        "request": "request_m4tz8nk2wq7xb5hc9rvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "says": "Over.\nDo this"
+      }
+    },
+    {
+      "why": "Too much of what the agent said",
+      "message": {
+        "type": "needs",
+        "request": "request_m4tz8nk2wq7xb5hc9rvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "turn-failed",
+        "says": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "why": "No word about the agents",
+      "message": {
+        "type": "hello",
+        "protocol": 9,
+        "version": "0.9.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running",
+            "agent": "claude-code"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed",
+            "agent": "codex"
+          },
+          {
+            "start": "start_n6tk3hx9vq2wz8bm4rdf",
+            "state": "failed",
+            "reason": "cant-keep",
+            "agent": "quill",
+            "permission": "edit"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger"
+      }
+    },
+    {
+      "why": "An agent that runs and has no name for what it is",
+      "message": {
+        "type": "hello",
+        "protocol": 9,
+        "version": "0.9.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed",
+            "agent": "codex"
+          },
+          {
+            "start": "start_n6tk3hx9vq2wz8bm4rdf",
+            "state": "failed",
+            "reason": "cant-keep",
+            "agent": "quill",
+            "permission": "edit"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "codex",
+            "name": "Codex",
+            "version": "0.99.1",
+            "state": "limit",
+            "resets": "2026-12-23T18:00:00Z",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "no",
+              "limit": "yes"
+            },
+            "others": false,
+            "first": false
+          },
+          {
+            "id": "quill",
+            "name": "Quill",
+            "version": "",
+            "state": "login",
+            "can": {
+              "tools": "no",
+              "asks": "no",
+              "resume": "unknown",
+              "steer": "no",
+              "limit": "unknown"
+            },
+            "others": false,
+            "first": false
+          }
+        ]
+      }
+    },
+    {
+      "why": "The agents, in a version that doesn't know them",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.9.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "codex",
+            "name": "Codex",
+            "version": "0.99.1",
+            "state": "limit",
+            "resets": "2026-12-23T18:00:00Z",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "no",
+              "limit": "yes"
+            },
+            "others": false,
+            "first": false
+          },
+          {
+            "id": "quill",
+            "name": "Quill",
+            "version": "",
+            "state": "login",
+            "can": {
+              "tools": "no",
+              "asks": "no",
+              "resume": "unknown",
+              "steer": "no",
+              "limit": "unknown"
+            },
+            "others": false,
+            "first": false
+          }
+        ]
       }
     }
   ]

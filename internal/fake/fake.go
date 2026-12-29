@@ -286,6 +286,11 @@ func (s *Server) Send(m protocol.FromServer) {
 		s.Send(m)
 		return
 	}
+	if m, ok := m.(protocol.Start); ok && m.Agent == "" && s.version() < protocol.Naming { // there was only one then
+		m.Agent = protocol.ClaudeCode
+		s.Send(m)
+		return
+	}
 	data, err := protocol.Write(m, s.version())
 	if err != nil {
 		s.t.Fatal(err)

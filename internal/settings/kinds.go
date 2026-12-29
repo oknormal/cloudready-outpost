@@ -1,0 +1,280 @@
+package settings
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+
+	"github.com/oknormal/cloudready-outpost/internal/private"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+)
+
+// Way is how Outpost talks to an agent.
+type Way string
+
+const (
+	// WayOwn is one that Outpost has code for.
+	WayOwn Way = "own"
+	// WayACP is any that speaks the Agent Client Protocol.
+	WayACP Way = "acp"
+	// WayReplies is any other command, which is started for each message and prints the answer.
+	WayReplies Way = "replies"
+)
+
+// Kind is an agent that this computer has, and not one that runs for a chat. CloudReady hears about those that are on, but never the command, nor where the
+// login is.
+type Kind struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Way  Way    `json:"way"`
+	// Command starts it: the full path of a program, and its arguments. It is never a line for a shell. Empty for WayOwn.
+	Command []string `json:"command"`
+	// Login are the files and folders below the home folder that it needs, as full paths. In the sandbox it can open these, and no others there.
+	Login []string `json:"login"`
+	On    bool     `json:"on"`
+	// Others says that agents of others can be this one too.
+	Others bool `json:"others"`
+	// First is the one for new chats. One of those that are on is it.
+	First bool `json:"first"`
+	// Version and Can are what is known about it. Only a test writes that it can do something.
+	Version string       `json:"version"`
+	Can     protocol.Can `json:"can"`
+}
+
+// untried is what is known about one that nobody tested.
+var untried = protocol.Can{Tools: protocol.Untried, Asks: protocol.Untried, Resume: protocol.Untried, Steer: protocol.Untried, Limit: protocol.Untried}
+
+// claudeCode is always in the list. It was the only one before there was a list.
+func claudeCode() Kind {
+	return Kind{ID: protocol.ClaudeCode, Name: "Claude Code", Way: WayOwn, Command: []string{}, Login: []string{}, On: true, Others: true,
+		Can: protocol.Can{Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Does, Limit: protocol.Does}}
+}
+
+func (s Store) kinds() string { return s.path("agents.json") }
+
+// kept is the file. It isn't in the settings, because an older Outpost refuses those when it doesn't know something in them.
+type kept struct {
+	Version int    `json:"version"`
+	Agents  []Kind `json:"agents"`
+}
+
+// Kinds are the agents that this computer has. When the file is broken, that is an error, and none of them starts: it can allow less than what counts without it.
+func (s Store) Kinds() ([]Kind, error) {
+	data, err := private.Read(s.kinds(), largest)
+	if errors.Is(err, fs.ErrNotExist) {
+		return tidied(nil), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var in kept
+	if err = json.Unmarshal(data, &in, json.RejectUnknownMembers(true)); err == nil && in.Version != 1 {
+		err = fmt.Errorf("it is of version %d", in.Version)
+	}
+	all := tidied(in.Agents)
+	if err == nil {
+		err = checkKinds(all)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the list of agents in %s is broken: %w", s.kinds(), err)
+	}
+	return all, nil
+}
+
+// ChangeKinds changes the list, while no other command can.
+func (s Store) ChangeKinds(change func([]Kind) ([]Kind, error)) ([]Kind, error) {
+	if err := private.Folder(s.Folder); err != nil {
+		return nil, err
+	}
+	unlock, err := private.Lock(s.lock())
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	all, err := s.Kinds()
+	if err == nil {
+		all, err = change(all)
+	}
+	if err != nil {
+		return nil, err
+	}
+	all = tidied(all)
+	if err := checkKinds(all); err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(kept{1, all}, jsontext.WithIndent("  "))
+	if err != nil {
+		return nil, err
+	}
+	return all, private.Write(s.kinds(), append(data, '\n'))
+}
+
+// tidied has Claude Code in it, and one of those that are on is the first.
+func tidied(all []Kind) []Kind {
+	all = slices.Clone(all)
+	if !slices.ContainsFunc(all, func(k Kind) bool { return k.ID == protocol.ClaudeCode }) {
+		all = append([]Kind{claudeCode()}, all...)
+	}
+	for i := range all {
+		all[i].First = all[i].First && all[i].On
+	}
+	if !slices.ContainsFunc(all, func(k Kind) bool { return k.First }) {
+		if i := slices.IndexFunc(all, func(k Kind) bool { return k.On }); i >= 0 {
+			all[i].First = true
+		}
+	}
+	return all
+}
+
+func checkKinds(all []Kind) error {
+	var on []protocol.Kind
+	names := map[string]bool{}
+	for _, k := range all {
+		name := strings.ToLower(k.Name)
+		if names[name] {
+			return fmt.Errorf("there are two agents with the name %q", k.Name)
+		}
+		names[name] = true
+		on = append(on, k.Told(protocol.Ready))
+		switch {
+		case (k.ID == protocol.ClaudeCode) != (k.Way == WayOwn):
+			return fmt.Errorf("%s can't have the way %q", k.Name, k.Way)
+		case k.Way == WayOwn:
+		case k.Way != WayACP && k.Way != WayReplies:
+			return fmt.Errorf("%s has the way %q, which isn't known", k.Name, k.Way)
+		case len(k.Command) == 0 || !filepath.IsAbs(k.Command[0]):
+			return fmt.Errorf("%s has no program with a full path", k.Name)
+		}
+		if slices.ContainsFunc(k.Login, func(path string) bool { return !filepath.IsAbs(path) }) {
+			return fmt.Errorf("%s has a login without a full path", k.Name)
+		}
+	}
+	_, err := protocol.Write(protocol.Kinds{Kinds: on}, protocol.Version)
+	return err
+}
+
+// Told is what CloudReady hears about it.
+func (k Kind) Told(state protocol.KindState) protocol.Kind {
+	return protocol.Kind{ID: k.ID, Name: k.Name, Version: k.Version, State: state, Can: k.Can, Others: k.Others, First: k.First}
+}
+
+// KindOf finds one by its id. An empty id is the first.
+func KindOf(all []Kind, id string) *Kind {
+	i := slices.IndexFunc(all, func(k Kind) bool { return k.ID == id || id == "" && k.First })
+	if i < 0 {
+		return nil
+	}
+	return &all[i]
+}
+
+// NewKind makes one of what the person typed. `name` is what people read, and its id comes from that. The command is a list of words: the first is a program,
+// by its name or its path. Nothing of it is run. `folder` is where relative paths start.
+func (s Store) NewKind(name string, way Way, command []string, login, folder string) (k Kind, err error) {
+	k = Kind{ID: idFor(name), Name: strings.TrimSpace(name), Way: way, Login: []string{}, On: true, Can: untried}
+	if k.ID == "" {
+		return k, fmt.Errorf("%q can't be the name of an agent. It needs a letter from a to z or a digit", name)
+	}
+	if len(command) == 0 || command[0] == "" {
+		return k, errors.New("the command is missing")
+	}
+	program, err := Program(command[0], folder)
+	if err != nil {
+		return k, err
+	}
+	k.Command = append([]string{program}, command[1:]...)
+	if login != "" {
+		path, err := s.LoginFolder(Typed(folder, login))
+		if err != nil {
+			return k, err
+		}
+		k.Login = []string{path}
+	}
+	return k, checkKinds(tidied([]Kind{k}))
+}
+
+// idFor makes an id of a name, such as "my-quill" of "My Quill".
+func idFor(name string) string {
+	id := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return '-'
+	}, strings.ToLower(name))
+	id = strings.Join(strings.FieldsFunc(id, func(r rune) bool { return r == '-' }), "-")
+	return strings.Trim(id[:min(len(id), 40)], "-")
+}
+
+// Program gives the full path of a program that the person named. A link stays one: an update of the program often only changes where that leads.
+func Program(name, folder string) (string, error) {
+	path := name
+	if strings.ContainsAny(name, `/\`) || strings.HasPrefix(name, "~") {
+		path = Typed(folder, name)
+	} else if found, err := exec.LookPath(name); err != nil {
+		return "", fmt.Errorf("there is no program %q on this computer", name)
+	} else {
+		path = found
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+		return "", fmt.Errorf("%s isn't a program", Show(path))
+	}
+	return filepath.Abs(path)
+}
+
+// LoginFolder gives the full path of the folder with the login of an agent. The agent can change all that is in it, so it can't have more in it than that: it is in
+// the home folder and not all of that, it is no link, and neither the settings of Outpost nor the login of anything else that Outpost knows is there.
+func (s Store) LoginFolder(path string) (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	now, err := s.Load()
+	if err != nil && !errors.Is(err, ErrNone) {
+		return "", err
+	}
+	full, err := s.login(path, now.Folders())
+	if err != nil {
+		return "", err
+	}
+	real := resolved(home)
+	if info, err := os.Stat(full); err != nil {
+		return "", err
+	} else if !info.IsDir() {
+		return "", fmt.Errorf("%s isn't a folder", Show(full))
+	}
+	if !inside(real, full) || full == real {
+		return "", fmt.Errorf("%s isn't in your home folder", Show(full))
+	}
+	// Where the agent looks for it has to be where it is. A link would lead to nothing in the sandbox
+	if abs, err := filepath.Abs(path); err != nil {
+		return "", err
+	} else if rel, err := filepath.Rel(home, abs); err != nil || filepath.Join(real, rel) != full {
+		return "", fmt.Errorf("%s is a link, or in one. The agent wouldn't find it in the sandbox", Show(abs))
+	}
+	for _, place := range otherLogins() {
+		if at := filepath.Join(real, filepath.FromSlash(place)); inside(full, at) || inside(at, full) {
+			return "", fmt.Errorf("%s has another login in it, or is one: %s. Choose the folder of this agent alone", Show(full), Show(at))
+		}
+	}
+	return full, nil
+}
+
+// otherLogins are the places below the home folder that an added agent never gets.
+func otherLogins() (places []string) {
+	for _, place := range loginPlaces {
+		places = append(places, place.Path)
+	}
+	return append(append(places, gitLogins...), ".gnupg", ".password-store", ".local/share/keyrings", ".mozilla", ".config/google-chrome", ".config/chromium",
+		"Library/Keychains", ".claude", ".claude.json", ".bashrc", ".profile", ".zshrc")
+}

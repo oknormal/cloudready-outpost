@@ -51,8 +51,11 @@ func recall(path string) (*memory, error) {
 		return m, err
 	}
 	for i := range m.all {
+		if m.all[i].Agent == "" { // it is from an Outpost that only had this one
+			m.all[i].Agent = protocol.ClaudeCode
+		}
 		if !m.all[i].State.Ends() {
-			m.all[i].AgentState = protocol.AgentState{Start: m.all[i].Start, State: protocol.CutOff}
+			m.all[i].AgentState = protocol.AgentState{Start: m.all[i].Start, State: protocol.CutOff, Agent: m.all[i].Agent}
 		}
 	}
 	return m, nil

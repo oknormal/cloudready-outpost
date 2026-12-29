@@ -1,0 +1,200 @@
+package control
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/link"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+// The agents that this computer has, such as Claude Code. Which ones, and what each may, is in a file of its own: see settings.Kind. How each is doing is only
+// known while Outpost runs: from the last look, and from what an agent of it said last.
+
+const (
+	// looks is how often Outpost looks for the program and the login of each, and looksAgain how often while one of them isn't ready.
+	looks      = 5 * time.Minute
+	looksAgain = time.Minute
+	// limits is how long one counts as at its limit that doesn't say when that is over.
+	limits = 15 * time.Minute
+)
+
+// doing is how one of them is. The zero value is ready.
+type doing struct {
+	state protocol.KindState
+	// until is when the limit is over, and known says that the agent said so.
+	until time.Time
+	known bool
+}
+
+// now is the state at this moment: a limit ends by itself.
+func (d doing) now() protocol.KindState {
+	if d.state == protocol.AtLimit && !time.Now().Before(d.until) {
+		return protocol.Ready
+	}
+	return cmp.Or(d.state, protocol.Ready)
+}
+
+// readKinds takes the list from the file. When that is broken, no agent starts, as with the settings.
+func (c *Control) readKinds() error {
+	all, err := c.config.Store.Kinds()
+	if err != nil {
+		return err
+	}
+	c.kinds = all
+	return nil
+}
+
+// toldKinds are those that CloudReady hears about.
+func (c *Control) toldKinds() []protocol.Kind {
+	list := []protocol.Kind{}
+	for _, k := range c.kinds {
+		if !k.On {
+			continue
+		}
+		d := c.doing[k.ID]
+		one := k.Told(d.now())
+		one.Version = cmp.Or(c.versions[k.ID], one.Version)
+		if one.State == protocol.AtLimit && d.known {
+			one.Resets = moment(d.until)
+		}
+		list = append(list, one)
+	}
+	return list
+}
+
+// moment writes a time as CloudReady reads it.
+func moment(at time.Time) string { return at.UTC().Format("2006-01-02T15:04:05Z") }
+
+// tellKinds tells CloudReady about them when something is different.
+func (c *Control) tellKinds() {
+	now := c.toldKinds()
+	if slices.Equal(now, c.saidKinds) {
+		return
+	}
+	c.tell()
+	if c.speaks < protocol.Naming || c.status.State != link.Connected { // the next hello has them
+		return
+	}
+	c.saidKinds = now
+	c.out.Put(protocol.Kinds{Kinds: now})
+}
+
+// is remembers how one is doing.
+func (c *Control) is(kind string, d doing) {
+	if c.doing[kind] == d {
+		return
+	}
+	c.doing[kind] = d
+	c.tellKinds()
+}
+
+// came is what the end of one agent says about all of its kind. A crash says nothing: the next one can be fine.
+func (c *Control) came(a *agent, failure *agents.Failure) {
+	switch failure.Reason {
+	case protocol.NotLoggedIn:
+		c.is(a.kind.ID, doing{state: protocol.NeedsLogin})
+	case protocol.NotInstalled, protocol.Outdated:
+		c.is(a.kind.ID, doing{state: protocol.CantStart})
+	case protocol.Limit:
+		c.limited(a.kind.ID, time.Time{})
+	}
+}
+
+// limited says that one is at its limit, until then or for a while.
+func (c *Control) limited(kind string, resets time.Time) {
+	d := doing{protocol.AtLimit, resets, true}
+	if resets.IsZero() {
+		d.until, d.known = time.Now().Add(limits), false
+	}
+	c.is(kind, d)
+}
+
+// look looks for the program and the login of each that is on, again and again until ctx ends, and when something about them changed.
+func (c *Control) look(ctx context.Context) {
+	if c.config.Look == nil {
+		return
+	}
+	for ctx.Err() == nil {
+		c.mu.Lock()
+		all := slices.Clone(c.kinds)
+		c.mu.Unlock()
+		ready := true
+		for _, k := range all {
+			if k.On && !c.looksAt(ctx, k) {
+				ready = false
+			}
+		}
+		next := looks
+		if !ready {
+			next = looksAgain
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(next):
+		case <-c.relook:
+		}
+	}
+}
+
+// looksAt looks at one, and says whether it is ready. It starts none: see Config.Look.
+func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
+	version, err := c.config.Look(ctx, k)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ctx.Err() != nil {
+		return false
+	}
+	if version != "" && c.versions[k.ID] != version {
+		c.versions[k.ID] = version
+		c.tellKinds()
+	}
+	var failure *agents.Failure
+	was := c.doing[k.ID].now()
+	switch {
+	case errors.As(err, &failure) && failure.Reason == protocol.NotLoggedIn:
+		c.is(k.ID, doing{state: protocol.NeedsLogin})
+	case err != nil:
+		c.is(k.ID, doing{state: protocol.CantStart})
+	case was == protocol.AtLimit:
+	case was == protocol.NeedsLogin && k.Way != settings.WayOwn: // this look can't see that. A turn or a test says it
+	default:
+		c.is(k.ID, doing{})
+	}
+	now := c.doing[k.ID].now()
+	if err != nil && was != now {
+		c.log("%s isn't ready: %v", k.Name, err)
+	} else if was != now {
+		c.log("%s is %s now", k.Name, now)
+	}
+	c.tellKinds() // a limit can be over
+	return now == protocol.Ready
+}
+
+// kindFor is the agent that a Start is about, or why it can't be that one. `by` is whose it is, when that is someone else.
+func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure) {
+	k := settings.KindOf(c.kinds, id)
+	if k == nil || !k.On {
+		none := settings.Kind{ID: cmp.Or(id, protocol.ClaudeCode)}
+		if k != nil {
+			none = *k
+		}
+		return none, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("the agent %q isn't turned on here", id)}
+	}
+	if by != "" && !k.Others {
+		return *k, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("%s isn't turned on here for others", k.Name)}
+	}
+	s := c.settingsFor(by, whose)
+	return *k, agents.Keeps(*k, s, c.sandbox(s), by)
+}
+
+// told is what CloudReady hears about an agent while it is here.
+func (a *agent) told() protocol.AgentState {
+	return protocol.AgentState{Start: a.start, State: a.state, Agent: a.kind.ID}
+}

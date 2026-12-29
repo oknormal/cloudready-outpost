@@ -273,7 +273,7 @@ func remove(path string) error {
 
 // Remove deletes all files of Outpost, and its folder. It only takes away what it knows, so a file of someone else is never lost.
 func (s Store) Remove() error {
-	names := []string{s.File(), s.before(2), s.before(3), s.credential(), s.Starts(), s.Projects(), s.Moves(), s.Update(), s.Log(), journal.Before(s.Log()), s.Socket(), s.Running(), s.lock(), s.Agents()}
+	names := []string{s.File(), s.before(2), s.before(3), s.credential(), s.Starts(), s.kinds(), s.Projects(), s.Moves(), s.Update(), s.Log(), journal.Before(s.Log()), s.Socket(), s.Running(), s.lock(), s.Agents()}
 	unfinished, _ := filepath.Glob(s.path(private.Unfinished + "*"))
 	drafts, _ := filepath.Glob(s.path(Drafts + "*"))
 	failed := []error{os.RemoveAll(filepath.Join(s.Docker(), "programs")), os.RemoveAll(filepath.Join(s.Docker(), "images")), remove(s.Docker())}

@@ -17,7 +17,9 @@ This document describes all messages between CloudReady and Outpost. CloudReady 
 | [`called`](#called) | Call the computer something else in Outpost |
 | [`show`](#show) | Only from a CloudReady before protocol 6: open the setting for the number of agents, for the person to change it there |
 
-**No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, whether a product is paused, who can use it, what an agent may use the browser for, and text for the agent. The folder of a product and the permissions are looked up on the computer, and only change there. Outpost says by itself which agents run, so there is no message that asks for it.
+**No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, which of the agents that the computer named itself, whether a product is paused, who can use it, what an agent may use the browser for, and text for the agent. The folder of a product, the command of an agent and the permissions are looked up on the computer, and only change there. Outpost says by itself which agents run, so there is no message that asks for it.
+
+**Which agent starts is a word that the computer made.** A computer can have Claude Code and others. It says in [`kinds`](#kinds) which ones the person there turned on, each with an `id`, and a [`start`](#start) names one of those. The command behind it, and where the login of the agent is, never leave the computer. CloudReady can't add an agent or turn one on.
 
 **The starting prompt is text for one agent, as its first message is.** The person who runs the computer writes it in CloudReady, which keeps it and sends it with each [`start`](#start). It informs the agent and allows it nothing: what an agent may do is checked by Outpost, whatever the text says. For two things that Outpost doesn't check, agents are told to go by this text: how to sign in to websites, and a browser that the person has for them.
 
@@ -31,8 +33,9 @@ This document describes all messages between CloudReady and Outpost. CloudReady 
 2. The product has a folder of its own, and no other product is in that folder, in a folder in it, or in one around it, also not through a link.
 3. The sandbox is on. When it doesn't work, the agent doesn't start.
 4. It is known who runs this computer, and CloudReady says the same.
+5. The person at this computer lets others use this agent, with its login here.
 
-An agent of someone else can open everything in the folder of that product, and uses the logins of this computer for Claude Code and Git, and those for deploying when that is allowed. Outpost never gets the title, the id or the content of a chat of someone else. See [`start`](#start). But who runs the computer can read what such an agent wrote on it, in the files and in the sessions that Claude Code keeps.
+An agent of someone else can open everything in the folder of that product, and uses the logins of this computer for that agent and Git, and those for deploying when that is allowed. Outpost never gets the title, the id or the content of a chat of someone else. See [`start`](#start). But who runs the computer can read what such an agent wrote on it, in the files and in the sessions that the agent keeps.
 
 This doesn't make an agent harmless. An agent acts on what is said in its chat, and that comes through CloudReady. Whoever controls the account or the server can have it do what its permissions allow, and can answer its permission requests. They can also start agents in the name of others, for a product where the person at this computer said yes to those.
 
@@ -70,7 +73,7 @@ The computer sends its messages one after another, in the order in which things 
 
 When someone presses "Disconnect" in CloudReady, the server closes the connection. The computer tries to connect again about a second later, gets 401, and stops its agents. When the connection was lost before in the last minute, that try can come [later](#losing-the-connection). There is no message for it. A computer that is offline then hears it when it is back, and until then its agents have only lost their chats.
 
-**One connection for each computer.** A new one takes the place of the one before, which CloudReady closes. When something in the `hello` changes, such as a permission, Outpost connects anew with another `hello`. Its agents don't notice. When only its products are different, it sends [`products`](#products-1). How busy it is says [`usage`](#usage).
+**One connection for each computer.** A new one takes the place of the one before, which CloudReady closes. When something in the `hello` changes, such as a permission, Outpost connects anew with another `hello`. Its agents don't notice. When only its products are different, it sends [`products`](#products-1), and for the agents that it has [`kinds`](#kinds). How busy it is says [`usage`](#usage).
 
 ## What is refused
 
@@ -78,7 +81,7 @@ Both sides refuse a message when any of this is true. Then nothing in it counts:
 
 - Its `type` isn't in this document, or belongs to the other side
 - It has a field that isn't here. `path` in a `start` isn't ignored: the whole message is refused
-- A field is missing or `null`. Only `reason`, `resets` and the `prompt` of a `hello` can be missing, and only where it says so. Where they are, they aren't empty
+- A field is missing or `null`. Only `reason`, `permission`, `resets`, `says` and the `prompt` of a `hello` can be missing, and only where it says so. Where they are, they aren't empty
 - A value doesn't fit, or it is too large
 
 Outpost writes in its log that it refused something, and of what type, but not what was in it: that could be a key. The connection stays. CloudReady answers with 400.
@@ -189,7 +192,8 @@ Start an agent for a chat.
   "browser": {
     "mode": "write",
     "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
-  }
+  },
+  "agent": "codex"
 }
 ```
 
@@ -206,6 +210,14 @@ Start an agent for a chat.
 | `own` | Whether that is the person who runs this computer |
 | `prompt` | The starting prompt of the computer. Empty when there is none |
 | `browser` | What this agent may use the [browser](#the-browser-of-an-agent) of the computer for. See below |
+| `agent` | Which agent: an `id` of the [`kinds`](#kinds) of this computer, or empty for the one that is `first` there. See below |
+
+**Outpost starts the agent that is named, or none.** It never takes another one in its place: which one a chat gets is decided in CloudReady, where the person sees it.
+
+- One that isn't turned on here gets `failed` with `no-agent`. So does an empty `agent` when none is `first`.
+- When what the person chose for a permission can't be kept for this agent, it gets `failed` with `cant-keep`, and `permission` says which.
+- One whose account is at its limit gets `failed` with `limit`, when the agent says that as it starts.
+- An `agent` that isn't an id is refused with the whole message, so a command or a path never gets here.
 
 **The starting prompt** is what the person who runs the computer wrote for all agents on it, such as what it has and what they can try. CloudReady keeps it, and sends it with every `start`, also for agents of others. It has 0 to 4,000 characters. It can have line breaks (`\n`) and tabs, and no other control characters, so a `\r` is refused too. What is too long is refused on both sides, and never cut.
 
@@ -240,7 +252,8 @@ Outpost gives it to this agent, after what Outpost itself tells it, and marked a
   "lasts": 600000,
   "takes": "",
   "prompt": "",
-  "browser": { "mode": "read", "instructions": "" }
+  "browser": { "mode": "read", "instructions": "" },
+  "agent": "quill"
 }
 ```
 
@@ -271,7 +284,8 @@ Outpost gives it to this agent, after what Outpost itself tells it, and marked a
   "by": { "id": "person_7c2xk9wd4hn8rpzvb3tq", "name": "Sam Rivera" },
   "own": true,
   "prompt": "",
-  "browser": { "mode": "off", "instructions": "" }
+  "browser": { "mode": "off", "instructions": "" },
+  "agent": "claude-code"
 }
 ```
 
@@ -411,8 +425,8 @@ Opens a connection, and says all that CloudReady knows about the computer.
 ```json
 {
   "type": "hello",
-  "protocol": 8,
-  "version": "0.8.0",
+  "protocol": 9,
+  "version": "0.9.0",
   "name": "office-desktop",
   "system": "linux",
   "products": [
@@ -459,9 +473,40 @@ Opens a connection, and says all that CloudReady knows about the computer.
     "browser": true
   },
   "agentBrowser": "debugger",
+  "kinds": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.402",
+      "state": "ready",
+      "can": { "tools": "yes", "asks": "yes", "resume": "yes", "steer": "yes", "limit": "yes" },
+      "others": true,
+      "first": true
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.99.1",
+      "state": "limit",
+      "resets": "2026-12-23T18:00:00Z",
+      "can": { "tools": "yes", "asks": "yes", "resume": "yes", "steer": "no", "limit": "yes" },
+      "others": false,
+      "first": false
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "version": "",
+      "state": "login",
+      "can": { "tools": "no", "asks": "no", "resume": "unknown", "steer": "no", "limit": "unknown" },
+      "others": false,
+      "first": false
+    }
+  ],
   "agents": [
-    { "start": "start_q4z8nw2kfy7cx5hb9mtj", "state": "running" },
-    { "start": "start_k5bx8hw3zt6nq2mv9rdc", "state": "failed", "reason": "crashed" }
+    { "start": "start_q4z8nw2kfy7cx5hb9mtj", "state": "running", "agent": "claude-code" },
+    { "start": "start_k5bx8hw3zt6nq2mv9rdc", "state": "failed", "reason": "crashed", "agent": "codex" },
+    { "start": "start_n6tk3hx9vq2wz8bm4rdf", "state": "failed", "reason": "cant-keep", "agent": "quill", "permission": "edit" }
   ],
   "terminals": ["a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"]
 }
@@ -484,7 +529,8 @@ Opens a connection, and says all that CloudReady knows about the computer.
 | `prompt` | Only while Outpost still has a [starting prompt](#start) of its own from before protocol 6, and never empty. CloudReady takes it when it keeps none, and says with `promptKept` in [`connected`](#connected) that Outpost can delete it. With protocol 5 it is always there, as in [`prompt`](#prompt) |
 | `computer` | What this computer has. See below |
 | `agentBrowser` | Which browser agents can use. See below |
-| `agents` | At most 100: `start`, `state` and `reason` as in [`agent`](#agent). Those that are here, and those that ended without a message about it having arrived |
+| `kinds` | The agents that are turned on here, as in [`kinds`](#kinds) |
+| `agents` | At most 100: `start`, `state`, `reason`, `agent` and `permission` as in [`agent`](#agent). Those that are here, and those that ended without a message about it having arrived |
 | `terminals` | As in [`terminals`](#terminals) |
 
 | In `products` | |
@@ -550,6 +596,71 @@ The `products` of the [`hello`](#hello), when nothing else changed.
   "products": [{ "product": "prod_w5h9kx3nq7tb2mdz8vfr", "folder": "~/products/cloudready", "alone": true, "others": "yes" }]
 }
 ```
+
+### `kinds`
+
+The agents that are turned on on this computer, each time that something about them changed. It is always all of them, as in the [`hello`](#hello).
+
+```json
+{
+  "type": "kinds",
+  "kinds": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.402",
+      "state": "ready",
+      "can": { "tools": "yes", "asks": "yes", "resume": "yes", "steer": "yes", "limit": "yes" },
+      "others": true,
+      "first": true
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.99.1",
+      "state": "limit",
+      "resets": "2026-12-23T18:00:00Z",
+      "can": { "tools": "yes", "asks": "yes", "resume": "yes", "steer": "no", "limit": "yes" },
+      "others": false,
+      "first": false
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "version": "",
+      "state": "login",
+      "can": { "tools": "no", "asks": "no", "resume": "unknown", "steer": "no", "limit": "unknown" },
+      "others": false,
+      "first": false
+    }
+  ]
+}
+```
+
+At most 40, each with:
+
+| Field | |
+| --- | --- |
+| `id` | What a [`start`](#start) names it by: 1 to 40 of `a-z 0-9 -`. No two are the same, and it never changes |
+| `name` | What people call it. Line, 1 to 40 characters |
+| `version` | What the agent says that it is. Line, 0 to 40 characters. Empty when it says nothing |
+| `state` | `ready`, `login`: it isn't logged in, `limit`: its account is at its limit, or `failed`: it didn't start the last time, or its program is gone |
+| `resets` | When the limit is over: a time in UTC, with seconds. Only with `limit`, and only when it is known |
+| `can` | What it is able to do. See below |
+| `others` | Whether agents of others can use it, with its login on this computer |
+| `first` | It is taken when nobody names one. At most one is |
+
+| In `can` | |
+| --- | --- |
+| `tools` | It uses tools that it is given, so it can ask with buttons, draw and show screenshots |
+| `asks` | It asks before it edits a file or runs a command |
+| `resume` | It goes on with its talk after it was started again |
+| `steer` | A message reaches it while it works |
+| `limit` | It says when its account is at its limit |
+
+- Each is `yes`, `no` or `unknown`. **`yes` only comes from a test on this computer**, never from what the agent says about itself.
+- An agent that isn't turned on isn't named, also when it was found here.
+- **Nothing else about an agent is sent**: not its command, not where its login is, and not which account that is.
 
 ### `prompt`
 
@@ -621,11 +732,11 @@ Outpost says it again after a new connection, for as long as the product is stil
 How the agent of a start is doing, each time that this changes.
 
 ```json
-{ "type": "agent", "start": "start_x7r2dv5mbq9tk3wz8nhc", "state": "waiting" }
+{ "type": "agent", "start": "start_q4z8nw2kfy7cx5hb9mtj", "state": "running", "agent": "codex" }
 ```
 
 ```json
-{ "type": "agent", "start": "start_q4z8nw2kfy7cx5hb9mtj", "state": "failed", "reason": "not-logged-in" }
+{ "type": "agent", "start": "start_q4z8nw2kfy7cx5hb9mtj", "state": "failed", "reason": "cant-keep", "agent": "quill", "permission": "commands" }
 ```
 
 | `state` | |
@@ -638,6 +749,8 @@ How the agent of a start is doing, each time that this changes.
 | `cut-off` | It was here when Outpost ended or crashed, and nobody had stopped it. In a version before 5 this is `stopped` too |
 | `failed` | It couldn't start, or it broke. Always has a `reason`, which no other state has |
 
+`agent` is the `id` of the agent that it is, or would have been. After a [`start`](#start) with an empty one it says which was taken. When there was none to take, it is `claude-code`.
+
 Nothing comes after `declined`, `stopped`, `cut-off` and `failed`. "Try again" is a new `start` with an id of its own.
 
 **An agent that was cut off comes back.** After the next `hello`, CloudReady sends a new `start` for its chat, as for one that it thought was there and that isn't in the `hello`. It sends them one after the other, the oldest first: the next one when the one before is `running`, waits for the person, or didn't start. It doesn't for one that the person stopped, wherever that was, one that `failed`, and one that was cut off again and again within minutes. The new agent is another one: it hears from CloudReady what was said in the chat, and that the one before was cut off.
@@ -646,9 +759,12 @@ Nothing comes after `declined`, `stopped`, `cut-off` and `failed`. "Try again" i
 | --- | --- |
 | `no-folder` | No folder is chosen for this product on this computer |
 | `folder-gone` | One is chosen, but it isn't there any more |
-| `not-installed` | Claude Code isn't on this computer |
-| `outdated` | Claude Code is too old |
-| `not-logged-in` | Claude Code isn't logged in |
+| `no-agent` | The agent that was named isn't turned on here, or none was named and none is `first` |
+| `not-installed` | The program of the agent isn't on this computer |
+| `outdated` | It is too old |
+| `not-logged-in` | It isn't logged in |
+| `limit` | Its account is at its limit |
+| `cant-keep` | What the person chose for a permission can't be kept for this agent. `permission` says which: `edit`, `commands`, `commit`, `pullRequest`, `pushMain` or `deploy`. No other reason has it |
 | `no-sandbox` | The sandbox is on and doesn't work |
 | `too-many` | As many agents run as the person allows here |
 | `not-shared` | It is for someone else, and [something that this needs](#protocol) isn't true here. The log on the computer says what |
@@ -671,7 +787,8 @@ An agent wants to do something that is set to Ask.
   "logins": ["AWS"],
   "why": [
     { "permission": "deploy", "found": ["npm run deploy"] }
-  ]
+  ],
+  "agent": ""
 }
 ```
 
@@ -685,6 +802,7 @@ An agent wants to do something that is set to Ask.
 | `to` | Who answers it: `person`, the one of the chat, or `runner`, who runs the computer |
 | `logins` | Of what the command could read the login on this computer. At most 10 names, such as "AWS", never a path. Mostly empty. When it isn't empty, the question has to say so, and that all code of the project which the command runs can read them until it ends |
 | `why` | Why it is asked: at most 6 entries, one for each permission that is set to Ask and that this needs, the one that matters most first. Can be empty. See below |
+| `agent` | Empty when the agent of the chat asks. The `id` of another one of the [`kinds`](#kinds) when that is a helper which the agent of the chat started |
 
 **`why` says which rule asks, and what in the command set it off**, so that whoever answers knows what it is about:
 
@@ -711,7 +829,8 @@ Each part is a piece of `exact`, literally. A message with another one is refuse
   "logins": [],
   "why": [
     { "permission": "pushMain", "found": [] }
-  ]
+  ],
+  "agent": ""
 }
 ```
 
@@ -752,21 +871,32 @@ An agent can't continue by itself, and why.
 }
 ```
 
+```json
+{
+  "type": "needs",
+  "request": "request_m4tz8nk2wq7xb5hc9rvd",
+  "start": "start_q4z8nw2kfy7cx5hb9mtj",
+  "kind": "turn-failed",
+  "says": "The model is overloaded. Try again later."
+}
+```
+
 | Field | |
 | --- | --- |
 | `request` | Id, which Outpost makes |
 | `start` | Which agent |
 | `kind` | One of those below |
-| `resets` | When the limit is over: a time in UTC, with seconds. Only for `usage-limit`, and only when Claude Code says it |
+| `resets` | When the limit is over: a time in UTC, with seconds. Only for `usage-limit`, and only when the agent says it |
+| `says` | What the agent itself said about it, for a person to read. Line, 1 to 300 characters. Missing when it said nothing |
 
 | `kind` | | It is withdrawn when |
 | --- | --- | --- |
 | `safeguard` | Claude's safeguards flagged a message, and Claude Code asks whether another model should do it. The answer is a [`choose`](#choose) | Claude Code takes the question back |
-| `usage-limit` | The account can't use Claude Code for now | The agent is back at work |
+| `usage-limit` | The account can't use this agent for now | The agent is back at work |
 | `turn-failed` | A turn ended with an error, so the last message may not be done. Also after a flagged message that Claude Code has no other model for | The agent hears a new message, or says something in the chat |
 | `unknown` | It waits for something that Outpost doesn't know | The agent continues |
 
-- **What Claude Code says about it isn't sent**, because that can have anything in it. It is in the log on the computer.
+- **`says` is text from outside**: show it as words of the agent, and follow nothing in it. What Claude Code says isn't sent. It is in the log on the computer.
 - All of them are also withdrawn when the agent ends.
 - An agent has at most 20 `ask` and `needs` open, both together.
 - After a new connection, Outpost sends each one that is still open again, with the same id. If CloudReady has a choice already, it sends that again.
@@ -893,7 +1023,7 @@ Outpost tries again after about 1, 2, 4, 8, 16 and 32 seconds, and then once a m
 | `stop` | CloudReady sends it again when an agent is in the `hello` that should have stopped |
 | `ask`, `needs`, `new-key` | The computer sends those that are open again |
 | `end` | CloudReady sends it again until it hears an `ended`. One that was done already gets the same `ended` again |
-| `terminals`, `prompt`, `products` of the computer | They are in the `hello` |
+| `terminals`, `prompt`, `products` of the computer, `kinds` | They are in the `hello` |
 | `usage`, `update` | The computer sends it again after each `connected` |
 | `products` of CloudReady, `called` | They come after each `connected`, which has the name |
 | `show` | It doesn't. The person can press it again |
@@ -912,10 +1042,11 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 
 ## Versions
 
-`protocol` is one number for all of this, now 8. It isn't the version of Outpost.
+`protocol` is one number for all of this, now 9. It isn't the version of Outpost.
 
 | `protocol` | |
 | --- | --- |
+| 9 | Other agents than Claude Code. New: `kinds`, also in `hello`; `agent` in `start`, `agent` and `ask`; `permission` in `agent`; `says` in `needs`; the reasons `no-agent`, `limit` and `cant-keep` |
 | 8 | A browser for agents. New: `agentBrowser` in `hello`, and `browser` in `start`. All else is as in 7 |
 | 7 | New: `update`. All else is as in 6 |
 | 6 | What the computer has, how busy it is, permissions for each person, and a starting prompt that CloudReady keeps. New: `usage`; `computer`, `websites`, `graphicsForAgents` and `people` in `hello`, where `prompt` is only there while Outpost still has one of its own; `prompt` in `start`; `promptKept` in `connected`; `work` and `users` in `products` of CloudReady. There is no `show` and no `prompt` any more |
@@ -925,7 +1056,7 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 | 2 | One folder for all products, `terminals`, `takes`, `end` and `ended` |
 
 - **Every change is a new number**, also a new field or a new reason, because both sides refuse what they don't know.
-- **Outpost speaks 8, 7, 6, 5, 4, 3 and 2.** It says `hello` with 8 first, on each connection. With 7 it says nothing about the browser for agents, and no agent gets one, because no `mode` comes. With 6 it says nothing about a newer version. With 5 it also says nothing about what the computer has and how busy it is, and the starting prompt is the one in its settings, which it tells in the `hello` and with `prompt`. With 4 there are no agents of others, and a `folder` in the `hello` in place of what is new there: the one that all products share, or the first one of a product. With 3 there also is no `interrupt` and no `notify`, so an agent only hears of a message to read now the next time that it uses its chat, and of any other when it listens. There is no `wake` either: CloudReady tells such an agent to wait for its commands before it listens. With 2 it sends no `needs` and no `blocked`, and ignores a `choose`: everything else works as before. A message that Claude's safeguards flagged isn't done then, and no other model gets it.
+- **Outpost speaks 9, 8, 7, 6, 5, 4, 3 and 2.** It says `hello` with 9 first, on each connection. With 8 every agent is Claude Code: it says nothing about others, and starts none. With 7 it also says nothing about the browser for agents, and no agent gets one, because no `mode` comes. With 6 it says nothing about a newer version. With 5 it also says nothing about what the computer has and how busy it is, and the starting prompt is the one in its settings, which it tells in the `hello` and with `prompt`. With 4 there are no agents of others, and a `folder` in the `hello` in place of what is new there: the one that all products share, or the first one of a product. With 3 there also is no `interrupt` and no `notify`, so an agent only hears of a message to read now the next time that it uses its chat, and of any other when it listens. There is no `wake` either: CloudReady tells such an agent to wait for its commands before it listens. With 2 it sends no `needs` and no `blocked`, and ignores a `choose`: everything else works as before. A message that Claude's safeguards flagged isn't done then, and no other model gets it.
 - **CloudReady speaks several at once**, and to each computer only the one that its `hello` has. Someone who doesn't update keeps what they have.
 - **CloudReady reads `type` and `protocol` first**, before it checks the rest. Those two stay as they are in every version.
 - When it doesn't speak that one, it answers with 409 and those that it does: `{ "speaks": [1, 2, 3, 4, 5] }`. Outpost then:
@@ -942,7 +1073,7 @@ These are plain requests with one answer, for `outpost install`, `login`, `logou
 Whose setup key is this? The person sees that on the desktop and has to agree before the computer connects.
 
 ```json
-{ "key": "7f3ab81c04d94e65a2c7f90b13e8d652", "protocol": 8 }
+{ "key": "7f3ab81c04d94e65a2c7f90b13e8d652", "protocol": 9 }
 ```
 
 ```json

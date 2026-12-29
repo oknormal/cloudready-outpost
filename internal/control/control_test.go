@@ -47,7 +47,8 @@ type trial struct {
 	together  func(ctx context.Context, folder, path string) ([]string, error)
 	graphics  func() (there, closes bool)
 	lacks     func(preferred protocol.Permission) string // of the browser of agents
-	has       []protocol.ForProduct                      // what CloudReady knows, when that isn't what the settings say
+	look      func(context.Context, settings.Kind) (string, error)
+	has       []protocol.ForProduct // what CloudReady knows, when that isn't what the settings say
 }
 
 func set(t *testing.T, change func(*settings.Settings)) *trial {
@@ -118,7 +119,7 @@ func (r *trial) change(change func(*settings.Settings)) {
 func (r *trial) run() {
 	c, err := control.New(control.Config{Version: "0.1.0", Computer: "desk", System: protocol.Linux, Store: r.store, Journal: journal.Open(r.store.Log()),
 		Runner: r.runner, Desktop: r.person, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
-		Graphics: r.graphics, Browser: r.lacks})
+		Graphics: r.graphics, Browser: r.lacks, Look: r.look})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -348,7 +349,7 @@ func TestARefusalThatGotLostComesAgain(t *testing.T) {
 	r.server.Send(start(1))
 	fake.Eventually(t, "it is refused", func() bool { return strings.Contains(r.log(), "Didn't start") })
 	r.server.Drop()
-	if hello := r.server.Connected(2); !slices.Equal(hello.Agents, []protocol.AgentState{{Start: "start_1", State: protocol.Failed, Reason: protocol.NoFolder}}) {
+	if hello := r.server.Connected(2); !slices.Equal(hello.Agents, []protocol.AgentState{{Start: "start_1", State: protocol.Failed, Reason: protocol.NoFolder, Agent: protocol.ClaudeCode}}) {
 		t.Errorf("%+v", hello.Agents)
 	}
 	r.server.Refuse(nil)
@@ -600,7 +601,7 @@ func TestALostConnection(t *testing.T) {
 	r.server.Refuse(nil)
 	hello := r.server.Connected(2)
 	<-back
-	want := []protocol.AgentState{{Start: "start_2", State: protocol.Running}, {Start: "start_1", State: protocol.Failed, Reason: protocol.Crashed}}
+	want := []protocol.AgentState{{Start: "start_2", State: protocol.Running, Agent: protocol.ClaudeCode}, {Start: "start_1", State: protocol.Failed, Reason: protocol.Crashed, Agent: protocol.ClaudeCode}}
 	if fmt.Sprint(hello.Agents) != fmt.Sprint(want) {
 		t.Errorf("%+v", hello.Agents)
 	}
@@ -666,7 +667,7 @@ func TestAfterACrash(t *testing.T) {
 	// As a program leaves it that ended in the middle.
 	private.Write(r.store.Starts(), []byte(fmt.Sprintf(`[{"start":"start_1","state":"running","at":%q,"told":false}]`, time.Now().Format(time.RFC3339))))
 	r.run()
-	if hello := r.server.Connected(2); fmt.Sprint(hello.Agents) != "[{start_1 cut-off }]" {
+	if hello := r.server.Connected(2); fmt.Sprint(hello.Agents) != "[{start_1 cut-off  claude-code }]" {
 		t.Errorf("%+v", hello.Agents)
 	}
 	r.server.Send(start(1))

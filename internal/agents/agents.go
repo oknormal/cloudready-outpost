@@ -1,4 +1,4 @@
-// Package agents says how Outpost runs an agent. What starts, holds and stops Claude Code goes behind Runner.
+// Package agents says how Outpost runs an agent. What starts, holds and stops one goes behind Runner, and Kinds knows which Runner that is.
 package agents
 
 import (
@@ -26,6 +26,8 @@ type Runner interface {
 // Job is one agent for one chat. Nothing in it can change while the agent runs.
 type Job struct {
 	Start string
+	// Kind is which agent it is. The zero value is Claude Code.
+	Kind settings.Kind
 	// By is the name of the person whose agent this is, and empty for one of the person who runs this computer. All that says who may what is in Settings
 	// already.
 	By string
@@ -163,6 +165,8 @@ var ErrLoginsClosed = errors.New("answers in the chat don't open logins on this 
 type Failure struct {
 	Reason protocol.Reason
 	Err    error
+	// Permission is the one that can't be kept, with protocol.CantKeep.
+	Permission protocol.Asked
 }
 
 func (f *Failure) Error() string {
@@ -183,4 +187,4 @@ func (None) Run(context.Context, Job, Host) error {
 
 func (None) Told(context.Context, Job) (string, error) { return "", errNone }
 
-var errNone = &Failure{protocol.Other, errors.New("this version of Outpost can't run agents yet")}
+var errNone = &Failure{Reason: protocol.Other, Err: errors.New("this version of Outpost can't run agents yet")}
