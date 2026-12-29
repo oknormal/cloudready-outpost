@@ -610,7 +610,7 @@
           "steer": "no",
           "limit": "yes"
         },
-        "others": false,
+        "others": true,
         "first": false
       },
       {
@@ -625,7 +625,7 @@
           "steer": "no",
           "limit": "unknown"
         },
-        "others": false,
+        "others": true,
         "first": false
       }
     ]
@@ -959,7 +959,7 @@
           "steer": "no",
           "limit": "yes"
         },
-        "others": false,
+        "others": true,
         "first": false
       },
       {
@@ -974,7 +974,7 @@
           "steer": "no",
           "limit": "unknown"
         },
-        "others": false,
+        "others": true,
         "first": false
       }
     ]
