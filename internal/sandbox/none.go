@@ -16,6 +16,7 @@ func Problems(context.Context) []Problem {
 }
 
 func (b *box) Limits() Limits { return Limits{} }
+func (b *box) Self() string   { return "" }
 
 func kill(cmd *exec.Cmd)                     { cmd.Process.Kill() }
 func runInside(string, []string) error       { return errors.New("unknown") }

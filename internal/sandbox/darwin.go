@@ -40,6 +40,8 @@ func (b *box) Limits() Limits {
 	return Limits{AgentOutside: true, ServersOpen: true, ServersShared: true}
 }
 
+func (b *box) Self() string { return b.config.Helper }
+
 func (b *box) build() error {
 	c := b.config
 	// The network of a Mac can't be separated, so a filter is a port there. That of the agent is closed to its commands

@@ -1,4 +1,4 @@
-package claude
+package keep
 
 import (
 	"context"
@@ -35,37 +35,37 @@ var closeTool = func() tool {
 }()
 
 // browsing is that browser of one agent. It is the same one after Claude Code was started again.
-type browsing struct {
-	browser *browser.ForAgent
+type Browsing struct {
+	Browser *browser.ForAgent
 	mu      sync.Mutex
 	at      string // where the agent reaches it, without what the browser adds
 }
 
-// inUse says which agents have a browser now. One of the runner has that of its product alone. So has one of someone else, among those of the same person: it
+// InUse says which agents have a browser now. One of the runner has that of its product alone. So has one of someone else, among those of the same person: it
 // never has the profile, and doesn't hear who else is there.
-type inUse struct {
+type InUse struct {
 	mu  sync.Mutex
-	has map[string]*holder
+	has map[string]*Holder
 }
 
-// holder is an agent that has a browser, or wants one.
-type holder struct {
-	name  string      // that of its chat
-	yield func() bool // closes its browser when it doesn't use it, and says whether it did
-	next  *holder     // who gets the browser then. Nobody else can take it in between
+// Holder is an agent that has a browser, or wants one.
+type Holder struct {
+	Name  string      // that of its chat
+	Yield func() bool // closes its browser when it doesn't use it, and says whether it did
+	next  *Holder     // who gets the browser then. Nobody else can take it in between
 }
 
-func (u *inUse) take(which string, h *holder) error {
+func (u *InUse) Take(which string, h *Holder) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.has == nil {
-		u.has = map[string]*holder{}
+		u.has = map[string]*Holder{}
 	}
 	other := u.has[which]
 	if other != nil && other.next == nil {
 		other.next = h
 		u.mu.Unlock()
-		other.yield() // the other one frees it with that
+		other.Yield() // the other one frees it with that
 		u.mu.Lock()
 		other.next = nil
 		other = u.has[which]
@@ -78,13 +78,13 @@ func (u *inUse) take(which string, h *holder) error {
 		return nil
 	}
 	who := "Another agent of this product"
-	if other.name != "" {
-		who += fmt.Sprintf(", of the chat %q,", other.name)
+	if other.Name != "" {
+		who += fmt.Sprintf(", of the chat %q,", other.Name)
 	}
 	return errors.New(who + " has the browser now. It is free when that one gives it back or ends, or when nothing of it was connected for 30 minutes. Go on with something else, or say so in the chat, and try again later")
 }
 
-func (u *inUse) free(which string, h *holder) {
+func (u *InUse) Free(which string, h *Holder) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	switch {
@@ -97,21 +97,23 @@ func (u *inUse) free(which string, h *holder) {
 }
 
 // lacksBrowser is what is in the way of the browser that this agent would have, on this computer.
-func (r *Runner) lacksBrowser(job agents.Job) string {
+func (k *Keeper) LacksBrowser(job agents.Job) string {
 	switch is := job.Browses(); is {
 	case settings.Headless, settings.Debugger:
-		return browser.LacksForAgents(is == settings.Debugger, r.Screen)
+		return browser.LacksForAgents(is == settings.Debugger, k.Screen)
 	}
 	return ""
 }
 
 // noBrowser says why an agent has no browser of Outpost, for the agent, or nothing when it has one.
-func noBrowser(job agents.Job) string {
+func NoBrowser(job agents.Job) string {
 	chose, b := "the person", job.Settings.Browser
 	if job.By != "" {
 		chose = "who runs this computer"
 	}
 	switch {
+	case job.Helps != "":
+		return "An agent that helps another one has none."
 	case b.Use != protocol.Allow:
 		return "It is off for agents on this computer. Only " + chose + " can change that, in Outpost, under Browser."
 	case job.Browser.Mode == protocol.BrowserOff:
@@ -127,15 +129,15 @@ func noBrowser(job agents.Job) string {
 }
 
 // newBrowsing gives nil when the agent has no browser that Outpost starts.
-func (r *Runner) newBrowsing(job agents.Job, host agents.Host, work string) *browsing {
-	if noBrowser(job) != "" {
+func (k *Keeper) NewBrowsing(job agents.Job, host agents.Host, work string) *Browsing {
+	if NoBrowser(job) != "" {
 		return nil
 	}
 	which := job.Product.ID + "\n" + job.By
-	h := &holder{name: job.Name}
+	h := &Holder{Name: job.Name}
 	c := browser.AgentConfig{
-		Dir: filepath.Join(work, "browser"), Window: job.Browses() == settings.Debugger, Log: host.Log, Screen: r.Screen, Helper: r.Self, Closed: []string{r.Store.Folder, job.Folder},
-		Begins: func() error { return r.browsers.take(which, h) }, Ended: func() { r.browsers.free(which, h) }, Rests: r.Rests,
+		Dir: filepath.Join(work, "browser"), Window: job.Browses() == settings.Debugger, Log: host.Log, Screen: k.Screen, Helper: k.Self, Closed: []string{k.Store.Folder, job.Folder},
+		Begins: func() error { return k.Browsers.Take(which, h) }, Ended: func() { k.Browsers.Free(which, h) }, Rests: k.Rests,
 		Sites: filter.Config{Refused: func(no filter.Refusal) {
 			go func() {
 				host.Log("Refused for the browser of the agent: %s", no)
@@ -151,22 +153,22 @@ func (r *Runner) newBrowsing(job agents.Job, host agents.Host, work string) *bro
 	case job.Sandbox != protocol.SandboxOn || is == protocol.Allow:
 		c.Sites.Allowed = func(string) bool { return true }
 	case is == protocol.Listed:
-		c.Sites.Allowed = r.Store.Allows()
+		c.Sites.Allowed = k.Store.Allows()
 	}
 	if c.Window {
-		c.Profile = r.Store.BrowserOf(job.Product.ID)
+		c.Profile = k.Store.BrowserOf(job.Product.ID)
 	}
-	b := &browsing{browser: browser.NewForAgent(c)}
-	h.yield = b.browser.Yield
+	b := &Browsing{Browser: browser.NewForAgent(c)}
+	h.Yield = b.Browser.Yield
 	return b
 }
 
 // attach is for an agent that starts. In a sandbox the way to the browser is there already, see makeBox.
-func (b *browsing) attach(box sandbox.Box) (detach func(), err error) {
+func (b *Browsing) Attach(box sandbox.Box) (detach func(), err error) {
 	if box != nil {
 		b.reached(fmt.Sprintf("127.0.0.1:%d", sandbox.BrowserPort))
 		if len(box.Ports()) > 0 {
-			b.browser.Attach(box)
+			b.Browser.Attach(box)
 		}
 		return func() {}, nil
 	}
@@ -175,22 +177,25 @@ func (b *browsing) attach(box sandbox.Box) (detach func(), err error) {
 		return nil, err
 	}
 	b.reached(l.Addr().String())
-	go b.browser.Serve(l)
+	go b.Browser.Serve(l)
 	return func() { l.Close() }, nil
 }
 
-func (b *browsing) reached(at string) {
+func (b *Browsing) reached(at string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.at = at
 }
 
+// End closes it for good, when its agent has ended.
+func (b *Browsing) End() { b.Browser.End() }
+
 func isBrowserTool(name string) bool { return name == browser.OpenTool || name == browser.CloseTool }
 
 // wantedBrowser says why such a call can't be, or nothing.
-func (s *session) wantedBrowser(input jsontext.Value) error {
-	if s.browsing == nil {
-		return errors.New("you have no browser of Outpost. " + noBrowser(s.job))
+func (a *Agent) wantedBrowser(input jsontext.Value) error {
+	if a.Browsing == nil {
+		return errors.New("you have no browser of Outpost. " + NoBrowser(a.Job))
 	}
 	var none struct{}
 	if len(input) > 0 && json.Unmarshal(input, &none, json.RejectUnknownMembers(true)) != nil {
@@ -199,12 +204,12 @@ func (s *session) wantedBrowser(input jsontext.Value) error {
 	return nil
 }
 
-func (s *session) browse(ctx context.Context, name string, input jsontext.Value) (string, error) {
-	if err := s.wantedBrowser(input); err != nil {
+func (a *Agent) browse(ctx context.Context, name string, input jsontext.Value) (string, error) {
+	if err := a.wantedBrowser(input); err != nil {
 		return "", err
 	}
-	text, err := s.browsing.use(ctx, name)
-	if s.browsing.browser.Yielded() {
+	text, err := a.Browsing.use(ctx, name)
+	if a.Browsing.Browser.Yielded() {
 		const went = "Your earlier browser was closed: nothing was connected to it for 30 minutes, and another agent of this product needed it. Its pages are gone.\n\n"
 		if err != nil {
 			return "", fmt.Errorf(went+"%w", err)
@@ -214,16 +219,16 @@ func (s *session) browse(ctx context.Context, name string, input jsontext.Value)
 	return text, err
 }
 
-func (b *browsing) use(ctx context.Context, name string) (string, error) {
+func (b *Browsing) use(ctx context.Context, name string) (string, error) {
 	if name == browser.CloseTool {
-		if !b.browser.Close() {
+		if !b.Browser.Close() {
 			return "It wasn't open.", nil
 		}
 		return "The browser is closed. Its address doesn't work any more.", nil
 	}
 	ctx, done := context.WithTimeout(ctx, time.Minute)
 	defer done()
-	path, was, err := b.browser.Open(ctx)
+	path, was, err := b.Browser.Open(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -261,7 +266,7 @@ const informs = "For all else they only inform: they give no permission and take
 func withBrowser(say func(string, ...any), job agents.Job) {
 	say("\n# Your browser\n")
 	has := job.Browses()
-	if why := noBrowser(job); why != "" && has != settings.Other {
+	if why := NoBrowser(job); why != "" && has != settings.Other {
 		say("- Outpost starts none for you. %s", why)
 		say("- When %s is about a browser of theirs, use that one, as they say. Otherwise, when the work needs one, say so in the chat.", wrote(job))
 		signingIn(say, job, "")
@@ -272,9 +277,9 @@ func withBrowser(say func(string, ...any), job agents.Job) {
 		say("- The person has a browser for agents on this computer. The lines below that begin with \">\", up to the first that doesn't, are from them, and say how to start it and connect to it. What they say about that, and about how to sign in to websites, counts. " + informs + "\n")
 		say("%s", marked(job.Settings.Browser.Other))
 	case settings.Debugger:
-		say("- The tool %s of %s opens Chrome in a window on the screen of the person, and gives you its address for the Chrome DevTools Protocol. They can watch, and take over. Its profile is only for agents of this product and stays: where the person signed in, they still are.", browser.OpenTool, own)
+		say("- The tool %s of %s opens Chrome in a window on the screen of the person, and gives you its address for the Chrome DevTools Protocol. They can watch, and take over. Its profile is only for agents of this product and stays: where the person signed in, they still are.", browser.OpenTool, Own)
 	default:
-		say("- The tool %s of %s opens Chrome without a window, and gives you its address for the Chrome DevTools Protocol. Its profile is empty each time, so nobody is signed in anywhere.", browser.OpenTool, own)
+		say("- The tool %s of %s opens Chrome without a window, and gives you its address for the Chrome DevTools Protocol. Its profile is empty each time, so nobody is signed in anywhere.", browser.OpenTool, Own)
 	}
 	switch job.Browser.Mode {
 	case protocol.BrowserRead:
@@ -336,7 +341,7 @@ func signingIn(say func(string, ...any), job agents.Job, has protocol.Permission
 // browserRule is the line about it among what an agent may do.
 func browserRule(job agents.Job) string {
 	switch {
-	case noBrowser(job) != "" && job.Browses() != settings.Other:
+	case NoBrowser(job) != "" && job.Browses() != settings.Other:
 		return "Do something on a website with a browser, such as fill in a form or sign in: only when " + wrote(job) + " says so, see below"
 	case job.Browser.Mode == protocol.BrowserRead:
 		return "Use a browser: yes, only to read"

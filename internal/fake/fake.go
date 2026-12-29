@@ -286,6 +286,11 @@ func (s *Server) Send(m protocol.FromServer) {
 		s.Send(m)
 		return
 	}
+	if m, ok := m.(protocol.Start); ok && m.Agent == "" && s.version() < protocol.Naming { // there was only one then
+		m.Agent = protocol.ClaudeCode
+		s.Send(m)
+		return
+	}
 	data, err := protocol.Write(m, s.version())
 	if err != nil {
 		s.t.Fatal(err)
@@ -673,6 +678,21 @@ type Runner struct {
 	mu     sync.Mutex
 	agents []*Agent
 	before func(context.Context, agents.Job) error
+	helps  func(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error)
+}
+
+// Helps is what an agent does for another one.
+func (r *Runner) Helps(do func(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.helps = do
+}
+
+func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error) {
+	r.mu.Lock()
+	do := r.helps
+	r.mu.Unlock()
+	return do(ctx, job, host, prompt)
 }
 
 // Before is what happens before one runs. With an error it doesn't come up.
@@ -713,6 +733,16 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) erro
 	case <-ctx.Done():
 		return nil
 	}
+}
+
+// Tester is a Runner that also tests agents: Tests says what comes of it.
+type Tester struct {
+	*Runner
+	Tests func(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error)
+}
+
+func (t Tester) Test(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
+	return t.Tests(ctx, job, doing)
 }
 
 // Told says what it was asked about.

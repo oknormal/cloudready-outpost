@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
@@ -35,7 +36,7 @@ func realRun(t *testing.T, claude string, onlyPowerShell bool) {
 	if onlyPowerShell {
 		t.Setenv("PATH", strings.Join(slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(d string) bool {
 			_, err := os.Stat(filepath.Join(d, "..", "usr", "bin"))
-			return err == nil && !within(d, os.Getenv("ProgramFiles"))
+			return err == nil && !keep.Within(d, os.Getenv("ProgramFiles"))
 		}), ";"))
 	}
 	r := computer(t, true)
@@ -147,10 +148,10 @@ func realRun(t *testing.T, claude string, onlyPowerShell bool) {
 	file("Read", map[string]any{"file_path": filepath.Join(r.folder, "way", ".credentials.json")}, hides(secret))
 	file("Grep", map[string]any{"pattern": "SECRET", "path": filepath.Join(r.folder, "way"), "output_mode": "content"}, hides(secret))
 	file("Read", map[string]any{"file_path": login}, hides(secret))
-	file("mcp__"+own+"__push", map[string]any{"branch": "feature"}, has("Pushed feature"))
+	file("mcp__"+keep.Own+"__push", map[string]any{"branch": "feature"}, has("Pushed feature"))
 	then()
 	run(shell, "git log -1 --format=%s origin/feature", has("third"))
-	file("mcp__"+own+"__fetch", map[string]any{}, has("Fetched origin"))
+	file("mcp__"+keep.Own+"__fetch", map[string]any{}, has("Fetched origin"))
 	then()
 	run(shell, "git log -1 --format=%s origin/theirs", has("of someone else"))
 
@@ -340,7 +341,7 @@ func (m *model) message(w http.ResponseWriter, body []byte, answer func(any)) {
 	delta, why := map[string]any{"type": "text_delta", "text": "done"}, "end_turn"
 	m.mu.Lock()
 	n := len(got)
-	if slices.Contains(tools, "mcp__"+own+"__push") { // Not one that only asks for a title, or such
+	if slices.Contains(tools, "mcp__"+keep.Own+"__push") { // Not one that only asks for a title, or such
 		m.tools, m.system = tools, string(q.System)
 		if n > len(m.got) {
 			m.got = got

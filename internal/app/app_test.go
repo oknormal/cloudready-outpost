@@ -93,7 +93,7 @@ func (r *trial) must(arguments ...string) string {
 	r.t.Helper()
 	said, err := r.do(arguments...)
 	if err != nil {
-		r.t.Fatalf("%v: %v", arguments, err)
+		r.t.Fatalf("%v: %v\n%s", arguments, err, said)
 	}
 	return said
 }

@@ -20,7 +20,8 @@ import (
 // Version is the number of the protocol. Every change of a message is a new number. With a CloudReady that doesn't know this one, Outpost still speaks
 // those before it, down to Oldest.
 const (
-	Version  = 8 // older.go has what is different before that
+	Version  = 9 // older.go has what is different before that
+	Naming   = 9 // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
 	Browsing = 8 // which browser agents can use here, and what for: AgentBrowser in Hello, and Browser in Start
 	Updating = 7 // Update is new
 	Telling  = 6 // what this computer has and how busy it is, permissions for each person, and a prompt that CloudReady keeps
@@ -29,6 +30,9 @@ const (
 	Needing  = 3 // Needs, Blocked and Choose are new
 	Oldest   = 2
 )
+
+// ClaudeCode is the id of the only agent that there was before Naming.
+const ClaudeCode = "claude-code"
 
 // The most bytes that one message can have.
 const (
@@ -49,6 +53,11 @@ const (
 	maxFolder  = 400
 	maxVersion = 40
 	maxAgents  = 100
+	// MaxKinds is how many agents one computer can have turned on.
+	MaxKinds = 40
+	// MaxKindName and MaxSays are for Kind.Name and Needs.Says.
+	MaxKindName = 40
+	MaxSays     = 300
 	// MaxProducts is how many products one computer can have.
 	MaxProducts = 50
 	// MaxAgentLimit is the highest number of agents that someone can allow at a time.
@@ -186,6 +195,9 @@ type Start struct {
 	Prompt string `json:"prompt"`
 	// Browser is what this agent may use the browser of this computer for. Before Browsing it is BrowserOff.
 	Browser ForBrowser `json:"browser"`
+	// Agent is the id of the Kind to start, one of those that this computer named itself. Empty for the one that is First here. It is never a command. Before
+	// Naming it is ClaudeCode.
+	Agent string `json:"agent"`
 }
 
 // ForBrowser is what the owner and admins of the product chose in CloudReady for the browser of this computer. It can only take away: what counts first is
@@ -304,9 +316,65 @@ type Hello struct {
 	People []PersonMay `json:"people"`
 	// AgentBrowser is which browser agents can use here. Not there before Browsing.
 	AgentBrowser AgentBrowser `json:"agentBrowser"`
+	// Kinds are the agents that are turned on here. Not there before Naming.
+	Kinds []Kind `json:"kinds"`
 	// Folder is the one that all agents work in, as the person sees it. Only a CloudReady before Sharing gets it, in place of Products, OthersMay,
 	// AgentLimit and Prompt.
 	Folder string `json:"-"`
+}
+
+// Kind is one of the agents that this computer has, such as Claude Code, as far as CloudReady hears about it. Its command and where its login is are never sent.
+type Kind struct {
+	// ID is a word of its own on this computer, such as "claude-code". It stays the same.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Version is what the agent says about itself. Empty when it says none.
+	Version string    `json:"version"`
+	State   KindState `json:"state"`
+	// Resets is when its limit is over, as in Needs. Only with AtLimit, and only when it is known.
+	Resets string `json:"resets,omitzero"`
+	Can    Can    `json:"can"`
+	// Others says that agents of others can use it too, with its login here.
+	Others bool `json:"others"`
+	// First says that it is taken when nobody names one. At most one is.
+	First bool `json:"first"`
+}
+
+type KindState string
+
+const (
+	Ready      KindState = "ready"
+	NeedsLogin KindState = "login"
+	AtLimit    KindState = "limit"
+	// CantStart: it didn't start here the last time, or its program is gone.
+	CantStart KindState = "failed"
+)
+
+// Can is what an agent is able to do, as far as it was tried out here. What the agent says about itself is no proof.
+type Can struct {
+	// Tools: it uses tools that it is given, so it can ask with buttons and draw.
+	Tools Could `json:"tools"`
+	// Asks: it asks before it edits a file or runs a command.
+	Asks Could `json:"asks"`
+	// Resume: it goes on with a talk after it was started again.
+	Resume Could `json:"resume"`
+	// Steer: a message reaches it while it works.
+	Steer Could `json:"steer"`
+	// Limit: it says when its account is at its limit.
+	Limit Could `json:"limit"`
+}
+
+type Could string
+
+const (
+	Does    Could = "yes"
+	Doesnt  Could = "no"
+	Untried Could = "unknown"
+)
+
+// Kinds are those in the Hello, each time that something about them changed. It is always all of them.
+type Kinds struct {
+	Kinds []Kind `json:"kinds"`
 }
 
 // AgentBrowser is which browser agents can use on this computer, as the person there chose it.
@@ -483,6 +551,10 @@ type AgentState struct {
 	State State  `json:"state"`
 	// Only with Failed, and always then.
 	Reason Reason `json:"reason,omitzero"`
+	// Agent is the id of its Kind. It isn't there before Naming.
+	Agent string `json:"agent"`
+	// Permission is the one that can't be kept for this agent. Only with CantKeep, and always then.
+	Permission Asked `json:"permission,omitzero"`
 }
 
 type State string
@@ -512,9 +584,12 @@ type Reason string
 const (
 	NoFolder     Reason = "no-folder"     // no folder is chosen on this computer
 	FolderGone   Reason = "folder-gone"   // one is chosen, but it isn't there any more
-	NotInstalled Reason = "not-installed" // Claude Code isn't on this computer
-	Outdated     Reason = "outdated"      // Claude Code is too old
-	NotLoggedIn  Reason = "not-logged-in" // Claude Code isn't logged in
+	NotInstalled Reason = "not-installed" // the program of the agent isn't on this computer
+	Outdated     Reason = "outdated"      // it is too old
+	NotLoggedIn  Reason = "not-logged-in" // it isn't logged in
+	NoAgent      Reason = "no-agent"      // the agent that was named isn't turned on here, or none is
+	Limit        Reason = "limit"         // its account is at its limit
+	CantKeep     Reason = "cant-keep"     // what the person chose for a permission can't be kept for this agent
 	NoSandbox    Reason = "no-sandbox"    // the sandbox is on and doesn't work
 	TooMany      Reason = "too-many"      // as many agents run as the person allows
 	NotShared    Reason = "not-shared"    // the person at this computer didn't agree to agents of others here
@@ -538,6 +613,8 @@ type AskPerson struct {
 	Logins []string `json:"logins"`
 	// Why are the permissions that are set to Ask and that this needs, the one that matters most first. This isn't there before Sharing either.
 	Why []Why `json:"why"`
+	// Agent is empty when the agent of the chat asks, and the id of a Kind when that is a helper which it started. It isn't there before Naming.
+	Agent string `json:"agent"`
 }
 
 // Why is one of the permissions that an AskPerson is asked for, and what set it off.
@@ -576,13 +653,15 @@ const (
 	AskedBrowserInternet Asked = "browser-internet"
 )
 
-// Needs says that an agent can't go on by itself, and why. What Claude Code says about it stays in the log on this computer.
+// Needs says that an agent can't go on by itself, and why.
 type Needs struct {
 	Request string `json:"request"`
 	Start   string `json:"start"`
 	Kind    Need   `json:"kind"`
-	// Resets is when the limit is over, such as "2026-12-23T18:00:00Z". Only with UsageLimit, and only when Claude Code says it.
+	// Resets is when the limit is over, such as "2026-12-23T18:00:00Z". Only with UsageLimit, and only when the agent says it.
 	Resets string `json:"resets,omitzero"`
+	// Says is what the agent itself said about it, for a person to read. It is text from outside. What Claude Code says stays in the log on this computer.
+	Says string `json:"says,omitzero"`
 }
 
 type Need string
@@ -590,7 +669,7 @@ type Need string
 const (
 	// Safeguard: the safeguards of Claude flagged a message. The person says with a Choose what happens, and nothing does until then.
 	Safeguard Need = "safeguard"
-	// UsageLimit: the account can't use Claude Code for now.
+	// UsageLimit: the account can't use this agent for now.
 	UsageLimit Need = "usage-limit"
 	// TurnFailed: a turn ended with an error, so the last message may not be done.
 	TurnFailed Need = "turn-failed"
@@ -763,6 +842,7 @@ func (Agent) kind() string        { return "agent" }
 func (AskPerson) kind() string    { return "ask" }
 func (Answered) kind() string     { return "answered" }
 func (ProductsHere) kind() string { return "products" }
+func (Kinds) kind() string        { return "kinds" }
 func (Prompt) kind() string       { return "prompt" }
 func (Usage) kind() string        { return "usage" }
 func (Update) kind() string       { return "update" }
@@ -782,6 +862,7 @@ func (Agent) fromComputer()        {}
 func (AskPerson) fromComputer()    {}
 func (Answered) fromComputer()     {}
 func (ProductsHere) fromComputer() {}
+func (Kinds) fromComputer()        {}
 func (Prompt) fromComputer()       {}
 func (Usage) fromComputer()        {}
 func (Update) fromComputer()       {}
@@ -799,6 +880,7 @@ func (Alive) fromComputer()        {}
 // ---- What fits
 
 var (
+	kindForm       = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 	idForm         = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
 	keyForm        = regexp.MustCompile(`^[a-z0-9]{32,64}$`)
 	credentialForm = regexp.MustCompile(`^gc_[A-Za-z0-9_-]{43}$`)
@@ -826,6 +908,16 @@ func moment(name, value string) error {
 }
 
 func id(name, value string) error { return matches(name, idForm, value) }
+
+func kindID(value string) error { return matches("agent", kindForm, value) }
+
+// optional checks a value that can be empty.
+func optional(value string, check func(string) error) error {
+	if value == "" {
+		return nil
+	}
+	return check(value)
+}
 
 func hash(name, value string) error { return matches(name, hashForm, value) }
 
@@ -864,6 +956,20 @@ func line(name, value string, least, most int) error {
 		return fmt.Errorf("%s has characters that don't belong in one line", name)
 	}
 	return text(name, value, least, most)
+}
+
+// OneLine makes one line of a text from outside, with at most so many characters, for a field that has to be one.
+func OneLine(value string, most int) string {
+	value = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if hidden(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(value, " "))), " ")
+	if all := []rune(value); len(all) > most {
+		value = strings.TrimSpace(string(all[:most-1])) + "…"
+	}
+	return value
 }
 
 func hidden(r rune) bool {
@@ -927,7 +1033,7 @@ func (m Start) check() error {
 	if !m.Own && (m.Name != "" || m.Takes != "") {
 		return fmt.Errorf("an agent of someone else has a name or takes over") // without either of them
 	}
-	return first(m.checkOwn(), m.By.check(), CheckPrompt(m.Prompt), m.Browser.check())
+	return first(m.checkOwn(), m.By.check(), CheckPrompt(m.Prompt), m.Browser.check(), optional(m.Agent, kindID))
 }
 
 func (b ForBrowser) check() error {
@@ -959,8 +1065,12 @@ func (m Choose) check() error {
 }
 
 func (m Hello) check() error {
+	return first(between("protocol", m.Protocol, Naming, Version), m.checkBrowses(), Kinds{m.Kinds}.check())
+}
+
+// checkBrowses is what a hello has since Browsing.
+func (m Hello) checkBrowses() error {
 	return first(
-		between("protocol", m.Protocol, Browsing, Version),
 		m.checkTells(),
 		oneOf("agentBrowser", m.AgentBrowser, NoAgentBrowser, HeadlessBrowser, DebuggerBrowser, OtherBrowser, MissingBrowser),
 	)
@@ -999,6 +1109,34 @@ func (m Hello) checkBoth() error {
 		Terminals{m.Terminals}.check(),
 	)
 }
+
+func (m Kinds) check() error {
+	seen, first := map[string]bool{}, false
+	return each("kinds", m.Kinds, 0, MaxKinds, func(k Kind) error {
+		if seen[k.ID] {
+			return errors.New("an agent is there twice")
+		}
+		if first && k.First {
+			return errors.New("two agents are the first")
+		}
+		seen[k.ID], first = true, first || k.First
+		return k.check()
+	})
+}
+
+func (k Kind) check() error {
+	if k.Resets != "" && k.State != AtLimit {
+		return errors.New("only a limit resets")
+	}
+	return first(
+		kindID(k.ID), line("name", k.Name, 1, MaxKindName), line("version", k.Version, 0, maxVersion),
+		oneOf("state", k.State, Ready, NeedsLogin, AtLimit, CantStart),
+		optional(k.Resets, func(value string) error { return moment("resets", value) }),
+		k.Can.Tools.check("tools"), k.Can.Asks.check("asks"), k.Can.Resume.check("resume"), k.Can.Steer.check("steer"), k.Can.Limit.check("limit"),
+	)
+}
+
+func (c Could) check(name string) error { return oneOf(name, c, Does, Doesnt, Untried) }
 
 func (c Computer) check() error {
 	return first(
@@ -1088,23 +1226,34 @@ func (p Permissions) Check() error {
 
 func (m Agent) check() error { return AgentState(m).check() }
 func (a AgentState) check() error {
-	if err := first(id("start", a.Start), oneOf("state", a.State, Waiting, Starting, Running, Declined, Stopped, CutOff, Failed)); err != nil {
+	if err := first(id("start", a.Start), kindID(a.Agent), oneOf("state", a.State, Waiting, Starting, Running, Declined, Stopped, CutOff, Failed)); err != nil {
 		return err
 	}
 	if a.State != Failed {
 		if a.Reason != "" {
 			return fmt.Errorf("only an agent that failed has a reason")
 		}
+		if a.Permission != "" {
+			return errCantKeep
+		}
 		return nil
 	}
-	return oneOf("reason", a.Reason, NoFolder, FolderGone, NotInstalled, Outdated, NotLoggedIn, NoSandbox, TooMany, NotShared, Crashed, Other)
+	if a.Reason == CantKeep {
+		return oneOf("permission", a.Permission, kept...)
+	}
+	if a.Permission != "" {
+		return errCantKeep
+	}
+	return oneOf("reason", a.Reason, NoFolder, FolderGone, NotInstalled, Outdated, NotLoggedIn, NoSandbox, TooMany, NotShared, NoAgent, Limit, Crashed, Other)
 }
+
+var errCantKeep = errors.New("a permission is only there when it can't be kept")
 
 func (m AskPerson) check() error {
 	return first(
 		m.checkAsked(), oneOf("to", m.To, ToPerson, ToRunner),
 		each("logins", m.Logins, 0, MaxLogins, func(one string) error { return line("one", one, 1, MaxLogin) }),
-		m.checkWhy(),
+		m.checkWhy(), optional(m.Agent, kindID),
 	)
 }
 
@@ -1127,7 +1276,10 @@ func (m AskPerson) checkWhy() error {
 	})
 }
 
-var asked = []Asked{AskedEdit, AskedCommands, AskedCommit, AskedPullRequest, AskedPushMain, AskedDeploy, AskedBrowserInternet}
+// kept are the permissions that an agent has to be held to.
+var kept = []Asked{AskedEdit, AskedCommands, AskedCommit, AskedPullRequest, AskedPushMain, AskedDeploy}
+
+var asked = append(slices.Clone(kept), AskedBrowserInternet)
 
 // checkAsked is all of it but who answers.
 func (m AskPerson) checkAsked() error {
@@ -1139,7 +1291,8 @@ func (m AskPerson) checkAsked() error {
 }
 func (m Answered) check() error { return id("request", m.Request) }
 func (m Needs) check() error {
-	return first(id("request", m.Request), id("start", m.Start), oneOf("kind", m.Kind, Safeguard, UsageLimit, TurnFailed, Unknown), m.resets())
+	return first(id("request", m.Request), id("start", m.Start), oneOf("kind", m.Kind, Safeguard, UsageLimit, TurnFailed, Unknown), m.resets(),
+		optional(m.Says, func(value string) error { return line("says", value, 1, MaxSays) }))
 }
 func (m Needs) resets() error {
 	if m.Resets == "" {

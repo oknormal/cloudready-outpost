@@ -114,6 +114,11 @@ func (s Settings) LoginsIn(folder string) (in []string) {
 	return in
 }
 
+// InFolders says whether a path is in a folder where agents work.
+func (s Settings) InFolders(path string) bool {
+	return slices.ContainsFunc(s.Folders(), func(folder string) bool { return inside(folder, path) || inside(folder, resolved(path)) })
+}
+
 // OpenLogins are those that an agent gets now. One that isn't there any more, or that leads elsewhere since the person agreed to it, stays closed,
 // and `closed` hears why. One that programs look for at a link is there twice.
 func (s Store) OpenLogins(now Settings, closed func(path string, why error)) (open []string) {

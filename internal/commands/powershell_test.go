@@ -16,6 +16,8 @@ func encoded(text string) string {
 }
 
 func TestLookPowerShell(t *testing.T) {
+	defer func(was bool) { onWindows = was }(onWindows)
+	onWindows = true
 	for command, want := range map[string]string{
 		"git push":                  "push",
 		"git push origin HEAD:main": "push",
@@ -123,6 +125,8 @@ func TestLookPowerShell(t *testing.T) {
 
 // Git Bash runs these on Windows too.
 func TestLookFromBashOnWindows(t *testing.T) {
+	defer func(was bool) { onWindows = was }(onWindows)
+	onWindows = true
 	for command, want := range map[string]string{
 		`cmd //c "git push"`:                      "push other",
 		`cmd.exe /c git push`:                     "push other",

@@ -1,4 +1,4 @@
-// Package agents says how Outpost runs an agent. What starts, holds and stops Claude Code goes behind Runner.
+// Package agents says how Outpost runs an agent. What starts, holds and stops one goes behind Runner, and Kinds knows which Runner that is.
 package agents
 
 import (
@@ -23,9 +23,23 @@ type Runner interface {
 	Told(ctx context.Context, job Job) (string, error)
 }
 
+// Helping is a Runner whose agents can also do something for another agent.
+type Helping interface {
+	// Help starts an agent, gives it `prompt` as its one message, and comes back with the last thing that it wrote, when nothing of it is left. It ends the
+	// agent when ctx ends. The error is as in Run, or a *Said.
+	Help(ctx context.Context, job Job, host Host, prompt string) (string, error)
+}
+
+// Said is an error in the words of an agent, which are text from outside.
+type Said struct{ Text string }
+
+func (s *Said) Error() string { return s.Text }
+
 // Job is one agent for one chat. Nothing in it can change while the agent runs.
 type Job struct {
 	Start string
+	// Kind is which agent it is. The zero value is Claude Code.
+	Kind settings.Kind
 	// By is the name of the person whose agent this is, and empty for one of the person who runs this computer. All that says who may what is in Settings
 	// already.
 	By string
@@ -51,6 +65,8 @@ type Job struct {
 	Settings settings.Settings
 	// Logins that the person opened for deploying, as full paths. They only count with the sandbox: with Ask, only for a command that was allowed.
 	Logins []string
+	// Protect is what nobody can change in a project, next to keep.Protect: what says what other agents of this computer run.
+	Protect []string
 	// Browser is what CloudReady lets this agent use a browser for, and what the person wrote about that. It gives no browser: see Browses. Without a mode, this
 	// is only to show what an agent would be told.
 	Browser protocol.ForBrowser
@@ -58,6 +74,8 @@ type Job struct {
 	NoBrowser string
 	// Sandbox is SandboxNone on a system that has none, whatever the settings say.
 	Sandbox protocol.Sandbox
+	// Helps is the name of the agent that this one does something for, see Helping. It has no chat then, and no Address.
+	Helps string
 }
 
 // Anywhere says that this agent works in every project of the person on this computer, and not only in Folder: it is their own, and they turned the sandbox
@@ -114,8 +132,8 @@ type Host interface {
 	Choose(ctx context.Context) (protocol.Choice, error)
 	// Needs says in the chat that the agent can't go on by itself, and why. With protocol.UsageLimit, `resets` is when the limit is over, or zero when that
 	// isn't known. It is taken back with the function that this gives, which can be called more than once. It isn't for protocol.Safeguard, and there is
-	// only one of each kind at a time.
-	Needs(kind protocol.Need, resets time.Time) (over func())
+	// only one of each kind at a time. `says` is what the agent itself said about it, when the person should read that.
+	Needs(kind protocol.Need, resets time.Time, says ...string) (over func())
 	// NewKey gives another Address, for an agent that lost its chat or is started again. It waits for the connection if there is none.
 	NewKey(ctx context.Context) (string, error)
 	// Reconnected is closed the next time that the connection with CloudReady is back. An agent can have lost its chat then. Get it before you
@@ -136,6 +154,11 @@ type Host interface {
 	// Project says that the agent works in this folder now, which has to be in Job.Folder, but with Job.Anywhere. One in there is remembered for the product,
 	// so that the next agent for it starts there.
 	Project(folder string) error
+	// Helpers are the other agents of this computer that this one can ask to do something.
+	Helpers() []settings.Kind
+	// Help has one of them do that, in this folder, which the caller has checked, and gives its answer when it is over. It ends when ctx does. An error is for
+	// the agent to read.
+	Help(ctx context.Context, agent, prompt, folder string) (string, error)
 	// Log writes a line in the log on this computer.
 	Log(format string, values ...any)
 }
@@ -163,6 +186,8 @@ var ErrLoginsClosed = errors.New("answers in the chat don't open logins on this 
 type Failure struct {
 	Reason protocol.Reason
 	Err    error
+	// Permission is the one that can't be kept, with protocol.CantKeep.
+	Permission protocol.Asked
 }
 
 func (f *Failure) Error() string {
@@ -183,4 +208,4 @@ func (None) Run(context.Context, Job, Host) error {
 
 func (None) Told(context.Context, Job) (string, error) { return "", errNone }
 
-var errNone = &Failure{protocol.Other, errors.New("this version of Outpost can't run agents yet")}
+var errNone = &Failure{Reason: protocol.Other, Err: errors.New("this version of Outpost can't run agents yet")}

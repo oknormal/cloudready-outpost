@@ -152,4 +152,26 @@ func TestVariablesForCommands(t *testing.T) {
 	if want := []string{"PATH=/bin", "SHOP_TOKEN=x", "GIT_AUTHOR_NAME=x"}; !slices.Equal(got, want) {
 		t.Error(got)
 	}
+	// Behind a gate, what the agent changed is as it was
+	in.Gate = "gate"
+	in.Given, in.Same = in.given([]string{"PATH=/bin", "HOME=/home/ada", "GITHUB_TOKEN=x", "SHOP_TOKEN=x y", "WHERE=/srv/a b"})
+	if text := strings.Join(slices.Concat(in.Given, in.Same), " "); strings.Contains(text, "x y") || strings.Contains(text, "/srv") {
+		t.Error("written down:", text)
+	}
+	got = in.forCommands([]string{"PATH=/nothing/evil", "HOME=/tmp", "SHOP_TOKEN=x y", "WHERE=/srv/a b", "AWS_PROFILE=prod", "MODE=1", "NODE_ENV=test", "RUN=/tmp/x", "MAKEFILES=evil.mk", "PAGER=cat", "GIT_PAGER=less"})
+	if want := []string{"SHOP_TOKEN=x y", "WHERE=/srv/a b", "MODE=1", "NODE_ENV=test", "PAGER=cat", "PATH=/bin", "HOME=/home/ada"}; !slices.Equal(got, want) {
+		t.Error(got)
+	}
+	// Who writes a commit has any name. It is only shown when the command could make something else of it
+	for _, c := range []struct {
+		e, command string
+		reaches    bool
+	}{
+		{"GIT_AUTHOR_NAME=Ada L", "git commit -m x", false}, {"LC_X=touch x", "eval $LC_X", true}, {"LC_X=touch x", "ls", false}, {"LC_X=touch x", "eval ${!TERM}", true}, {"TERM=xterm-256color", "echo $TERM", false},
+		{"PWD=/a b", "ls $PWD", false}, {"_=/x y", "eval $_", true}, {"_=/x y", "eval $a_b", false},
+	} {
+		if Reaches(c.e, c.command) != c.reaches || Shows(c.e, c.command) != c.reaches || !c.reaches && !harmless(c.e) && !Quiet(c.e, c.command) {
+			t.Error(c)
+		}
+	}
 }

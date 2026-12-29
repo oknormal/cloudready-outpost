@@ -76,7 +76,7 @@ func (a Agent) window() window.Agent {
 }
 
 func (s Settings) window() window.Settings {
-	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Account: s.Account, Locked: s.Locked}
+	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Account: s.Account, Locked: s.Locked, Agents: s.Agents}
 	for _, g := range []struct {
 		name string
 		Group
@@ -168,10 +168,12 @@ func (s Settings) Split() *window.Question {
 
 // Pressed gives what something that was pressed in the window means.
 func (s State) Pressed(a window.Action) Action {
-	is := Action{Do: Do(a.Do), ID: a.ID, Value: a.Value, Who: a.Who}
+	is := Action{Do: Do(a.Do), ID: a.ID, Value: a.Value, Who: a.Who, Typed: a.Typed}
 	switch {
 	case (a.Do == window.ChooseFolder || a.Do == window.ReadPrompt) && a.ID == everything:
 		is.ID = ""
+	case a.Do == window.Answer && s.Settings.Agents.Test != nil && a.ID == s.Settings.Agents.Test.ID:
+		is.Do = OfTest
 	case a.Do == window.Answer && a.ID == split:
 		is = Action{Do: KeepFolders}
 	case a.Do == window.Answer && (a.Value == stopIt || a.Value == openChat):

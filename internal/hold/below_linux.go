@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"strconv"
+	"strings"
 	"syscall"
 )
 
@@ -17,8 +18,18 @@ func adopt() {
 func belowOf(int) func(root int) []int { return below }
 
 func below(root int) []int {
-	entries, _ := os.ReadDir("/proc")
 	parents := map[int]int{}
+	for pid, p := range alive() {
+		parents[pid] = p.parent
+	}
+	return tree(root, parents)
+}
+
+// alive are all processes that run. One with several threads can look as if it ended while some of them still run, and until the last one did, what it started
+// has it as its parent. So it is one of them, and the parent of a process here is the next one above that runs.
+func alive() Processes {
+	entries, _ := os.ReadDir("/proc")
+	all, ended := Processes{}, map[int]int{}
 	for _, e := range entries {
 		pid, err := strconv.Atoi(e.Name())
 		if err != nil {
@@ -26,10 +37,30 @@ func below(root int) []int {
 		}
 		data, _ := os.ReadFile("/proc/" + e.Name() + "/stat")
 		// "12 (name) S 7 …", and a name can have anything in it
-		fields := bytes.Fields(data[bytes.LastIndexByte(data, ')')+1:])
-		if len(fields) > 1 && fields[0][0] != 'Z' {
-			parents[pid], _ = strconv.Atoi(string(fields[1]))
+		from, to := bytes.IndexByte(data, '('), bytes.LastIndexByte(data, ')')
+		if from < 0 || to < from {
+			continue
 		}
+		f := strings.Fields(string(data[to+1:]))
+		if len(f) < 20 {
+			continue
+		}
+		parent, _ := strconv.Atoi(f[1])
+		if threads, _ := strconv.Atoi(f[17]); f[0] == "Z" && threads < 2 {
+			ended[pid] = parent
+			continue
+		}
+		all[pid] = Process{name: string(data[from+1 : to]), began: f[19], parent: parent}
 	}
-	return tree(root, parents)
+	for pid, p := range all {
+		for range ended {
+			up, is := ended[p.parent]
+			if !is {
+				break
+			}
+			p.parent = up
+		}
+		all[pid] = p
+	}
+	return all
 }

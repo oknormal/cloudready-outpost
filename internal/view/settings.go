@@ -10,6 +10,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 	"github.com/oknormal/cloudready-outpost/internal/update"
+	"github.com/oknormal/cloudready-outpost/internal/window"
 )
 
 // Settings are what the person can change in Outpost.
@@ -20,6 +21,8 @@ type Settings struct {
 	// Permissions, Sandbox and Others are what agents may do. Others is only there while agents of others can start here.
 	Permissions, Sandbox, Others Group
 	Browser                      Browser
+	// Agents are those that this computer has, as the window shows them.
+	Agents window.Agents
 	// Users are those who can use the products here, as far as CloudReady names them, and Own is what each of them can have for themselves. It has no values:
 	// those are in User.Is.
 	Users []Users
@@ -132,7 +135,7 @@ func settingsOf(s control.State) Settings {
 	if !s.Moving {
 		v.Moves = s.Moves
 	}
-	v.Browser = browserOf(s)
+	v.Browser, v.Agents = browserOf(s), agentsOf(s)
 	for _, p := range s.Settings.Products {
 		one := Folder{ID: p.ID, Name: p.Name}
 		folder, own := s.Settings.FolderOf(p.ID)

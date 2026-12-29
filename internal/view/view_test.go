@@ -436,13 +436,13 @@ func TestRestart(t *testing.T) {
 
 	s := state(runs("Prices", "Shop", func(a *control.Agent) { a.Restarting, a.Asks, a.Needs = true, 1, protocol.UsageLimit }))
 	s.Lost = []control.Lost{
-		{Start: "start_1", Chat: "chat_1", Name: "Blog", Product: "Shop", Reason: protocol.NotLoggedIn},
+		{Start: "start_1", Chat: "chat_1", Name: "Blog", Product: "Shop", Kind: "Codex", Reason: protocol.NotLoggedIn},
 		{Start: "start_2", By: "Nora Lindqvist", Product: "Shop", Reason: protocol.Other},
 	}
 	v := Of(s)
 	if got := text(v); got != `sam-desktop: 1 of 6 agents, none working
 2 need you
-  Blog: Didn’t come back after the restart: Claude Code isn’t logged in
+  Blog: Didn’t come back after the restart: Codex isn’t logged in
   Nora Lindqvist’s agent: Didn’t come back after the restart: the log says why
 Shop
   Prices: Restarting` {

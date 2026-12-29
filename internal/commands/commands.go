@@ -34,6 +34,12 @@ type Found struct {
 	deploys, commits [][]string
 }
 
+// And is what is in either of them.
+func (f Found) And(o Found) Found {
+	f.and(o)
+	return f
+}
+
 func (f *Found) and(o Found) {
 	f.Push = f.Push || o.Push
 	f.PullRequest = f.PullRequest || o.PullRequest
@@ -131,15 +137,25 @@ func look(text string, depth int) (f Found) {
 			f.Other = f.Other || writes(n)
 		case *syntax.FuncDecl, *syntax.CoprocClause, *syntax.DeclClause:
 			f.Other = true
-		case *syntax.TestClause, *syntax.ArithmCmd, *syntax.ArithmExp, *syntax.LetClause: // bash runs a command in the text of a number: a[$(…)]
+		case *syntax.TestClause, *syntax.ArithmCmd, *syntax.ArithmExp, *syntax.LetClause, *syntax.CStyleLoop: // bash runs a command in the text of a number: a[$(…)]
 			f.Other = true
+		case *syntax.ExtGlob: // where zsh takes a command: *(e:…:)
+			f.Other = true
+		case *syntax.WordIter: // it sets a variable, and PATH leads to other programs
+			f.Other = f.Other || n.Name == nil || !counter.MatchString(n.Name.Value) || strings.HasSuffix(n.Name.Value, "path")
 		case *syntax.ParamExp:
-			f.Other = f.Other || n.Index != nil || n.Slice != nil || n.Exp != nil && n.Exp.Op == syntax.OtherParamOps
+			f.Other = f.Other || n.Excl || n.Index != nil || n.Slice != nil || n.Exp != nil && slices.Contains(setting, n.Exp.Op)
 		}
 		return true
 	})
 	return f
 }
+
+// counter is how the variable of a loop is called that no program goes by. "path" is PATH in zsh.
+var counter = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// setting are ends of ${x…} that set a variable or read its text again.
+var setting = []syntax.ParExpOperator{syntax.OtherParamOps, syntax.AssignUnset, syntax.AssignUnsetOrNull}
 
 // writes says whether a redirect changes a file.
 func writes(r *syntax.Redirect) bool {
@@ -241,11 +257,17 @@ func call(args []string, depth int) (f Found) {
 	case slices.Contains(runners, name):
 		f.Other = true
 		f.goes(first(rest))
-	case name == "git":
-		return git(rest)
-	case name == "gh":
-		return hub(rest)
-	case (name == "test" || name == "[") && slices.ContainsFunc(rest, func(a string) bool { return a == "-v" || strings.Contains(a, "[") || strings.Contains(a, unknown) }):
+	case name == "git" || name == "gh":
+		if name == "git" {
+			f = git(rest)
+		} else {
+			f = hub(rest)
+		}
+		if !ordinary(args[0]) { // it can do anything
+			f.Read, f.Other = false, true
+		}
+		return f
+	case (name == "test" || name == "[") && !onlyTests(rest):
 		f.Other = true
 	case name == args[0] && slices.Contains(reads, name): // and not a file of the project with that name
 		return Found{Read: true}
@@ -261,6 +283,24 @@ func call(args []string, depth int) (f Found) {
 		}
 	}
 	return f
+}
+
+var (
+	numbers = regexp.MustCompile(`^-(eq|ne|lt|le|gt|ge|t|v)$`)
+	number  = regexp.MustCompile(`^-?[0-9]+$`)
+)
+
+// onlyTests says that no shell takes a word of "[ … ]" for something to work out: zsh does that with what is next to -eq.
+func onlyTests(words []string) bool {
+	for i, w := range words {
+		if strings.Contains(w, "[") || strings.Contains(w, unknown) {
+			return false
+		}
+		if numbers.MatchString(w) && (i+1 >= len(words) || !number.MatchString(words[i+1]) || w != "-t" && (i == 0 || !number.MatchString(words[i-1]))) {
+			return false
+		}
+	}
+	return true
 }
 
 // deploying says that it is a Deploy, because of these words.
@@ -330,6 +370,24 @@ func oddOption(a string) bool {
 	})
 }
 
+// behindTheRemote is what "git fetch" gets from there.
+func behindTheRemote(args []string) []string {
+	for i := 0; i < len(args); i++ {
+		if slices.Contains([]string{"--depth", "--deepen", "-j", "--jobs", "-o", "--server-option", "--shallow-since", "--shallow-exclude"}, args[i]) {
+			i++ // its value
+		} else if !strings.HasPrefix(args[i], "-") {
+			return args[i+1:]
+		}
+	}
+	return nil
+}
+
+// toABranch finds what "git fetch" makes or moves, as in "main:other". A branch of a remote only says what is there.
+func toABranch(a string) bool {
+	_, to, both := strings.Cut(a, ":")
+	return both && !strings.HasPrefix(a, "-") && to != "" && !strings.HasPrefix(to, "//") && !strings.HasPrefix(to, "refs/remotes/")
+}
+
 func git(args []string) (f Found) {
 	odd := false // options in front can make git start other programs
 	i := 0
@@ -359,8 +417,12 @@ func git(args []string) (f Found) {
 	case "status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "ls-tree", "describe", "shortlog", "rev-list", "merge-base", "name-rev", "for-each-ref",
 		"grep", "reflog", "count-objects", "fetch", "ls-remote", "version", "help":
 		// These can write a file, or start another program
-		if starting(rest, "-O", unknown) || slices.ContainsFunc(rest, oddOption) {
+		if starting(rest, "-O", unknown) || slices.ContainsFunc(rest, oddOption) || sub == "reflog" && has(rest, "expire", "delete", "drop", "write") {
 			f.Other = true
+		} else if sub == "fetch" && starting(rest, "--std") { // it reads there what comes where
+			f.Other = true
+		} else if sub == "fetch" && (starting(rest, "--refm") || slices.ContainsFunc(behindTheRemote(rest), toABranch)) {
+			f.Commit = true
 		} else {
 			f.Read = true
 		}
@@ -372,7 +434,8 @@ func git(args []string) (f Found) {
 		}
 	case "remote", "stash", "worktree":
 		if has([]string{first(rest)}, "", "list", "show", "get-url") && !(sub == "stash" && first(rest) == "") {
-			f.Read = true
+			f.Other = f.Other || starting(rest, "-O", unknown) || slices.ContainsFunc(rest, oddOption)
+			f.Read = !f.Other
 		} else if sub == "remote" {
 			f.Other = true
 		} else {
@@ -381,6 +444,7 @@ func git(args []string) (f Found) {
 		}
 	case "commit", "merge", "cherry-pick", "revert", "am", "pull", "commit-tree", "update-ref", "init", "notes":
 		f.Commit = true
+		f.Other = f.Other || sub == "init" && starting(rest, "--te", unknown) // with a template, it has settings that start something
 	case "rebase":
 		f.Commit = true
 		f.Other = f.Other || starting(rest, "-x", "--exec", "-i", "--interactive")

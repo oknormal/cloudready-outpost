@@ -1,0 +1,313 @@
+package codex
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/acp"
+	"github.com/oknormal/cloudready-outpost/internal/chat"
+	"github.com/oknormal/cloudready-outpost/internal/commands"
+)
+
+// turn is one that is over.
+type turn struct {
+	ID     string `json:"id"`
+	Status string `json:"status"` // completed, interrupted or failed
+	Error  *struct {
+		Message string         `json:"message"`
+		Info    jsontext.Value `json:"codexErrorInfo"` // a name, or an object with the name as its only key
+		More    string         `json:"additionalDetails"`
+	} `json:"error"`
+}
+
+// input is a message as Codex takes it.
+func input(blocks []chat.Block) []any {
+	list := []any{}
+	for _, b := range blocks {
+		var picture struct {
+			Data string `json:"data"`
+			Mime string `json:"mimeType"`
+		}
+		if b.Type == "image" && json.Unmarshal(b.Raw, &picture) == nil {
+			list = append(list, map[string]any{"type": "image", "url": "data:" + picture.Mime + ";base64," + picture.Data})
+			continue
+		}
+		list = append(list, map[string]any{"type": "text", "text": b.Text, "text_elements": []any{}})
+	}
+	return list
+}
+
+func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
+	over := make(chan turn, 10)
+	w.mu.Lock()
+	w.begun, w.stopped, w.over, w.text, w.aside = "", false, over, "", nil
+	w.mu.Unlock()
+	var started struct {
+		Turn turn `json:"turn"`
+	}
+	if err := w.Ask(ctx, "turn/start", map[string]any{"threadId": w.Before(), "input": input(blocks)}, &started); err != nil {
+		return "", err
+	}
+	w.mu.Lock()
+	w.begun = started.Turn.ID
+	stopped := w.stopped
+	w.mu.Unlock()
+	if stopped {
+		w.Cancel(ctx)
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return "", context.Cause(ctx)
+		case t := <-over:
+			if t.ID != started.Turn.ID {
+				continue
+			}
+			w.mu.Lock()
+			said := strings.TrimSpace(strings.Join(append(w.aside, w.text), "\n\n"))
+			w.mu.Unlock()
+			w.Wrote(said)
+			if t.Status == "interrupted" {
+				return "cancelled", nil
+			}
+			return t.Status, w.failure(ctx, t)
+		}
+	}
+}
+
+// failure is what went wrong in a turn, or nothing.
+func (w *way) failure(ctx context.Context, t turn) error {
+	if t.Error == nil {
+		if t.Status == "failed" {
+			return &acp.Wrong{Message: "it failed without saying why"}
+		}
+		return nil
+	}
+	no := &acp.Wrong{Message: t.Error.Message}
+	if t.Error.More != "" {
+		no.Data, _ = json.Marshal(t.Error.More)
+	}
+	switch info := name(t.Error.Info); info {
+	case "unauthorized":
+		no.Code = acp.NeedsLogin
+	case "usageLimitExceeded":
+		no.Limit, no.Until = true, w.resets(ctx)
+	case "apiKeySpendLimitExceeded", "projectSpendLimitExceeded", "organizationSpendLimitExceeded", "gatewaySpendLimitExceeded", "rateLimitExceeded":
+		no.Limit = true
+	}
+	return no
+}
+
+// name is what kind of error it is.
+func name(info jsontext.Value) (name string) {
+	if json.Unmarshal(info, &name) == nil {
+		return name
+	}
+	var with map[string]jsontext.Value
+	json.Unmarshal(info, &with)
+	for name = range with {
+		return name
+	}
+	return ""
+}
+
+// limits is how much of its plan the person used.
+type limits struct {
+	First  *window `json:"primary"`
+	Second *window `json:"secondary"`
+}
+
+type window struct {
+	Used   float64 `json:"usedPercent"`
+	Resets int64   `json:"resetsAt"` // seconds since 1970
+}
+
+// until is when all that is used up is there again, or zero.
+func (l limits) until() (at time.Time) {
+	for _, one := range []*window{l.First, l.Second} {
+		if one != nil && one.Used >= 100 && one.Resets > 0 && time.Unix(one.Resets, 0).After(at) {
+			at = time.Unix(one.Resets, 0)
+		}
+	}
+	return at
+}
+
+func (l limits) known() bool {
+	return l.First != nil && l.First.Resets > 0 || l.Second != nil && l.Second.Resets > 0
+}
+
+func (w *way) resets(ctx context.Context) time.Time {
+	w.mu.Lock()
+	said := w.limits
+	w.mu.Unlock()
+	if now, err := w.used(ctx); err == nil && !now.until().IsZero() {
+		return now.until()
+	}
+	return said.until()
+}
+
+func (w *way) used(ctx context.Context) (limits, error) {
+	ctx, over := context.WithTimeout(ctx, 10*time.Second)
+	defer over()
+	var is struct {
+		Limits limits `json:"rateLimits"`
+	}
+	err := w.Ask(ctx, "account/rateLimits/read", nil, &is)
+	return is.Limits, err
+}
+
+// Limits is that of acp.Limits. With the key of an API there is no plan that says it.
+func (w *way) Limits(ctx context.Context) bool {
+	is, err := w.used(ctx)
+	return err == nil && is.known()
+}
+
+// Steer is that of acp.Steers.
+func (w *way) Steer(ctx context.Context, blocks []chat.Block) error {
+	w.mu.Lock()
+	turn := w.begun
+	w.mu.Unlock()
+	if turn == "" {
+		return errors.New("its turn hasn't begun yet")
+	}
+	return w.Ask(ctx, "turn/steer", map[string]any{"threadId": w.Before(), "expectedTurnId": turn, "input": input(blocks)}, nil)
+}
+
+// Cancel ends the turn, and those of the agents that Codex started itself.
+func (w *way) Cancel(ctx context.Context) {
+	w.mu.Lock()
+	turns := map[string]string{}
+	for thread, turn := range w.turns {
+		turns[thread] = turn
+	}
+	if w.stopped = true; w.begun != "" {
+		turns[w.Before()] = w.begun
+	}
+	w.mu.Unlock()
+	for thread, turn := range turns {
+		go func() {
+			ctx, over := context.WithTimeout(ctx, 10*time.Second)
+			defer over()
+			if err := w.Ask(ctx, "turn/interrupt", map[string]any{"threadId": thread, "turnId": turn}, nil); err != nil && ctx.Err() == nil {
+				w.Host.Log("Codex didn't end a turn: %v", err)
+			}
+		}()
+	}
+}
+
+// item is something in a turn: a text, a command, a change.
+type item struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Text     string `json:"text"`
+	Delivery string `json:"delivery"` // of a text: "async" when it is for the person while the turn goes on
+	Changes  []struct {
+		Path string `json:"path"`
+		Kind struct {
+			To string `json:"move_path"`
+		} `json:"kind"`
+	} `json:"changes"`
+}
+
+// about is what most of its messages have.
+type about struct {
+	Thread string `json:"threadId"`
+	Turn   turn   `json:"turn"`
+	Item   item   `json:"item"`
+	Limits limits `json:"rateLimits"`
+
+	// Of a question.
+	ID       string         `json:"itemId"`
+	Kind     string         `json:"kind"`
+	Command  string         `json:"command"`
+	Folder   string         `json:"cwd"`
+	Root     string         `json:"grantRoot"`
+	Internet jsontext.Value `json:"networkApprovalContext"`
+	More     jsontext.Value `json:"additionalPermissions"`
+}
+
+func (w *way) Got(ctx context.Context, l acp.Line, working *sync.WaitGroup) {
+	var is about
+	if err := json.Unmarshal(l.Params, &is); err != nil && len(l.ID) > 0 {
+		w.Host.Log("Codex asked something that isn't known: %v", err)
+		w.Unknown(l)
+		return
+	}
+	own := is.Thread == w.Before()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch l.Method {
+	case "turn/started":
+		w.turns[is.Thread] = is.Turn.ID
+	case "turn/completed":
+		delete(w.turns, is.Thread)
+		if own && w.over != nil {
+			select {
+			case w.over <- is.Turn:
+			default: // nobody waits for so many
+			}
+		}
+	case "item/started":
+		if is.Item.Type == "fileChange" {
+			for _, c := range is.Item.Changes {
+				w.changes[is.Item.ID] = append(w.changes[is.Item.ID], c.Path)
+				if c.Kind.To != "" {
+					w.changes[is.Item.ID] = append(w.changes[is.Item.ID], c.Kind.To)
+				}
+			}
+		}
+	case "item/completed":
+		delete(w.changes, is.Item.ID)
+		if own && is.Item.Type == "agentMessage" && strings.TrimSpace(is.Item.Text) != "" {
+			if is.Item.Delivery != "" {
+				w.aside = append(w.aside, is.Item.Text)
+			} else {
+				w.text = is.Item.Text
+			}
+		}
+	case "account/rateLimits/updated":
+		if is.Limits.known() {
+			w.limits = is.Limits
+		}
+	case "item/commandExecution/requestApproval":
+		if is.Kind != "" && is.Kind != "command" || !empty(is.Internet) || !empty(is.More) { // more than a command, which nobody could look at
+			w.Host.Log("Refused %q of Codex, which isn't only a command", is.Kind)
+			w.Answer(l, map[string]any{"decision": "decline"})
+			return
+		}
+		w.Question(ctx, working, acp.Command(is.ID, commands.Unwrapped(is.Command), is.Folder), w.decides(l))
+	case "item/fileChange/requestApproval":
+		if is.Root != "" { // for all that is there, from then on
+			w.Answer(l, map[string]any{"decision": "decline"})
+			return
+		}
+		w.Question(ctx, working, acp.Change(is.ID, slices.Clone(w.changes[is.ID])), w.decides(l))
+	case "item/permissions/requestApproval":
+		w.Answer(l, map[string]any{"permissions": map[string]any{}, "scope": "turn"})
+	case "mcpServer/elicitation/request":
+		w.Answer(l, map[string]any{"action": "decline", "content": nil, "_meta": nil})
+	case "item/tool/requestUserInput":
+		w.Answer(l, map[string]any{"answers": map[string]any{}})
+	default:
+		w.Unknown(l)
+	}
+}
+
+// decides answers for one time. An answer that Codex would keep is never given: it would count whatever the person changes later.
+func (w *way) decides(l acp.Line) func(context.Context, bool) {
+	return func(_ context.Context, allow bool) {
+		is := "decline"
+		if allow {
+			is = "accept"
+		}
+		w.Answer(l, map[string]any{"decision": is})
+	}
+}
+
+func empty(v jsontext.Value) bool { return len(v) == 0 || string(v) == "null" }

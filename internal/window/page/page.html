@@ -74,7 +74,8 @@ footer { display: flex; justify-content: space-between; gap: 18px; padding: 14px
 .set { display: flex; align-items: baseline; gap: 10px; padding: 8px var(--side); }
 .set .link { flex: none; max-width: 50%; text-align: end; }
 .values { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px var(--side) 10px; }
-.btn[aria-checked='true'] { border-color: var(--blue); background: var(--ground); color: var(--brand); }
+.two small.bad { font-weight: 700; }
+.btn[aria-checked='true'], .btn[aria-expanded='true'] { border-color: var(--blue); background: var(--ground); color: var(--brand); }
 .late { color: var(--held); font-weight: 700; }
 .either { flex: none; display: flex; gap: 8px; }
 .step { flex: none; width: 40px; height: 36px; border: 1px solid var(--edge); border-radius: 6px; font-size: 20px; font-weight: 700; line-height: 1; text-align: center; }
@@ -99,10 +100,16 @@ output { flex: none; min-width: 32px; font-size: 20px; font-weight: 800; text-al
 .kind .two { flex: 1; }
 .kind .held { font-weight: 600; }
 .kind .words { display: grid; gap: 10px; padding: 0 16px 14px 48px; }
-textarea { display: block; width: 100%; height: 96px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--ink); font: 14px/1.45 'Plus Jakarta Sans', system-ui, sans-serif; resize: none; cursor: text; -webkit-user-select: text; user-select: text; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+textarea, input[type='text'] { display: block; width: 100%; height: 96px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--ink); font: 14px/1.45 'Plus Jakarta Sans', system-ui, sans-serif; resize: none; cursor: text; -webkit-user-select: text; user-select: text; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+input[type='text'] { height: 42px; }
 textarea::placeholder { color: var(--mute); opacity: 1; }
 textarea:disabled { opacity: 0.7; cursor: default; }
 .box { border: 1px solid var(--line); border-radius: 8px; }
+.field { display: grid; gap: 6px; font-size: 14px; }
+.more { display: grid; gap: 8px; padding: 0 0 14px calc(var(--side) + 30px); }
+.more > .set, .more > .values { padding-left: 0; }
+.more > code { margin-right: var(--side); }
+.line > svg { flex: none; color: var(--mute); }
 .box > * + * { border-top: 1px solid var(--line); }
 .box .in { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 .in > .grow { display: grid; gap: 2px; }
@@ -157,6 +164,8 @@ nav small { font-weight: 700; }
   const chosen = new Map(); // of a question with items: what is chosen, by the id of the question
   const sent = new Set(); // questions that were answered just now
   let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
+  let changing = '', removing = '', form; // of the agents of this computer: whose settings are open, which one goes, and what is typed about one
+  let tested, tried = false; // the test that was there last, and whether what is wrong is about something that was pressed here
   let reading; // whose instructions are read, in the starting prompt
 
   // ---- What holds the page. Each system has its own way
@@ -167,7 +176,7 @@ nav small { font-weight: 700; }
     else alert(text); // on Linux the window gets this in place of a dialog
   };
   const say = (what) => pass(JSON.stringify(what));
-  const act = (what, id, value, items, who) => say({ act: { do: what, id, value, items, who } });
+  const act = (what, id, value, items, who, typed) => say({ act: { do: what, id, value, items, who, typed } });
 
   // ---- Making and changing what is on the page
   /** An element. `about` has its attributes, and `press` for what happens when it is pressed. What is false or missing isn't there. */
@@ -199,7 +208,7 @@ nav small { font-weight: 700; }
     is.press = will.press;
     is.change = will.change;
     if (is.type === 'checkbox') is.checked = will.hasAttribute('checked');
-    if (is.nodeName === 'TEXTAREA') { // what is typed in it is its own
+    if (is.nodeName === 'TEXTAREA' || is.type === 'text') { // what is typed in it is its own
       if (is.value !== will.value) is.value = will.value;
       return;
     }
@@ -254,6 +263,7 @@ nav small { font-weight: 700; }
       const answer = () => {
         if (performance.now() < settled || sent.has(q.id)) return;
         sent.add(q.id);
+        if (a.value === 'change') form = { ...state.settings.agents.form };
         draw();
         act('answer', q.id, a.value, a.counts ? picked : undefined);
       };
@@ -328,10 +338,13 @@ nav small { font-weight: 700; }
 
     question: () => asks(state.question),
   };
-  const asks = (q) => el('section', { class: 'question', key: q.id, 'aria-label': q.title }, el('h1', {}, q.title), q.exact && exact(q.exact), q.texts?.map((text) => el('p', {}, text)),
+  const wrong = (text) => text && el('div', { class: 'wrong', role: 'alert', key: 'wrong' }, el('i', {}), el('span', {}, text));
+  const asks = (q) => el('section', { class: 'question', key: q.id, 'aria-label': q.title }, el('h1', {}, q.title), q.exact && exact(q.exact), wrong(q.wrong), q.texts?.map((text) => el('p', {}, text)),
+        q.said && el('b', { class: 'small', key: 'what it said' }, 'What it said'), q.said && exact(q.said),
+        q.facts && el('div', { class: 'box', key: 'facts' }, q.facts.map((f) => el('div', { class: 'in', key: f.what }, el('span', { class: 'grow' }, f.what), el('b', {}, f.is)))),
         q.pick && el('div', { class: 'box on', key: 'pick' }, el('div', { class: 'in' }, el('div', { class: 'grow' }, el('b', {}, q.pick.path), el('small', {}, q.pick.about)))),
         q.pick && button('link pick', 'Choose another folder', () => act('choose-folder', q.id)),
-        q.pick?.wrong && el('div', { class: 'wrong', role: 'alert' }, el('i', {}), el('span', {}, q.pick.wrong)),
+        wrong(q.pick?.wrong),
         q.folders && folders(q.folders, true),
         q.items && items(q), q.note && el('small', { key: 'note' }, q.note), answers(q));
   const wordOf = (one) => one.values.find((v) => v.value === one.value)?.label ?? one.value;
@@ -409,6 +422,35 @@ nav small { font-weight: 700; }
           !s.off && row('Stop all agents', '', 'Stop all', () => act('stop-all')),
           !s.off && row('Log out', s.account, 'Log out', () => act('log-out')),
           row('Quit Outpost', '', 'Quit', () => act('quit')));
+      },
+    },
+
+    agents: {
+      name: 'Agents',
+      title: () => (state.settings.agents.test || form ? null : 'Agents'),
+      parts() {
+        const s = state.settings, a = s.agents, off = !a.changes;
+        if (a.test) return asks(a.test);
+        if (form) return typing(a);
+        const row = (k, button) => el('div', { class: 'line set', key: k.id }, icon('m4 6 4 4-4 4M10 14h6'),
+          el('div', { class: 'grow two' }, el('b', {}, k.name), k.doing.text && el('small', { class: k.doing.tone, role: 'status' }, k.doing.text)), button);
+        const goes = (k) => removing === k.id && el('div', { class: 'more', key: `goes ${k.id}`, role: 'alert' }, el('span', { class: 'small' }, `Remove ${k.name} from Outpost? Its program, its login and its settings stay as they are.`),
+          el('div', { class: 'saves' }, button('btn blue', 'Remove it', () => { removing = ''; act('remove-agent', k.id); draw(); }), button('link small', 'Cancel', () => { removing = ''; draw(); })));
+        const remove = (k) => k.added && button('btn', 'Remove', () => { removing = k.id; draw(); }, { 'aria-label': `Remove ${k.name}`, disabled: s.locked });
+        return [tried && wrong(a.wrong) && el('div', { class: 'text', key: 'wrong' }, wrong(a.wrong)),
+          el('section', { key: 'on' }, el('h2', {}, 'Turned on'), el('div', { class: 'rows' }, a.on?.map((k) => el('div', { key: k.id }, row(k, button('btn', 'Change', () => {
+            changing = changing === k.id ? '' : k.id;
+            unfolded = removing = '';
+            sure = undefined;
+            draw();
+          }, { 'aria-expanded': String(changing === k.id), 'aria-label': `Change ${k.name}` })),
+          changing === k.id && el('div', { class: 'more', key: 'more' }, k.note && el('small', {}, k.note), rows(k.settings, s.locked, (id, value) => act('set-agent', id, value, undefined, k.id)), k.command && exact(k.command),
+            el('div', { class: 'answers' }, k.added && button('btn', 'Test again', () => { tried = true; act('test-agent', k.id); }, { 'aria-label': `Test ${k.name} again`, disabled: off }),
+              button('btn', 'Turn off', () => act('turn-off', k.id), { 'aria-label': `Turn off ${k.name}`, disabled: s.locked }), remove(k))), goes(k)))),
+          !a.on?.length && note('None, so no agent can start here.')),
+          a.off?.length && el('section', { key: 'off' }, el('h2', {}, 'Found here, not turned on'), el('div', { class: 'rows' }, a.off.map((k) => el('div', { key: k.id }, row(k, [remove(k),
+            button('btn', 'Turn on', () => { if (k.needs) type(k.form); else { tried = true; act('turn-on', k.id); } }, { 'aria-label': `Turn on ${k.name}`, disabled: off })]), goes(k))))),
+          (a.adds || a.note) && el('section', { key: 'add' }, el('div', { class: 'text' }, a.note && el('small', {}, a.note), a.adds && button('btn', 'Add another agent', () => type({ command: '', name: '', login: '' }), { disabled: off })))];
       },
     },
 
@@ -515,11 +557,38 @@ nav small { font-weight: 700; }
     },
   };
 
+  /** Opens the form about an agent. */
+  function type(is) {
+    form = { ...is };
+    tried = false;
+    draw();
+    root.querySelector('.page')?.scrollTo(0, 0);
+    root.querySelector('input[type=text]')?.focus();
+  }
+  function typing(a) {
+    const field = (id, label, about, placeholder) => {
+      const e = el('input', { type: 'text', key: id, placeholder, maxlength: 4000, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off' });
+      e.value = form[id] ?? '';
+      e.change = (typed) => { form[id] = typed; draw(); };
+      return el('label', { class: 'field', key: id }, el('b', {}, label), e, about && el('small', {}, about));
+    };
+    const said = { command: form.command?.trim(), name: form.name?.trim(), login: (a.login && form.login?.trim()) || undefined };
+    return el('section', { class: 'question', key: 'form', 'aria-label': 'Add another agent' }, el('h1', {}, 'Which command starts the agent?'), el('p', {}, 'Outpost runs it on this computer. Only add a program that you trust.'),
+      field('command', 'Command', 'Use the one that speaks ACP, if it has one. Its documentation says which that is. Otherwise use one that takes a message and prints the answer, and write {message} where that goes. It can only reply then.', 'quill serve --acp'), field('name', 'Name', '', 'Quill'),
+      a.login && field('login', 'Folder with its login and settings', 'In the sandbox, it can open this and no other login. It can change all that is in it.', '~/.quill'),
+      tried && wrong(a.wrong), el('small', { key: 'plan' }, 'The test sends it a few short messages. That uses a little of its plan.'),
+      el('div', { class: 'answers' }, button('link', 'Cancel', () => { form = undefined; draw(); }),
+        button('btn large blue', 'Test it', () => { tried = true; act('add-agent', undefined, undefined, undefined, undefined, said); }, { disabled: !a.changes || !said.command || !said.name })));
+  }
+
   /** Opens a page. The keyboard stays at the menu. */
   function turn(to) {
     page = to;
     unfolded = who = '';
-    sure = draft = undefined;
+    sure = draft = form = undefined;
+    changing = removing = '';
+    tried = false;
+    if (to === 'agents') act('look-again');
     if (to === 'prompt') read(state.settings.folders?.[0].id);
     draw();
   }
@@ -532,7 +601,7 @@ nav small { font-weight: 700; }
         return el('button', { type: 'button', key: id, class: mark && 'held', 'aria-current': id === page && 'page', disabled: !!q, press: () => turn(id) }, one.name, mark && el('small', { class: 'held' }, mark));
       })),
       el('div', { key: 'right', class: 'right' }, q ? el('div', { class: 'page', key: 'question', tabindex: '-1' }, asks(q))
-        : [el('div', { class: 'page', key: page + who, tabindex: '-1' }, el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
+        : [el('div', { class: 'page', key: page + who, tabindex: '-1' }, open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
     ];
   }
 
@@ -544,7 +613,7 @@ nav small { font-weight: 700; }
     if (who && !user()) who = unfolded = ''; // they are gone
     if (sure && (state.settings.locked || state.settings.question)) sure = undefined;
     const q = apart ? state.settings.question : state.question;
-    const now = JSON.stringify([q?.id, apart ? page + who : [view, state.asks?.map((q) => q.id)]]);
+    const now = JSON.stringify([q?.id, apart ? page + who + (state.settings.agents.test?.id ?? '') : [view, state.asks?.map((q) => q.id)]]);
     if (now !== order) settled = performance.now() + SETTLE;
     order = now;
     const has = document.activeElement;
@@ -580,12 +649,13 @@ nav small { font-weight: 700; }
     if (one && !one.disabled) one.press?.();
   });
   document.addEventListener('change', (e) => { if (e.target.type === 'checkbox') e.target.change?.(e.target.checked); });
-  document.addEventListener('input', (e) => { if (e.target.nodeName === 'TEXTAREA') e.target.change?.(e.target.value); });
+  document.addEventListener('input', (e) => { if (e.target.nodeName === 'TEXTAREA' || e.target.type === 'text') e.target.change?.(e.target.value); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !apart) {
       e.preventDefault(); // otherwise WebKit on Linux gives it to the window, which is closed by then, and swallows the next key instead
       say({ close: true });
     }
+    if (e.key === 'Enter' && e.target.type === 'text' && !e.isComposing) e.target.closest('.question')?.querySelector('.btn.blue:enabled')?.press();
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], group = e.target.closest?.('[role=radio]')?.closest('[role=radiogroup]');
     if (step && group) {
       const all = [...group.querySelectorAll('[role=radio]')];
@@ -602,6 +672,9 @@ nav small { font-weight: 700; }
       const folders = next.settings.folders;
       if (apart && page === 'prompt' && folders?.length && !folders.some((f) => f.id === reading)) read(folders[0].id); // that product is gone
       limit = undefined;
+      const { test } = next.settings.agents;
+      if (test && test.id !== tested) form = undefined; // it is taken
+      tested = test?.id;
       const browser = next.settings.browser; // the text is taken
       if (browser.preferred.value === 'other' && browser.other === draft?.trim() || browser.about.some((one) => one.value === 'other' && one.cant)) draft = undefined;
       later = Math.min(later, next.settings.restart?.agents ?? 0);
@@ -613,7 +686,7 @@ nav small { font-weight: 700; }
       unfolded = '';
       order = '';
       if (apart) {
-        turn(o.limit ? 'general' : 'permissions');
+        turn(Object.hasOwn(pages, o.page ?? '') ? o.page : o.limit ? 'general' : 'permissions');
         ((o.limit && [...root.querySelectorAll('.step')].at(-1)) || rest()).focus({ preventScroll: true });
         say({ size: { w: 780, h: 580 } }); // at first. After that, only the person changes it
         return;

@@ -169,7 +169,7 @@ func (s *session) leaves(m message) {
 		delete(s.news.runs, m.Task)
 	}
 	if now := len(s.news.runs) > 0; now != before {
-		s.host.Left(now)
+		s.Host.Left(now)
 	}
 }
 
@@ -177,6 +177,6 @@ func (s *session) leaves(m message) {
 func (s *session) wakes() {
 	if s.news.over && s.news.listens && !s.news.woke && s.alone() {
 		s.news.woke = true
-		s.host.Wake()
+		s.Host.Wake()
 	}
 }

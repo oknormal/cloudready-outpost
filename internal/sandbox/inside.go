@@ -49,7 +49,11 @@ func Hook() {
 		return
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, said+err.Error())
+		from := said
+		if errors.As(err, new(denial)) {
+			from = "Outpost: "
+		}
+		fmt.Fprintln(os.Stderr, from+err.Error())
 		os.Exit(126)
 	}
 	os.Exit(0)
@@ -104,10 +108,14 @@ func runCommand(file, program string, args []string) error {
 	}
 	used.WriteString(".")
 	used.Close()
+	p, args, set, err := in.asked(p, args)
+	if err != nil {
+		return err
+	}
 	if m := loginToken.FindStringSubmatch(strings.Join(args, " ")); m != nil {
 		return in.lend(m[1])
 	}
-	p.Env = in.marked(in.forCommands(os.Environ()), p.Argv)
+	p.Env = in.marked(in.forCommands(os.Environ(), set...), p.Argv)
 	m := token.FindStringSubmatch(strings.Join(args, " "))
 	if m == nil {
 		return in.enter(p, false)
@@ -190,6 +198,14 @@ func (in *inside) check() error {
 		return err
 	}
 	test, err := os.CreateTemp(in.Start, ".cloudready-outpost-check-")
+	if in.ReadOnly {
+		if err != nil {
+			return nil
+		}
+		test.Close()
+		os.Remove(test.Name())
+		return errors.New("a command could write to the folder of the agent. So the agent isn't started")
+	}
 	if err != nil {
 		return fmt.Errorf("a command can't write to the folder of the agent: %w", err)
 	}

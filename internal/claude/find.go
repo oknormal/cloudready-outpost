@@ -65,14 +65,23 @@ func behindScript(program string) string {
 	return real
 }
 
-// ready says why Claude Code can't start: it is too old, or nobody is logged in.
-func ready(ctx context.Context, program string, env []string) error {
+// Look says whether Claude Code can start, and which version it is.
+func Look(ctx context.Context) (version string, err error) {
+	program, err := find()
+	if err != nil {
+		return "", err
+	}
+	return ready(ctx, program, nil)
+}
+
+// ready gives the version, and says why Claude Code can't start: it is too old, or nobody is logged in.
+func ready(ctx context.Context, program string, env []string) (version string, err error) {
 	said, err := ask(ctx, program, env, "--version")
 	if err != nil {
-		return &agents.Failure{Reason: protocol.NotInstalled, Err: fmt.Errorf("Claude Code doesn't start: %w", err)}
+		return "", &agents.Failure{Reason: protocol.NotInstalled, Err: fmt.Errorf("Claude Code doesn't start: %w", err)}
 	}
-	if version := number.FindString(said); older(version, oldest) {
-		return &agents.Failure{Reason: protocol.Outdated, Err: fmt.Errorf("Claude Code is version %q, and has to be %s or newer. Run \"claude update\"", version, oldest)}
+	if version = number.FindString(said); older(version, oldest) {
+		return version, &agents.Failure{Reason: protocol.Outdated, Err: fmt.Errorf("Claude Code is version %q, and has to be %s or newer. Run \"claude update\"", version, oldest)}
 	}
 	said, _ = ask(ctx, program, env, "auth", "status") // ends with 1 when nobody is
 	var login struct {
@@ -80,9 +89,9 @@ func ready(ctx context.Context, program string, env []string) error {
 	}
 	// Without an answer that this knows, it starts, and says it by itself
 	if json.Unmarshal([]byte(said), &login) == nil && login.LoggedIn != nil && !*login.LoggedIn {
-		return notLoggedIn()
+		return version, notLoggedIn()
 	}
-	return nil
+	return version, nil
 }
 
 func notLoggedIn() error {

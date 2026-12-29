@@ -38,9 +38,12 @@ type inside struct {
 	Mounts             mounts   // Linux: what sandbox-net does before the boxes are made
 	Unreachable        []string // Linux: addresses of this computer
 	Bwrap, Nsenter, IP string
-	Lend               string // Linux and macOS: the socket for commands of Box.Lend
-	Docker             bool   // Linux: commands have a Docker
-	Asked              string // What docker.Asked is for a command that deploys, so that its Docker knows that the permission for that was looked up
+	Lend               string   // Linux and macOS: the socket for commands of Box.Lend
+	Gate               string   // The socket of Config.Gate, or on Windows the pipe
+	Given, Same        []string // With a Gate: see given
+	ReadOnly           bool     // Nothing in the folder can be changed
+	Docker             bool     // Linux: commands have a Docker
+	Asked              string   // What docker.Asked is for a command that deploys, so that its Docker knows that the permission for that was looked up
 }
 
 type box struct {
@@ -88,6 +91,9 @@ func newBox(c Config) (b *box, err error) {
 	}
 	if program, _ := os.Executable(); !hooked && c.Helper == program {
 		return nil, errors.New("main has to call sandbox.Hook first") // It would do all that it does again, for each part of the sandbox
+	}
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" && (c.Gate != nil || c.ReadOnly) {
+		return nil, errors.New("the sandbox of this system only holds the commands of an agent, and not the agent itself")
 	}
 	if c.Folder == "" {
 		return nil, errors.New("no folder for the agent")
@@ -198,14 +204,19 @@ func newBox(c Config) (b *box, err error) {
 			return nil, err
 		}
 	}
-	b = &box{config: c, links: links, inside: inside{Dir: c.Dir, Home: home, Prefix: filepath.Join(c.Dir, prefixName), Folder: c.Folder, Start: c.Start, Net: c.Internet != Allow, Way: c.Way != nil, Own: c.Own != nil}}
+	b = &box{config: c, links: links, inside: inside{Dir: c.Dir, Home: home, Prefix: filepath.Join(c.Dir, prefixName), Folder: c.Folder, Start: c.Start, Net: c.Internet != Allow, Way: c.Way != nil, Own: c.Own != nil, ReadOnly: c.ReadOnly}}
 	// Dir can be in that folder. Then the agent sees that there is a folder, with only Dir in it
 	b.Settings = []string{store.File(), store.Socket(), store.Log(), store.Starts(), filepath.Join(place, "credential")}
 	b.Settings = append(b.Settings, siblings(place, []string{c.Dir})...)
 	b.Closed = append(slices.Clone(b.Settings), place)
 	b.env = environment(home)
 	// Otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
-	b.env = append(b.env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=branch.autoSetupMerge", "GIT_CONFIG_VALUE_0=false")
+	count := "GIT_CONFIG_COUNT=1"
+	if c.Gate != nil { // a folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
+		count = "GIT_CONFIG_COUNT=3"
+		b.env = append(b.env, "GIT_CONFIG_KEY_1=safe.bareRepository", "GIT_CONFIG_VALUE_1=explicit", "GIT_CONFIG_KEY_2=core.fsmonitor", "GIT_CONFIG_VALUE_2=false")
+	}
+	b.env = append(b.env, count, "GIT_CONFIG_KEY_0=branch.autoSetupMerge", "GIT_CONFIG_VALUE_0=false")
 	b.env = append(append(b.env, c.Env...), c.Open.Env...)
 	b.EnvPass = names(slices.Concat(c.Env, c.Open.Env))
 	b.EnvOnly = names(c.AgentEnv)
@@ -232,6 +243,7 @@ func (b *box) finish(opened []string) error {
 	}
 	slices.Sort(b.Closed)
 	b.Closed = slices.Compact(b.Closed)
+	b.Given, b.Same = b.given(b.env)
 	data, err := json.Marshal(b.inside)
 	if err != nil {
 		return err
@@ -440,16 +452,17 @@ func environment(home string) []string {
 var secretName = regexp.MustCompile(`(?i)TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|^SSH_AUTH_SOCK$`)
 
 // forCommands takes away what only the agent may have, also what it set by itself.
-func (in *inside) forCommands(env []string) (kept []string) {
-	instead := names(in.Proxy)
-	for _, e := range env {
-		name, _, _ := strings.Cut(e, "=")
-		if slices.Contains(instead, name) || slices.Contains(in.EnvOnly, name) || secretName.MatchString(name) && !slices.Contains(in.EnvPass, name) {
-			continue
+func (in *inside) forCommands(env []string, allowed ...string) (kept []string) {
+	for _, e := range in.asGiven(env, allowed) {
+		if name, _, _ := strings.Cut(e, "="); in.passes(name) {
+			kept = append(kept, e)
 		}
-		kept = append(kept, e)
 	}
 	return append(kept, in.Proxy...)
+}
+
+func (in *inside) passes(name string) bool {
+	return !slices.Contains(names(in.Proxy), name) && !slices.Contains(in.EnvOnly, name) && (!secretName.MatchString(name) || slices.Contains(in.EnvPass, name))
 }
 
 func names(env []string) (names []string) {

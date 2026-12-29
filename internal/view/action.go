@@ -9,6 +9,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
+	"github.com/oknormal/cloudready-outpost/internal/window"
 )
 
 // Do is what someone pressed. These are all the things that can be done in Outpost itself.
@@ -42,6 +43,14 @@ const (
 	UpdateIt     Do = "update"        // asks whether to install the newer version now
 	CheckNow     Do = "check-now"     // looks for a newer version, and installs nothing
 	KeepFolders  Do = "keep-folders"  // products go on sharing a folder, and nobody is asked about that again
+	LookAgain    Do = "look-again"    // looks now which agents are installed and ready
+	SetAgent     Do = "set-agent"     // ID is settings.MakeFirst or settings.ForOthers, Value is Yes or No, and Who is the agent of this computer
+	TurnOn       Do = "turn-on"       // ID is such an agent, also one that was only found. It is tested first
+	TurnOff      Do = "turn-off"      // ID is such an agent
+	TestAgent    Do = "test-agent"    //
+	RemoveAgent  Do = "remove-agent"  //
+	AddAgent     Do = "add-agent"     // Typed is a new one. It is tested first
+	OfTest       Do = "of-test"       // ID is the test as it was shown, and Value one of its answers
 )
 
 // The two answers to a Question.
@@ -50,13 +59,14 @@ const (
 	No  = "no"
 )
 
-// Action is one press. It names what it is about by its id, so it always means what was shown, also when that has another place by now. It never has an
-// address, a path or a command in it.
+// Action is one press. It names what it is about by its id, so it always means what was shown, also when that has another place by now. Only AddAgent has a
+// command and a path in it, which the person typed.
 type Action struct {
 	Do    Do
 	ID    string
 	Value string
 	Who   string // is one of the Users, by their id
+	Typed *window.Typed
 }
 
 // Hands do what is pressed.
@@ -77,7 +87,7 @@ var (
 // Do does it. What can take a while goes on after that. An error is in the log already, and says that nothing was done.
 func (h Hands) Do(a Action) error {
 	err := h.do(a)
-	if err != nil && a.Do != Set && a.Do != SetFor && a.Do != AsOthers && a.Do != Limit && a.Do != AddSite && a.Do != KeepFolders { // Control wrote those down
+	if err != nil && a.Do != Set && a.Do != SetFor && a.Do != AsOthers && a.Do != Limit && a.Do != AddSite && a.Do != KeepFolders && a.Do != AddAgent { // Control wrote those down
 		h.Control.Log("%q was pressed %s, but %v", a.Do, h.Where, err)
 	}
 	return err
@@ -219,6 +229,29 @@ func (h Hands) do(a Action) error {
 			return errGone
 		}
 		go c.CheckUpdate()
+	case LookAgain:
+		c.LookAgain()
+	case SetAgent:
+		what := map[Action]string{{ID: settings.MakeFirst, Value: Yes}: settings.MakeFirst, {ID: settings.ForOthers, Value: Yes}: settings.ForOthers, {ID: settings.ForOthers, Value: No}: settings.ForMe}[Action{ID: a.ID, Value: a.Value}]
+		if what == "" {
+			return errUnknown
+		}
+		return c.ChangeKind(a.Who, what, h.Where)
+	case TurnOn:
+		return h.turnsOn(now, a.ID)
+	case TurnOff:
+		return c.ChangeKind(a.ID, settings.TurnOff, h.Where)
+	case RemoveAgent:
+		return c.ChangeKind(a.ID, settings.Remove, h.Where)
+	case TestAgent:
+		return c.TryAgain(a.ID, false, h.Where)
+	case AddAgent:
+		if a.Typed == nil {
+			return errUnknown
+		}
+		return c.Added(a.Typed.Command, a.Typed.Name, a.Typed.Login, h.Where)
+	case OfTest:
+		return h.ofTest(now, a)
 	default:
 		return fmt.Errorf("Outpost can't do %q", a.Do)
 	}

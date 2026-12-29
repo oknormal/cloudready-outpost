@@ -416,7 +416,11 @@ func (c *Control) placed(a *agent) error {
 	if failure != nil {
 		return failure
 	}
-	a.project = folder
+	kind, failure := c.kindFor(a.kind.ID, a.by, a.whose)
+	if failure != nil {
+		return failure
+	}
+	a.kind, a.project = kind, folder
 	if a.takes != nil {
 		a.project = takesOverIn(folder, a.takes.Folder)
 	}

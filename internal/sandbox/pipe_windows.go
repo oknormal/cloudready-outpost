@@ -36,27 +36,34 @@ var (
 // What the other side may do with a pipe: read and write, and not make another end of it, which GENERIC_WRITE would include.
 const readWrite = 0x12019b
 
+// pipeName is how the names of all pipes of Outpost begin.
+const pipeName = `\\.\pipe\cloudready-outpost-`
+
 type pipeServer struct {
 	name string
 	who  *syscall.SecurityAttributes
 	next syscall.Handle
 }
 
-// newPipe makes a pipe that only the person and one box can open.
+// newPipe makes a pipe that only the person and one box can open, or without a box only the person.
 func newPipe(box string) (*pipeServer, error) {
 	me, err := user.Current()
 	if err != nil {
 		return nil, err
 	}
 	// The last part is needed because everything in a box has a low integrity level
-	text, _ := syscall.UTF16PtrFromString(fmt.Sprintf("D:P(A;;GA;;;%s)(A;;%#x;;;%s)S:(ML;;NW;;;LW)", me.Uid, readWrite, box))
+	rights := fmt.Sprintf("D:P(A;;GA;;;%s)(A;;%#x;;;%s)S:(ML;;NW;;;LW)", me.Uid, readWrite, box)
+	if box == "" {
+		rights = fmt.Sprintf("D:P(A;;GA;;;%s)", me.Uid)
+	}
+	text, _ := syscall.UTF16PtrFromString(rights)
 	var descriptor uintptr // Stays for as long as the program does
 	if ok, _, err := fromText.Call(uintptr(unsafe.Pointer(text)), 1, uintptr(unsafe.Pointer(&descriptor)), 0); ok == 0 {
 		return nil, err
 	}
 	random := make([]byte, 16)
 	rand.Read(random)
-	p := &pipeServer{name: `\\.\pipe\cloudready-outpost-` + hex.EncodeToString(random), who: &syscall.SecurityAttributes{SecurityDescriptor: descriptor}}
+	p := &pipeServer{name: pipeName + hex.EncodeToString(random), who: &syscall.SecurityAttributes{SecurityDescriptor: descriptor}}
 	p.who.Length = uint32(unsafe.Sizeof(*p.who))
 	const first = 0x80000 // Fails if somebody has the name already
 	p.next, err = p.end(first)
@@ -205,3 +212,84 @@ func identity(process syscall.Handle) (string, error) {
 	}
 	return id, err
 }
+
+// PipeListener is a net.Listener at a pipe that only the person can open. Its address is the name of the pipe.
+type PipeListener struct {
+	pipe  *pipeServer
+	comes chan net.Conn
+	over  chan struct{}
+	once  sync.Once
+}
+
+// ListenPipe makes one.
+func ListenPipe() (*PipeListener, error) {
+	pipe, err := newPipe("")
+	if err != nil {
+		return nil, err
+	}
+	l := &PipeListener{pipe: pipe, comes: make(chan net.Conn), over: make(chan struct{})}
+	go func() {
+		for {
+			c, _, err := pipe.accept()
+			select {
+			case <-l.over:
+				if c != nil {
+					c.Close()
+				}
+				syscall.CloseHandle(pipe.next)
+				return
+			default:
+			}
+			if err != nil {
+				time.Sleep(50 * time.Millisecond)
+				continue
+			} else if c == nil {
+				continue
+			}
+			select {
+			case l.comes <- pipeConn{c, pipe}:
+			case <-l.over:
+				c.Close()
+				syscall.CloseHandle(pipe.next)
+				return
+			}
+		}
+	}()
+	return l, nil
+}
+
+func (l *PipeListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.comes:
+		return c, nil
+	case <-l.over:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *PipeListener) Close() error {
+	l.once.Do(func() {
+		close(l.over)
+		if c, err := dialPipe(l.pipe.name); err == nil { // so that nothing waits for one any more
+			c.Close()
+		}
+	})
+	return nil
+}
+
+func (l *PipeListener) Addr() net.Addr { return l.pipe }
+
+func (p *pipeServer) Network() string { return "pipe" }
+func (p *pipeServer) String() string  { return p.name }
+
+// pipeConn is an end of a pipe as a net.Conn.
+type pipeConn struct {
+	*os.File
+	pipe *pipeServer
+}
+
+func (c pipeConn) LocalAddr() net.Addr  { return c.pipe }
+func (c pipeConn) RemoteAddr() net.Addr { return c.pipe }
+
+// DialPipe opens one by its name.
+func DialPipe(name string) (io.ReadWriteCloser, error) { return dialPipe(name) }

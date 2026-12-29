@@ -25,6 +25,9 @@ func ReadFromServer(data []byte, version int) (FromServer, error) {
 	if version < Browsing {
 		return read(data, MaxFromServer, append(known, start7{})...)
 	}
+	if version < Naming {
+		return read(data, MaxFromServer, append(known, start8{})...)
+	}
 	return read(data, MaxFromServer, append(known, Start{})...)
 }
 
@@ -37,11 +40,21 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 	if json.Unmarshal(data, &hello) == nil && hello.Type == (Hello{}).kind() {
 		version = hello.Protocol
 	}
-	known := []FromComputer{Agent{}, Needs{}, Withdraw{}, NewKey{}, Wake{}, Terminals{}, Blocked{}, Ended{}, Alive{}}
+	known := []FromComputer{Withdraw{}, NewKey{}, Wake{}, Terminals{}, Blocked{}, Ended{}, Alive{}}
+	if version < Naming {
+		known = append(known, agent8{}, needs8{})
+	} else {
+		known = append(known, Agent{}, Needs{}, Kinds{})
+	}
 	if version < Sharing {
 		return read(data, MaxFromComputer, append(known, hello4{}, ask4{})...)
 	}
-	known = append(known, AskPerson{}, Answered{}, ProductsHere{}, Leave{}, Migrate{})
+	known = append(known, Answered{}, ProductsHere{}, Leave{}, Migrate{})
+	if version < Naming {
+		known = append(known, ask8{})
+	} else {
+		known = append(known, AskPerson{})
+	}
 	if version < Telling {
 		return read(data, MaxFromComputer, append(known, hello5{}, Prompt{})...)
 	}
@@ -51,6 +64,9 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 	known = append(known, Usage{})
 	if version < Browsing {
 		return read(data, MaxFromComputer, append(known, hello7{})...)
+	}
+	if version < Naming {
+		return read(data, MaxFromComputer, append(known, hello8{})...)
 	}
 	return read(data, MaxFromComputer, append(known, Hello{})...)
 }

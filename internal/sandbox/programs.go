@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -72,4 +73,99 @@ func installation(dir string) string {
 		}
 	}
 	return dir
+}
+
+// Program gives how one program is started in the box, and what has to be open for that besides Programs: `real` is its file without links. It is for one that
+// this knows nothing about, so it goes by what is there: the package that the file is in, and what a script says that it is run with.
+func Program(path string) (start, real string, open []string, err error) {
+	if real, err = filepath.EvalSymlinks(path); err != nil {
+		return "", "", nil, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", nil, err
+	}
+	if home, err = filepath.EvalSymlinks(home); err != nil {
+		return "", "", nil, err
+	}
+	add := func(file string) {
+		if whole := packageOf(file, home); whole != "" && !slices.Contains(open, whole) {
+			open = append(open, whole)
+		}
+	}
+	add(real)
+	by := interpreter(real)
+	for next, links := by, 0; next != "" && within(next, home) && links < 40; links++ { // each link on the way has to be there
+		add(next)
+		to, err := os.Readlink(next)
+		if err != nil {
+			break
+		}
+		if !filepath.IsAbs(to) {
+			to = filepath.Join(filepath.Dir(next), to)
+		}
+		next = to
+	}
+	if by == "" && filepath.Base(real) != filepath.Base(path) { // some do what the name says that they are started by
+		return path, real, append(open, path), nil
+	}
+	return real, real, open, nil
+}
+
+// packageOf is the folder that a file needs to run, when it is in one: all of its node_modules, its package, or the installation that its bin is in.
+func packageOf(file, home string) string {
+	if !within(file, home) {
+		return ""
+	}
+	for dir := filepath.Dir(file); dir != home && within(dir, home); dir = filepath.Dir(dir) {
+		if before, _, ok := strings.Cut(filepath.ToSlash(dir)+"/", "/node_modules/"); ok && within(before, home) {
+			return filepath.Join(before, "node_modules")
+		}
+		for _, sign := range []string{"package.json", "pyvenv.cfg"} {
+			if _, err := os.Stat(filepath.Join(dir, sign)); err == nil {
+				return dir
+			}
+		}
+	}
+	if whole := installation(filepath.Dir(file)); whole != filepath.Dir(file) && whole != home {
+		return whole
+	}
+	return file
+}
+
+// interpreter is the program that runs a script, when its first line has the path of one.
+func interpreter(script string) string {
+	if words := startedBy(script); len(words) > 0 && filepath.IsAbs(words[0]) {
+		return words[0]
+	}
+	return ""
+}
+
+// startedBy is what a script says that it is run with, as words.
+func startedBy(script string) []string {
+	file, err := os.Open(script)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	data := make([]byte, 512)
+	n, _ := io.ReadFull(file, data)
+	line, _, _ := strings.Cut(string(data[:n]), "\n")
+	line, ok := strings.CutPrefix(line, "#!")
+	if !ok {
+		return nil
+	}
+	return strings.Fields(line)
+}
+
+// Shell is the shell that a program is a script for, such as "bash", or empty.
+func Shell(path string) string {
+	for _, word := range startedBy(path) { // also "/usr/bin/env -S bash -e"
+		if name := filepath.Base(word); slices.Contains([]string{"sh", "bash", "dash", "zsh", "ksh", "fish"}, name) {
+			return name
+		} else if name != "env" && !strings.HasPrefix(word, "-") {
+			return ""
+		}
+	}
+	return ""
 }

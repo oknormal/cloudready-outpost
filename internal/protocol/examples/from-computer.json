@@ -486,6 +486,192 @@
     "people": []
   },
   {
+    "type": "hello",
+    "protocol": 9,
+    "version": "0.9.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      },
+      {
+        "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+        "folder": "~/dev",
+        "alone": false,
+        "others": "asked"
+      },
+      {
+        "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+        "folder": "",
+        "alone": false,
+        "others": "no"
+      }
+    ],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "on",
+    "agentLimit": 6,
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "agents": [
+      {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running",
+        "agent": "claude-code"
+      },
+      {
+        "start": "start_k5bx8hw3zt6nq2mv9rdc",
+        "state": "failed",
+        "reason": "crashed",
+        "agent": "codex"
+      },
+      {
+        "start": "start_n6tk3hx9vq2wz8bm4rdf",
+        "state": "failed",
+        "reason": "cant-keep",
+        "agent": "quill",
+        "permission": "edit"
+      }
+    ],
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ],
+    "computer": {
+      "system": "Ubuntu 24.04",
+      "cpu": "Ryzen 9 7950X",
+      "cores": 16,
+      "memory": 67108864000,
+      "storage": 1967317549056,
+      "graphics": [
+        {
+          "name": "NVIDIA RTX 4090",
+          "memory": 25757220864
+        }
+      ],
+      "docker": true,
+      "browser": true
+    },
+    "websites": 42,
+    "graphicsForAgents": false,
+    "people": [
+      {
+        "id": "person_n4hq8zk2vw7xb5tm9rdc",
+        "newChat": "ask",
+        "edit": "allow",
+        "commands": "allow",
+        "commit": "allow",
+        "pullRequest": "allow",
+        "pushMain": "never",
+        "deploy": "never"
+      }
+    ],
+    "agentBrowser": "debugger",
+    "kinds": [
+      {
+        "id": "claude-code",
+        "name": "Claude Code",
+        "version": "2.1.402",
+        "state": "ready",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "resets": "2026-12-23T18:00:00Z",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "no",
+          "limit": "yes"
+        },
+        "others": false,
+        "first": false
+      },
+      {
+        "id": "quill",
+        "name": "Quill",
+        "version": "",
+        "state": "login",
+        "can": {
+          "tools": "no",
+          "asks": "no",
+          "resume": "unknown",
+          "steer": "no",
+          "limit": "unknown"
+        },
+        "others": false,
+        "first": false
+      }
+    ]
+  },
+  {
+    "type": "hello",
+    "protocol": 9,
+    "version": "0.9.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "missing",
+    "kinds": []
+  },
+  {
     "type": "agent",
     "start": "start_x7r2dv5mbq9tk3wz8nhc",
     "state": "waiting"
@@ -526,6 +712,34 @@
     "start": "start_b2wd9hk4xz7qm5tv8nrc",
     "state": "failed",
     "reason": "not-shared"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "running",
+    "agent": "codex"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "no-agent",
+    "agent": "quill"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "limit",
+    "agent": "codex"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "cant-keep",
+    "agent": "quill",
+    "permission": "commands"
   },
   {
     "type": "ask",
@@ -577,7 +791,8 @@
         "permission": "pushMain",
         "found": []
       }
-    ]
+    ],
+    "agent": ""
   },
   {
     "type": "ask",
@@ -615,6 +830,48 @@
       "AWS"
     ],
     "why": []
+  },
+  {
+    "type": "ask",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+    "folder": "~/dev/cloudready",
+    "to": "person",
+    "logins": [
+      "AWS"
+    ],
+    "why": [
+      {
+        "permission": "deploy",
+        "found": [
+          "npm run deploy"
+        ]
+      }
+    ],
+    "agent": ""
+  },
+  {
+    "type": "ask",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+    "folder": "~/dev/cloudready",
+    "to": "person",
+    "logins": [
+      "AWS"
+    ],
+    "why": [
+      {
+        "permission": "deploy",
+        "found": [
+          "npm run deploy"
+        ]
+      }
+    ],
+    "agent": "codex"
   },
   {
     "type": "answered",
@@ -656,6 +913,110 @@
     "request": "request_k2vr9xb5mq3hw8tz6ndc",
     "start": "start_q4z8nw2kfy7cx5hb9mtj",
     "kind": "unknown"
+  },
+  {
+    "type": "needs",
+    "request": "request_m4tz8nk2wq7xb5hc9rvd",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "usage-limit",
+    "says": "You have used all of your messages for this week."
+  },
+  {
+    "type": "needs",
+    "request": "request_m4tz8nk2wq7xb5hc9rvd",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "turn-failed",
+    "says": "The model is overloaded. Try again later."
+  },
+  {
+    "type": "kinds",
+    "kinds": [
+      {
+        "id": "claude-code",
+        "name": "Claude Code",
+        "version": "2.1.402",
+        "state": "ready",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "resets": "2026-12-23T18:00:00Z",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "no",
+          "limit": "yes"
+        },
+        "others": false,
+        "first": false
+      },
+      {
+        "id": "quill",
+        "name": "Quill",
+        "version": "",
+        "state": "login",
+        "can": {
+          "tools": "no",
+          "asks": "no",
+          "resume": "unknown",
+          "steer": "no",
+          "limit": "unknown"
+        },
+        "others": false,
+        "first": false
+      }
+    ]
+  },
+  {
+    "type": "kinds",
+    "kinds": []
+  },
+  {
+    "type": "kinds",
+    "kinds": [
+      {
+        "id": "quill-2",
+        "name": "An agent with a name of forty letters 💻",
+        "version": "",
+        "state": "failed",
+        "can": {
+          "tools": "unknown",
+          "asks": "unknown",
+          "resume": "unknown",
+          "steer": "unknown",
+          "limit": "unknown"
+        },
+        "others": false,
+        "first": false
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      }
+    ]
   },
   {
     "type": "withdraw",

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/journal"
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -38,6 +40,11 @@ type Config struct {
 	Store     settings.Store
 	Journal   *journal.Journal
 	Runner    agents.Runner
+	// Look says whether an agent that this computer has can start: a *agents.Failure when its program is gone, or nobody is logged in. It also gives the version,
+	// when it knows that. Without it, all are ready until one of them says something else.
+	Look func(ctx context.Context, kind settings.Kind) (version string, err error)
+	// Find gives known agents that are installed here and not in this list. It starts none. Without it, none are found.
+	Find func(has []settings.Kind) []settings.Kind
 	// Desktop asks whether a new chat may start. Where it can't, the chat waits for Decide.
 	Desktop ask.Person
 	Times   link.Times
@@ -83,10 +90,19 @@ type Control struct {
 	told     []protocol.ToldProduct
 	prompted string // the starting prompt that a CloudReady before Telling was told
 	starts   *memory
-	projects *projects
-	choosing bool // a folder is being asked for, in the window
-	limiting bool // and so is the agent limit
-	undoing  bool // and so is whether projects move back
+	// The agents that this computer has, and what is known about each, by its id.
+	kinds     []settings.Kind
+	doing     map[string]doing
+	versions  map[string]string
+	saidKinds []protocol.Kind // as CloudReady knows them
+	relook    chan struct{}   // has room for one
+	finds     []settings.Kind // installed, and not on the list
+	trial     *trying         // the test that the person sees
+	testing   chan struct{}   // has room for the one that runs
+	projects  *projects
+	choosing  bool // a folder is being asked for, in the window
+	limiting  bool // and so is the agent limit
+	undoing   bool // and so is whether projects move back
 	// Projects that move into the folder of their product.
 	plan    *planned
 	moving  chan struct{}  // not nil while they move, and closes when that is over
@@ -144,11 +160,14 @@ const goodbye = 3 * time.Second
 func New(config Config) (*Control, error) {
 	c := &Control{
 		config: config, out: link.NewOutbox(), screen: make(chan struct{}, 1), reload: make(chan struct{}, 1), back: make(chan struct{}), changed: make(chan struct{}),
-		status: link.Status{State: link.Connecting}, left: map[string]bool{}, closed: map[string]bool{}, parts: protocol.Computer{Graphics: []protocol.Graphics{}},
+		status: link.Status{State: link.Connecting}, left: map[string]bool{}, closed: map[string]bool{}, doing: map[string]doing{}, versions: map[string]string{}, relook: make(chan struct{}, 1), testing: make(chan struct{}, 1), parts: protocol.Computer{Graphics: []protocol.Graphics{}},
 	}
 	c.life, c.over = context.WithCancel(context.Background())
 	var err error
 	if c.settings, err = config.Store.Load(); err != nil {
+		return nil, err
+	}
+	if err = c.readKinds(); err != nil {
 		return nil, err
 	}
 	if c.starts, err = recall(config.Store.Starts()); err != nil {
@@ -165,6 +184,7 @@ func New(config Config) (*Control, error) {
 func (c *Control) Run(ctx context.Context) {
 	c.log("Outpost %s runs", c.config.Version)
 	c.sweep()
+	c.working.Go(func() { c.look(c.life) })
 	online, leave := context.WithCancel(context.WithoutCancel(ctx))
 	defer leave()
 	over := make(chan struct{})
@@ -284,8 +304,11 @@ func (c *Control) now() settings.Settings {
 func (c *Control) Reload() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	before := c.settings
+	before, had := c.settings, c.kinds
 	c.read()
+	if !reflect.DeepEqual(had, c.kinds) {
+		signal(c.relook)
+	}
 	credential, err := c.config.Store.Credential()
 	if c.link == nil && c.status.State == link.LoggedOut && credential != "" { // so that nobody who looks now takes the new login for none
 		c.status = link.Status{State: link.Connecting}
@@ -297,6 +320,9 @@ func (c *Control) Reload() {
 		} else if c.status.State == link.Connected && c.speaks >= protocol.Sharing && c.broken == nil && onlyTold(before, c.settings) {
 			c.tellProducts()
 			c.tellPrompt()
+			c.tellKinds()
+		} else if c.status.State == link.Connected && c.speaks >= protocol.Naming && c.broken == nil && reflect.DeepEqual(before, c.settings) && !reflect.DeepEqual(had, c.kinds) {
+			c.tellKinds()
 		} else {
 			c.link.Renew()
 		}
@@ -314,6 +340,10 @@ func (c *Control) read() {
 	c.broken = err
 	if err != nil {
 		c.log("%v", err)
+		return
+	}
+	if c.broken = c.readKinds(); c.broken != nil {
+		c.log("%v", c.broken)
 		return
 	}
 	c.settings = found
@@ -355,6 +385,13 @@ type State struct {
 	// Held are the products that start no new agents here, because the person paused or stopped that in CloudReady. Each has its name, and which of both.
 	Held   []Held  `json:"held"`
 	Agents []Agent `json:"agents"`
+	// Kinds are the agents that are turned on here, as CloudReady hears about them.
+	Kinds []protocol.Kind `json:"kinds"`
+	// Have are all that this computer has, also those that are off, and Found those that are installed and that nobody turned on yet.
+	Have  []settings.Kind `json:"have"`
+	Found []settings.Kind `json:"found"`
+	// Trial is the test of one of them, if there is one.
+	Trial *Trial `json:"trial"`
 	// Lost are agents that didn't come back when they were started again with other settings.
 	Lost []Lost `json:"lost"`
 	// Terminals are the agents of the person that run in terminals, and that CloudReady can migrate now.
@@ -408,6 +445,8 @@ type Agent struct {
 	Folder  string         `json:"folder"`
 	State   protocol.State `json:"state"`
 	Since   time.Time      `json:"since"`
+	// Kind is which agent it is, for people, such as "Claude Code".
+	Kind string `json:"kind"`
 	// Working says that a running one does something, and doesn't only listen.
 	Working bool `json:"working"`
 	// Asks is how many requests wait for the person in the chat, and Yours are those that wait for who runs this computer.
@@ -426,13 +465,20 @@ type Agent struct {
 	Restarting bool `json:"restarting"`
 	// Takes says that it takes over from an agent in a terminal.
 	Takes bool `json:"takes"`
+	// Helpers are other agents that do something for it now, by their names. Each counts as an agent.
+	Helpers []string `json:"helpers"`
 }
 
 func (c *Control) Look() State {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := State{Link: c.status, Settings: c.settings, Sandbox: c.sandbox(c.settings), Graphics: c.config.offersGraphics(), Users: c.users(), Held: c.held(), Agents: []Agent{}, Ending: c.ending, Notice: c.notice, Update: c.update, Called: cmp.Or(c.called, c.config.Computer),
-		Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
+		Kinds: c.toldKinds(), Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
+	s.Have, s.Found = append([]settings.Kind{}, c.kinds...), append([]settings.Kind{}, c.finds...)
+	if c.trial != nil {
+		one := c.trial.Trial
+		s.Trial = &one
+	}
 	s.Browser, s.NoBrowser = c.config.agentBrowser(c.settings), map[protocol.Permission]string{}
 	for _, one := range []protocol.Permission{settings.Headless, settings.Debugger} {
 		if lacks := c.config.lacksFor(one); lacks != "" {
@@ -464,9 +510,12 @@ func (c *Control) Look() State {
 			yours[i].Product = product
 		}
 		one := Agent{
-			Start: a.start, By: a.by, Chat: a.chat, Name: a.name, Product: product, Folder: settings.Show(a.project), State: a.state, Since: a.since,
+			Start: a.start, By: a.by, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Folder: settings.Show(a.project), State: a.state, Since: a.since,
 			Asks: len(a.asks) - len(yours), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
-			Restarting: a.due, Takes: a.takes != nil,
+			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{},
+		}
+		for _, h := range a.helpers {
+			one.Helpers = append(one.Helpers, h.kind.Name)
 		}
 		if !a.due {
 			one.Earlier = c.earlier(a)
@@ -500,6 +549,9 @@ func (c *Control) earlier(one *agent) bool {
 		return true
 	}
 	a.Permissions.NewChat, b.Permissions.NewChat = "", ""
+	if k := settings.KindOf(c.kinds, one.kind.ID); k != nil && (!slices.Equal(k.Command, one.kind.Command) || !slices.Equal(k.Login, one.kind.Login)) {
+		return true
+	}
 	folder, only := c.folderOf(one.product.ID)
 	return one.folder != folder || one.only != only || a.Permissions != b.Permissions || a.Sandbox != b.Sandbox || a.Graphics != b.Graphics && c.config.offersGraphics()
 }
@@ -601,6 +653,8 @@ func (c *Control) Hello(version int) protocol.Hello {
 		Computer: c.parts, Websites: len(c.settings.Websites), GraphicsForAgents: c.graphics(c.settings), People: c.settings.May(),
 	}
 	h.AgentBrowser = c.config.agentBrowser(c.settings)
+	h.Kinds = c.toldKinds()
+	c.saidKinds = h.Kinds
 	c.told, c.prompted, c.usage = h.Products, h.Prompt, nil
 	if all := c.settings.Folders(); c.settings.CommonFolder != "" {
 		h.Folder = settings.Show(c.settings.CommonFolder)
@@ -609,7 +663,7 @@ func (c *Control) Hello(version int) protocol.Hello {
 	}
 	var open []protocol.FromComputer
 	for _, a := range c.live {
-		h.Agents = append(h.Agents, protocol.AgentState{Start: a.start, State: a.state})
+		h.Agents = append(h.Agents, a.told())
 		for _, q := range a.asks {
 			open = append(open, q.message)
 		}
@@ -681,6 +735,9 @@ func (c *Control) Changed(s link.Status) {
 	if c.status != s {
 		c.status = s
 		c.tell()
+		if s.State == link.Connected { // something can have changed since the hello
+			c.tellKinds()
+		}
 	}
 }
 
@@ -732,6 +789,7 @@ func (c *Control) Received(m protocol.FromServer) {
 // agent is one that is here. Its fields are under the lock of the Control.
 type agent struct {
 	start, chat, name string
+	kind              settings.Kind
 	by                string // the name of whose agent it is, or empty for one of the runner. chat and name are empty then
 	whose             string // the id of that person, which is what their permissions go by
 	product           protocol.Product
@@ -769,6 +827,7 @@ type agent struct {
 	stop              context.CancelFunc
 	cut               bool // it only stops because Outpost ends: nobody had stopped it before
 	gone              chan struct{}
+	helpers           []*helper // that do something for it now
 }
 
 // Refused is how many websites are kept that were refused.
@@ -804,8 +863,8 @@ func (n *need) cant() {
 	}
 }
 
-// kinds is how many Needs an agent can have that don't take a place: one of each kind but Safeguard.
-const kinds = 3
+// needKinds is how many Needs an agent can have that don't take a place: one of each kind but Safeguard.
+const needKinds = 3
 
 // most is the need where the person can do the most.
 func (a *agent) most() protocol.Need {
@@ -818,7 +877,11 @@ func (a *agent) most() protocol.Need {
 }
 
 func (a *agent) about() string {
-	return fmt.Sprintf("%s about %s, in %s", theAgent(a.by, a.chat), a.product.Name, settings.Show(a.project))
+	which := ""
+	if a.kind.ID != protocol.ClaudeCode {
+		which = " (" + a.kind.ID + ")"
+	}
+	return fmt.Sprintf("%s%s about %s, in %s", theAgent(a.by, a.chat), which, a.product.Name, settings.Show(a.project))
 }
 
 // who is the chat of an agent, or whose it is.
@@ -882,7 +945,7 @@ func (c *Control) begin(m protocol.Start) {
 			a.take(m.Key, m.Lasts)
 			c.prompt(a, m)
 		}
-		c.out.Put(protocol.Agent{Start: a.start, State: a.state})
+		c.out.Put(protocol.Agent(a.told()))
 		return
 	}
 	if known := c.starts.find(m.Start); known != nil {
@@ -901,10 +964,16 @@ func (c *Control) begin(m protocol.Start) {
 		about = ", to take over from an agent in a terminal"
 		delete(c.migrating, m.Takes) // that is what came of it. When it fails, the person can press it again
 	}
+	signal(c.relook)
 	c.log("CloudReady asked for %s about %s%s", who, m.Product.Name, about)
+	kind, cant := c.kindFor(m.Agent, by, whose)
+	if kind.ID != protocol.ClaudeCode {
+		who += " (" + kind.ID + ")"
+	}
+	var permission protocol.Asked
 	refuse := func(reason protocol.Reason, why string) {
 		c.log("Didn't start %s: %s", who, why)
-		state := protocol.AgentState{Start: m.Start, State: protocol.Failed, Reason: reason}
+		state := protocol.AgentState{Start: m.Start, State: protocol.Failed, Reason: reason, Agent: kind.ID, Permission: permission}
 		c.saved(c.starts.set(state))
 		c.out.Put(protocol.Agent(state))
 	}
@@ -913,6 +982,9 @@ func (c *Control) begin(m protocol.Start) {
 		return
 	}
 	folder, only, failure := c.place(m.Product, by)
+	if failure == nil && cant != nil {
+		failure, permission = cant, cant.Permission
+	}
 	project, takes := folder, (*terminals.Terminal)(nil)
 	if failure == nil && m.Takes != "" {
 		for _, t := range c.movable() {
@@ -931,15 +1003,15 @@ func (c *Control) begin(m protocol.Start) {
 	case slices.ContainsFunc(c.live, func(a *agent) bool { return by == "" && a.by == "" && a.chat == m.Chat }):
 		refuse(protocol.Other, "it has one already")
 		return
-	case len(c.live) >= c.settings.AgentLimit:
-		refuse(protocol.TooMany, fmt.Sprintf("there are %d already", len(c.live)))
+	case c.count() >= c.settings.AgentLimit:
+		refuse(protocol.TooMany, fmt.Sprintf("there are %d already", c.count()))
 		return
 	}
 	c.lost = slices.DeleteFunc(c.lost, func(l Lost) bool { return by == "" && l.Chat == m.Chat })
 	a := &agent{
-		start: m.Start, chat: m.Chat, name: m.Name, by: by, whose: whose, product: m.Product, folder: folder, only: only, project: project, takes: takes, settings: c.settingsFor(by, whose),
+		start: m.Start, chat: m.Chat, name: m.Name, kind: kind, by: by, whose: whose, product: m.Product, folder: folder, only: only, project: project, takes: takes, settings: c.settingsFor(by, whose),
 		state: protocol.Starting, since: time.Now(), decided: make(chan bool, 1), gone: make(chan struct{}),
-		interrupted: make(chan struct{}, 1), notified: make(chan struct{}, 1), places: make(chan struct{}, protocol.MaxAsks-kinds),
+		interrupted: make(chan struct{}, 1), notified: make(chan struct{}, 1), places: make(chan struct{}, protocol.MaxAsks-needKinds),
 	}
 	c.prompt(a, m)
 	if a.settings.Permissions.NewChat != protocol.Allow {
@@ -948,13 +1020,13 @@ func (c *Control) begin(m protocol.Start) {
 	a.take(m.Key, m.Lasts)
 	a.ctx, a.stop = context.WithCancel(context.Background())
 	// Before anything starts: otherwise the same start could come again after a crash, and start a second agent.
-	if err := c.starts.set(protocol.AgentState{Start: a.start, State: a.state}); err != nil {
+	if err := c.starts.set(a.told()); err != nil {
 		a.stop()
 		refuse(protocol.Other, fmt.Sprintf("it can't be remembered: %v", err))
 		return
 	}
 	c.live = append(c.live, a)
-	c.out.Put(protocol.Agent{Start: a.start, State: a.state})
+	c.out.Put(protocol.Agent(a.told()))
 	c.tell()
 	c.working.Go(func() { c.run(a) })
 }
@@ -994,7 +1066,7 @@ func (c *Control) place(product protocol.Product, by string) (string, bool, *age
 func (c *Control) run(a *agent) {
 	defer close(a.gone)
 	defer a.stop()
-	state, reason := protocol.Stopped, protocol.Reason("")
+	state, reason, permission := protocol.Stopped, protocol.Reason(""), protocol.Asked("")
 	err := c.still(a, false)
 	if err == nil {
 		err = c.approved(a)
@@ -1026,7 +1098,8 @@ func (c *Control) run(a *agent) {
 	default:
 		state, reason = protocol.Failed, protocol.Other
 		if errors.As(err, &failure) {
-			reason = failure.Reason
+			reason, permission = failure.Reason, failure.Permission
+			c.came(a, failure)
 		}
 		c.log("Failed: %s. %v", a.about(), err)
 		if a.due && a.back != nil {
@@ -1046,12 +1119,12 @@ func (c *Control) run(a *agent) {
 			c.refused[i] = refusal{}
 		}
 	}
-	last := protocol.AgentState{Start: a.start, State: state, Reason: reason}
+	last := protocol.AgentState{Start: a.start, State: state, Reason: reason, Agent: a.kind.ID, Permission: permission}
 	c.saved(c.starts.set(last))
 	message := protocol.Agent(last)
 	if _, err := protocol.Write(message, protocol.Version); err != nil { // a reason that a Runner made up
 		c.log("%v", err)
-		last.Reason = protocol.Other
+		last.Reason, last.Permission = protocol.Other, ""
 		c.saved(c.starts.set(last))
 		message = protocol.Agent(last)
 	}
@@ -1090,8 +1163,8 @@ func (c *Control) approved(a *agent) error {
 		return err
 	}
 	a.state, a.since = protocol.Starting, time.Now()
-	c.saved(c.starts.set(protocol.AgentState{Start: a.start, State: a.state}))
-	c.out.Put(protocol.Agent{Start: a.start, State: a.state})
+	c.saved(c.starts.set(a.told()))
+	c.out.Put(protocol.Agent(a.told()))
 	c.tell()
 	return nil
 }
@@ -1154,7 +1227,12 @@ func (c *Control) work(a *agent) error {
 	ctx, end := context.WithCancel(a.ctx)
 	defer end()
 	a.end = end
-	h := host{c, a, ctx}
+	h := host{c: c, a: a, ctx: ctx}
+	c.mu.Unlock()
+	if err := c.ready(ctx, a); err != nil {
+		return err
+	}
+	c.mu.Lock()
 	address, left := c.address(a), time.Until(a.until)
 	c.mu.Unlock()
 	if left < soon || again { // it was approved late, or its key is used up
@@ -1187,8 +1265,8 @@ func (c *Control) work(a *agent) error {
 	c.mu.Lock()
 	a.project = project
 	job := agents.Job{
-		Start: a.start, By: a.by, Product: a.product, Name: a.name, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
-		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser,
+		Start: a.start, Kind: a.kind, By: a.by, Product: a.product, Name: a.name, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
+		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser, Protect: known.Runs(c.kinds),
 	}
 	job.Settings.Prompt = a.prompt // the one that it started with, also after a restart
 	c.tell()
@@ -1210,7 +1288,7 @@ func (c *Control) end(start string) {
 		a.stop() // it says so when it has stopped
 		return
 	}
-	state := protocol.AgentState{Start: start, State: protocol.Stopped}
+	state := protocol.AgentState{Start: start, State: protocol.Stopped, Agent: protocol.ClaudeCode} // nobody knows which it was
 	if known := c.starts.find(start); known != nil {
 		state = known.AgentState
 	}
@@ -1304,6 +1382,7 @@ type host struct {
 	c   *Control
 	a   *agent
 	ctx context.Context // ends with the program, and with the agent
+	as  settings.Kind   // the one that asks, when that is a helper of the agent
 }
 
 // Project is where the agent says that it works now.
@@ -1350,6 +1429,9 @@ func (h host) Running(session string) {
 		return
 	}
 	h.a.session = session
+	if h.c.doing[h.a.kind.ID].state != "" && h.c.stateOf(h.a.kind.ID) != protocol.AtLimit { // so it could start
+		h.c.is(h.a.kind.ID, doing{})
+	}
 	if h.a.back != nil {
 		close(h.a.back)
 		h.a.back, h.a.due = nil, false
@@ -1360,8 +1442,8 @@ func (h host) Running(session string) {
 		return
 	}
 	h.a.state, h.a.since = protocol.Running, time.Now()
-	h.c.saved(h.c.starts.set(protocol.AgentState{Start: h.a.start, State: h.a.state}))
-	h.c.out.Put(protocol.Agent{Start: h.a.start, State: h.a.state})
+	h.c.saved(h.c.starts.set(h.a.told()))
+	h.c.out.Put(protocol.Agent(h.a.told()))
 	h.c.log("Started %s", h.a.about())
 	h.c.tell()
 }
@@ -1476,7 +1558,7 @@ func (h host) ask(ctx context.Context, permission protocol.Asked, names []string
 func (h host) askOnce(ctx context.Context, permission protocol.Asked, names []string, exact, folder string, why []protocol.Why) (said agents.Answer, again bool, err error) {
 	q := &request{
 		message: protocol.AskPerson{
-			Request: "request_" + strings.ToLower(rand.Text()), Start: h.a.start, Permission: permission, Exact: exact, Folder: settings.Show(folder), Logins: []string{}, Why: why,
+			Request: "request_" + strings.ToLower(rand.Text()), Start: h.a.start, Permission: permission, Exact: exact, Folder: settings.Show(folder), Logins: []string{}, Why: why, Agent: h.as.ID,
 		},
 		answer: make(chan agents.Answer, 1), over: make(chan error, 1), since: time.Now(), logins: names,
 	}
@@ -1578,19 +1660,26 @@ func (h host) Choose(ctx context.Context) (protocol.Choice, error) {
 	return "", err
 }
 
-func (h host) Needs(kind protocol.Need, resets time.Time) (over func()) {
+func (h host) Needs(kind protocol.Need, resets time.Time, says ...string) (over func()) {
 	n := h.need(kind, nil)
+	n.message.Says = protocol.OneLine(strings.Join(says, " "), protocol.MaxSays)
 	if !resets.IsZero() && kind == protocol.UsageLimit {
-		n.message.Resets = resets.UTC().Format("2006-01-02T15:04:05Z")
+		n.message.Resets = moment(resets)
 	}
 	h.c.mu.Lock()
 	defer h.c.mu.Unlock()
 	if h.ctx.Err() == nil {
 		h.c.raise(h.a, n)
+		if kind == protocol.UsageLimit {
+			h.c.limited(h.a.kind.ID, resets)
+		}
 	}
 	return func() {
 		h.c.mu.Lock()
 		defer h.c.mu.Unlock()
+		if slices.Contains(h.a.needs, n) && kind == protocol.UsageLimit && h.ctx.Err() == nil { // it goes on. One that was only stopped says nothing about the limit
+			h.c.is(h.a.kind.ID, doing{})
+		}
 		h.c.drop(h.a, n)
 	}
 }

@@ -149,10 +149,14 @@ func (d *Desktop) Ask(ctx context.Context, q ask.Question) (ask.Answer, error) {
 			}()
 		}
 		var opens func(token string) // what a press beside the buttons does
+		opened := false
 		if p != nil && q.Listed {
-			opens = func(token string) { p.comes(window.Open{Ask: q.ID, Token: token}) }
+			opens = func(token string) { opened = true; p.comes(window.Open{Ask: q.ID, Page: q.Page, Token: token}) }
 		}
 		answer, err := question(here, q, opens)
+		if err == nil && answer == ask.Yes && q.Page != "" && p != nil && !opened {
+			p.comes(window.Open{Page: q.Page})
+		}
 		moves := here.Err() != nil
 		end()
 		switch {

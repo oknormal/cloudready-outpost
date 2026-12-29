@@ -113,6 +113,11 @@ type Question struct {
 	Folders []Folder `json:"folders,omitempty"`
 	// Items can be chosen, such as the projects that move. What is chosen is part of the answer.
 	Items []Item `json:"items,omitempty"`
+	// Wrong is what went wrong, and Said what a program wrote about that.
+	Wrong string `json:"wrong,omitempty"`
+	Said  string `json:"said,omitempty"`
+	// Facts are what a test found.
+	Facts []Fact `json:"facts,omitempty"`
 	// Note is below all of that, in small.
 	Note    string   `json:"note,omitempty"`
 	Answers []Choice `json:"answers"`
@@ -126,6 +131,12 @@ type Choice struct {
 	Link  bool   `json:"link,omitempty"` // it looks like a link, such as "Later"
 	// Counts says that the number of chosen items is part of the label, as in "Move 2 projects". It can't be pressed without any.
 	Counts bool `json:"counts,omitempty"`
+}
+
+// Fact is one line of what a test found, such as "Asks before edits and commands" and "Yes".
+type Fact struct {
+	What string `json:"what"`
+	Is   string `json:"is"`
 }
 
 // Pick is the folder of a question.
@@ -165,6 +176,8 @@ type Settings struct {
 	MostAgents int `json:"mostAgents"`
 	// Groups are the permissions, those for agents of others and the sandbox, each below its heading.
 	Groups []Group `json:"groups,omitempty"`
+	// Agents are those that this computer has.
+	Agents Agents `json:"agents"`
 	// Browser is the one that agents use themselves.
 	Browser Browser `json:"browser"`
 	// Users are the others who can use the products, and Own the settings that each of them can have for themselves, without a value.
@@ -189,6 +202,51 @@ type Settings struct {
 	Locked bool `json:"locked,omitempty"`
 	// Off says that nobody is logged in, so there is nothing to stop and to log out from.
 	Off bool `json:"off,omitempty"`
+}
+
+// Agents is what the page about the agents of this computer has.
+type Agents struct {
+	// On are those that are turned on, and Off the others: those that the person turned off, and those that were only found.
+	On  []Kind `json:"on"`
+	Off []Kind `json:"off,omitempty"`
+	// Note is below them, such as why no other one can run here.
+	Note string `json:"note,omitempty"`
+	// Adds says that others can be added, and Login that the form for that has the folder with the login, because the sandbox closes everything else.
+	Adds  bool `json:"adds,omitempty"`
+	Login bool `json:"login,omitempty"`
+	// Changes says that one can be tested now: no other test runs, and nothing is Locked.
+	Changes bool `json:"changes,omitempty"`
+	// Test is the test of one of them, in place of the list: how far it is, what it found, or what it asks. Form is what that agent was added with, for ChangeIt.
+	Test *Question `json:"test,omitempty"`
+	Form *Typed    `json:"form,omitempty"`
+	// Wrong is why what was typed wasn't taken.
+	Wrong string `json:"wrong,omitempty"`
+}
+
+// ChangeIt is the answer to Agents.Test that ends it and opens the form again.
+const ChangeIt = "change"
+
+// Kind is an agent that the computer has.
+type Kind struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Doing   Status `json:"doing"`
+	Command string `json:"command,omitempty"`
+	// Note says more about how it is, such as which permission it can't keep.
+	Note     string    `json:"note,omitempty"`
+	Settings []Setting `json:"settings,omitempty"`
+	// Added says that it can be tested and removed: it is on the list, and Outpost has no code for it.
+	Added bool `json:"added,omitempty"`
+	// Needs says that the person has to say where its login is before it is turned on, in the form with Form.
+	Needs bool   `json:"needs,omitempty"`
+	Form  *Typed `json:"form,omitempty"`
+}
+
+// Typed is what the person types about an agent. The command is a line, and no shell ever reads it.
+type Typed struct {
+	Command string `json:"command"`
+	Name    string `json:"name"`
+	Login   string `json:"login,omitempty"`
 }
 
 // Browser is what the page about the browser of agents has.

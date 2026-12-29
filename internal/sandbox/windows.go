@@ -47,6 +47,7 @@ type plan struct {
 	Shells                map[string]string // Where the real ones are, by the name that the agent uses
 	Home, HomeOnce, Temp  string
 	Own, Way              string // Where the filters answer, outside of the boxes
+	Data                  string // With a Gate: what the agent has as AppData, which no command can change
 	Ports                 []int
 }
 
@@ -84,6 +85,7 @@ func New(c Config) (Box, error) {
 }
 
 func (b *box) Limits() Limits { return Limits{Address: pageAddress} }
+func (b *box) Self() string   { return b.shell("box", "box") }
 
 func (b *box) shell(folder, name string) string {
 	return filepath.Join(b.Dir, "shell", folder, name+".exe")
@@ -141,8 +143,12 @@ func (b *box) build() error {
 	}
 	slices.Sort(p.Held)
 	p.Held = slices.Compact(p.Held)
-	shared := psec.Spec{Read: slices.Concat(c.Programs, installed(slices.Concat(opened, []string{b.Home, b.Dir}, c.Closed)), c.Open.Read, protected, []string{b.shell("box", "box")}),
-		Write: slices.Concat(opened, c.Open.Write, []string{p.Temp}), UI: noClipboard}
+	reads, writes := []string(nil), opened
+	if c.ReadOnly {
+		reads, writes = opened, nil
+	}
+	shared := psec.Spec{Read: slices.Concat(c.Programs, installed(slices.Concat(opened, []string{b.Home, b.Dir}, c.Closed)), c.Open.Read, protected, reads, []string{b.shell("box", "box")}),
+		Write: slices.Concat(writes, c.Open.Write, []string{p.Temp}), UI: noClipboard}
 	for _, g := range []string{".gitconfig", ".config/git/config"} {
 		if g, err := filepath.EvalSymlinks(filepath.Join(b.Home, g)); err == nil {
 			shared.Read = append(shared.Read, g)
@@ -160,7 +166,7 @@ func (b *box) build() error {
 		p.Commands = online(shared)
 	}
 	p.Once, p.Lend = p.Commands, p.Commands
-	p.Lend.Write = slices.Concat(opened, c.Open.Write)
+	p.Lend.Write = slices.Concat(writes, c.Open.Write)
 	p.Open = slices.Concat(c.Open.Read, c.Open.Write)
 	p.Commands.Write = append(slices.Clone(shared.Write), p.Home)
 	p.Once.Read = slices.Concat(shared.Read, c.Once.Read)
@@ -171,7 +177,29 @@ func (b *box) build() error {
 	p.Agent.Read = slices.Concat(shared.Read, c.AgentRead, []string{filepath.Join(b.Dir, "shell"), filepath.Join(b.Dir, "agent")})
 	p.Agent.Write = slices.Concat(shared.Write, c.Agent)
 	// The real ones are closed to the agent, so nothing depends on that it takes ours
-	p.Agent.Deny = realShells(p.Shells)
+	p.Agent.Deny = append(realShells(p.Shells), c.AgentHidden...)
+	if c.Gate != nil {
+		p.Agent.Deny = append(p.Agent.Deny, ofWindows()...)
+		l, err := ListenPipe()
+		if err != nil {
+			return err
+		}
+		b.open(gate{c.Gate}, l)
+		b.inside.Gate = l.Addr().String()
+		p.Data = filepath.Join(b.Dir, "data")
+		p.Agent.Write = append(p.Agent.Write, p.Data)
+		for name, folder := range map[string]string{"APPDATA": "Roaming", "LOCALAPPDATA": "Local"} {
+			own := filepath.Join(p.Data, folder)
+			if err := os.MkdirAll(own, 0o700); err != nil {
+				return err
+			}
+			if real, err := filepath.EvalSymlinks(os.Getenv(name)); err == nil && filepath.IsAbs(real) {
+				if err := showInHome(real, b.Dir, own, slices.Concat(c.Agent, c.AgentRead)); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	for home, open := range map[string][]string{p.Home: slices.Concat(c.Open.Read, c.Open.Write), p.HomeOnce: slices.Concat(c.Open.Read, c.Open.Write, c.Once.Read, c.Once.Write)} {
 		if err := showInHome(b.Home, b.Dir, home, open); err != nil {
 			return err
@@ -257,6 +285,17 @@ func shells() map[string]string {
 		if root := gitRoot(found["git"]); root != "" {
 			add("bash", filepath.Join(root, `bin\bash.exe`))
 			add("sh", filepath.Join(root, `bin\sh.exe`))
+		}
+	}
+	return found
+}
+
+// ofWindows are the shells that are a part of Windows, for an agent whose commands are asked about.
+func ofWindows() (found []string) {
+	root := os.Getenv("SystemRoot")
+	for _, name := range []string{`System32\cmd.exe`, `SysWOW64\cmd.exe`, `SysWOW64\WindowsPowerShell\v1.0`, `System32\bash.exe`, `System32\wsl.exe`} {
+		if p := filepath.Join(root, name); exists(p) {
+			found = append(found, p)
 		}
 	}
 	return found

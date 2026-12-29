@@ -85,7 +85,8 @@
     "browser": {
       "mode": "write",
       "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
-    }
+    },
+    "agent": "codex"
   },
   {
     "type": "start",
@@ -108,7 +109,8 @@
     "browser": {
       "mode": "off",
       "instructions": ""
-    }
+    },
+    "agent": ""
   },
   {
     "type": "start",
@@ -131,7 +133,8 @@
     "browser": {
       "mode": "off",
       "instructions": ""
-    }
+    },
+    "agent": "claude-code"
   },
   {
     "type": "start",
@@ -154,7 +157,8 @@
     "browser": {
       "mode": "read",
       "instructions": ""
-    }
+    },
+    "agent": "quill"
   },
   {
     "type": "end",

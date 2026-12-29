@@ -42,13 +42,16 @@ func reads[M Message](t *testing.T, file string, version int, read func([]byte, 
 	for _, one := range all {
 		version := version
 		var hello struct {
-			Type     string `json:"type"`
-			Protocol int    `json:"protocol"`
+			Type     string  `json:"type"`
+			Protocol int     `json:"protocol"`
+			Agent    *string `json:"agent"`
 		}
 		if json.Unmarshal(one, &hello) == nil && hello.Protocol != 0 {
 			version = hello.Protocol
 		} else if hello.Type == (Prompt{}).kind() { // only a version before Telling has it
 			version = Sharing
+		} else if hello.Agent == nil && (hello.Type == (Agent{}).kind() || hello.Type == (AskPerson{}).kind()) { // so does one before Naming
+			version = Browsing
 		}
 		m, err := read(one, version)
 		if err != nil {
@@ -75,7 +78,7 @@ func reads[M Message](t *testing.T, file string, version int, read func([]byte, 
 func TestReadsTheExamples(t *testing.T) {
 	reads(t, "from-server.json", Version, ReadFromServer, "connected", "products", "called", "start", "key", "name", "stop", "interrupt", "notify", "end", "answer", "choose")
 	reads(t, "from-server-5.json", Sharing, ReadFromServer, "connected", "start", "products", "show")
-	reads(t, "from-computer.json", Version, ReadFromComputer, "hello", "agent", "ask", "answered", "products", "prompt", "usage", "update", "leave", "needs", "withdraw", "new-key", "wake", "terminals", "blocked", "ended", "alive")
+	reads(t, "from-computer.json", Version, ReadFromComputer, "hello", "agent", "ask", "answered", "products", "kinds", "prompt", "usage", "update", "leave", "needs", "withdraw", "new-key", "wake", "terminals", "blocked", "ended", "alive")
 }
 
 func TestReadsWhatIsInThem(t *testing.T) {
@@ -92,6 +95,7 @@ func TestReadsWhatIsInThem(t *testing.T) {
 		By: Person{ID: "person_7c2xk9wd4hn8rpzvb3tq", Name: "Sam Rivera"}, Own: true,
 		Prompt:  "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
 		Browser: ForBrowser{Mode: BrowserWrite, Instructions: "Our listings are in German.\nSave drafts, and publish only when the person says so."},
+		Agent:   "codex",
 	}
 	if m != want {
 		t.Errorf("got %+v", m)
@@ -284,11 +288,64 @@ func TestLine(t *testing.T) {
 	}
 }
 
+// A CloudReady before Naming only knows Claude Code: it starts nothing else, and hears nothing about others.
+func TestSpeaksWithOneBeforeNaming(t *testing.T) {
+	start := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true,
+		Browser: ForBrowser{Mode: BrowserRead}, Agent: ClaudeCode}
+	data, err := Write(start, Browsing)
+	if err != nil || strings.Contains(string(data), "agent") {
+		t.Fatalf("wrote %s, %v", data, err)
+	}
+	if m, err := ReadFromServer(data, Browsing); err != nil || m.(Start) != start {
+		t.Errorf("read %+v, %v", m, err)
+	}
+	if m, err := ReadFromServer(data, Naming); err == nil {
+		t.Errorf("read as %+v", m)
+	}
+	start.Agent = "quill"
+	if data, err := Write(start, Browsing); err == nil {
+		t.Errorf("wrote %s", data)
+	}
+	if data, err := Write(Kinds{[]Kind{}}, Browsing); err == nil {
+		t.Errorf("wrote %s", data)
+	}
+	for reason, want := range map[Reason]string{NoAgent: "not-installed", Limit: "other", CantKeep: "other", NotLoggedIn: "not-logged-in"} {
+		m := Agent{Start: "start_a", State: Failed, Reason: reason, Agent: "quill"}
+		if reason == CantKeep {
+			m.Permission = AskedEdit
+		}
+		for version := Oldest; version < Naming; version++ {
+			data, err := Write(m, version)
+			if err != nil {
+				t.Fatal(err)
+			}
+			same(t, []byte(`{"type":"agent","start":"start_a","state":"failed","reason":"`+want+`"}`), data)
+			hello := Hello{Protocol: version, Version: "0.9.0", Name: "desk", System: Linux, Sandbox: SandboxOn, AgentLimit: 6, OthersMay: OthersMay{AskRunner, AskThem},
+				Permissions: Permissions{Allow, Allow, Allow, Allow, Allow, Allow, Ask, Ask}, AgentBrowser: NoAgentBrowser, Agents: []AgentState{AgentState(m)}}
+			data, err = Write(hello, version)
+			if err != nil || strings.Contains(string(data), "quill") || strings.Contains(string(data), "kinds") || !strings.Contains(string(data), want) {
+				t.Errorf("version %d: wrote %s, %v", version, data, err)
+			}
+			if _, err := ReadFromComputer(data, version); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	data, err = Write(Needs{Request: "request_a", Start: "start_a", Kind: TurnFailed, Says: "Overloaded."}, Browsing)
+	if err != nil || strings.Contains(string(data), "says") {
+		t.Errorf("wrote %s, %v", data, err)
+	}
+	ask := AskPerson{Request: "request_a", Start: "start_a", Permission: AskedCommands, Exact: "make", Folder: "~/a", To: ToPerson, Agent: "quill"}
+	if data, err = Write(ask, Browsing); err != nil || strings.Contains(string(data), "quill") {
+		t.Errorf("wrote %s, %v", data, err)
+	}
+}
+
 // A CloudReady before Browsing says nothing about a browser, so an agent gets none, and hears nothing about the one here.
 func TestSpeaksWithOneBeforeBrowsing(t *testing.T) {
 	for version := Oldest; version < Browsing; version++ {
 		start := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true,
-			Browser: ForBrowser{Mode: BrowserWrite, Instructions: "Open our listings."}}
+			Browser: ForBrowser{Mode: BrowserWrite, Instructions: "Open our listings."}, Agent: ClaudeCode}
 		data, err := Write(start, version)
 		if err != nil || strings.Contains(string(data), "browser") || strings.Contains(string(data), "listings") {
 			t.Errorf("wrote %s, %v", data, err)
@@ -347,7 +404,7 @@ func TestSpeaksWithOneBeforeTelling(t *testing.T) {
 	}
 	same(t, []byte(`{"type":"prompt","prompt":"Use the GPU."}`), data)
 	start := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true,
-		Prompt: "Use the GPU.", Browser: ForBrowser{Mode: BrowserRead}}
+		Prompt: "Use the GPU.", Browser: ForBrowser{Mode: BrowserRead}, Agent: ClaudeCode}
 	for _, m := range []Message{Connected{Connection: "connection_a", Name: "desk", Runner: "person_a", PromptKept: true}, start} {
 		data, err := Write(m, Sharing)
 		if err != nil || strings.Contains(string(data), "prompt") || strings.Contains(string(data), "GPU") {
@@ -397,7 +454,7 @@ func TestSpeaksWithAnOlderCloudReady(t *testing.T) {
 		}
 		same(t, []byte(data), back)
 	}
-	now := strings.Replace(start, `"takes":""`, `"takes":"","by":{"id":"person_a","name":"Nora Lindqvist"},"own":false,"prompt":"","browser":{"mode":"off","instructions":""}`, 1)
+	now := strings.Replace(start, `"takes":""`, `"takes":"","by":{"id":"person_a","name":"Nora Lindqvist"},"own":false,"prompt":"","browser":{"mode":"off","instructions":""},"agent":""`, 1)
 	if _, err := ReadFromServer([]byte(now), Version); err != nil {
 		t.Error(err)
 	}
@@ -418,11 +475,11 @@ func TestSpeaksWithAnOlderCloudReady(t *testing.T) {
 			t.Errorf("wrote %s", data)
 		}
 	}
-	data, err = Write(Agent{Start: "start_a", State: Failed, Reason: NotShared}, Waking)
+	data, err = Write(Agent{Start: "start_a", State: Failed, Reason: NotShared, Agent: ClaudeCode}, Waking)
 	if err != nil || !strings.Contains(string(data), `"other"`) {
 		t.Errorf("wrote %s, %v", data, err)
 	}
-	data, err = Write(Agent{Start: "start_a", State: CutOff}, Waking)
+	data, err = Write(Agent{Start: "start_a", State: CutOff, Agent: ClaudeCode}, Waking)
 	if err != nil || !strings.Contains(string(data), `"stopped"`) {
 		t.Errorf("wrote %s, %v", data, err)
 	}

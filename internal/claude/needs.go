@@ -41,7 +41,7 @@ type limit struct {
 // need tells the person, unless they know already. Only follow calls it.
 func (s *session) need(kind protocol.Need, resets time.Time) {
 	if s.needs[kind] == nil {
-		s.needs[kind] = s.host.Needs(kind, resets)
+		s.needs[kind] = s.Host.Needs(kind, resets)
 	}
 }
 
@@ -61,13 +61,13 @@ func (s *session) fine(kinds ...protocol.Need) {
 // choose has the person say what happens with a flagged message, and gives that to Claude Code as it is. There is no other way to an answer: when nobody
 // can be asked, the message isn't done, and no other model gets it.
 func (s *session) choose(ctx context.Context, m message) {
-	s.host.Log("The safeguards of Claude flagged a message. Claude Code asks whether %s should do it instead of %s", cmp.Or(m.Request.Payload.Fallback, "another model"), cmp.Or(m.Request.Payload.Original, "this one"))
-	choice, err := s.host.Choose(ctx)
+	s.Host.Log("The safeguards of Claude flagged a message. Claude Code asks whether %s should do it instead of %s", cmp.Or(m.Request.Payload.Fallback, "another model"), cmp.Or(m.Request.Payload.Original, "this one"))
+	choice, err := s.Host.Choose(ctx)
 	if ctx.Err() != nil {
 		return // Claude Code took it back
 	}
 	if err != nil {
-		s.host.Log("Nobody could be asked about the flagged message, so it isn't done: %v", err)
+		s.Host.Log("Nobody could be asked about the flagged message, so it isn't done: %v", err)
 		if errors.Is(err, agents.ErrCantAsk) {
 			s.next("The safeguards of Claude flagged the last message, so it wasn't done, and no other model was used. Say that in the chat. Don't do that message. Then call listen again.")
 		}
@@ -121,7 +121,7 @@ func (s *session) resumes() string {
 
 // switched is about a switch to another model. One that the person didn't choose must not stay unsaid.
 func (s *session) switched(m message) {
-	s.host.Log("The safeguards of Claude flagged a message, and Claude Code switched from %s to %s", m.Original, m.Fallback)
+	s.Host.Log("The safeguards of Claude flagged a message, and Claude Code switched from %s to %s", m.Original, m.Fallback)
 	s.mu.Lock()
 	chosen := s.switches > 0
 	if chosen {
