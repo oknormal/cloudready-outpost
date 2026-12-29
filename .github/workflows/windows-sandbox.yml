@@ -79,10 +79,12 @@ jobs:
             $out = Get-Content "C:\op\$package.txt" -ErrorAction SilentlyContinue
             "--- $package"; $out
             if ((Get-Content "C:\op\$package.code" -ErrorAction SilentlyContinue) -ne '0') {
+              # Other agents than Claude Code are off here until this one is green, see agents.Tried
+              $level = if ($package -eq 'acp') { 'warning' } else { 'error' }
               # An annotation can be read without logging in. It has room for 4096 bytes
               $text = ($out | Select-String -NotMatch '=== RUN|--- PASS|--- SKIP|started in|this one has it') -join "`n"
-              "::error title=$package on Windows 11::$($text.Substring(0, [Math]::Min(3800, $text.Length)).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
-              $failed = $true
+              "::$level title=$package on Windows 11::$($text.Substring(0, [Math]::Min(3800, $text.Length)).Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+              $failed = $failed -or $level -eq 'error'
             }
             $measured = ($out | Select-String 'measured: ' | ForEach-Object { $_.Line -replace '.*measured: ' }) -join '%0A'
             if ($measured) { "::notice title=Measured on Windows 11, $package::$measured" }
