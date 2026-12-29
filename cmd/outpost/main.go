@@ -19,6 +19,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/bridge"
 	"github.com/oknormal/cloudready-outpost/internal/browser"
 	"github.com/oknormal/cloudready-outpost/internal/claude"
+	"github.com/oknormal/cloudready-outpost/internal/codex"
 	"github.com/oknormal/cloudready-outpost/internal/computer"
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/desktop"
@@ -88,8 +89,11 @@ func run() error {
 	person := &desktop.Desktop{Program: program, Version: version, Folder: filepath.Join(store.Folder, "window")}
 	keeper := &keep.Keeper{Store: store, Screen: desktop.Screen}
 	runner := agents.Kinds{
-		Own:  map[string]agents.Runner{protocol.ClaudeCode: &claude.Runner{Keeper: keeper}},
-		Ways: map[settings.Way]agents.Runner{settings.WayACP: &acp.Runner{Keeper: keeper, Version: version}},
+		Own: map[string]agents.Runner{protocol.ClaudeCode: &claude.Runner{Keeper: keeper}},
+		Ways: map[settings.Way]agents.Runner{
+			settings.WayACP:   &acp.Runner{Keeper: keeper, Version: version},
+			settings.WayCodex: &acp.Runner{Keeper: keeper, Version: version, Env: codex.Home(), Speaks: codex.Speaks},
+		},
 	}
 	return app.App{
 		Version: version, Out: os.Stdout, Store: store, Folder: folder, Program: program, Updates: updates, Administrator: private.Administrator(),

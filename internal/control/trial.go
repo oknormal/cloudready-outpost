@@ -144,6 +144,7 @@ func (c *Control) Added(command, name, login, where string) error {
 	if err != nil {
 		return err
 	}
+	kind = known.Typed(kind)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if k := settings.KindOf(c.kinds, kind.ID); k != nil {

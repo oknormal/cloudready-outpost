@@ -81,26 +81,26 @@ func TestFind(t *testing.T) {
 	}
 	gemini, opencode := put(0o700, second, "gemini"), put(0o700, home, ".opencode/bin/opencode")
 	put(0o600, home, ".local/bin/goose") // no program
-	put(0o700, first, "codex")           // later
+	codex := put(0o700, first, "codex")
 	put(0o700, first, "quill")
 	commands := func(has ...settings.Kind) (list []string) {
 		for _, k := range Find(has) {
-			if k.On || k.Others || k.Way != settings.WayACP || k.Can != settings.Untried() {
+			if k.On || k.Others || k.Way != Agents[slices.IndexFunc(Agents, func(a Agent) bool { return a.ID == k.ID })].Way && k.Way != settings.WayACP || k.Can != settings.Untried() {
 				t.Errorf("%+v", k)
 			}
 			list = append(list, k.ID+": "+strings.Join(k.Command, " "))
 		}
 		return list
 	}
-	both := []string{"opencode: " + opencode + " acp", "gemini: " + gemini + " --acp"}
-	if got := commands(); !slices.Equal(got, both) {
+	all := []string{"opencode: " + opencode + " acp", "codex: " + codex + " app-server", "gemini: " + gemini + " --acp"}
+	if got := commands(); !slices.Equal(got, all) {
 		t.Error(got)
 	}
 	// Whatever the person calls it, and wherever its program is
-	if got := commands(settings.Kind{ID: "mine", Command: []string{"/x/opencode", "acp"}}); !slices.Equal(got, both[1:]) {
+	if got := commands(settings.Kind{ID: "mine", Command: []string{"/x/opencode", "acp"}}); !slices.Equal(got, all[1:]) {
 		t.Error(got)
 	}
-	if got := commands(settings.Kind{ID: "gemini", Command: []string{"/x/quill"}}); !slices.Equal(got, both[:1]) {
+	if got := commands(settings.Kind{ID: "gemini", Command: []string{"/x/quill"}}); !slices.Equal(got, all[:2]) {
 		t.Error(got)
 	}
 	if _, err := os.Stat(filepath.Join(home, "started")); err == nil {
@@ -134,6 +134,41 @@ func TestEnvironment(t *testing.T) {
 		t.Error(free, asks)
 	}
 	if got := Environment(settings.Kind{Command: []string{"/usr/bin/quill"}}, true); got != nil {
+		t.Error(got)
+	}
+}
+
+func TestTyped(t *testing.T) {
+	for typed, want := range map[string]string{
+		"/x/codex":                       "codex /x/codex app-server",
+		"/x/codex exec --full-auto":      "codex /x/codex app-server",
+		"/x/codex-acp":                   "acp /x/codex-acp",
+		"/x/quill acp":                   "acp /x/quill acp",
+		"/x/npx @openai/codex something": "acp /x/npx @openai/codex something", // nobody knows how that starts it
+	} {
+		k := Typed(settings.Kind{Way: settings.WayACP, Command: strings.Fields(typed)})
+		if got := string(k.Way) + " " + strings.Join(k.Command, " "); got != want {
+			t.Errorf("%s: %s", typed, got)
+		}
+	}
+}
+
+func TestUnasked(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	codex, rules := settings.Kind{Command: []string{"/x/codex", "app-server"}}, filepath.Join(home, ".codex", "rules")
+	if err := os.MkdirAll(rules, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	before := Unasked(codex)
+	if err := os.WriteFile(filepath.Join(rules, "default.rules"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Unasked(codex); len(got) != len(before)+1 || got[0] != filepath.Join(rules, "default.rules") {
+		t.Error(got)
+	}
+	if got := Unasked(settings.Kind{Command: []string{"/x/quill"}}); got != nil {
 		t.Error(got)
 	}
 }

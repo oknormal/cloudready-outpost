@@ -1,6 +1,8 @@
 package agents
 
 import (
+	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 
@@ -59,5 +61,33 @@ func TestKeeps(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Its question is worth nothing for a command that a file of the person lets through.
+func TestKeepsWithRulesOfThePerson(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("added agents only run on Linux yet")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, ".codex", "rules"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".codex", "rules", "default.rules"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	codex := settings.Kind{ID: "codex", Name: "Codex", Way: settings.WayCodex, Command: []string{"/x/codex", "app-server"}, Can: protocol.Can{Asks: protocol.Does}}
+	s := settings.Defaults()
+	s.Permissions = protocol.Permissions{Edit: protocol.Ask, Commands: protocol.Allow, Commit: protocol.Allow, PullRequest: protocol.Allow, PushMain: protocol.Allow, Deploy: protocol.Allow}
+	if f := Keeps(codex, s, protocol.SandboxOff, ""); f != nil {
+		t.Error("only edits are asked about, which has nothing to do with it:", f)
+	}
+	s.Permissions.Commands = protocol.Ask
+	if f := Keeps(codex, s, protocol.SandboxOff, ""); f == nil || f.Reason != protocol.CantKeep || f.Permission != protocol.AskedCommands {
+		t.Error(f)
+	}
+	if f := Keeps(codex, s, protocol.SandboxOn, ""); f != nil {
+		t.Error("the sandbox asks:", f)
 	}
 }

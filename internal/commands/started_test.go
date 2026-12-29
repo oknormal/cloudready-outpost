@@ -52,37 +52,76 @@ func TestGitWithoutAShell(t *testing.T) {
 		"git --git-dir=/a/b add .":                                         {"/a/b", false, true},
 		"/usr/bin/git status":                                              {"", true, true},
 		"git --version":                                                    {"", true, true},
-		"git config init.defaultBranch":                                    {"", true, true},
-		"git config --global --get user.name":                              {"", true, true},
-		"git config --list":                                                {"", true, true},
-		"git config core.pager ./x":                                        {"", false, true},
-		"git config --unset core.pager":                                    {"", false, true},
-		"git config --edit":                                                {"", false, true},
-		"git config edit":                                                  {"", false, true},
-		"git symbolic-ref HEAD refs/heads/x":                               {"", false, true},
-		"git symbolic-ref -d HEAD":                                         {"", false, true},
-		"git remote add x y":                                               {"", false, true},
-		"git fetch":                                                        {"", false, true},
-		"git push":                                                         {"", false, true},
-		"git commit -m x":                                                  {"", false, true},
-		"git branch x":                                                     {"", false, true},
-		"git diff --output=x":                                              {"", false, true},
-		"git diff-tree --ext-diff HEAD":                                    {"", false, true},
-		"git grep -Oless x":                                                {"", false, true},
-		"git cat-file --filters HEAD:x":                                    {"", false, true},
-		"git -c core.fsmonitor=./x status":                                 {"", false, false},
-		"git -c alias.x=!sh x":                                             {"", false, false},
-		"git -c core.pager log":                                            {"", false, false},
-		"git --exec-path=/x status":                                        {"", false, false},
-		"git --config-env=core.pager=X log":                                {"", false, false},
-		"git -p log":                                                       {"", false, false},
-		"git -c":                                                           {"", false, false},
-		"bash -c git":                                                      {"", false, false},
-		"gitk":                                                             {"", false, false},
+		"git -c safe.bareRepository=explicit -c core.hooksPath=/dev/null config --null --get-regexp ^remote": {"", true, true},
+		"git -c core.hooksPath=/tmp/x status": {"", false, false},
+		"git config init.defaultBranch":       {"", true, true},
+		"git config --global --get user.name": {"", true, true},
+		"git config --list":                   {"", true, true},
+		"git config core.pager ./x":           {"", false, true},
+		"git config --unset core.pager":       {"", false, true},
+		"git config --edit":                   {"", false, true},
+		"git config edit":                     {"", false, true},
+		"git symbolic-ref HEAD refs/heads/x":  {"", false, true},
+		"git symbolic-ref -d HEAD":            {"", false, true},
+		"git remote add x y":                  {"", false, true},
+		"git fetch":                           {"", false, true},
+		"git push":                            {"", false, true},
+		"git commit -m x":                     {"", false, true},
+		"git branch x":                        {"", false, true},
+		"git diff --output=x":                 {"", false, true},
+		"git diff-tree --ext-diff HEAD":       {"", false, true},
+		"git grep -Oless x":                   {"", false, true},
+		"git cat-file --filters HEAD:x":       {"", false, true},
+		"git -c core.fsmonitor=./x status":    {"", false, false},
+		"git -c alias.x=!sh x":                {"", false, false},
+		"git -c core.pager log":               {"", false, false},
+		"git --exec-path=/x status":           {"", false, false},
+		"git --config-env=core.pager=X log":   {"", false, false},
+		"git -p log":                          {"", false, false},
+		"git -c":                              {"", false, false},
+		"bash -c git":                         {"", false, false},
+		"gitk":                                {"", false, false},
 	} {
 		folder, reads, ok := Git(strings.Fields(command))
 		if folder != want.folder || reads != want.reads || ok != want.ok {
 			t.Errorf("%s: %q %v %v", command, folder, reads, ok)
+		}
+	}
+}
+
+func TestFacts(t *testing.T) {
+	for argv, want := range map[string]bool{
+		"/bin/sh /usr/bin/lsb_release -a": true,
+		"sh /usr/bin/lsb_release":         true,
+		"sh ./lsb_release":                false,
+		"sh -c /usr/bin/lsb_release":      false,
+		"/usr/bin/lsb_release":            false,
+		"sh":                              false,
+	} {
+		if is := Facts(strings.Fields(argv)); is != want {
+			t.Errorf("%s: %v", argv, is)
+		}
+	}
+}
+
+func TestUnwrapped(t *testing.T) {
+	for line, want := range map[string]string{
+		"/bin/bash -lc 'echo hi > made'": "echo hi > made",
+		`bash -lc "ls -la"`:              "ls -la",
+		"/usr/bin/zsh -lc 'git status'":  "git status",
+		"bash -lc 'ls' && rm x":          "bash -lc 'ls' && rm x",
+		"bash -lc 'ls' > x":              "bash -lc 'ls' > x",
+		"X=1 bash -lc 'ls'":              "X=1 bash -lc 'ls'",
+		`bash -lc "$(cat x)"`:            `bash -lc "$(cat x)"`,
+		"bash -lc 'ls' x":                "bash -lc ls x",
+		"npm test":                       "npm test",
+		"bash -lc 'ls":                   "bash -lc 'ls",
+		"bash -lc 'ls' # and more":       "bash -lc 'ls' # and more",
+		"! bash -lc 'ls'":                "! bash -lc 'ls'",
+		"bash":                           "bash",
+	} {
+		if is := Unwrapped(line); is != want {
+			t.Errorf("%s: %s", line, is)
 		}
 	}
 }

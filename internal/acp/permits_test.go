@@ -257,7 +257,7 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 		`{"rawInput":"ls"}`:                                             "||",
 		`{"locations":[{"path":"/a/b.go","line":3}],"content":[{"type":"diff","path":"/a/c.go"}],"rawInput":{"path":"b.go","file_path":"/a/c.go","new_path":"/d"}}`: "||/a/b.go,/a/c.go,/d",
 	} {
-		var u use
+		var u Use
 		if err := json.Unmarshal([]byte(text), &u); err != nil {
 			t.Fatal(err)
 		}
@@ -267,20 +267,20 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 			t.Errorf("%s: %s", text, got)
 		}
 	}
-	first := use{ID: "1", Kind: "execute", Title: "bash", Input: jsontext.Value(`{"command":"ls"}`)}
-	if got := first.with(use{ID: "1", Title: "Lists files", Input: jsontext.Value(`{}`)}); got.Kind != "execute" || got.Title != "Lists files" || string(got.Input) != `{"command":"ls"}` {
+	first := Use{ID: "1", Kind: "execute", Title: "bash", Input: jsontext.Value(`{"command":"ls"}`)}
+	if got := first.with(Use{ID: "1", Title: "Lists files", Input: jsontext.Value(`{}`)}); got.Kind != "execute" || got.Title != "Lists files" || string(got.Input) != `{"command":"ls"}` {
 		t.Errorf("%+v", got)
 	}
 	// What it said before and doesn't say again still counts
 	first.Input = jsontext.Value(`{"command":"ls","workdir":"/a"}`)
-	if got := first.with(use{ID: "1", Kind: "other", Input: jsontext.Value(`{"command":"rm x"}`)}); got.Kind != "execute" || string(got.Input) != `{"command":"rm x","workdir":"/a"}` {
+	if got := first.with(Use{ID: "1", Kind: "other", Input: jsontext.Value(`{"command":"rm x"}`)}); got.Kind != "execute" || string(got.Input) != `{"command":"rm x","workdir":"/a"}` {
 		t.Errorf("%+v", got)
 	}
-	if got := first.with(use{ID: "1", Input: jsontext.Value(`"rm x"`)}); string(got.Input) != `"rm x"` {
+	if got := first.with(Use{ID: "1", Input: jsontext.Value(`"rm x"`)}); string(got.Input) != `"rm x"` {
 		t.Errorf("%+v", got)
 	}
 	// The folder of a file is no other file
-	folder := use{Input: jsontext.Value(`{"path":"/a/b/c.go"}`)}
+	folder := Use{Input: jsontext.Value(`{"path":"/a/b/c.go"}`)}
 	folder.Locations = append(folder.Locations, struct {
 		Path string `json:"path"`
 	}{"/a/b"})

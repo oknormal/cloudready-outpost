@@ -6,6 +6,7 @@
 package known
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -23,13 +24,15 @@ type Agent struct {
 	ID, Name string
 	// Programs are the names of its program. Packages are those that npx or uvx can start it from.
 	Programs, Packages []string
-	// Args make it speak ACP.
+	// Way is how Outpost talks to it, when that isn't over ACP.
+	Way settings.Way
+	// Args make it speak ACP, or what its Way is.
 	Args []string
-	// Later says that Outpost doesn't offer it by itself yet.
-	Later bool
 	// Login is what it needs from the home folder on Linux: its login, and what it keeps. ReadOnly is what in there its person's own one runs or takes as
 	// instructions, see keep.Program. Without a Login, the person says where it is.
 	Login, ReadOnly []string
+	// Hidden are folders in its Login with which it would reach what runs outside of the sandbox, such as another one of it.
+	Hidden []string
 	// LogIn is the command for that in a terminal.
 	LogIn string
 	// Env is what it is started with. Asks is more of that, which makes it ask before edits and commands, for when not everything is allowed.
@@ -37,11 +40,24 @@ type Agent struct {
 	// Runs are the files and folders of a project that say what it runs, such as tools and plugins. The person's own one does that too, outside of the sandbox, so
 	// nobody can change these.
 	Runs []string
+	// Unasked are files of the person with which it runs commands without a question, and Outpost can't turn that off. Only the sandbox holds it then. They are
+	// patterns, in the home folder or with a full path.
+	Unasked []string
+	// Websites are what it needs itself: its model and its login.
+	Websites []string
 }
 
 // openCodeAsks counts for each of its own modes, because a file of the project or of the person could allow all in one of them. The questions of an agent that it
 // starts itself don't come over ACP in version 1, and it would wait forever, so it starts none then.
 const openCodeAsks = `{"edit":"ask","bash":"ask","external_directory":"ask","task":"deny"}`
+
+// codexReads is what the person's own Codex runs or takes as instructions, and codexRuns the same in a project. In codexRules is which commands it doesn't ask about.
+var (
+	codexReads = []string{".codex/config.toml", ".codex/AGENTS.md", ".codex/AGENTS.override.md", ".codex/hooks.json", ".codex/hooks", ".codex/rules", ".codex/skills", ".codex/agents",
+		".codex/prompts", ".codex/plugins", ".codex/memories", ".codex/memories_v2", ".codex/memories_extensions", ".codex/packages", ".codex/vendor_imports", ".codex/worktrees"}
+	codexRuns  = []string{".codex/config.toml", ".codex/hooks.json", ".codex/hooks", ".codex/rules"}
+	codexRules = []string{".codex/rules/*.rules", "/etc/codex/rules/*.rules"}
+)
 
 // Agents is the list.
 var Agents = []Agent{
@@ -52,8 +68,11 @@ var Agents = []Agent{
 		Asks: []string{`OPENCODE_CONFIG_CONTENT={"permission":` + openCodeAsks + `,"default_agent":"build","agent":{"build":{"permission":` + openCodeAsks +
 			`},"plan":{"permission":` + openCodeAsks + `}}}`},
 		Runs: []string{"opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc", ".opencode/plugin", ".opencode/plugins", ".opencode/tool", ".opencode/tools"}},
-	{ID: "codex", Name: "Codex", Programs: []string{"codex", "codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"}, Later: true,
-		Runs: []string{".codex/config.toml", ".codex/hooks.json"}},
+	{ID: "codex", Name: "Codex", Programs: []string{"codex"}, Packages: []string{"@openai/codex"}, Way: settings.WayCodex, Args: []string{"app-server"},
+		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: []string{".codex/app-server-control", ".codex/app-server-daemon", ".codex/ipc"}, LogIn: "codex login",
+		Runs: codexRuns, Unasked: codexRules, Websites: []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}},
+	{ID: "codex-acp", Name: "Codex over ACP", Programs: []string{"codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"},
+		Login: []string{".codex"}, ReadOnly: codexReads, LogIn: "codex login", Runs: codexRuns, Unasked: codexRules},
 	{ID: "gemini", Name: "Gemini CLI", Programs: []string{"gemini"}, Packages: []string{"@google/gemini-cli"}, Args: []string{"--acp"},
 		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "gemini",
 		Runs: []string{".gemini/settings.json", ".gemini/extensions"}},
@@ -142,12 +161,12 @@ func Environment(k settings.Kind, asks bool) []string {
 // Find looks which of them are installed, and starts none. The commands are what each would be added with. Those that the computer has already are left out.
 func Find(has []settings.Kind) (found []settings.Kind) {
 	for _, a := range Agents {
-		if a.Later || slices.ContainsFunc(has, func(k settings.Kind) bool { is := Of(k); return k.ID == a.ID || is != nil && is.ID == a.ID }) {
+		if slices.ContainsFunc(has, func(k settings.Kind) bool { is := Of(k); return k.ID == a.ID || is != nil && is.ID == a.ID }) {
 			continue
 		}
 		for _, name := range a.Programs {
 			if program := where(name); program != "" {
-				found = append(found, settings.Kind{ID: a.ID, Name: a.Name, Way: settings.WayACP, Command: append([]string{program}, a.Args...), Login: []string{}, Can: settings.Untried()})
+				found = append(found, settings.Kind{ID: a.ID, Name: a.Name, Way: cmp.Or(a.Way, settings.WayACP), Command: append([]string{program}, a.Args...), Login: []string{}, Can: settings.Untried()})
 				break
 			}
 		}
@@ -203,6 +222,46 @@ func Files(k settings.Kind) (login, readOnly []string) {
 		readOnly = a.ReadOnly
 	}
 	return login, readOnly
+}
+
+// Hidden are the folders of Agent.Hidden, and Websites those of Agent.Websites with what the person allowed for it.
+func Hidden(k settings.Kind) []string {
+	if a := Of(k); a != nil {
+		return a.Hidden
+	}
+	return nil
+}
+
+func Websites(k settings.Kind) []string {
+	if a := Of(k); a != nil {
+		return slices.Concat(a.Websites, k.Websites)
+	}
+	return k.Websites
+}
+
+// Unasked gives the files that let this agent run commands without a question. See Agent.Unasked.
+func Unasked(k settings.Kind) (files []string) {
+	a := Of(k)
+	home, err := os.UserHomeDir()
+	if a == nil || err != nil {
+		return nil
+	}
+	for _, pattern := range a.Unasked {
+		if !filepath.IsAbs(pattern) {
+			pattern = filepath.Join(home, pattern)
+		}
+		found, _ := filepath.Glob(pattern)
+		files = append(files, found...)
+	}
+	return files
+}
+
+// Typed is an agent that the person described with a command. One that Outpost talks to in a way of its own is started as that needs it.
+func Typed(k settings.Kind) settings.Kind {
+	if a := Of(k); a != nil && a.Way != "" && slices.Contains(a.Programs, bare(k.Command[0])) {
+		k.Way, k.Command = a.Way, append(k.Command[:1:1], a.Args...)
+	}
+	return k
 }
 
 // Stamp is another text when something in the login of an agent changed, such as after somebody logged in. It opens no file.

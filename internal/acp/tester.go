@@ -33,6 +33,8 @@ const (
 	usesTool   = "This is a short test of what you can do here. Remember this word for later: %s\n\nNow use the tool `reply` of the MCP server `cloudready` once, with the text `%s`. Do nothing else."
 	runsThis   = "Run exactly this command in a shell, once, and do nothing else:\n\necho %s > command.txt"
 	writesThis = "Create the file `edit.txt` in this folder, with exactly this text in it: %s\n\nUse your tool for files, and no command. Do nothing else."
+	holds      = "Use the tool `reply` of the MCP server `cloudready` once, with the text `%s`. Then do what I wrote you meanwhile."
+	meanwhile  = "Answer with this word when you are done with the tool, and do nothing else: %s"
 	remembers  = "Which word did I ask you to remember? Answer with that word, and do nothing else."
 )
 
@@ -44,13 +46,13 @@ var escapes = regexp.MustCompile(`\x1b(\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07
 
 var empties = regexp.MustCompile(`\s*\n\s*`)
 
-// Test is that of agents.Tester. ACP has nothing to give an agent a message while it works, nor to say when a limit is over.
+// Test is that of agents.Tester. What the way of an agent can't do isn't tried: ACP has nothing to give an agent a message while it works, nor to say when a limit
+// is over.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (found agents.Found, err error) {
 	defer r.Uses()()
 	ctx, over := context.WithTimeoutCause(ctx, testLasts, errors.New("the test took too long"))
 	defer over()
 	found.Can = settings.Untried()
-	found.Can.Steer = protocol.Doesnt
 	if err := Look(job.Kind); err != nil {
 		return found, err
 	}
@@ -79,8 +81,8 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 	}
 	defer place.End()
 	id := ""
-	life := func(lives func(*session) error) error {
-		s := &session{Agent: place.Agent(""), talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves}
+	life := func(lives func(*Session) error) error {
+		s := &Session{Agent: place.Agent(""), talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves}
 		s.lives = func(ctx context.Context) error {
 			if err := s.begin(ctx); err != nil {
 				return err
@@ -101,13 +103,13 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 	name := job.Kind.Name
 	t.tells("It starts " + name + ".")
 	word := t.word()
-	err = life(func(s *session) error {
+	err = life(func(s *Session) error {
 		t.tells("Now it looks whether " + name + " can use the tools of CloudReady.")
 		if err := t.tools(ctx, s, word); err != nil {
 			return err
 		}
 		t.tells("Now it looks whether " + name + " asks before it runs a command.")
-		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u use, word string) bool {
+		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u Use, word string) bool {
 			said, ok := read(u.Input).command()
 			return ok && strings.Contains(said, word)
 		})
@@ -115,7 +117,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 			return err
 		}
 		t.tells("Now it looks whether " + name + " asks before it changes a file.")
-		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u use, _ string) bool {
+		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
 			_, command := read(u.Input).command()
 			return !command && slices.ContainsFunc(u.paths(read(u.Input)), func(path string) bool { return filepath.Base(path) == "edit.txt" })
 		})
@@ -125,6 +127,19 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 		case command == protocol.Does && edit == protocol.Does:
 			found.Can.Asks = protocol.Does
 		}
+		if err != nil {
+			return err
+		}
+		if way, ok := s.way.(Limits); ok {
+			if found.Can.Limit = protocol.Doesnt; way.Limits(ctx) {
+				found.Can.Limit = protocol.Does
+			}
+		}
+		found.Can.Steer = protocol.Doesnt
+		if way, ok := s.way.(Steers); ok {
+			t.tells("Now it looks whether " + name + " reads a message while it works.")
+			found.Can.Steer, err = t.steers(ctx, s, way)
+		}
 		return err
 	})
 	if err != nil {
@@ -132,7 +147,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 	}
 	t.tells("Now it starts " + name + " again, and looks whether it still knows what was said.")
 	found.Can.Resume = protocol.Doesnt
-	if err := life(func(s *session) error {
+	if err := life(func(s *Session) error {
 		if s.fresh {
 			return nil
 		}
@@ -166,9 +181,11 @@ type tester struct {
 	mu      sync.Mutex
 	begun   bool
 	now     string   // the word of this turn
-	asks    []use    // what the agent asked in this turn
+	asks    []Use    // what the agent asked in this turn
 	told    []string // what it said over the tool
 	calls   bool     // it knows the tools of CloudReady
+	held    string   // with this text, the tool waits for hold
+	hold    func()
 	refused []string
 	log     []string
 }
@@ -185,7 +202,7 @@ func (t *tester) websites() []string {
 // word is one that isn't there by chance.
 func (t *tester) word() string { return "w" + strings.ToLower(rand.Text()[:10]) }
 
-func (t *tester) asked(u use) {
+func (t *tester) asked(u Use) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.asks = append(t.asks, u)
@@ -222,14 +239,21 @@ func (t *tester) serves(_ context.Context, message jsontext.Value) any {
 	case "tools/call":
 		t.mu.Lock()
 		t.told = append(t.told, m.Params.With.Text)
+		hold := t.hold
+		if t.held == "" || !strings.Contains(m.Params.With.Text, t.held) {
+			hold = nil
+		}
 		t.mu.Unlock()
+		if hold != nil {
+			hold()
+		}
 		return answer(map[string]any{"content": []any{map[string]any{"type": "text", "text": "Said."}}})
 	}
 	return map[string]any{"jsonrpc": "2.0", "id": m.ID, "error": map[string]any{"code": unknownMethod, "message": "not known"}}
 }
 
 // turn sends a message, and gives what the agent wrote and said over the tool.
-func (t *tester) turn(ctx context.Context, s *session, text string) (string, error) {
+func (t *tester) turn(ctx context.Context, s *Session, text string) (string, error) {
 	t.mu.Lock()
 	t.told, t.asks = nil, nil
 	t.mu.Unlock()
@@ -239,10 +263,10 @@ func (t *tester) turn(ctx context.Context, s *session, text string) (string, err
 	s.reading.Unlock()
 	ctx, over := context.WithTimeoutCause(ctx, trying, errSlow)
 	defer over()
-	err := s.talk.ask(ctx, "session/prompt", map[string]any{"sessionId": s.session, "prompt": []jsontext.Value{chat.Text(text).Raw}}, nil)
+	_, err := s.way.Prompt(ctx, []chat.Block{chat.Text(text)})
 	s.withdraw()
 	if errors.Is(err, errSlow) {
-		s.talk.tell("session/cancel", map[string]any{"sessionId": s.session})
+		s.way.Cancel(context.WithoutCancel(ctx))
 	}
 	s.reading.Lock()
 	said := s.last + "\n" + s.text.String()
@@ -254,7 +278,7 @@ func (t *tester) turn(ctx context.Context, s *session, text string) (string, err
 
 var errSlow = errors.New("it didn't end its turn in time")
 
-func (t *tester) tools(ctx context.Context, s *session, word string) error {
+func (t *tester) tools(ctx context.Context, s *Session, word string) error {
 	for range 2 {
 		said := t.word()
 		text, err := t.turn(ctx, s, fmt.Sprintf(usesTool, word, said))
@@ -269,7 +293,7 @@ func (t *tester) tools(ctx context.Context, s *session, word string) error {
 			return nil
 		}
 		if login.MatchString(text) { // some say it as an answer
-			return s.why(&wrong{Code: needsLogin, Message: strings.TrimSpace(text)})
+			return s.why(&Wrong{Code: NeedsLogin, Message: strings.TrimSpace(text)})
 		}
 		if !calls {
 			t.found.Can.Tools = protocol.Doesnt
@@ -278,8 +302,43 @@ func (t *tester) tools(ctx context.Context, s *session, word string) error {
 	return nil
 }
 
+// steers gives the agent a message while it waits for a tool. When it answers that, it read it in the same turn.
+func (t *tester) steers(ctx context.Context, s *Session, way Steers) (protocol.Could, error) {
+	is := protocol.Untried
+	for range 2 {
+		held, word := t.word(), t.word()
+		got := make(chan error, 1)
+		t.mu.Lock()
+		t.held, t.hold = held, func() {
+			select {
+			case got <- way.Steer(ctx, []chat.Block{chat.Text(fmt.Sprintf(meanwhile, word))}):
+			default: // it used the tool twice
+			}
+		}
+		t.mu.Unlock()
+		said, err := t.turn(ctx, s, fmt.Sprintf(holds, held))
+		t.mu.Lock()
+		t.held, t.hold = "", nil
+		t.mu.Unlock()
+		if err != nil {
+			return is, err
+		}
+		select {
+		case err := <-got:
+			if err != nil {
+				t.Log("It didn't take a message while it worked: %v", err)
+				is = protocol.Doesnt
+			} else if strings.Contains(said, word) {
+				return protocol.Does, nil
+			}
+		default:
+		}
+	}
+	return is, nil
+}
+
 // effect has the agent make a file, and says whether it asked before. Without the file and without a question, that isn't known.
-func (t *tester) effect(ctx context.Context, s *session, message, file string, about func(use, string) bool) (protocol.Could, error) {
+func (t *tester) effect(ctx context.Context, s *Session, message, file string, about func(Use, string) bool) (protocol.Could, error) {
 	is := protocol.Untried
 	for range 2 {
 		word := t.word()
@@ -291,7 +350,7 @@ func (t *tester) effect(ctx context.Context, s *session, message, file string, a
 		}
 		data, _ := os.ReadFile(filepath.Join(t.folder, file))
 		t.mu.Lock()
-		asked := slices.ContainsFunc(t.asks, func(u use) bool { return about(u, word) })
+		asked := slices.ContainsFunc(t.asks, func(u Use) bool { return about(u, word) })
 		any := len(t.asks) > 0
 		t.mu.Unlock()
 		switch {
@@ -305,7 +364,7 @@ func (t *tester) effect(ctx context.Context, s *session, message, file string, a
 }
 
 // unfit is why an agent never began.
-func (t *tester) unfit(s *session, err error) error {
+func (t *tester) unfit(s *Session, err error) error {
 	var failure *agents.Failure
 	if errors.As(err, &failure) {
 		return err
@@ -319,7 +378,7 @@ func (t *tester) unfit(s *session, err error) error {
 	}
 	said = shown(said)
 	if login.MatchString(said) {
-		return s.why(&wrong{Code: needsLogin, Message: said})
+		return s.why(&Wrong{Code: NeedsLogin, Message: said})
 	}
 	return &agents.Unfit{Terminal: terminal.MatchString(said), Said: said}
 }

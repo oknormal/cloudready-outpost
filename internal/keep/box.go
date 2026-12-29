@@ -76,6 +76,8 @@ type Program struct {
 	// person's own agent runs or takes as instructions. What isn't there, or is a link, is left out. With "/*" it is all that is in a folder: the agent can make
 	// something new beside that, which goes with the sandbox.
 	Files, ReadOnly []string
+	// Hidden are folders in Files that are empty for it.
+	Hidden []string
 	// Websites are those that the agent itself needs, also when its commands have no internet: its model and its login.
 	Websites []string
 	// Connects says that the agent itself connects to CloudReady, and not Outpost for it.
@@ -288,7 +290,7 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 	}
 	c := sandbox.Config{
 		Dir: dir, Folder: a.Job.Folder, Start: a.Job.Project, Found: a.Found, Internet: sandbox.Never, Ports: ports, Protect: slices.Concat(Protect, a.Job.Protect), Helper: self,
-		Programs: append(append(sandbox.Programs(), p.Path), p.More...), Agent: there(p.Files...), AgentRead: there(p.ReadOnly...),
+		Programs: append(append(sandbox.Programs(), p.Path), p.More...), Agent: there(p.Files...), AgentRead: there(p.ReadOnly...), AgentHidden: there(p.Hidden...),
 		Graphics: a.Job.Settings.Graphics == protocol.Allow,
 	}
 	a.owns = append(slices.Clone(c.Agent), c.AgentRead...)

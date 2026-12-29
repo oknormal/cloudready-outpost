@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"strings"
 
+	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -77,10 +79,18 @@ func Keeps(kind settings.Kind, s settings.Settings, sandbox protocol.Sandbox, by
 	if by != "" && !boxed {
 		return &Failure{Reason: protocol.NoSandbox, Err: fmt.Errorf("%s only works for others in the sandbox", kind.Name)}
 	}
+	unasked := known.Unasked(kind)
 	for _, of := range []protocol.Asked{protocol.AskedEdit, protocol.AskedCommands, protocol.AskedCommit, protocol.AskedPullRequest, protocol.AskedPushMain, protocol.AskedDeploy} {
 		is := s.Of(of)
-		if is == protocol.Allow || kind.Can.Asks == protocol.Does {
+		if is == protocol.Allow {
 			continue
+		}
+		if kind.Can.Asks == protocol.Does {
+			if of == protocol.AskedEdit || boxed || len(unasked) == 0 {
+				continue
+			}
+			return &Failure{Reason: protocol.CantKeep, Permission: of, Err: fmt.Errorf("%s runs commands without a question because of %s, so it can't be held to %q, which is set to %q. Turn on the sandbox, or move that file away",
+				kind.Name, strings.Join(unasked, ", "), of, is)}
 		}
 		if boxed {
 			switch {

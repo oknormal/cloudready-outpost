@@ -25,6 +25,8 @@ const (
 	WayOwn Way = "own"
 	// WayACP is any that speaks the Agent Client Protocol.
 	WayACP Way = "acp"
+	// WayCodex is what Codex speaks, which is more than it can over WayACP.
+	WayCodex Way = "codex"
 	// WayReplies is any other command, which is started for each message and prints the answer.
 	WayReplies Way = "replies"
 )
@@ -193,7 +195,7 @@ func checkKinds(all []Kind) error {
 		case (k.ID == protocol.ClaudeCode) != (k.Way == WayOwn):
 			return fmt.Errorf("%s can't have the way %q", k.Name, k.Way)
 		case k.Way == WayOwn:
-		case k.Way != WayACP && k.Way != WayReplies:
+		case !slices.Contains([]Way{WayACP, WayCodex, WayReplies}, k.Way):
 			return fmt.Errorf("%s has the way %q, which isn't known", k.Name, k.Way)
 		case len(k.Command) == 0 || !filepath.IsAbs(k.Command[0]):
 			return fmt.Errorf("%s has no program with a full path", k.Name)

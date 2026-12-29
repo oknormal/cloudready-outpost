@@ -77,6 +77,7 @@ func (a App) addAgent(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return err
 	}
+	kind = known.Typed(kind)
 	all, err := a.Store.Kinds()
 	if err != nil {
 		return err

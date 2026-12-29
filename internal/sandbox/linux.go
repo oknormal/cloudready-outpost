@@ -270,9 +270,13 @@ func (b *box) build() (err error) {
 		return err
 	}
 	ways, back = append(ways, doorOut...), append(back, doorIn...)
+	hidden := []mount{}
+	for _, p := range c.AgentHidden {
+		hidden = append(hidden, mount{"--tmpfs", "", p})
+	}
 	outer := slices.Concat(system, devices, []mount{{"--tmpfs", "", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, bind("--bind", b.Dir),
 		bind("--ro-bind", b.Dir+"/box.json"), []mount{{"--ro-bind", b.Dir + "/box.json", boxFile}},
-		shared, once, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), standing, ways)
+		shared, once, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), hidden, standing, ways)
 	// The inner box is made in the outer one, where this program is elsewhere
 	inner := slices.Concat(system, []mount{{"--ro-bind", self, self}, {"--ro-bind", self, b.inside.Prefix}, {"--bind", b.Dir + "/home", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, shared, back)
 	// So that an agent can't put a link where a login goes later, there is something empty for all other commands

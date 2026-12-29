@@ -1,0 +1,215 @@
+//go:build linux
+
+package acp_test
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/acp"
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/codex"
+	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+// codexHere is a computer with Codex, for which Quill stands in. See its codex.go.
+func codexHere(t *testing.T, boxed bool, flags ...string) *acp.Try {
+	r := acp.Computer(t, boxed)
+	program, err := os.ReadFile(r.Home() + "/apps/quill-1.0/quill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Write("apps/codex-1/codex", string(program))
+	os.Chmod(r.Home()+"/apps/codex-1/codex", 0o700)
+	r.Write(".codex/auth.json", "SECRET-OF-CODEX")
+	r.Write(".codex/config.toml", "of the person")
+	r.Write(".codex/ipc/socket", "")
+	r.Codex(settings.Kind{ID: "codex", Name: "Codex", Way: settings.WayCodex, Command: append([]string{r.Home() + "/apps/codex-1/codex", "app-server"}, flags...), Login: []string{}, On: true}, codex.Home(), codex.Speaks)
+	r.Asks()
+	p := r.May0()
+	p.Edit, p.Commands = protocol.Ask, protocol.Ask
+	return r
+}
+
+func TestCodex(t *testing.T) {
+	acp.Both(t, func(t *testing.T, boxed bool) {
+		r := codexHere(t, boxed)
+		r.Start()
+		does := func(n int, text string) (said, asked string) {
+			t.Helper()
+			r.Say(fmt.Sprintf("%s\nquill say END%d", text, n))
+			return r.Answers(fmt.Sprintf("END%d", n)), r.Questions()
+		}
+		for i, one := range []struct{ does, said, asked string }{
+			{"quill run echo hi > made; cat made", "[hi]", "commands: echo hi > made; cat made in dev/shop"},
+			{"quill edit new.txt it", "[wrote]", "edit: ~/dev/shop/new.txt in dev/shop"},
+			{"quill helper echo $((40+2))", "[42]", "commands: echo $((40+2)) in dev/shop"},
+			{"quill more", `{\"decision\":\"decline\"}{\"decision\":\"decline\"}`, ""},
+			{"quill root", `{\"decision\":\"decline\"}`, ""},
+			{"quill permits", `{\"permissions\":{},\"scope\":\"turn\"}`, ""},
+			{"quill run git push origin main", "NOT ALLOWED", ""},
+			{"quill tool outpost push {}", "say which repository", ""},
+			{"quill async First\nquill say Then", `First\n\nThen`, ""},
+		} {
+			if said, asked := does(i, one.does); !strings.Contains(said, one.said) || asked != one.asked {
+				t.Errorf("%s: %s, asked %q", one.does, said, asked)
+			}
+		}
+		r.Says("no")
+		if said, _ := does(20, "quill run touch no\nquill edit no x"); strings.Count(said, "NOT ALLOWED") != 2 {
+			t.Error(said)
+		}
+		if _, err := os.Stat(r.Folder() + "/no"); err == nil {
+			t.Error("it did what was refused")
+		}
+		// What it was started with
+		var with struct {
+			Policy       string `json:"approvalPolicy"`
+			Reviewer     string `json:"approvalsReviewer"`
+			Instructions string `json:"developerInstructions"`
+			Config       struct {
+				Features map[string]bool
+				Servers  map[string]struct{ Enabled *bool } `json:"mcp_servers"`
+				Projects map[string]struct {
+					Trust string `json:"trust_level"`
+				}
+				Notify []string
+			}
+		}
+		data, _ := os.ReadFile(r.Home() + "/.codex/thread-start.json")
+		if err := json.Unmarshal(data, &with, json.MatchCaseInsensitiveNames(true)); err != nil {
+			t.Fatal(err)
+		}
+		c := with.Config
+		if with.Policy != "untrusted" || with.Reviewer != "user" || !strings.Contains(with.Instructions, "TANGERINE") || c.Notify == nil || len(c.Notify) > 0 {
+			t.Error(string(data))
+		}
+		for _, name := range []string{"unified_exec_tty", "apps", "hooks", "tried_out"} {
+			if on, said := c.Features[name]; on || !said {
+				t.Error(name, "is on")
+			}
+		}
+		if _, said := c.Features["shell"]; said {
+			t.Error("it changed what is as usual")
+		}
+		for name, ours := range map[string]bool{"mine": false, "cloudready": false, "cloudready-chat": true, "outpost": true} {
+			if s, there := c.Servers[name]; !there || (s.Enabled == nil) != ours {
+				t.Error(name, string(data))
+			}
+		}
+		for _, folder := range []string{r.Folder(), r.Home(), "/"} {
+			if c.Projects[folder].Trust != "untrusted" {
+				t.Error("it trusts", folder)
+			}
+		}
+		if mine, _ := os.ReadFile(r.Home() + "/.codex/config.toml"); string(mine) != "of the person" {
+			t.Error("its settings changed")
+		}
+		if boxed {
+			// Its login is for itself, and what leads out of the sandbox isn't there
+			r.Says("yes")
+			if said, _ := does(21, "quill run ls -A ~/.codex"); !strings.Contains(said, "No such file") {
+				t.Error(said)
+			}
+			if said, _ := does(22, "quill open "+r.Home()+"/.codex/auth.json"); !strings.Contains(said, "SECRET-OF-CODEX") {
+				t.Error(said)
+			}
+			if said, _ := does(23, "quill open "+r.Home()+"/.codex/ipc/socket"); !strings.Contains(said, "no such file") {
+				t.Error(said)
+			}
+		}
+	})
+}
+
+func TestCodexGetsMessagesWhileItWorks(t *testing.T) {
+	acp.Both(t, func(t *testing.T, boxed bool) {
+		r := codexHere(t, boxed)
+		r.Start()
+		r.Say("quill until\nquill say FIRST")
+		fake.Eventually(t, "it works", r.Busy)
+		time.Sleep(300 * time.Millisecond)
+		r.Tells("quill say SECOND")
+		if said := r.Answers("SECOND"); !strings.Contains(said, "FIRST") {
+			t.Error("this came as another turn:", said)
+		}
+		r.Say("quill wait")
+		fake.Eventually(t, "it works again", r.Busy)
+		time.Sleep(300 * time.Millisecond)
+		r.Stops()
+		r.Say("quill say BACK")
+		r.Answers("BACK")
+		r.Again()
+		r.Say("quill turns")
+		r.Answers("5 turns") // with the one that says that it was started again
+		if is := r.Sessions(); len(is) != 2 || is[0] != is[1] {
+			t.Error(is)
+		}
+	})
+}
+
+func TestCodexSaysWhenItsLimitEnds(t *testing.T) {
+	r := codexHere(t, false)
+	file, ends := r.Home()+"/limit", time.Now().Add(3*time.Second).Truncate(time.Second)
+	r.Write("limit", fmt.Sprint(ends.Unix()))
+	r.Start()
+	r.Say("quill limit " + file + "\nquill say AFTER")
+	fake.Eventually(t, "it needs that", func() bool { return r.Needed() != "" })
+	if !r.Until().Equal(ends) || r.Needed() != "+usage-limit You are at your limit" {
+		t.Error(r.Until(), ends, r.Needed())
+	}
+	os.Remove(file)
+	r.Answers("AFTER")
+	if early := time.Until(ends); early > 0 {
+		t.Error("it tried too early", early)
+	}
+	r.Say("quill fail")
+	fake.Eventually(t, "it says that", func() bool { return strings.Contains(r.Needed(), "+turn-failed The stream ended") })
+	r.Say("quill logout")
+	var failure *agents.Failure
+	if err := r.Ends(); !errors.As(err, &failure) || failure.Reason != protocol.NotLoggedIn {
+		t.Error(err)
+	}
+}
+
+func TestTheTestOfCodex(t *testing.T) {
+	acp.Both(t, func(t *testing.T, boxed bool) {
+		for flag, want := range map[string]protocol.Could{"--plan": protocol.Does, "--key": protocol.Doesnt} {
+			r := codexHere(t, boxed, flag)
+			found, err := r.Test(func(string) {})
+			if err != nil || found.Version != "0.180.0" || found.Can != (protocol.Can{Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Does, Limit: want}) {
+				t.Errorf("%s: %+v %v", flag, found, err)
+			}
+		}
+	})
+}
+
+func TestWhyCodexDoesNotStart(t *testing.T) {
+	for flag, want := range map[string]struct {
+		why  protocol.Reason
+		says string
+	}{
+		"--version=0.99.1": {protocol.Outdated, "codex update"},
+		"--never":          {protocol.Other, "Update Outpost"},
+		"--typed":          {protocol.Other, "can't be turned off"},
+		"--other":          {protocol.Other, "codex-acp"},
+		"":                 {protocol.NotLoggedIn, "codex login"},
+	} {
+		r := codexHere(t, false, flag)
+		if flag == "" {
+			os.Remove(filepath.Join(r.Home(), ".codex/auth.json"))
+		}
+		r.Start()
+		var failure *agents.Failure
+		if err := r.Ends(); !errors.As(err, &failure) || failure.Reason != want.why || !strings.Contains(err.Error(), want.says) {
+			t.Errorf("%s: %v", flag, err)
+		}
+	}
+}

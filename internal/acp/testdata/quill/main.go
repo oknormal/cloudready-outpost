@@ -23,7 +23,7 @@
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
 //
 // It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --alone uses no
-// servers, and --terminal wants a terminal.
+// servers, and --terminal wants a terminal. For app-server see codex.go.
 package main
 
 import (
@@ -118,6 +118,10 @@ type quill struct {
 var has = func(flag string) bool { return slices.Contains(os.Args[1:], flag) }
 
 func main() {
+	if has("app-server") {
+		appServer()
+		return
+	}
 	if len(os.Args) < 2 || os.Args[1] != "acp" {
 		fmt.Fprintln(os.Stderr, "Quill talks to people in here. Start it with acp for a program")
 		os.Exit(2)
@@ -132,7 +136,12 @@ func main() {
 	q.read(os.Stdin, q.got)
 }
 
-func home() string { return filepath.Join(os.Getenv("HOME"), ".quill") }
+func home() string {
+	if has("app-server") {
+		return os.Getenv("CODEX_HOME")
+	}
+	return filepath.Join(os.Getenv("HOME"), ".quill")
+}
 
 func (q *quill) got(l line) {
 	var p struct {

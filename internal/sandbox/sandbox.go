@@ -72,9 +72,10 @@ type Config struct {
 	// ReadOnly has the folder, and Git folders outside of it, only for reading, on Linux
 	ReadOnly bool
 
-	Agent     []string // Only for the agent and never for its commands: its login and settings. It can write there
-	AgentRead []string // The same, for reading only, such as the file with the key of its chat
-	AgentEnv  []string // NAME=value, only for the agent
+	Agent       []string // Only for the agent and never for its commands: its login and settings. It can write there
+	AgentRead   []string // The same, for reading only, such as the file with the key of its chat
+	AgentHidden []string // Folders in Agent that are empty for it, on Linux
+	AgentEnv    []string // NAME=value, only for the agent
 
 	Programs []string // Outside of the usual folders of the system, for reading. See Programs
 	Env      []string // NAME=value, for the agent and its commands. Without it, only names such as PATH and LANG are passed on

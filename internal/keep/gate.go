@@ -101,8 +101,12 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 }
 
 // itsOwn says that the program of the agent looks after itself, and that this isn't a command of its model, which comes with a shell: it starts git, and that only
-// reads, or keeps its files in a folder of the agent. Commands don't have that one, so nothing can come of it. Some do this before each turn.
+// reads, or keeps its files in a folder of the agent. Commands don't have that one, so nothing can come of it. Some do this before each turn. Or it looks which
+// system this is.
 func (a *Agent) itsOwn(is sandbox.Command) bool {
+	if commands.Facts(is.Argv) {
+		return true
+	}
 	folder, reads, ok := commands.Git(is.Argv)
 	if !ok {
 		return false

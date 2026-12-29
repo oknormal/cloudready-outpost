@@ -23,6 +23,7 @@ type Lost struct {
 	Chat    string          `json:"chat"`
 	Name    string          `json:"name"`
 	Product string          `json:"product"`
+	Kind    string          `json:"kind"` // its name, such as Claude Code
 	Reason  protocol.Reason `json:"reason"`
 	At      time.Time       `json:"at"`
 }
@@ -107,7 +108,7 @@ func (c *Control) restarted(a *agent) bool {
 
 // lose writes down that an agent didn't come back.
 func (c *Control) lose(a *agent, reason protocol.Reason) {
-	c.lost = append(c.lost, Lost{Start: a.start, By: a.by, Chat: a.chat, Name: a.name, Product: a.product.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
+	c.lost = append(c.lost, Lost{Start: a.start, By: a.by, Chat: a.chat, Name: a.name, Product: a.product.Name, Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
 	c.lost = c.lost[max(0, len(c.lost)-mostLost):]
 }
 

@@ -60,8 +60,9 @@ type try struct {
 	mu       sync.Mutex
 	log      []string
 	needs    []string
-	asked    []string // what the person was asked
-	says     string   // what they answer: yes, no, or nothing at all
+	until    time.Time // of the last one
+	asked    []string  // what the person was asked
+	says     string    // what they answer: yes, no, or nothing at all
 	sessions []string
 	working  bool
 	keys     int
@@ -116,7 +117,10 @@ func (r *try) AskLogins(context.Context, []string, string, string, ...protocol.W
 	return agents.Answer{}, errors.New("nobody is here")
 }
 func (r *try) Choose(context.Context) (protocol.Choice, error) { return "", agents.ErrCantAsk }
-func (r *try) Needs(kind protocol.Need, _ time.Time, says ...string) func() {
+func (r *try) Needs(kind protocol.Need, until time.Time, says ...string) func() {
+	r.mu.Lock()
+	r.until = until
+	r.mu.Unlock()
 	note := func(what string) { r.mu.Lock(); defer r.mu.Unlock(); r.needs = append(r.needs, what) }
 	note(strings.TrimSpace("+" + string(kind) + " " + strings.Join(says, " ")))
 	return func() { note("-" + string(kind)) }

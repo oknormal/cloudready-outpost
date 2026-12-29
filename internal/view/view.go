@@ -9,6 +9,7 @@
 package view
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -324,15 +325,19 @@ func name(by, chat, product string) string {
 
 // lost is an agent that didn't come back.
 func lost(l control.Lost) Agent {
+	kind := cmp.Or(l.Kind, "its agent")
 	why := map[protocol.Reason]string{
 		protocol.NoFolder:     "its product has no folder here",
 		protocol.FolderGone:   "its folder isn’t there any more",
-		protocol.NotInstalled: "Claude Code isn’t on this computer",
-		protocol.Outdated:     "Claude Code is too old",
-		protocol.NotLoggedIn:  "Claude Code isn’t logged in",
+		protocol.NotInstalled: kind + " isn’t on this computer",
+		protocol.Outdated:     kind + " is too old",
+		protocol.NotLoggedIn:  kind + " isn’t logged in",
+		protocol.NoAgent:      kind + " isn’t turned on",
+		protocol.Limit:        kind + " is at its usage limit",
+		protocol.CantKeep:     kind + " can’t be held to a permission that is set",
 		protocol.NoSandbox:    "the sandbox doesn’t work",
 		protocol.NotShared:    "others can’t use this computer now",
-		protocol.Crashed:      "Claude Code ended by itself",
+		protocol.Crashed:      kind + " ended by itself",
 	}[l.Reason]
 	if why == "" {
 		why = "the log says why"

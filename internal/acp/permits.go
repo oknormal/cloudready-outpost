@@ -16,21 +16,39 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
 
-// use is one use of a tool, as the agent tells of it. What it says about that is information: the exact command, or the files, count, and not its title.
-type use struct {
-	ID        string `json:"toolCallId"`
-	Kind      string `json:"kind"`
-	Title     string `json:"title"`
-	Status    string `json:"status"`
-	Locations []struct {
-		Path string `json:"path"`
-	} `json:"locations"`
-	Content jsontext.Value `json:"content"`
-	Input   jsontext.Value `json:"rawInput"`
+// Use is one use of a tool, as the agent tells of it. What it says about that is information: the exact command, or the files, count, and not its title.
+type Use struct {
+	ID        string         `json:"toolCallId"`
+	Kind      string         `json:"kind"`
+	Title     string         `json:"title"`
+	Status    string         `json:"status"`
+	Locations []At           `json:"locations"`
+	Content   jsontext.Value `json:"content"`
+	Input     jsontext.Value `json:"rawInput"`
+}
+
+// At is one file.
+type At struct {
+	Path string `json:"path"`
+}
+
+// Command is a use for this command, in this folder.
+func Command(id, command, folder string) Use {
+	in, _ := json.Marshal(map[string]string{"command": command, "cwd": folder}, json.Deterministic(true))
+	return Use{ID: id, Kind: "execute", Title: command, Input: in}
+}
+
+// Change is a use for a change of these files.
+func Change(id string, paths []string) Use {
+	u := Use{ID: id, Kind: "edit", Title: strings.Join(paths, ", ")}
+	for _, path := range paths {
+		u.Locations = append(u.Locations, At{path})
+	}
+	return u
 }
 
 // with is the same use after the agent said more about it. What isn't in there is as before.
-func (u use) with(more use) use {
+func (u Use) with(more Use) Use {
 	if u.Kind != "" && (more.Kind == "" || more.Kind == "other") { // a question about another part of it doesn't make it something else
 		more.Kind = u.Kind
 	}
@@ -69,7 +87,7 @@ func merged(before, now jsontext.Value) jsontext.Value {
 
 // about is what somebody said yes to. Some agents ask twice about one use of a tool: whether it may leave the folder, and whether it may run.
 // One of the two can leave out that it is in the folder of the project.
-func (u use) about(project string) string {
+func (u Use) about(project string) string {
 	if u.ID == "" { // nobody can tell whether it is the same one
 		return ""
 	}
@@ -88,7 +106,7 @@ func (u use) about(project string) string {
 }
 
 // twice says whether this use was just allowed. That counts once.
-func (s *session) twice(about string) bool {
+func (s *Session) twice(about string) bool {
 	s.reading.Lock()
 	defer s.reading.Unlock()
 	if about == "" || !s.allowed[about] {
@@ -104,7 +122,7 @@ func empty(v jsontext.Value) bool {
 
 // wants is what the agent asks permission for.
 type wants struct {
-	Tool    use      `json:"toolCall"`
+	Tool    Use      `json:"toolCall"`
 	Options []option `json:"options"`
 }
 
@@ -123,53 +141,63 @@ func (w wants) choice(kinds ...string) (string, bool) {
 	return "", false
 }
 
-// permission answers a request. That can take as long as the person does, so it is on the side.
-func (s *session) permission(ctx context.Context, l line, working *sync.WaitGroup) {
+// permission answers a request.
+func (s protocolOf) permission(ctx context.Context, l Line, working *sync.WaitGroup) {
+	cancelled := map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+	var w wants
+	if json.Unmarshal(l.Params, &w) != nil {
+		s.Answer(l, cancelled)
+		return
+	}
+	s.reading.Lock()
+	w.Tool = s.uses[w.Tool.ID].with(w.Tool)
+	if w.Tool.ID != "" {
+		s.uses[w.Tool.ID] = w.Tool
+	}
+	s.reading.Unlock()
+	s.Question(ctx, working, w.Tool, func(ctx context.Context, allow bool) {
+		kind := "reject_once"
+		if allow {
+			kind = "allow_once"
+		}
+		chosen, ok := w.choice(kind)
+		if ctx.Err() != nil || !ok {
+			s.Answer(l, cancelled)
+			return
+		}
+		s.Answer(l, map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": chosen}})
+	})
+}
+
+// Question is what the agent asks about one use of a tool. That can take as long as the person does, so the answer comes on the side. ctx is over there when the
+// turn ended meanwhile.
+func (s *Session) Question(ctx context.Context, working *sync.WaitGroup, u Use, answer func(ctx context.Context, allow bool)) {
 	ctx, over := s.opens(ctx)
 	working.Go(func() {
 		defer over()
-		var w wants
-		chosen, ok := "", false
-		if json.Unmarshal(l.Params, &w) == nil {
+		about, v := u.about(s.Project.Now()), keep.Verdict{Allow: true}
+		if !s.twice(about) {
+			if v = s.decide(ctx, u); v.Allow && about != "" {
+				s.reading.Lock()
+				s.allowed[about] = true
+				s.reading.Unlock()
+			}
+		}
+		if s.asked != nil {
+			s.asked(u)
+		}
+		if !v.Allow && ctx.Err() == nil {
+			s.Host.Log("Refused %q: %s", u.Title, v.Why)
 			s.reading.Lock()
-			w.Tool = s.uses[w.Tool.ID].with(w.Tool)
-			if w.Tool.ID != "" {
-				s.uses[w.Tool.ID] = w.Tool
-			}
+			s.nos = append(s.nos, v.Why)
 			s.reading.Unlock()
-			about, v := w.Tool.about(s.Project.Now()), keep.Verdict{Allow: true}
-			if !s.twice(about) {
-				if v = s.decide(ctx, w.Tool); v.Allow && about != "" {
-					s.reading.Lock()
-					s.allowed[about] = true
-					s.reading.Unlock()
-				}
-			}
-			if s.asked != nil {
-				s.asked(w.Tool)
-			}
-			if v.Allow {
-				chosen, ok = w.choice("allow_once")
-			} else {
-				if ctx.Err() == nil {
-					s.Host.Log("Refused %q: %s", w.Tool.Title, v.Why)
-					s.reading.Lock()
-					s.nos = append(s.nos, v.Why)
-					s.reading.Unlock()
-				}
-				chosen, ok = w.choice("reject_once")
-			}
 		}
-		if ctx.Err() != nil || !ok {
-			s.talk.answer(l.ID, map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}, nil)
-			return
-		}
-		s.talk.answer(l.ID, map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": chosen}}, nil)
+		answer(ctx, v.Allow)
 	})
 }
 
 // opens is for one question, which ends with its turn.
-func (s *session) opens(ctx context.Context) (context.Context, func()) {
+func (s *Session) opens(ctx context.Context) (context.Context, func()) {
 	ctx, stop := context.WithCancel(ctx)
 	s.reading.Lock()
 	defer s.reading.Unlock()
@@ -185,7 +213,7 @@ func (s *session) opens(ctx context.Context) (context.Context, func()) {
 }
 
 // withdraw takes back every question that is open, because its turn is over, and all that was allowed in it and didn't happen.
-func (s *session) withdraw() {
+func (s *Session) withdraw() {
 	s.reading.Lock()
 	defer s.reading.Unlock()
 	for _, stop := range s.open {
@@ -195,7 +223,7 @@ func (s *session) withdraw() {
 }
 
 // gate is about a command that comes to the gate of the sandbox. It is a question of this turn too.
-func (s *session) gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
+func (s *Session) gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
 	ctx, over := s.opens(ctx)
 	defer over()
 	return s.Gate(ctx, is)
@@ -203,7 +231,7 @@ func (s *session) gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
 
 // decide says whether it may do that. How a tool of the agent is called and what it takes is up to the agent. What isn't understood only goes through where that
 // permission is set to Allow, or where the sandbox holds it.
-func (s *session) decide(ctx context.Context, u use) keep.Verdict {
+func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 	yes := keep.Verdict{Allow: true}
 	may := s.Host.May().Permissions
 	all := may.Edit == protocol.Allow && may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow
@@ -305,7 +333,7 @@ func (in input) folder() string {
 }
 
 // paths are all files that it names, wherever it does.
-func (u use) paths(in input) (list []string) {
+func (u Use) paths(in input) (list []string) {
 	add := func(path string) {
 		if path != "" && !slices.Contains(list, path) {
 			list = append(list, path)

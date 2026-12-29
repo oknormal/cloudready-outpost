@@ -18,7 +18,7 @@ Outpost runs on your computer and starts a coding agent for each new chat in [Cl
 - **In your taskbar.** See [which agents are running](#the-window), open their chats, answer what waits for you, change settings or stop them.
 - **Linux, macOS and Windows.**
 
-Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux also [any other agent](#other-agents) that speaks the Agent Client Protocol (ACP).
+Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux also Codex and [any other agent](#other-agents) that speaks the Agent Client Protocol (ACP).
 
 ## Requirements
 
@@ -178,9 +178,9 @@ With "Send now" in the chat, the agent also stops what it is writing. If it wait
 
 ## Other agents
 
-An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) over its input and output. Outpost doesn't have to know it. This only works on Linux yet.
+An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) over its input and output. Outpost doesn't have to know it. [Codex](#codex) has a way of its own. All of this only works on Linux yet.
 
-Outpost finds agents that it has on its list, such as OpenCode, Goose or Gemini CLI, also when you install one later. It starts none of them before you turn it on. You add any other one by its command. Both are in the settings under "Agents", or in a terminal:
+Outpost finds agents that it has on its list, such as Codex, OpenCode, Goose or Gemini CLI, also when you install one later. It starts none of them before you turn it on. You add any other one by its command. Both are in the settings under "Agents", or in a terminal:
 
 ```sh
 outpost agents                                      # those that you have, and those that were found
@@ -201,6 +201,16 @@ outpost agents off quill                            # or on, or remove
 - **It never gets the key of the chat.** Outpost waits for messages, and each one is a turn of the agent. Its tools for CloudReady go through Outpost.
 - **Stop** ends the commands that the agent started in that turn as well.
 
+### Codex
+
+Outpost talks to Codex over `codex app-server`, which can more than ACP: Codex reads your messages while it works, and the chat shows when a usage limit resets. It needs Codex 0.180.0 or newer, which is also the version that this was tried with.
+
+- **Your settings of Codex stay as they are.** Outpost changes none of them. For its own chats it turns some off: your MCP servers, hooks, plugins, connectors of your account, memories, and the program that is told of each turn. Your `~/.codex/AGENTS.md` counts, and so does the model that you chose.
+- **Codex asks Outpost before each command and each edit**, also for the agents that it starts itself. Outpost answers by your permissions. The sandbox of Codex is off then, because the one of Outpost takes its place. With that one off, there is none.
+- **Your rules in `~/.codex/rules`** let commands through without a question, and Codex has no switch for that. With the sandbox off and such a file, Codex only starts when all permissions for commands are on Allow.
+- **In the sandbox** it can read and renew its login in `~/.codex`. Your settings in there are only for reading, and commands can't open that folder.
+- **A newer Codex** can work in another way. Outpost looks at each start whether Codex does what it was asked for, and doesn't start it otherwise. Update Outpost then, or add `codex-acp`, which speaks ACP.
+
 ### When agents ask each other
 
 With more than one agent on, an agent can have another one do something, such as a review: with the tool `ask_agent` of Outpost, and only an agent of another kind. You see that it works in the window of Outpost.
@@ -213,7 +223,7 @@ With more than one agent on, an agent can have another one do something, such as
 
 ### What holds its permissions
 
-The permissions and the sandbox are the same for all agents of a computer. An agent that Outpost has no code for only starts when they can be kept. Otherwise the chat says which one is in the way.
+The permissions and the sandbox are the same for all agents of a computer. Any other agent than Claude Code only starts when they can be kept. Otherwise the chat says which one is in the way.
 
 | Permission | With the sandbox on | With the sandbox off |
 | --- | --- | --- |

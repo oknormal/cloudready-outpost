@@ -1,0 +1,65 @@
+//go:build linux
+
+package acp
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+// For the tests of another Way, which are in a package of their own.
+
+type Try = try
+
+func Computer(t *testing.T, boxed bool) *Try                 { return computer(t, boxed) }
+func Both(t *testing.T, test func(t *testing.T, boxed bool)) { both(t, test) }
+func (r *try) Home() string                                  { return r.home }
+func (r *try) Folder() string                                { return r.folder }
+func (r *try) Write(path, text string)                       { r.write(path, text) }
+func (r *try) Start()                                        { r.start() }
+func (r *try) Answers(part string) string                    { return r.answers(part) }
+func (r *try) Questions() string                             { return r.questions() }
+func (r *try) Logged() string                                { return r.logged() }
+func (r *try) May0() *protocol.Permissions                   { return &r.job.Settings.Permissions }
+func (r *try) Asks()                                         { r.job.Kind.Can.Asks, r.says = protocol.Does, "yes" }
+func (r *try) Says(yes string)                               { r.mu.Lock(); defer r.mu.Unlock(); r.says = yes }
+func (r *try) Needed() string                                { r.mu.Lock(); defer r.mu.Unlock(); return strings.Join(r.needs, "\n") }
+func (r *try) Until() time.Time                              { r.mu.Lock(); defer r.mu.Unlock(); return r.until }
+func (r *try) Ends() error                                   { return r.ends() }
+func (r *try) Busy() bool                                    { return r.busy() }
+func (r *try) Sessions() []string                            { r.mu.Lock(); defer r.mu.Unlock(); return slices.Clone(r.sessions) }
+
+// Tells says something while it works, and Stops is the button for that.
+func (r *try) Tells(text string) { r.Say(text); r.sent <- struct{}{} }
+func (r *try) Stops()            { r.now <- struct{}{} }
+
+// Again starts it once more, to go on with what it did, as after a restart of Outpost.
+func (r *try) Again() {
+	r.stop()
+	r.ends()
+	r.job.Resume, r.job.Address = r.Sessions()[0], r.Address("ANOTHERKEY")
+	r.start()
+}
+func (r *try) Test(doing func(string)) (agents.Found, error) {
+	return r.runner.Test(r.Context(), r.job, doing)
+}
+func (r *try) Codex(k settings.Kind, env []string, way func(*Session) Way) {
+	r.job.Kind, r.runner.Env, r.runner.Speaks = k, env, way
+}
+
+// Over is how it ended, when it did.
+func (r *try) Over() error {
+	select {
+	case err := <-r.over:
+		r.over = nil
+		return err
+	default:
+		return nil
+	}
+}

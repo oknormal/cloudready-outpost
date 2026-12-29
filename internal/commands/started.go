@@ -49,6 +49,27 @@ func Started(argv []string) (text string, ok bool) {
 	return Written(argv)
 }
 
+// Unwrapped is Started for one that an agent tells of as a line, such as "bash -lc 'ls'". What isn't only that stays as it is.
+func Unwrapped(line string) string {
+	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash), syntax.KeepComments(true)).Parse(strings.NewReader(line), "")
+	if err != nil || len(file.Stmts) != 1 || len(file.Last) > 0 || len(file.Stmts[0].Comments) > 0 {
+		return line
+	}
+	one := file.Stmts[0]
+	call, ok := one.Cmd.(*syntax.CallExpr)
+	if !ok || len(call.Assigns)+len(one.Redirs) > 0 || one.Background || one.Negated || one.Coprocess {
+		return line
+	}
+	argv := words(call.Args)
+	if len(argv) == 0 || slices.Contains(argv, unknown) || !slices.Contains(shells, program(path.Base(argv[0]))) {
+		return line
+	}
+	if text, ok := Started(argv); ok {
+		return text
+	}
+	return line
+}
+
 // Written is a program with its arguments, as somebody would type it.
 func Written(argv []string) (string, bool) {
 	words := make([]string, len(argv))
@@ -65,8 +86,16 @@ func Written(argv []string) (string, bool) {
 	return strings.Join(words, " "), len(words) > 0
 }
 
-// plain are values of settings of git that can't name a program.
-var plain = regexp.MustCompile(`^[A-Za-z0-9.]+=(true|false|input|auto|[0-9]+)$`)
+// plain are settings of git that can't name a program.
+var plain = regexp.MustCompile(`^([A-Za-z0-9.]+=(true|false|input|auto|[0-9]+|/dev/null)|safe\.bareRepository=(explicit|all))$`)
+
+// facts are scripts of the system that only say what this computer is. Programs ask them once they start.
+var facts = []string{"/usr/bin/lsb_release", "/bin/lsb_release"}
+
+// Facts says that a shell runs one of those, and nothing else.
+func Facts(argv []string) bool {
+	return len(argv) > 1 && slices.Contains(shells, program(path.Base(argv[0]))) && slices.Contains(facts, argv[1])
+}
 
 // looks are commands of git that only look at what is there, besides those of git.
 var looks = []string{"symbolic-ref", "diff-files", "diff-index", "diff-tree", "cat-file", "check-ignore", "check-attr", "var"}
