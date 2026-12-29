@@ -676,7 +676,11 @@ func TestPermissions(t *testing.T) {
 			refused(file("Read", r.home+"/.claude/.credentials.json"), "outside")
 			refused(file("Write", r.home+"/dev/other/code"), "outside")
 			refused(file("Write", r.folder+"-2/code"), "outside")
-			yes(file("Write", "/tmp/x"))
+			if tmp := file("Write", "/tmp/x"); runtime.GOOS == "windows" { // C:\tmp there, which isn't its own
+				refused(tmp, "outside")
+			} else {
+				yes(tmp)
+			}
 		} else {
 			yes(file("Read", r.home+"/.ssh/id")) // as the setup says
 		}
