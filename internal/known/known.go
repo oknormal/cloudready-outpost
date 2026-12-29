@@ -6,6 +6,7 @@
 package known
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -202,6 +203,29 @@ func Files(k settings.Kind) (login, readOnly []string) {
 		readOnly = a.ReadOnly
 	}
 	return login, readOnly
+}
+
+// Stamp is another text when something in the login of an agent changed, such as after somebody logged in. It opens no file.
+func Stamp(k settings.Kind) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	count, last := 0, int64(0)
+	look := func(info os.FileInfo, err error) {
+		if err == nil {
+			count, last = count+1, max(last, info.ModTime().UnixNano())
+		}
+	}
+	login, _ := Files(k)
+	for _, path := range login {
+		look(os.Stat(filepath.Join(home, path)))
+		entries, _ := os.ReadDir(filepath.Join(home, path))
+		for _, e := range entries {
+			look(e.Info())
+		}
+	}
+	return fmt.Sprint(count, " ", last)
 }
 
 // NeedsFolder says that nobody knows where its login is, so the person has to say it before it can run in the sandbox.

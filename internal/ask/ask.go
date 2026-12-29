@@ -18,6 +18,8 @@ type Question struct {
 	Listed bool
 	// ID is that of the question in the list, so that the window can open at it.
 	ID string
+	// Page is one of the settings that a press opens, also a Yes, in place of the list. It is for what is only answered there.
+	Page string
 	// Exact says that a command is in Text. Nobody can say Yes to it where a part of that could be missing.
 	Exact bool
 	// Folder is there for a question about one: the same that is in Text, by its parts, for the window. Other is the way to another folder then.

@@ -48,7 +48,9 @@ type trial struct {
 	graphics  func() (there, closes bool)
 	lacks     func(preferred protocol.Permission) string // of the browser of agents
 	look      func(context.Context, settings.Kind) (string, error)
-	has       []protocol.ForProduct // what CloudReady knows, when that isn't what the settings say
+	find      func([]settings.Kind) []settings.Kind
+	tests     func(context.Context, agents.Job, func(string)) (agents.Found, error) // of agents. Without it, there is no test
+	has       []protocol.ForProduct                                                 // what CloudReady knows, when that isn't what the settings say
 }
 
 func set(t *testing.T, change func(*settings.Settings)) *trial {
@@ -117,9 +119,13 @@ func (r *trial) change(change func(*settings.Settings)) {
 }
 
 func (r *trial) run() {
+	runner := agents.Runner(r.runner)
+	if r.tests != nil {
+		runner = fake.Tester{Runner: r.runner, Tests: r.tests}
+	}
 	c, err := control.New(control.Config{Version: "0.1.0", Computer: "desk", System: protocol.Linux, Store: r.store, Journal: journal.Open(r.store.Log()),
-		Runner: r.runner, Desktop: r.person, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
-		Graphics: r.graphics, Browser: r.lacks, Look: r.look})
+		Runner: runner, Desktop: r.person, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
+		Graphics: r.graphics, Browser: r.lacks, Look: r.look, Find: r.find})
 	if err != nil {
 		r.t.Fatal(err)
 	}

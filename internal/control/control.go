@@ -43,6 +43,8 @@ type Config struct {
 	// Look says whether an agent that this computer has can start: a *agents.Failure when its program is gone, or nobody is logged in. It also gives the version,
 	// when it knows that. Without it, all are ready until one of them says something else.
 	Look func(ctx context.Context, kind settings.Kind) (version string, err error)
+	// Find gives known agents that are installed here and not in this list. It starts none. Without it, none are found.
+	Find func(has []settings.Kind) []settings.Kind
 	// Desktop asks whether a new chat may start. Where it can't, the chat waits for Decide.
 	Desktop ask.Person
 	Times   link.Times
@@ -94,6 +96,9 @@ type Control struct {
 	versions  map[string]string
 	saidKinds []protocol.Kind // as CloudReady knows them
 	relook    chan struct{}   // has room for one
+	finds     []settings.Kind // installed, and not on the list
+	trial     *trying         // the test that the person sees
+	testing   chan struct{}   // has room for the one that runs
 	projects  *projects
 	choosing  bool // a folder is being asked for, in the window
 	limiting  bool // and so is the agent limit
@@ -155,7 +160,7 @@ const goodbye = 3 * time.Second
 func New(config Config) (*Control, error) {
 	c := &Control{
 		config: config, out: link.NewOutbox(), screen: make(chan struct{}, 1), reload: make(chan struct{}, 1), back: make(chan struct{}), changed: make(chan struct{}),
-		status: link.Status{State: link.Connecting}, left: map[string]bool{}, closed: map[string]bool{}, doing: map[string]doing{}, versions: map[string]string{}, relook: make(chan struct{}, 1), parts: protocol.Computer{Graphics: []protocol.Graphics{}},
+		status: link.Status{State: link.Connecting}, left: map[string]bool{}, closed: map[string]bool{}, doing: map[string]doing{}, versions: map[string]string{}, relook: make(chan struct{}, 1), testing: make(chan struct{}, 1), parts: protocol.Computer{Graphics: []protocol.Graphics{}},
 	}
 	c.life, c.over = context.WithCancel(context.Background())
 	var err error
@@ -382,6 +387,11 @@ type State struct {
 	Agents []Agent `json:"agents"`
 	// Kinds are the agents that are turned on here, as CloudReady hears about them.
 	Kinds []protocol.Kind `json:"kinds"`
+	// Have are all that this computer has, also those that are off, and Found those that are installed and that nobody turned on yet.
+	Have  []settings.Kind `json:"have"`
+	Found []settings.Kind `json:"found"`
+	// Trial is the test of one of them, if there is one.
+	Trial *Trial `json:"trial"`
 	// Lost are agents that didn't come back when they were started again with other settings.
 	Lost []Lost `json:"lost"`
 	// Terminals are the agents of the person that run in terminals, and that CloudReady can migrate now.
@@ -462,6 +472,11 @@ func (c *Control) Look() State {
 	defer c.mu.Unlock()
 	s := State{Link: c.status, Settings: c.settings, Sandbox: c.sandbox(c.settings), Graphics: c.config.offersGraphics(), Users: c.users(), Held: c.held(), Agents: []Agent{}, Ending: c.ending, Notice: c.notice, Update: c.update, Called: cmp.Or(c.called, c.config.Computer),
 		Kinds: c.toldKinds(), Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
+	s.Have, s.Found = append([]settings.Kind{}, c.kinds...), append([]settings.Kind{}, c.finds...)
+	if c.trial != nil {
+		one := c.trial.Trial
+		s.Trial = &one
+	}
 	s.Browser, s.NoBrowser = c.config.agentBrowser(c.settings), map[protocol.Permission]string{}
 	for _, one := range []protocol.Permission{settings.Headless, settings.Debugger} {
 		if lacks := c.config.lacksFor(one); lacks != "" {
@@ -715,6 +730,9 @@ func (c *Control) Changed(s link.Status) {
 	if c.status != s {
 		c.status = s
 		c.tell()
+		if s.State == link.Connected { // something can have changed since the hello
+			c.tellKinds()
+		}
 	}
 }
 
@@ -940,6 +958,7 @@ func (c *Control) begin(m protocol.Start) {
 		about = ", to take over from an agent in a terminal"
 		delete(c.migrating, m.Takes) // that is what came of it. When it fails, the person can press it again
 	}
+	signal(c.relook)
 	c.log("CloudReady asked for %s about %s%s", who, m.Product.Name, about)
 	kind, cant := c.kindFor(m.Agent, by, whose)
 	if kind.ID != protocol.ClaudeCode {
@@ -1203,6 +1222,11 @@ func (c *Control) work(a *agent) error {
 	defer end()
 	a.end = end
 	h := host{c, a, ctx}
+	c.mu.Unlock()
+	if err := c.ready(ctx, a); err != nil {
+		return err
+	}
+	c.mu.Lock()
 	address, left := c.address(a), time.Until(a.until)
 	c.mu.Unlock()
 	if left < soon || again { // it was approved late, or its key is used up

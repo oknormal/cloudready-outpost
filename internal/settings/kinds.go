@@ -78,57 +78,88 @@ func (s Store) kinds() string { return s.path("agents.json") }
 type kept struct {
 	Version int    `json:"version"`
 	Agents  []Kind `json:"agents"`
+	// Offered are those that the person was told of because they are installed. It comes only once.
+	Offered []string `json:"offered,omitempty"`
 }
 
 // Kinds are the agents that this computer has. When the file is broken, that is an error, and none of them starts: it can allow less than what counts without it.
 func (s Store) Kinds() ([]Kind, error) {
+	in, err := s.kept()
+	return in.Agents, err
+}
+
+func (s Store) kept() (in kept, err error) {
 	data, err := private.Read(s.kinds(), largest)
 	if errors.Is(err, fs.ErrNotExist) {
-		return tidied(nil), nil
+		return kept{Agents: tidied(nil)}, nil
 	}
 	if err != nil {
-		return nil, err
+		return in, err
 	}
-	var in kept
 	if err = json.Unmarshal(data, &in, json.RejectUnknownMembers(true)); err == nil && in.Version != 1 {
 		err = fmt.Errorf("it is of version %d", in.Version)
 	}
-	all := tidied(in.Agents)
+	in.Agents = tidied(in.Agents)
 	if err == nil {
-		err = checkKinds(all)
+		err = checkKinds(in.Agents)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the list of agents in %s is broken: %w", s.kinds(), err)
+		return kept{}, fmt.Errorf("the list of agents in %s is broken: %w", s.kinds(), err)
 	}
-	return all, nil
+	return in, nil
 }
 
 // ChangeKinds changes the list, while no other command can.
 func (s Store) ChangeKinds(change func([]Kind) ([]Kind, error)) ([]Kind, error) {
-	if err := private.Folder(s.Folder); err != nil {
+	in, err := s.changeKept(func(in *kept) (err error) {
+		in.Agents, err = change(in.Agents)
+		return err
+	})
+	return in.Agents, err
+}
+
+// Offer gives those of these agents that the person wasn't told of yet, and remembers them.
+func (s Store) Offer(ids []string) (fresh []string, err error) {
+	is := func(in kept) (list []string) {
+		return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return slices.Contains(in.Offered, id) })
+	}
+	in, err := s.kept()
+	if err != nil || len(is(in)) == 0 {
 		return nil, err
+	}
+	_, err = s.changeKept(func(in *kept) error {
+		fresh = is(*in)
+		in.Offered = append(in.Offered, fresh...)
+		return nil
+	})
+	return fresh, err
+}
+
+func (s Store) changeKept(change func(*kept) error) (kept, error) {
+	if err := private.Folder(s.Folder); err != nil {
+		return kept{}, err
 	}
 	unlock, err := private.Lock(s.lock())
 	if err != nil {
-		return nil, err
+		return kept{}, err
 	}
 	defer unlock()
-	all, err := s.Kinds()
+	in, err := s.kept()
 	if err == nil {
-		all, err = change(all)
+		err = change(&in)
 	}
 	if err != nil {
-		return nil, err
+		return kept{}, err
 	}
-	all = tidied(all)
-	if err := checkKinds(all); err != nil {
-		return nil, err
+	in.Version, in.Agents = 1, tidied(in.Agents)
+	if err := checkKinds(in.Agents); err != nil {
+		return kept{}, err
 	}
-	data, err := json.Marshal(kept{1, all}, jsontext.WithIndent("  "))
+	data, err := json.Marshal(in, jsontext.WithIndent("  "))
 	if err != nil {
-		return nil, err
+		return kept{}, err
 	}
-	return all, private.Write(s.kinds(), append(data, '\n'))
+	return in, private.Write(s.kinds(), append(data, '\n'))
 }
 
 // tidied has Claude Code in it, and one of those that are on is the first.

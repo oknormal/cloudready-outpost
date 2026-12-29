@@ -31,6 +31,8 @@ type doing struct {
 	// until is when the limit is over, and known says that the agent said so.
 	until time.Time
 	known bool
+	// mark is what the agent looked like when a test said so, see there. It is empty when something else did.
+	mark string
 }
 
 // now is the state at this moment: a limit ends by itself.
@@ -99,7 +101,7 @@ func (c *Control) is(kind string, d doing) {
 func (c *Control) came(a *agent, failure *agents.Failure) {
 	switch failure.Reason {
 	case protocol.NotLoggedIn:
-		c.is(a.kind.ID, doing{state: protocol.NeedsLogin})
+		c.is(a.kind.ID, doing{state: protocol.NeedsLogin, mark: mark(a.kind)})
 	case protocol.NotInstalled, protocol.Outdated:
 		c.is(a.kind.ID, doing{state: protocol.CantStart})
 	case protocol.Limit:
@@ -109,7 +111,7 @@ func (c *Control) came(a *agent, failure *agents.Failure) {
 
 // limited says that one is at its limit, until then or for a while.
 func (c *Control) limited(kind string, resets time.Time) {
-	d := doing{protocol.AtLimit, resets, true}
+	d := doing{state: protocol.AtLimit, until: resets, known: true}
 	if resets.IsZero() {
 		d.until, d.known = time.Now().Add(limits), false
 	}
@@ -118,16 +120,17 @@ func (c *Control) limited(kind string, resets time.Time) {
 
 // look looks for the program and the login of each that is on, again and again until ctx ends, and when something about them changed.
 func (c *Control) look(ctx context.Context) {
-	if c.config.Look == nil {
+	if c.config.Look == nil && c.config.Find == nil {
 		return
 	}
 	for ctx.Err() == nil {
 		c.mu.Lock()
 		all := slices.Clone(c.kinds)
 		c.mu.Unlock()
+		c.finding()
 		ready := true
 		for _, k := range all {
-			if k.On && !c.looksAt(ctx, k) {
+			if k.On && c.config.Look != nil && !c.looksAt(ctx, k) {
 				ready = false
 			}
 		}
@@ -156,14 +159,14 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 		c.tellKinds()
 	}
 	var failure *agents.Failure
-	was := c.doing[k.ID].now()
+	was, before := c.doing[k.ID].now(), c.doing[k.ID].mark
 	switch {
 	case errors.As(err, &failure) && failure.Reason == protocol.NotLoggedIn:
 		c.is(k.ID, doing{state: protocol.NeedsLogin})
 	case err != nil:
 		c.is(k.ID, doing{state: protocol.CantStart})
 	case was == protocol.AtLimit:
-	case was == protocol.NeedsLogin && k.Way != settings.WayOwn: // this look can't see that. A turn or a test says it
+	case before != "" && before == mark(k): // this look can't see it. A turn or a test says it, or somebody logged in or updated it
 	default:
 		c.is(k.ID, doing{})
 	}
@@ -191,6 +194,9 @@ func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure)
 		return *k, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("%s isn't turned on here for others", k.Name)}
 	}
 	s := c.settingsFor(by, whose)
+	if _, stale := c.stale(*k, c.sandbox(s)); stale { // it is tested first, see ready
+		return *k, agents.Keeps(asking(*k), s, c.sandbox(s), by)
+	}
 	return *k, agents.Keeps(*k, s, c.sandbox(s), by)
 }
 

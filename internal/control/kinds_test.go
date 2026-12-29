@@ -9,11 +9,13 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -177,7 +179,7 @@ func TestHowTheAgentsAre(t *testing.T) {
 	r.server.Connected(1)
 	r.knowsKinds("claude-code ready first, quill ready")
 	fake.Eventually(t, "the version", func() bool {
-		return slices.ContainsFunc(r.server.Got(), func(m protocol.FromComputer) bool {
+		return slices.ContainsFunc(r.server.Hellos(), func(h protocol.Hello) bool { return h.Kinds[0].Version == "1.2.3" }) || slices.ContainsFunc(r.server.Got(), func(m protocol.FromComputer) bool {
 			k, ok := m.(protocol.Kinds)
 			return ok && k.Kinds[0].Version == "1.2.3"
 		})
@@ -270,4 +272,29 @@ func (r *trial) quill(change func(*settings.Kind)) {
 	if _, err := r.store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) { change(&all[1]); return all, nil }); err != nil {
 		r.t.Fatal(err)
 	}
+}
+
+func TestWhatChangesWhileItConnects(t *testing.T) {
+	r := &trial{}
+	var updated atomic.Bool
+	looked := make(chan bool, 10)
+	r.look = func(context.Context, settings.Kind) (string, error) {
+		defer func() { looked <- updated.Load() }()
+		if updated.Load() {
+			return "", &agents.Failure{Reason: protocol.NotLoggedIn, Err: errors.New("nobody is")}
+		}
+		return "1.2.3", nil
+	}
+	r.set(t, allows)
+	r.server.Connected(1)
+	<-looked
+	r.knowsKinds("claude-code ready first")
+	r.Changed(link.Status{State: link.Connecting}) // the hello is on its way, and has nothing about it
+	updated.Store(true)
+	r.LookAgain()
+	for !<-looked {
+	}
+	fake.Eventually(t, "it knows itself", func() bool { return r.Look().Kinds[0].State == protocol.NeedsLogin })
+	r.Changed(link.Status{State: link.Connected})
+	r.knowsKinds("claude-code login first")
 }

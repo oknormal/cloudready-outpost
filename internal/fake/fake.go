@@ -720,6 +720,16 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) erro
 	}
 }
 
+// Tester is a Runner that also tests agents: Tests says what comes of it.
+type Tester struct {
+	*Runner
+	Tests func(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error)
+}
+
+func (t Tester) Test(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
+	return t.Tests(ctx, job, doing)
+}
+
 // Told says what it was asked about.
 func (r *Runner) Told(_ context.Context, job agents.Job) (string, error) {
 	return fmt.Sprintf("Outpost tells an agent for %s in %s, with deploying on %s", job.Product.Name, job.Project, job.Settings.Permissions.Deploy), nil
