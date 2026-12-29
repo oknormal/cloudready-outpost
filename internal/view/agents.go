@@ -43,20 +43,9 @@ func agentsOf(s control.State) window.Agents {
 			w.Off = append(w.Off, offered(k, w.Login, k.Way != settings.WayOwn))
 			continue
 		}
-		one := window.Kind{ID: k.ID, Name: k.Name, Added: k.Way != settings.WayOwn, Command: settings.Line(k.Command)}
+		one := offered(k, w.Login, k.Way != settings.WayOwn)
+		one.First = k.First
 		one.Doing, one.Note = KindDoing(k, s)
-		first := window.Setting{ID: settings.MakeFirst, Label: "Starts new chats", Value: No, Values: []window.Value{{Value: Yes, Label: "Yes"}, {Value: No, Label: "No"}}}
-		if k.First { // another one takes that over
-			first.Value, first.Gray = Yes, true
-		}
-		others := window.Setting{ID: settings.ForOthers, Label: "Others can use it", Value: No, Values: first.Values}
-		if one.Added && !w.Login { // see agents.Keeps
-			others.Gray = true
-			one.Note = strings.TrimSpace(one.Note + " Others can only use it with the sandbox on.")
-		} else if k.Others {
-			others.Value = Yes
-		}
-		one.Settings = []window.Setting{first, others}
 		w.On = append(w.On, one)
 	}
 	if w.Adds {
@@ -74,6 +63,11 @@ func agentsOf(s control.State) window.Agents {
 // offered is one that can be turned on.
 func offered(k settings.Kind, sandboxed, listed bool) window.Kind {
 	one := window.Kind{ID: k.ID, Name: k.Name, Added: listed, Command: settings.Line(k.Command)}
+	if k.Way == settings.WayOwn {
+		one.Icon = protocol.ClaudeCode
+	} else if agent := known.Of(k); agent != nil {
+		one.Icon = agent.ID
+	}
 	if sandboxed && !listed && k.Way != settings.WayOwn && known.NeedsFolder(k) {
 		one.Needs, one.Form = true, formOf(k)
 	}
@@ -112,7 +106,7 @@ func KindDoing(k settings.Kind, s control.State) (window.Status, string) {
 	}
 	text := "Ready"
 	if k.First {
-		text += ", starts new chats"
+		text += ", default agent"
 	}
 	if k.Can.Tools == protocol.Doesnt {
 		text += ", only replies"

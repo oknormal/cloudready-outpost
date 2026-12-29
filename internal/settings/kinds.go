@@ -58,7 +58,7 @@ type Kind struct {
 	// Login are the files and folders below the home folder that it needs, as full paths. In the sandbox it can open these, and no others there.
 	Login []string `json:"login"`
 	On    bool     `json:"on"`
-	// Others says that agents of others can be this one too.
+	// Others keeps the previous per-agent choice for older versions of Outpost.
 	Others bool `json:"others"`
 	// First is the one for new chats. One of those that are on is it.
 	First bool `json:"first"`
@@ -258,7 +258,7 @@ func checkKinds(all []Kind) error {
 
 // Told is what CloudReady hears about it.
 func (k Kind) Told(state protocol.KindState) protocol.Kind {
-	return protocol.Kind{ID: k.ID, Name: k.Name, Version: k.Version, State: state, Can: k.Can, Others: k.Others, First: k.First}
+	return protocol.Kind{ID: k.ID, Name: k.Name, Version: k.Version, State: state, Can: k.Can, Others: k.On, First: k.First}
 }
 
 // KindOf finds one by its id. An empty id is the first.
@@ -276,8 +276,6 @@ const (
 	TurnOff   = "off"
 	Remove    = "remove"
 	MakeFirst = "first"
-	ForOthers = "others"
-	ForMe     = "me"
 )
 
 // ChangeKind changes one of the list, by its id or its name, and gives it as it was. Its program, its login and its settings stay as they are, also when it is removed.
@@ -291,11 +289,9 @@ func ChangeKind(all *[]Kind, name, what string) (was Kind, err error) {
 	switch what {
 	case TurnOn, TurnOff:
 		k.On = what == TurnOn
-	case ForOthers, ForMe:
-		k.Others = what == ForOthers
 	case MakeFirst:
 		if !k.On {
-			return was, fmt.Errorf("%s is off, so it can't start new chats", k.Name)
+			return was, fmt.Errorf("%s is off, so it can't be the default agent", k.Name)
 		}
 		for n := range *all {
 			(*all)[n].First = n == i

@@ -233,8 +233,10 @@ type Kind struct {
 	Doing   Status `json:"doing"`
 	Command string `json:"command,omitempty"`
 	// Note says more about how it is, such as which permission it can't keep.
-	Note     string    `json:"note,omitempty"`
-	Settings []Setting `json:"settings,omitempty"`
+	Note string `json:"note,omitempty"`
+	// Icon identifies a built-in logo. First marks the default agent.
+	Icon  string `json:"icon,omitempty"`
+	First bool   `json:"first,omitempty"`
 	// Added says that it can be tested and removed: it is on the list, and Outpost has no code for it.
 	Added bool `json:"added,omitempty"`
 	// Needs says that the person has to say where its login is before it is turned on, in the form with Form.

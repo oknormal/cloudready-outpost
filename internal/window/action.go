@@ -40,7 +40,7 @@ const (
 	CheckNow     Do = "check-now"     // looks for a newer version than that of Settings.Update
 	ReadPrompt   Do = "read-prompt"   // brings Told, and keeps it as it is now until the window of the settings closes. ID is the product
 	LookAgain    Do = "look-again"    // looks now which agents are installed and ready, because somebody opened their page
-	SetAgent     Do = "set-agent"     // ID is one of the Settings of the Kind Who, and Value what it is from now on
+	MakeDefault  Do = "make-default"  // ID is the enabled agent to make the default
 	TurnOn       Do = "turn-on"       // ID is one of the agents that are off, or that were found. It is tested first
 	TurnOff      Do = "turn-off"      // ID is one of the agents that are on
 	TestAgent    Do = "test-agent"    // the same, and also one that can't start
@@ -63,7 +63,7 @@ var has = map[Do]string{
 	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", LogOut: "", Quit: "",
 	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", Rename: "", AskProducts: "", AddSite: "id",
 	ReadPrompt: "id", UpdateIt: "", CheckNow: "",
-	LookAgain: "", SetAgent: "id value who", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
+	LookAgain: "", MakeDefault: "id", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
 }
 
 func (a Action) check() error {
@@ -157,9 +157,9 @@ func (s State) Allows(a Action) error {
 		ok = in(s.Settings.Folders, a.ID)
 	case LookAgain:
 		ok = true
-	case SetAgent:
-		one := kind(s.Settings.Agents.On, a.Who)
-		ok = one != nil && takes(one.Settings, a) && !s.Settings.Locked
+	case MakeDefault:
+		one := kind(s.Settings.Agents.On, a.ID)
+		ok = one != nil && !one.First && !s.Settings.Locked
 	case TurnOn:
 		one := kind(s.Settings.Agents.Off, a.ID)
 		ok = one != nil && !one.Needs && s.Settings.Agents.Changes

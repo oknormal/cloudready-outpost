@@ -88,9 +88,9 @@ func TestAllows(t *testing.T) {
 		{state("move"), window.Action{Do: window.Answer, ID: "move_1", Value: "empty"}, true},
 
 		{state("agents"), window.Action{Do: window.LookAgain}, true},
-		{state("agents"), window.Action{Do: window.SetAgent, Who: "quill", ID: "first", Value: "yes"}, true},
-		{state("agents"), window.Action{Do: window.SetAgent, Who: "claude-code", ID: "first", Value: "no"}, false}, // another one has to be it
-		{state("agents"), window.Action{Do: window.SetAgent, Who: "goose", ID: "first", Value: "yes"}, false},
+		{state("agents"), window.Action{Do: window.MakeDefault, ID: "quill"}, true},
+		{state("agents"), window.Action{Do: window.MakeDefault, ID: "claude-code"}, false}, // already the default
+		{state("agents"), window.Action{Do: window.MakeDefault, ID: "goose"}, false},
 		{state("agents"), window.Action{Do: window.TurnOff, ID: "claude-code"}, true},
 		{state("agents"), window.Action{Do: window.TurnOff, ID: "goose"}, false},
 		{state("agents"), window.Action{Do: window.TurnOn, ID: "goose"}, true},

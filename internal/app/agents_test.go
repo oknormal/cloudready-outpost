@@ -44,7 +44,7 @@ func TestAddAnAgent(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(home, ".quill"), 0o700)
 	r.secret(".aws/credentials")
-	has(t, r.must("agents"), "Claude Code: Ready, starts new chats", "agents add NAME")
+	has(t, r.must("agents"), "Claude Code: Ready, default agent", "agents add NAME")
 
 	add := []string{"agents", "add", "Quill", "--login", "~/.quill", "--", program, "serve", "--acp", "two words", "; rm -rf ~", "a\u202eb"}
 	for _, answer := range []ask.Answer{ask.No, ask.None} {
@@ -120,7 +120,7 @@ func TestAddAnAgent(t *testing.T) {
 	}
 
 	has(t, r.must("agents", "off", "claude-code"), "Claude Code is off")
-	has(t, r.must("agents"), "Claude Code: Off", "Quill: Ready, starts new chats")
+	has(t, r.must("agents"), "Claude Code: Off", "Quill: Ready, default agent")
 	r.must("agents", "on", "Claude Code")
 	r.must("agents", "remove", "quill")
 	all, err := r.Store.Kinds()

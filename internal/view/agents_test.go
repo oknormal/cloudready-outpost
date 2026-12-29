@@ -52,11 +52,11 @@ func TestHowAgentsAreShown(t *testing.T) {
 		var lines []string
 		for _, k := range slices.Concat(w.On, w.Off) {
 			line := k.Name + ": " + k.Doing.Text
-			for _, one := range k.Settings {
-				line += " " + one.Value
-				if one.Gray {
-					line += "!"
-				}
+			if k.First {
+				line += " checked"
+			}
+			if k.Icon != "" {
+				line += " logo " + k.Icon
 			}
 			if k.Added {
 				line += " added"
@@ -69,17 +69,17 @@ func TestHowAgentsAreShown(t *testing.T) {
 		return strings.Join(lines, "\n")
 	}
 	w := Of(s).Window().Settings.Agents
-	want := `Claude Code: Ready, starts new chats yes! yes
-Quill: Ready no no added
-Reed: Ready, only replies no no added
-New: Ready, tested before its first chat no no added
-Rash: Can’t start with your permissions no no added
-Full: At its usage limit until ` + today.AddDate(0, 0, 3).Local().Format("Mon, Jan 2, 3:04 PM") + ` no no added
-Out: Not logged in no no added
-Gone: Can’t start no no added
+	want := `Claude Code: Ready, default agent checked logo claude-code
+Quill: Ready added
+Reed: Ready, only replies added
+New: Ready, tested before its first chat added
+Rash: Can’t start with your permissions added
+Full: At its usage limit until ` + today.AddDate(0, 0, 3).Local().Format("Mon, Jan 2, 3:04 PM") + ` added
+Out: Not logged in added
+Gone: Can’t start added
 Off:  added
-Gemini CLI: 
-Devin:  needs its folder`
+Gemini CLI:  logo gemini
+Devin:  logo devin needs its folder`
 	if got := said(w); got != want {
 		t.Errorf("%s\n\nnot\n\n%s", got, want)
 	}
@@ -91,7 +91,7 @@ Devin:  needs its folder`
 	}
 	s.Sandbox = protocol.SandboxOff
 	w = Of(s).Window().Settings.Agents
-	if got := said(w); !strings.Contains(got, "Quill: Ready no no! added") || strings.Contains(got, "needs its folder") || w.Login {
+	if got := said(w); !strings.Contains(got, "Quill: Ready added") || strings.Contains(got, "needs its folder") || w.Login {
 		t.Error(got)
 	}
 }
@@ -216,10 +216,9 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	if on := page().On; len(on) != 2 || on[1].Doing.Text != "Ready" || page().Test != nil {
 		t.Fatalf("%+v", on)
 	}
-	must(window.Action{Do: window.SetAgent, Who: "quill", ID: "first", Value: Yes})
-	must(window.Action{Do: window.SetAgent, Who: "quill", ID: "others", Value: Yes})
-	if k := page().On[1]; k.Settings[0].Value != Yes || k.Settings[1].Value != Yes || press(window.Action{Do: window.SetAgent, Who: "quill", ID: "first", Value: No}) == nil {
-		t.Errorf("%+v", k)
+	must(window.Action{Do: window.MakeDefault, ID: "quill"})
+	if on := page().On; on[0].First || !on[1].First || press(window.Action{Do: window.MakeDefault, ID: "quill"}) == nil {
+		t.Errorf("%+v", on)
 	}
 	must(window.Action{Do: window.TurnOff, ID: "quill"})
 	must(window.Action{Do: window.TurnOff, ID: protocol.ClaudeCode})

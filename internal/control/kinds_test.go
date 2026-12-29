@@ -44,9 +44,8 @@ func startOf(n int, agent string) protocol.Start {
 	return m
 }
 
-// kinds is what CloudReady knows now, in short.
-func (r *trial) kinds() string {
-	said := []string{}
+// advertisedKinds is the most recent list CloudReady received.
+func (r *trial) advertisedKinds() []protocol.Kind {
 	hello, since := r.server.Now()
 	last := hello.Kinds
 	for _, m := range since {
@@ -54,7 +53,13 @@ func (r *trial) kinds() string {
 			last = m.Kinds
 		}
 	}
-	for _, k := range last {
+	return last
+}
+
+// kinds is what CloudReady knows now, in short.
+func (r *trial) kinds() string {
+	said := []string{}
+	for _, k := range r.advertisedKinds() {
 		one := k.ID + " " + string(k.State)
 		if k.First {
 			one += " first"
@@ -236,15 +241,14 @@ func TestABrokenListOfAgents(t *testing.T) {
 func TestAnAddedAgentOfSomeoneElseStops(t *testing.T) {
 	fake.Holds(t)
 	for what, change := range map[string]func(*trial){
-		"edits are asked about":  func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Ask }) },
-		"nothing may change":     func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Never }) },
-		"no commands":            func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Commands = protocol.Never }) },
-		"it is off":              func(r *trial) { r.quill(func(k *settings.Kind) { k.On = false }) },
-		"it isn't on for others": func(r *trial) { r.quill(func(k *settings.Kind) { k.Others = false }) },
+		"edits are asked about": func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Ask }) },
+		"nothing may change":    func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Never }) },
+		"no commands":           func(r *trial) { r.change(func(s *settings.Settings) { s.Permissions.Commands = protocol.Never }) },
+		"it is off":             func(r *trial) { r.quill(func(k *settings.Kind) { k.On = false }) },
 	} {
 		t.Run(what, func(t *testing.T) {
 			r := set(t, func(s *settings.Settings) { sharing(s); allows(s) })
-			r.adds("Quill", func(k *settings.Kind) { k.Others = true })
+			r.adds("Quill", nil)
 			r.server.Connected(1)
 			for i, agent := range []string{"quill", protocol.ClaudeCode} {
 				m := ofNora(i + 1)
@@ -261,13 +265,22 @@ func TestAnAddedAgentOfSomeoneElseStops(t *testing.T) {
 			r.states("start_1", "starting running stopped")
 		})
 	}
+}
+
+func TestSharedOutpostAdvertisesAndStartsAllEnabledAgents(t *testing.T) {
+	fake.Holds(t)
 	r := set(t, func(s *settings.Settings) { sharing(s); allows(s) })
-	r.adds("Quill", nil)
+	r.adds("Quill", func(k *settings.Kind) { k.Others = false }) // saved as private by an older release
 	r.server.Connected(1)
+	r.Reload()
+	r.knowsKinds("claude-code ready first, quill ready")
+	if kinds := r.advertisedKinds(); !kinds[0].Others || !kinds[1].Others {
+		t.Fatalf("advertised kinds: %+v", kinds)
+	}
 	m := ofNora(1)
 	m.Agent = "quill"
 	r.server.Send(m)
-	r.states("start_1", "failed:no-agent")
+	r.states("start_1", "starting running")
 }
 
 func (r *trial) quill(change func(*settings.Kind)) {

@@ -197,9 +197,6 @@ func (c *Control) kindWith(id, by string, s settings.Settings) (settings.Kind, *
 		}
 		return none, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("the agent %q isn't turned on here", id)}
 	}
-	if by != "" && !k.Others {
-		return *k, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("%s isn't turned on here for others", k.Name)}
-	}
 	if _, stale := c.stale(*k, c.sandbox(s)); stale { // it is tested first, see ready
 		return *k, agents.Keeps(asking(*k), s, c.sandbox(s), by)
 	}
@@ -222,8 +219,8 @@ func (c *Control) holds(a *agent) error {
 
 func (c *Control) holdsAs(a *agent, kind settings.Kind) error {
 	k := settings.KindOf(c.kinds, kind.ID)
-	if k == nil || !k.On || !k.Others {
-		return fmt.Errorf("%s isn't turned on here for others any more", kind.Name)
+	if k == nil || !k.On {
+		return fmt.Errorf("%s isn't turned on here any more", kind.Name)
 	}
 	may := c.may(a)
 	if kind.Way != settings.WayOwn && may.Permissions.Edit != a.settings.Permissions.Edit {

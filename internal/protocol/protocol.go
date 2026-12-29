@@ -334,7 +334,7 @@ type Kind struct {
 	// Resets is when its limit is over, as in Needs. Only with AtLimit, and only when it is known.
 	Resets string `json:"resets,omitzero"`
 	Can    Can    `json:"can"`
-	// Others says that agents of others can use it too, with its login here.
+	// Others is true for enabled agents. Older Outposts sent false for owner-only agents.
 	Others bool `json:"others"`
 	// First says that it is taken when nobody names one. At most one is.
 	First bool `json:"first"`

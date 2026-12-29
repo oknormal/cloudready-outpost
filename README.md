@@ -105,7 +105,7 @@ It closes with Escape or a click beside it, and all of it works with the keyboar
 They are a normal window, which you can move, resize and minimize. It stays open when you click elsewhere, and a click on the icon still opens the small one.
 
 - **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents, log out and quit.
-- **Agents** has the agents of this computer: which start new chats, who can use them, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
+- **Agents** has the agents of this computer, its default agent, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
 - **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
@@ -197,7 +197,7 @@ outpost agents off quill                            # or on, or remove
 - **Websites:** with "Only these websites" and the sandbox, the test asks about each one that the agent can't work without. Your yes is only for this agent.
 - **Remove** takes it off the list. Its program, its login and its settings stay as they are.
 - **CloudReady hears** its name, its version, whether it is ready and what it can do, and never the command.
-- **For others** in a product it is off until you turn it on for them, and then it only runs in the sandbox.
+- **Sharing an Outpost** gives people with permission to use it access to all its enabled agents. Their agents run in the sandbox.
 - **It never gets the key of the chat.** Outpost waits for messages, and each one is a turn of the agent. Its tools for CloudReady go through Outpost.
 - **Stop** ends the commands that the agent started in that turn as well.
 

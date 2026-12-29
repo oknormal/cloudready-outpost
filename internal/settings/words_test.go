@@ -62,10 +62,8 @@ func TestChangingOneAgent(t *testing.T) {
 	all := tidied([]Kind{quill})
 	for _, one := range []struct{ id, what, want string }{
 		{"quill", MakeFirst, "claude-code on others, quill on first"},
-		{"Quill", ForOthers, "claude-code on others, quill on first others"},
-		{"quill", TurnOff, "claude-code on first others, quill others"},
-		{"QUILL", TurnOn, "claude-code on first others, quill on others"},
-		{"quill", ForMe, "claude-code on first others, quill on"},
+		{"quill", TurnOff, "claude-code on first others, quill"},
+		{"QUILL", TurnOn, "claude-code on first others, quill on"},
 		{"claude-code", TurnOff, "claude-code others, quill on first"},
 		{"quill", Remove, "claude-code others"},
 	} {

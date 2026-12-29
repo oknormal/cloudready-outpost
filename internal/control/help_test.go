@@ -206,7 +206,7 @@ func TestAHelperEnds(t *testing.T) {
 		}
 	}
 	r := set(t, func(s *settings.Settings) { sharing(s); allows(s) })
-	r.adds("Quill", func(k *settings.Kind) { k.Others = true })
+	r.adds("Quill", nil)
 	r.adds("Reed", nil)
 	came := r.helps()
 	r.server.Connected(1)
@@ -225,10 +225,10 @@ func TestAHelperEnds(t *testing.T) {
 	if a := <-is; !over(h) || a.err == nil {
 		t.Error("it goes on without the one that asked")
 	}
-	// One that does something for an agent of someone else ends when it isn't for others any more, and that agent goes on
+	// One that does something for an agent of someone else ends when it is turned off, and that agent goes on
 	r.server.Send(ofNora(2))
 	hers := r.runner.Agent(t, 2)
-	if all := hers.Host.Helpers(); len(all) != 1 || all[0].ID != "quill" {
+	if all := hers.Host.Helpers(); len(all) != 2 || all[0].ID != "quill" || all[1].ID != "reed" {
 		t.Errorf("%+v", all)
 	}
 	is = help(hers, t.Context(), "quill", hers.Job.Folder)
@@ -236,7 +236,7 @@ func TestAHelperEnds(t *testing.T) {
 	if h.job.By == "" {
 		t.Error("nobody knows whose it is")
 	}
-	r.quill(func(k *settings.Kind) { k.Others = false })
+	r.quill(func(k *settings.Kind) { k.On = false })
 	r.Reload()
 	if a := <-is; !over(h) || a.err == nil {
 		t.Error("it goes on for others")

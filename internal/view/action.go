@@ -44,7 +44,7 @@ const (
 	CheckNow     Do = "check-now"     // looks for a newer version, and installs nothing
 	KeepFolders  Do = "keep-folders"  // products go on sharing a folder, and nobody is asked about that again
 	LookAgain    Do = "look-again"    // looks now which agents are installed and ready
-	SetAgent     Do = "set-agent"     // ID is settings.MakeFirst or settings.ForOthers, Value is Yes or No, and Who is the agent of this computer
+	MakeDefault  Do = "make-default"  // ID is the enabled agent to make the default
 	TurnOn       Do = "turn-on"       // ID is such an agent, also one that was only found. It is tested first
 	TurnOff      Do = "turn-off"      // ID is such an agent
 	TestAgent    Do = "test-agent"    //
@@ -231,12 +231,8 @@ func (h Hands) do(a Action) error {
 		go c.CheckUpdate()
 	case LookAgain:
 		c.LookAgain()
-	case SetAgent:
-		what := map[Action]string{{ID: settings.MakeFirst, Value: Yes}: settings.MakeFirst, {ID: settings.ForOthers, Value: Yes}: settings.ForOthers, {ID: settings.ForOthers, Value: No}: settings.ForMe}[Action{ID: a.ID, Value: a.Value}]
-		if what == "" {
-			return errUnknown
-		}
-		return c.ChangeKind(a.Who, what, h.Where)
+	case MakeDefault:
+		return c.ChangeKind(a.ID, settings.MakeFirst, h.Where)
 	case TurnOn:
 		return h.turnsOn(now, a.ID)
 	case TurnOff:

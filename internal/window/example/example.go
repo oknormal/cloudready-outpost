@@ -240,16 +240,12 @@ func Settings() window.Settings {
 
 // Agents is the page about the agents of this computer.
 func Agents() window.Agents {
-	is := func(first, others string) []window.Setting {
-		values := []window.Value{{Value: "yes", Label: "Yes"}, {Value: "no", Label: "No"}}
-		return []window.Setting{{ID: "first", Label: "Starts new chats", Value: first, Values: values, Gray: first == "yes"}, {ID: "others", Label: "Others can use it", Value: others, Values: values}}
-	}
 	return window.Agents{
 		On: []window.Kind{
-			{ID: "claude-code", Name: "Claude Code", Doing: window.Status{Text: "Ready, starts new chats"}, Settings: is("yes", "yes")},
-			{ID: "opencode", Name: "OpenCode", Doing: window.Status{Text: "Not logged in", Tone: window.Bad}, Note: "Run “opencode auth login” in a terminal.", Settings: is("no", "no"), Command: "/home/sam/.local/bin/opencode acp", Added: true},
-			{ID: "gemini", Name: "Gemini CLI", Doing: window.Status{Text: "At its usage limit until 6:00 PM", Tone: window.Held}, Settings: is("no", "no"), Command: "/home/sam/.local/bin/gemini --acp", Added: true},
-			{ID: "quill", Name: "Quill", Doing: window.Status{Text: "Ready"}, Settings: is("no", "no"), Command: "/home/sam/.local/bin/quill serve --acp", Added: true},
+			{ID: "claude-code", Name: "Claude Code", Doing: window.Status{Text: "Ready, default agent"}, First: true, Icon: "claude-code"},
+			{ID: "opencode", Name: "OpenCode", Doing: window.Status{Text: "Not logged in", Tone: window.Bad}, Note: "Run “opencode auth login” in a terminal.", Icon: "opencode", Command: "/home/sam/.local/bin/opencode acp", Added: true},
+			{ID: "gemini", Name: "Gemini CLI", Doing: window.Status{Text: "At its usage limit until 6:00 PM", Tone: window.Held}, Icon: "gemini", Command: "/home/sam/.local/bin/gemini --acp", Added: true},
+			{ID: "quill", Name: "Quill", Doing: window.Status{Text: "Ready"}, Command: "/home/sam/.local/bin/quill serve --acp", Added: true},
 		},
 		Off: []window.Kind{
 			{ID: "aider", Name: "Aider", Command: "/home/sam/.local/bin/aider-acp", Added: true},

@@ -492,7 +492,7 @@ Opens a connection, and says all that CloudReady knows about the computer.
       "state": "limit",
       "resets": "2026-12-23T18:00:00Z",
       "can": { "tools": "yes", "asks": "yes", "resume": "yes", "steer": "no", "limit": "yes" },
-      "others": false,
+      "others": true,
       "first": false
     },
     {
@@ -501,7 +501,7 @@ Opens a connection, and says all that CloudReady knows about the computer.
       "version": "",
       "state": "login",
       "can": { "tools": "no", "asks": "no", "resume": "unknown", "steer": "no", "limit": "unknown" },
-      "others": false,
+      "others": true,
       "first": false
     }
   ],
@@ -623,7 +623,7 @@ The agents that are turned on on this computer, each time that something about t
       "state": "limit",
       "resets": "2026-12-23T18:00:00Z",
       "can": { "tools": "yes", "asks": "yes", "resume": "yes", "steer": "no", "limit": "yes" },
-      "others": false,
+      "others": true,
       "first": false
     },
     {
@@ -632,7 +632,7 @@ The agents that are turned on on this computer, each time that something about t
       "version": "",
       "state": "login",
       "can": { "tools": "no", "asks": "no", "resume": "unknown", "steer": "no", "limit": "unknown" },
-      "others": false,
+      "others": true,
       "first": false
     }
   ]
@@ -649,7 +649,7 @@ At most 40, each with:
 | `state` | `ready`, `login`: it isn't logged in, `limit`: its account is at its limit, or `failed`: it didn't start the last time, or its program is gone |
 | `resets` | When the limit is over: a time in UTC, with seconds. Only with `limit`, and only when it is known |
 | `can` | What it is able to do. See below |
-| `others` | Whether agents of others can use it, with its login on this computer |
+| `others` | True for enabled agents. Older Outposts may send false when the agent was only enabled for the owner. Outpost access and permissions still apply. |
 | `first` | It is taken when nobody names one. At most one is |
 
 | In `can` | |
