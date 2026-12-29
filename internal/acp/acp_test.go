@@ -556,6 +556,7 @@ func TestItGoesOnWithOtherSettings(t *testing.T) {
 	r.answers("One")
 	r.stop()
 	r.ends()
+	r.Gone(t)
 	r.job.Resume, r.job.Address = r.sessions[0], r.Address("SECONDKEY")
 	r.start()
 	r.Say("quill turns")
@@ -566,6 +567,7 @@ func TestItGoesOnWithOtherSettings(t *testing.T) {
 	}
 	r.stop()
 	r.ends()
+	r.Gone(t)
 	// One that can't do that starts anew
 	r.job.Kind.Command = append(r.job.Kind.Command, "--forgets")
 	r.job.Address = r.Address("THIRDKEY")

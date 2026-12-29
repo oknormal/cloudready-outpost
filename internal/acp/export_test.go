@@ -43,6 +43,7 @@ func (r *try) Stops()            { r.now <- struct{}{} }
 func (r *try) Again() {
 	r.stop()
 	r.ends()
+	r.Gone(r.T)
 	r.job.Resume, r.job.Address = r.Sessions()[0], r.Address("ANOTHERKEY")
 	r.start()
 }

@@ -22,6 +22,7 @@ type Chat struct {
 	waiting  []Said
 	came     chan struct{}
 	listens  int
+	open     int // the listens that wait now
 	pings    int
 	number   int
 	Clients  []string // the names of those that connected
@@ -94,7 +95,14 @@ func (c *Chat) Said() []string {
 }
 
 func (c *Chat) Listens() int { c.mu.Lock(); defer c.mu.Unlock(); return c.listens }
-func (c *Chat) Pings() int   { c.mu.Lock(); defer c.mu.Unlock(); return c.pings }
+
+// Gone waits until nobody listens any more. A listen whose agent has just ended can still take what is said next, and nobody hears it then.
+func (c *Chat) Gone(t *testing.T) {
+	t.Helper()
+	Eventually(t, "nobody listens", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.open == 0 })
+}
+
+func (c *Chat) Pings() int { c.mu.Lock(); defer c.mu.Unlock(); return c.pings }
 
 func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var m struct {
@@ -165,6 +173,8 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.listens++
+	c.open++
+	defer func() { c.open-- }()
 	w.Header().Set("Content-Type", "text/event-stream")
 	fmt.Fprint(w, ": keep-alive\n\nevent: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":\"there-1\",\"method\":\"ping\"}\n\n")
 	w.(http.Flusher).Flush()
