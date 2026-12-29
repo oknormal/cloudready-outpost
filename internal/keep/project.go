@@ -50,7 +50,15 @@ func (a *Agent) wantedProject(input jsontext.Value) (string, error) {
 	if err := json.Unmarshal(input, &w, json.RejectUnknownMembers(true)); err != nil || !filepath.IsAbs(w.Folder) {
 		return "", errors.New("this tool takes the full path of a folder, and nothing else")
 	}
-	path := Resolved(filepath.Clean(w.Folder))
+	return a.openFolder(w.Folder)
+}
+
+// openFolder gives a folder that the agent can work in, without links.
+func (a *Agent) openFolder(folder string) (string, error) {
+	if !filepath.IsAbs(folder) {
+		return "", errors.New("this isn't the full path of a folder")
+	}
+	path := Resolved(filepath.Clean(folder))
 	inside := Within(path, a.Job.Folder)
 	if !inside && !a.Job.Anywhere() {
 		return "", fmt.Errorf("this is outside of your folder, %s", a.Job.Folder)

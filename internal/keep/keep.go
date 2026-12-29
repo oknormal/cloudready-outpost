@@ -40,6 +40,8 @@ type Keeper struct {
 	Rests time.Duration
 	// Mine is for tests, which can't make something that belongs to someone else. It says whether a folder belongs to the person.
 	Mine func(string) bool
+	// Waiting is for tests: how long a call of AskAgent takes at most.
+	Waiting time.Duration
 
 	docker  dockers
 	cleaned sync.Once
@@ -74,6 +76,10 @@ type Agent struct {
 	// The agent uses PowerShell: it has no other shell, or it ran its last command with it
 	powershell bool
 	closing    []func() // ends what Enter and Start made, in this order
+	// What other agents do for it, by the id with which it waits for that. alone says that it ends.
+	helps  map[string]*helping
+	alone  bool
+	helped sync.WaitGroup
 }
 
 // UsesPowerShell says which shell the agent ran its last command with, which is how it gets commands from Outpost.

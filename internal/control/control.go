@@ -465,6 +465,8 @@ type Agent struct {
 	Restarting bool `json:"restarting"`
 	// Takes says that it takes over from an agent in a terminal.
 	Takes bool `json:"takes"`
+	// Helpers are other agents that do something for it now, by their names. Each counts as an agent.
+	Helpers []string `json:"helpers"`
 }
 
 func (c *Control) Look() State {
@@ -510,7 +512,10 @@ func (c *Control) Look() State {
 		one := Agent{
 			Start: a.start, By: a.by, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Folder: settings.Show(a.project), State: a.state, Since: a.since,
 			Asks: len(a.asks) - len(yours), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
-			Restarting: a.due, Takes: a.takes != nil,
+			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{},
+		}
+		for _, h := range a.helpers {
+			one.Helpers = append(one.Helpers, h.kind.Name)
 		}
 		if !a.due {
 			one.Earlier = c.earlier(a)
@@ -822,6 +827,7 @@ type agent struct {
 	stop              context.CancelFunc
 	cut               bool // it only stops because Outpost ends: nobody had stopped it before
 	gone              chan struct{}
+	helpers           []*helper // that do something for it now
 }
 
 // Refused is how many websites are kept that were refused.
@@ -997,8 +1003,8 @@ func (c *Control) begin(m protocol.Start) {
 	case slices.ContainsFunc(c.live, func(a *agent) bool { return by == "" && a.by == "" && a.chat == m.Chat }):
 		refuse(protocol.Other, "it has one already")
 		return
-	case len(c.live) >= c.settings.AgentLimit:
-		refuse(protocol.TooMany, fmt.Sprintf("there are %d already", len(c.live)))
+	case c.count() >= c.settings.AgentLimit:
+		refuse(protocol.TooMany, fmt.Sprintf("there are %d already", c.count()))
 		return
 	}
 	c.lost = slices.DeleteFunc(c.lost, func(l Lost) bool { return by == "" && l.Chat == m.Chat })
@@ -1221,7 +1227,7 @@ func (c *Control) work(a *agent) error {
 	ctx, end := context.WithCancel(a.ctx)
 	defer end()
 	a.end = end
-	h := host{c, a, ctx}
+	h := host{c: c, a: a, ctx: ctx}
 	c.mu.Unlock()
 	if err := c.ready(ctx, a); err != nil {
 		return err
@@ -1376,6 +1382,7 @@ type host struct {
 	c   *Control
 	a   *agent
 	ctx context.Context // ends with the program, and with the agent
+	as  settings.Kind   // the one that asks, when that is a helper of the agent
 }
 
 // Project is where the agent says that it works now.
@@ -1551,7 +1558,7 @@ func (h host) ask(ctx context.Context, permission protocol.Asked, names []string
 func (h host) askOnce(ctx context.Context, permission protocol.Asked, names []string, exact, folder string, why []protocol.Why) (said agents.Answer, again bool, err error) {
 	q := &request{
 		message: protocol.AskPerson{
-			Request: "request_" + strings.ToLower(rand.Text()), Start: h.a.start, Permission: permission, Exact: exact, Folder: settings.Show(folder), Logins: []string{}, Why: why,
+			Request: "request_" + strings.ToLower(rand.Text()), Start: h.a.start, Permission: permission, Exact: exact, Folder: settings.Show(folder), Logins: []string{}, Why: why, Agent: h.as.ID,
 		},
 		answer: make(chan agents.Answer, 1), over: make(chan error, 1), since: time.Now(), logins: names,
 	}

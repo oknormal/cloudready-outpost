@@ -40,7 +40,7 @@ func (k *Keeper) Around(ctx context.Context, job agents.Job) (_ agents.Job, foun
 	} else if job.Folder != chosen {
 		return job, found, &agents.Failure{Reason: protocol.FolderGone, Err: fmt.Errorf("%s leads somewhere else now", chosen)}
 	}
-	if job.Project = Resolved(job.Project); !Within(job.Project, job.Folder) || !IsFolder(job.Project) {
+	if job.Project = Resolved(job.Project); !Within(job.Project, job.Folder) && !(job.Helps != "" && job.Anywhere()) || !IsFolder(job.Project) {
 		job.Project = job.Folder
 	}
 	found, err = repositories.Find(ctx, job.Folder)
@@ -100,7 +100,7 @@ func (k *Keeper) self() (string, error) {
 func (a *Agent) Enter(work string, p Program) (own string, end func(), err error) {
 	dir := filepath.Join(work, "box")
 	own = filepath.Join(dir, "agent")
-	a.closing = nil
+	a.closing = []func(){a.noHelpers}
 	over := func() {
 		for _, f := range a.closing {
 			f()

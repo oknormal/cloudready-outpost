@@ -381,7 +381,11 @@ func (t *tester) Running(string)                                   {}
 func (t *tester) Working(bool)                                     {}
 func (t *tester) Left(bool)                                        {}
 func (t *tester) Page(func() error)                                {}
-func (t *tester) Wake()                                            {}
-func (t *tester) Reconnected() <-chan struct{}                     { return nil }
-func (t *tester) Interrupted() <-chan struct{}                     { return nil }
-func (t *tester) Notified() <-chan struct{}                        { return nil }
+func (t *tester) Helpers() []settings.Kind                         { return nil }
+func (t *tester) Help(context.Context, string, string, string) (string, error) {
+	return "", errors.New("a test asks no other agent")
+}
+func (t *tester) Wake()                        {}
+func (t *tester) Reconnected() <-chan struct{} { return nil }
+func (t *tester) Interrupted() <-chan struct{} { return nil }
+func (t *tester) Notified() <-chan struct{}    { return nil }

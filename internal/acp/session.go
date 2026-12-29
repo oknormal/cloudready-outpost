@@ -129,6 +129,7 @@ type session struct {
 
 	asked   func(use)                                 // for a test: hears of each question that the agent asks itself
 	serves  func(context.Context, jsontext.Value) any // for a test: the tools of CloudReady
+	answer  string                                    // of a helper, which has no chat
 	version string                                    // as the agent says it
 	tail    *keep.Tail                                // the end of what it wrote about its problems
 	lives   func(context.Context) error               // for a test: takes the place of live
@@ -253,6 +254,9 @@ func (s *session) start(ctx context.Context, work string, with keep.Streams) (_ 
 		cloudready = s.serves
 	}
 	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": cloudready, keep.Own: s.serve} {
+		if name != keep.Own && s.Job.Helps != "" {
+			continue
+		}
 		socket := filepath.Join(own, name)
 		os.Remove(socket) // from before a crash, where the folder stays
 		close, err := bridge.Serve(ctx, socket, serve)
@@ -374,6 +378,9 @@ func (s *session) servers() (list []any, err error) {
 		return nil, err
 	}
 	for _, name := range []string{"cloudready", keep.Own} {
+		if s.sockets[name] == "" {
+			continue
+		}
 		list = append(list, map[string]any{"name": name, "command": self, "args": bridge.Arguments(s.sockets[name]), "env": []any{}})
 	}
 	return list, nil
@@ -498,7 +505,11 @@ func (s *session) instructions(all bool) string {
 // take is one turn. It ends early when the person has something to read now.
 func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 	if s.fresh {
-		blocks = append([]chat.Block{chat.Text(s.instructions(true) + "\n# What is new in the chat\n")}, blocks...)
+		text := s.instructions(true)
+		if s.Job.Helps == "" { // otherwise the message says it, see keep.Asked
+			text += "\n# What is new in the chat\n"
+		}
+		blocks = append([]chat.Block{chat.Text(text)}, blocks...)
 		s.fresh = false
 	}
 	prompt := []jsontext.Value{}
@@ -556,6 +567,7 @@ func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 				continue
 			}
 			stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
+			s.StopHelpers()
 			since() // now, because what a command leaves can't be told apart once its shell is gone
 			s.talk.tell("session/cancel", map[string]any{"sessionId": s.session})
 			s.withdraw()
@@ -588,6 +600,7 @@ func (s *session) take(ctx context.Context, blocks []chat.Block) error {
 // ended is about the end of a turn. When the agent said nothing in the chat, what it wrote last goes there.
 func (s *session) ended(ctx context.Context, why string, err error, stopped bool) error {
 	s.withdraw()
+	s.StopHelpers() // nobody would hear what they say
 	var no *wrong
 	switch {
 	case err != nil && !errors.As(err, &no):
@@ -596,6 +609,11 @@ func (s *session) ended(ctx context.Context, why string, err error, stopped bool
 		return s.why(err)
 	case err != nil && !stopped:
 		s.Host.Log("A turn ended with an error: %v", err)
+		if s.Job.Helps != "" && limit.MatchString(no.Error()) {
+			return &agents.Failure{Reason: protocol.Limit, Err: err}
+		} else if s.Job.Helps != "" {
+			return &agents.Said{Text: words(no)}
+		}
 		if limit.MatchString(no.Error()) {
 			if s.limited == nil {
 				s.fine()
@@ -626,6 +644,10 @@ func (s *session) ended(ctx context.Context, why string, err error, stopped bool
 	}
 	if text == "" {
 		s.Host.Log("A turn ended (%s), and the agent said nothing", why)
+		return nil
+	}
+	if s.Job.Helps != "" {
+		s.answer = text
 		return nil
 	}
 	if err := s.tools.Reply(ctx, text); err != nil {

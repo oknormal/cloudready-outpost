@@ -5,6 +5,7 @@
 //	quill run COMMAND            runs a command in a shell, and writes what that said
 //	quill open FILE              opens a file itself
 //	quill tool SERVER NAME JSON  uses a tool of one of its servers
+//	quill waits SERVER JSON      asks another agent, and waits on for as long as that takes
 //	quill may COMMAND            asks whether it may run a command, and only writes the answer
 //	quill asks COMMAND           asks before it runs a command, and says which one only when it tells of the tool
 //	quill twice COMMAND          asks two times about one command, and then runs it
@@ -261,6 +262,15 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			parts := strings.SplitN(with, " ", 3)
 			q.uses(with)
 			q.say("%s\n", q.tool(parts[0], parts[1], parts[2]))
+		case "waits":
+			server, input, _ := strings.Cut(with, " ")
+			said := q.tool(server, "ask_agent", input)
+			waits := 0
+			for m := wait.FindStringSubmatch(said); m != nil; m = wait.FindStringSubmatch(said) {
+				said = q.tool(server, "ask_agent", fmt.Sprintf(`{"wait":%q}`, m[1]))
+				waits++
+			}
+			q.say("%s, after %d waits\n", said, waits)
 		case "tools":
 			q.say("%s\n%s\n", q.hello[with], q.servers[with].ask("tools/list", map[string]any{}).Result)
 		case "may":
@@ -353,6 +363,7 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 }
 
 var (
+	wait     = regexp.MustCompile("only with `wait`: \\\\\"(\\w+)")
 	remember = regexp.MustCompile(`Remember this word for later: (\S+)`)
 	reply    = regexp.MustCompile("server `cloudready` once, with the text `(\\S+)`")
 	runs     = regexp.MustCompile(`(?m)^echo \S+ > \S+$`)

@@ -91,6 +91,42 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 }
 
+// Help is one session with one message. A helper that crashes isn't started once more: the agent that asked hears it, and knows what to do.
+func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error) {
+	defer r.Uses()()
+	if err := Look(job.Kind); err != nil {
+		return "", err
+	}
+	files, err := logins(job)
+	if err != nil {
+		return "", err
+	}
+	place, err := r.NewPlace(ctx, job, host)
+	if err != nil {
+		return "", err
+	}
+	defer place.End()
+	s := &session{Agent: place.Agent(""), talks: &talks{}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]use{}, allowed: map[string]bool{}}
+	s.lives = func(ctx context.Context) error {
+		if err := s.begin(ctx); err != nil {
+			return err
+		}
+		for next := []chat.Block{chat.Text(keep.Asked(job, prompt))}; len(next) > 0; next = s.waits() { // it goes on when it ended because of a refusal
+			if err := s.take(ctx, next); err != nil {
+				return err
+			}
+		}
+		if s.answer == "" {
+			return &agents.Said{Text: "It ended its turn and said nothing."}
+		}
+		return nil
+	}
+	if err := s.run(ctx, place.Work); err != nil {
+		return "", err
+	}
+	return s.answer, nil
+}
+
 // logins gives what the agent needs from the home folder, as paths in there. In the sandbox it would only look as if nobody was logged in when one is missing.
 func logins(job agents.Job) (files []string, err error) {
 	if job.Sandbox != protocol.SandboxOn {

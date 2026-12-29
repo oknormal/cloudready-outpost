@@ -112,6 +112,8 @@ func NoBrowser(job agents.Job) string {
 		chose = "who runs this computer"
 	}
 	switch {
+	case job.Helps != "":
+		return "An agent that helps another one has none."
 	case b.Use != protocol.Allow:
 		return "It is off for agents on this computer. Only " + chose + " can change that, in Outpost, under Browser."
 	case job.Browser.Mode == protocol.BrowserOff:

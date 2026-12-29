@@ -97,6 +97,8 @@ type host struct {
 	projects []string
 	needs    []string // such as "+unknown", and "-unknown" when it was taken back
 	choices  chan protocol.Choice
+	helpers  []settings.Kind
+	help     func(ctx context.Context, agent, prompt, folder string) (string, error)
 	old      bool   // CloudReady can't ask for a choice
 	base     string // where CloudReady is, for the addresses with a new key
 	counts   func() settings.Settings
@@ -1557,4 +1559,9 @@ func TestWhoSaidNo(t *testing.T) {
 	if got := r.may("Bash", map[string]any{"command": "npm run deploy"}); !strings.Contains(got, "doesn't allow this to agents of others") {
 		t.Error(got)
 	}
+}
+
+func (h *host) Helpers() []settings.Kind { return h.helpers }
+func (h *host) Help(ctx context.Context, agent, prompt, folder string) (string, error) {
+	return h.help(ctx, agent, prompt, folder)
 }

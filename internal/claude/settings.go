@@ -121,7 +121,16 @@ func servers(address string) map[string]any {
 
 // arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key.
 func arguments(job agents.Job, dir, text, resume string) ([]string, error) {
-	files := map[string]any{"settings.json": settingsFor(job), "mcp.json": map[string]any{"mcpServers": servers(job.Address)}}
+	has, effort, more := servers(job.Address), "low", map[string]any(thinking)
+	if job.Helps != "" { // it does the work itself, and has no chat
+		delete(has, "cloudready")
+		effort, more = "high", map[string]any{}
+	}
+	agents, err := json.Marshal(more)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]any{"settings.json": settingsFor(job), "mcp.json": map[string]any{"mcpServers": has}}
 	for name, content := range files {
 		data, err := json.Marshal(content)
 		if err != nil {
@@ -134,17 +143,13 @@ func arguments(job agents.Job, dir, text, resume string) ([]string, error) {
 	if err := os.WriteFile(filepath.Join(dir, "instructions.md"), []byte(text), 0o600); err != nil {
 		return nil, err
 	}
-	agents, err := json.Marshal(thinking)
-	if err != nil {
-		return nil, err
-	}
 	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--permission-mode", "manual", "--permission-prompt-tool", "stdio",
 		// Not those of the person, which can allow more, and not those of the project, which a command could write
 		"--setting-sources=", "--settings", filepath.Join(dir, "settings.json"),
 		"--strict-mcp-config", "--mcp-config", filepath.Join(dir, "mcp.json"),
 		"--append-system-prompt-file", filepath.Join(dir, "instructions.md"),
-		"--tools", tools(job), "--allowedTools", "mcp__cloudready", "--effort", "low", "--agents", string(agents)}
+		"--tools", tools(job), "--allowedTools", "mcp__cloudready", "--effort", effort, "--agents", string(agents)}
 	if job.Sandbox != protocol.SandboxOff {
 		args = append(args, "--restricted") // keeps its own tools for files in the folders
 	}

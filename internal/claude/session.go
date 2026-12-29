@@ -33,6 +33,8 @@ type session struct {
 	// It goes on with the session of an earlier Job, and hears what is different: `about` are its instructions, without those of its project.
 	restarted bool
 	about     string
+	asks      string // what another agent asks, and what it answered: see help.go
+	answers   string
 	written   string // the file with its instructions, which goes once Claude Code has read it
 	id        string // of the session, to go on with it after a crash
 
@@ -209,7 +211,11 @@ func (s *session) run(ctx context.Context, work string) error {
 		defer close(lines)
 		s.read(ctx, outR, lines)
 	})
-	err = s.follow(ctx, lines, ended, said, &working)
+	if s.Job.Helps != "" {
+		err = s.help(ctx, lines, ended, said, &working)
+	} else {
+		err = s.follow(ctx, lines, ended, said, &working)
+	}
 	over()
 	end()
 	s.in.Close()

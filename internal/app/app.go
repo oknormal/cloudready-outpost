@@ -960,7 +960,11 @@ func (a App) status(ctx context.Context, arguments []string) error {
 				fmt.Fprintf(a.Out, "\n%s Run: outpost connect\n", q.Title)
 			}
 		}
-		fmt.Fprintf(a.Out, "\nAgents: %d of %d\n", len(said.State.Agents), said.State.Settings.AgentLimit)
+		count := len(said.State.Agents)
+		for _, one := range said.State.Agents {
+			count += len(one.Helpers)
+		}
+		fmt.Fprintf(a.Out, "\nAgents: %d of %d\n", count, said.State.Settings.AgentLimit)
 		for _, one := range said.State.Agents {
 			name := one.Name
 			if one.By != "" {
@@ -983,6 +987,8 @@ func (a App) status(ctx context.Context, arguments []string) error {
 				state = "reached the usage limit of " + one.Kind
 			} else if one.Needs != "" {
 				state = "can't continue by itself. Look in the chat"
+			} else if len(one.Helpers) > 0 {
+				state += ", with " + strings.Join(one.Helpers, " and ")
 			}
 			fmt.Fprintf(a.Out, "  %s, %s in %s: %s\n", name, one.Product, one.Folder, state)
 		}

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 const word = "bridge"
@@ -96,6 +97,9 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 			Method string         `json:"method"`
 			Params struct {
 				Request jsontext.Value `json:"requestId"`
+				Meta    struct {
+					Progress jsontext.Value `json:"progressToken"`
+				} `json:"_meta"`
 			} `json:"params"`
 		}
 		if json.Unmarshal(line, &m) != nil || m.Method == "" {
@@ -118,6 +122,9 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 		mu.Unlock()
 		working.Go(func() {
 			defer stop()
+			if token := m.Params.Meta.Progress; len(token) > 0 && token.Kind() != 'n' {
+				working.Go(func() { progress(one, token, func(line []byte) { mu.Lock(); defer mu.Unlock(); c.Write(line) }) })
+			}
 			data, err := json.Marshal(answer(one, line))
 			mu.Lock()
 			defer mu.Unlock()
@@ -126,6 +133,25 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 				c.Write(append(data, '\n'))
 			}
 		})
+	}
+}
+
+// breath is how often an agent hears that a tool still works, such as while the person is asked. Many give up on one that says nothing for a minute.
+var breath = 10 * time.Second
+
+// progress says so until ctx ends, to an agent that wants to hear it.
+func progress(ctx context.Context, token jsontext.Value, write func([]byte)) {
+	for n := 1; ; n++ {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(breath):
+		}
+		data, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "notifications/progress", "params": map[string]any{"progressToken": token, "progress": n}})
+		if err != nil {
+			return
+		}
+		write(append(data, '\n'))
 	}
 }
 

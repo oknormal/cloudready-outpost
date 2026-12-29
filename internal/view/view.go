@@ -185,19 +185,20 @@ func ByName(a, b string) int { return strings.Compare(strings.ToLower(a), string
 
 // count has all agents that take one of the places. One that waits to be approved has its place already.
 func count(s control.State) string {
-	working := 0
+	working, all := 0, len(s.Agents)
 	for _, a := range s.Agents {
 		if a.Working && !a.Restarting {
 			working++
 		}
+		working, all = working+len(a.Helpers), all+len(a.Helpers)
 	}
 	switch {
-	case len(s.Agents) == 0:
+	case all == 0:
 		return "No agents"
 	case working == 0:
-		return fmt.Sprintf("%d of %s, none working", len(s.Agents), Number(s.Settings.AgentLimit, "agent"))
+		return fmt.Sprintf("%d of %s, none working", all, Number(s.Settings.AgentLimit, "agent"))
 	}
-	return fmt.Sprintf("%d of %s, %d working", len(s.Agents), Number(s.Settings.AgentLimit, "agent"), working)
+	return fmt.Sprintf("%d of %s, %d working", all, Number(s.Settings.AgentLimit, "agent"), working)
 }
 
 // held names the products only where there is more than one here.
@@ -290,7 +291,7 @@ func agent(a control.Agent) (Agent, bool) {
 	case a.State == protocol.Starting:
 		is(Quiet, "starting", "Starting")
 	case a.Needs == protocol.UsageLimit && a.Asks == 0: // Outpost has it go on by itself after that
-		is(Held, "at the usage limit", "At the usage limit of Claude Code")
+		is(Held, "at the usage limit", "At the usage limit of "+a.Kind)
 	case a.By != "" && (a.Asks > 0 || a.Needs != ""):
 		is(Quiet, "waits for an answer", "Waits for its person")
 	case a.Asks > 0 || a.Needs == protocol.Safeguard:
@@ -299,6 +300,8 @@ func agent(a control.Agent) (Agent, bool) {
 	case a.Needs != "":
 		needs = true
 		is(Bad, "needs you", "Can’t continue by itself. Look in its chat")
+	case len(a.Helpers) > 0:
+		is(Good, "working", "Working with "+strings.Join(a.Helpers, " and "))
 	case a.Working:
 		is(Good, "working", "Working")
 	case a.By != "":

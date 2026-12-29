@@ -185,6 +185,10 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 
 // kindFor is the agent that a Start is about, or why it can't be that one. `by` is whose it is, when that is someone else.
 func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure) {
+	return c.kindWith(id, by, c.settingsFor(by, whose))
+}
+
+func (c *Control) kindWith(id, by string, s settings.Settings) (settings.Kind, *agents.Failure) {
 	k := settings.KindOf(c.kinds, id)
 	if k == nil || !k.On {
 		none := settings.Kind{ID: cmp.Or(id, protocol.ClaudeCode)}
@@ -196,7 +200,6 @@ func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure)
 	if by != "" && !k.Others {
 		return *k, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("%s isn't turned on here for others", k.Name)}
 	}
-	s := c.settingsFor(by, whose)
 	if _, stale := c.stale(*k, c.sandbox(s)); stale { // it is tested first, see ready
 		return *k, agents.Keeps(asking(*k), s, c.sandbox(s), by)
 	}
@@ -214,15 +217,19 @@ func (c *Control) holds(a *agent) error {
 	if a.state == protocol.Waiting { // it is looked at again when it is approved
 		return nil
 	}
-	k := settings.KindOf(c.kinds, a.kind.ID)
+	return c.holdsAs(a, a.kind)
+}
+
+func (c *Control) holdsAs(a *agent, kind settings.Kind) error {
+	k := settings.KindOf(c.kinds, kind.ID)
 	if k == nil || !k.On || !k.Others {
-		return fmt.Errorf("%s isn't turned on here for others any more", a.kind.Name)
+		return fmt.Errorf("%s isn't turned on here for others any more", kind.Name)
 	}
 	may := c.may(a)
-	if a.kind.Way != settings.WayOwn && may.Permissions.Edit != a.settings.Permissions.Edit {
-		return fmt.Errorf("%s keeps what it could change at its start", a.kind.Name)
+	if kind.Way != settings.WayOwn && may.Permissions.Edit != a.settings.Permissions.Edit {
+		return fmt.Errorf("%s keeps what it could change at its start", kind.Name)
 	}
-	if failure := agents.Keeps(a.kind, may, c.sandbox(may), a.by); failure != nil {
+	if failure := agents.Keeps(kind, may, c.sandbox(may), a.by); failure != nil {
 		return failure
 	}
 	return nil

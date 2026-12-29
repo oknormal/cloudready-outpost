@@ -68,6 +68,8 @@ type try struct {
 	back     chan struct{}
 	now      chan struct{}
 	sent     chan struct{}
+	helpers  []settings.Kind
+	help     func(ctx context.Context, agent, prompt, folder string) (string, error)
 }
 
 func (r *try) Running(session string) {
@@ -556,4 +558,9 @@ func TestCloudReadyForgetsTheChat(t *testing.T) {
 	r.Down(false)
 	r.Say("quill say Three")
 	r.answers("Three")
+}
+
+func (r *try) Helpers() []settings.Kind { return r.helpers }
+func (r *try) Help(ctx context.Context, agent, prompt, folder string) (string, error) {
+	return r.help(ctx, agent, prompt, folder)
 }

@@ -46,6 +46,18 @@ func (k Kinds) Told(ctx context.Context, job Job) (string, error) {
 	return runner.Told(ctx, job)
 }
 
+func (k Kinds) Help(ctx context.Context, job Job, host Host, prompt string) (string, error) {
+	runner, err := k.of(job)
+	if err != nil {
+		return "", err
+	}
+	helping, ok := runner.(Helping)
+	if !ok {
+		return "", &Failure{Reason: protocol.Other, Err: fmt.Errorf("%s can't help other agents", job.Kind.Name)}
+	}
+	return helping.Help(ctx, job, host, prompt)
+}
+
 // Keeps says why this agent can't be held to what the person chose, or nothing. Then it must not start. `by` is whose agent it is, when that isn't who runs
 // this computer.
 //

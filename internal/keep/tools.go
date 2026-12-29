@@ -123,6 +123,12 @@ func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value
 		}
 		return Verdict{Allow: true} // the agent can open all of it anyway
 	}
+	if name == AskAgent {
+		if _, err := a.wantedHelp(input); err != nil {
+			return No("%v", err)
+		}
+		return Verdict{Allow: true} // it may no more than this one, and is asked about itself
+	}
 	if isBrowserTool(name) {
 		if err := a.wantedBrowser(input); err != nil {
 			return No("%v", err)
@@ -154,6 +160,9 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	}
 	if name == projectTool.Name {
 		return a.goTo(input)
+	}
+	if name == AskAgent {
+		return a.ask(ctx, input)
 	}
 	if isBrowserTool(name) {
 		return a.browse(ctx, name, input)
@@ -263,6 +272,9 @@ func (a *Agent) Serve(ctx context.Context, message jsontext.Value) any {
 		}
 		if a.Browsing != nil {
 			list = append(slices.Clone(list), openTool, closeTool)
+		}
+		if all := a.helpers(); len(all) > 0 {
+			list = append(slices.Clone(list), askTool(all))
 		}
 		return result(map[string]any{"tools": list})
 	case "tools/call":

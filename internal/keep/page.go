@@ -55,7 +55,7 @@ func (k *Keeper) NewPage(job agents.Job, host agents.Host, work string, at *Proj
 // shows says whether there is one.
 func (k *Keeper) shows(job agents.Job) bool {
 	is := job.Settings.BrowserLocalhost
-	return job.By == "" && k.Screen != nil && browser.Supported && job.Sandbox == protocol.SandboxOn && (is == settings.OwnPorts || is == settings.AllPorts)
+	return job.By == "" && job.Helps == "" && k.Screen != nil && browser.Supported && job.Sandbox == protocol.SandboxOn && (is == settings.OwnPorts || is == settings.AllPorts)
 }
 
 func (p *Page) Attach(s browser.Server) { p.window.Attach(s) }

@@ -23,6 +23,18 @@ type Runner interface {
 	Told(ctx context.Context, job Job) (string, error)
 }
 
+// Helping is a Runner whose agents can also do something for another agent.
+type Helping interface {
+	// Help starts an agent, gives it `prompt` as its one message, and comes back with the last thing that it wrote, when nothing of it is left. It ends the
+	// agent when ctx ends. The error is as in Run, or a *Said.
+	Help(ctx context.Context, job Job, host Host, prompt string) (string, error)
+}
+
+// Said is an error in the words of an agent, which are text from outside.
+type Said struct{ Text string }
+
+func (s *Said) Error() string { return s.Text }
+
 // Job is one agent for one chat. Nothing in it can change while the agent runs.
 type Job struct {
 	Start string
@@ -62,6 +74,8 @@ type Job struct {
 	NoBrowser string
 	// Sandbox is SandboxNone on a system that has none, whatever the settings say.
 	Sandbox protocol.Sandbox
+	// Helps is the name of the agent that this one does something for, see Helping. It has no chat then, and no Address.
+	Helps string
 }
 
 // Anywhere says that this agent works in every project of the person on this computer, and not only in Folder: it is their own, and they turned the sandbox
@@ -140,6 +154,11 @@ type Host interface {
 	// Project says that the agent works in this folder now, which has to be in Job.Folder, but with Job.Anywhere. One in there is remembered for the product,
 	// so that the next agent for it starts there.
 	Project(folder string) error
+	// Helpers are the other agents of this computer that this one can ask to do something.
+	Helpers() []settings.Kind
+	// Help has one of them do that, in this folder, which the caller has checked, and gives its answer when it is over. It ends when ctx does. An error is for
+	// the agent to read.
+	Help(ctx context.Context, agent, prompt, folder string) (string, error)
 	// Log writes a line in the log on this computer.
 	Log(format string, values ...any)
 }

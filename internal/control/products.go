@@ -199,6 +199,13 @@ func (c *Control) stopOthers() {
 		if err != nil {
 			c.log("Stopping %s: %v", a.about(), err)
 			a.stop()
+			continue
+		}
+		for _, one := range a.helpers {
+			if err := c.holdsAs(a, one.kind); err != nil {
+				c.log("Stopping what %s does for %s: %v", one.kind.Name, a.who(), err)
+				one.stop()
+			}
 		}
 	}
 }

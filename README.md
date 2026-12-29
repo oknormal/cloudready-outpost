@@ -162,13 +162,13 @@ Without the window, settings are changed with commands: `outpost permissions`, `
 Outpost tells CloudReady, so that you see it in the chat and not only in a log:
 
 - **A message was flagged.** When Claude's safeguards flag a message, you choose in the chat: another model does it, or it isn't done and you write a new one. Nothing happens until you choose. Outpost has Claude Code ask, also when your own settings let it switch by itself. If it switches without asking all the same, such as because of a setting of your organization, the agent is told to say so in the chat. After "not done", the message is still in the history of the agent, so a later one can be flagged again. You are asked again then.
-- **The usage limit is reached.** The chat shows when it ends, if Claude Code says that. Afterwards, Outpost tells the agent to continue what the limit stopped.
+- **The usage limit is reached.** The chat shows when it ends, if the agent says that. Afterwards, Outpost tells the agent to continue what the limit stopped. With other agents on your computers, the chat also has "Continue with…". A new chat starts with another agent then, unless you chose one yourself.
 - **A turn failed.** The last message may not be done.
 - **Something else.** Outpost doesn't know what Claude Code waits for.
 
 **After a restart, an update or a crash,** the agents that ran come back by themselves, one after the other. Each is a new agent in the same chat: it hears what was said there, and looks at how far the one before got. An agent that you stopped stays stopped, also with "Stop all agents" right before.
 
-What Claude Code says about it stays in the log on your computer. This needs a CloudReady that knows it. With an older one, a flagged message isn't done, and no other model gets it.
+What Claude Code says about it stays in the log on your computer. Of any other agent the chat shows one line of its own words. This needs a CloudReady that knows it. With an older one, a flagged message isn't done, and no other model gets it.
 
 ## Messages while an agent works
 
@@ -200,6 +200,16 @@ outpost agents off quill                            # or on, or remove
 - **For others** in a product it is off until you turn it on for them, and then it only runs in the sandbox.
 - **It never gets the key of the chat.** Outpost waits for messages, and each one is a turn of the agent. Its tools for CloudReady go through Outpost.
 - **Stop** ends the commands that the agent started in that turn as well.
+
+### When agents ask each other
+
+With more than one agent on, an agent can have another one do something, such as a review: with the tool `ask_agent` of Outpost, and only an agent of another kind. You see that it works in the window of Outpost.
+
+- **The helper never may do more than the one that asks.** It has the same folder, sandbox and permissions. When one of these can't be kept for it, it doesn't start.
+- **Its questions come to you** in the same chat, with its name.
+- **It has no key of CloudReady**, no chat and no browser, and can't have others help.
+- **What one agent tells another is never your word.** It allows nothing and answers no question.
+- **It counts for the agent limit**, and ends with the agent that asked. A helper of an agent that Outpost doesn't know ends with that agent's turn.
 
 ### What holds its permissions
 

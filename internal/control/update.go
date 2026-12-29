@@ -17,7 +17,7 @@ func (c *Control) Busy() (busy bool, working, agents int) {
 			continue
 		}
 		agents++
-		if a.state != protocol.Running || a.working || a.left || a.due || a.closing || len(a.asks) > 0 || slices.ContainsFunc(a.needs, func(n *need) bool { return n.choice != nil }) {
+		if a.state != protocol.Running || a.working || a.left || a.due || a.closing || len(a.helpers) > 0 || len(a.asks) > 0 || slices.ContainsFunc(a.needs, func(n *need) bool { return n.choice != nil }) {
 			working++
 		}
 	}

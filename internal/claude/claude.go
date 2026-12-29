@@ -108,7 +108,7 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 		// What the person's own Claude Code runs or takes as instructions. The agent has no business in there
 		ReadOnly: []string{".claude/settings.json", ".claude/settings.local.json", ".claude/CLAUDE.md", ".claude/agents", ".claude/commands", ".claude/skills",
 			".claude/hooks", ".claude/plugins", ".claude/output-styles", ".claude/rules", ".claude/workflows"},
-		Websites: filter.ClaudeCode, Connects: true, Refused: s.refused, Instead: "Install Claude Code itself",
+		Websites: filter.ClaudeCode, Connects: s.Job.Helps == "", Refused: s.refused, Instead: "Install Claude Code itself",
 	})
 	if err != nil {
 		return nil, err
