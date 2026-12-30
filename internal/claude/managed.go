@@ -26,6 +26,7 @@ type managedChat struct {
 	pending map[string]*chat.Delivery
 	seen    []string
 	turn    *chat.Turn
+	usage   *runUsage
 	spoke   bool
 	stopped bool
 	prefix  string
@@ -131,6 +132,9 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 	delete(c.pending, id)
 	if c.turn == nil {
 		c.turn = c.turns.New(delivery)
+		if sink := c.turn.Usage(); sink != nil && s.resume == "" {
+			c.usage = newRunUsage(sink)
+		}
 		c.spoke, c.stopped = false, false
 		c.turn.Started(ctx)
 		s.busy(true)
@@ -163,6 +167,10 @@ func (s *session) managedResult(ctx context.Context, m message, kept bool) bool 
 				s.Host.Log("What Claude Code wrote couldn't be said in the chat: %v", err)
 			}
 		}
+	}
+	if c.usage != nil {
+		c.usage.sink.Finish(c.usage.tokens(true))
+		c.usage = nil
 	}
 	c.turn.Ended(ctx, state)
 	c.turn = nil

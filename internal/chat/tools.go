@@ -40,7 +40,7 @@ func (t *Tools) Has(name string) bool {
 const patience = time.Minute
 
 // hidden are for a client that has more of Claude Code than the tools.
-var hidden = []string{"sent_now", "report_turn"}
+var hidden = []string{"sent_now", "report_turn", "report_usage"}
 
 // Serve answers one message of the agent.
 func (t *Tools) Serve(ctx context.Context, message jsontext.Value) any {
@@ -121,7 +121,7 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 		Name string `json:"name"`
 	}
 	json.Unmarshal(params, &asks)
-	if asks.Name == "report_turn" {
+	if asks.Name == "report_turn" || asks.Name == "report_usage" {
 		return nil, &Error{-32602, "this tool is used by Outpost"}
 	}
 	if t.BeforeCall != nil {

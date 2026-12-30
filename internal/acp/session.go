@@ -173,6 +173,16 @@ type nativeTurn struct {
 	release sync.Once
 }
 
+// TurnUsage is the negotiated usage sink for the prompt the provider is handling.
+func (s *Session) TurnUsage() *chat.Usage {
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	if s.native == nil {
+		return nil
+	}
+	return s.native.Usage()
+}
+
 // TurnStarted is called by the provider once the native turn/start request is accepted.
 func (s *Session) TurnStarted(ctx context.Context) {
 	s.reading.Lock()

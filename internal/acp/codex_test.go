@@ -204,6 +204,35 @@ func TestCodexReportsNativeTurns(t *testing.T) {
 	wait("interrupted", "")
 }
 
+func TestCodexReportsCumulativeScheduledUsage(t *testing.T) {
+	r := codexHere(t, false)
+	r.EnableUsage()
+	r.LoseFinalUsageAcknowledgement()
+	r.Start()
+	r.Say("quill usage 1120 46 900\nquill usage 1850 334 1200\nquill usage 1120 46 900\nquill usage 1850 334 1200\nquill say DONE")
+	r.Answers("DONE")
+	final := func() []string {
+		lines := r.Said()
+		return slices.DeleteFunc(lines, func(line string) bool {
+			return !strings.HasPrefix(line, "report_usage ") || !strings.Contains(line, `"final":true`)
+		})
+	}
+	fake.Eventually(t, "the same final count is retried after losing its acknowledgement", func() bool { return len(final()) >= 2 })
+	reports := final()
+	if reports[0] != reports[1] ||
+		!strings.Contains(reports[0], `"delivery":"delivery-1"`) ||
+		!strings.Contains(reports[0], `"complete":true,"tokens":{"input":1850,"output":334,"cached":1200}`) {
+		t.Fatal(reports)
+	}
+	r.Say("quill usage 2000 400 1250\nquill say AGAIN")
+	r.Answers("AGAIN")
+	fake.Eventually(t, "history from an earlier prompt makes the total unavailable", func() bool {
+		return slices.ContainsFunc(final(), func(line string) bool {
+			return strings.Contains(line, `"delivery":"delivery-2"`) && strings.Contains(line, `"complete":false`)
+		})
+	})
+}
+
 func TestCodexSaysWhenItsLimitEnds(t *testing.T) {
 	r := codexHere(t, false)
 	defer func() {

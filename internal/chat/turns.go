@@ -14,10 +14,11 @@ const turnCapability = "cloudready.dev/turns"
 
 // Turns reports runtime events on this chat's MCP connection. It keeps reports in order even if a request must be retried.
 type Turns struct {
-	chat    *Chat
-	session string
-	mu      sync.Mutex
-	waiting []turnReport
+	chat     *Chat
+	session  string
+	measures bool
+	mu       sync.Mutex
+	waiting  []turnReport
 }
 
 type turnReport struct {
@@ -43,7 +44,9 @@ func (c *Chat) EnableTurns(ctx context.Context) (*Turns, error) {
 	if json.Unmarshal(hello.Capabilities.Experimental[turnCapability], &feature) != nil || feature.Version != 1 {
 		return nil, nil
 	}
-	c.turns.CompareAndSwap(nil, &Turns{chat: c, session: turnID()})
+	feature.Version = 0
+	measures := json.Unmarshal(hello.Capabilities.Experimental[usageCapability], &feature) == nil && feature.Version == 1
+	c.turns.CompareAndSwap(nil, &Turns{chat: c, session: turnID(), measures: measures})
 	return c.turns.Load(), nil
 }
 
@@ -68,14 +71,25 @@ type Turn struct {
 	into  *Delivery
 	done  chan struct{}
 	end   sync.Once
+	usage *Usage
 }
 
 func (t *Turns) New(into *Delivery) *Turn {
-	return &Turn{turns: t, id: turnID(), into: into, done: make(chan struct{})}
+	turn := &Turn{turns: t, id: turnID(), into: into, done: make(chan struct{})}
+	if t.measures && into != nil && into.ID != "" {
+		turn.usage = &Usage{turn: turn, changed: make(chan struct{}, 1)}
+	}
+	return turn
 }
+
+// Usage is available only for a delivered turn with negotiated native metering.
+func (t *Turn) Usage() *Usage { return t.usage }
 
 func (t *Turn) Started(ctx context.Context) {
 	t.report(ctx, "started", t.into)
+	if t.usage != nil {
+		go t.usage.send(context.WithoutCancel(ctx))
+	}
 	go func() {
 		tick := time.NewTicker(time.Minute)
 		defer tick.Stop()
@@ -91,11 +105,19 @@ func (t *Turn) Started(ctx context.Context) {
 		}
 	}()
 }
-func (t *Turn) Steered(ctx context.Context, into *Delivery)  { t.report(ctx, "steered", into) }
+func (t *Turn) Steered(ctx context.Context, into *Delivery) {
+	if t.usage != nil && into != nil && into.ID != t.into.ID {
+		t.usage.disqualify()
+	}
+	t.report(ctx, "steered", into)
+}
 func (t *Turn) Deferred(ctx context.Context, into *Delivery) { t.report(ctx, "deferred", into) }
 func (t *Turn) Ended(ctx context.Context, state string) {
 	t.end.Do(func() { close(t.done) })
 	t.report(ctx, state, nil)
+	if t.usage != nil {
+		t.usage.ended()
+	}
 }
 
 func (t *Turn) report(ctx context.Context, state string, into *Delivery) {

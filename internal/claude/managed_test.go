@@ -54,3 +54,64 @@ func TestManagedClaudeDeliversPromptsAndReportsNativeTurns(t *testing.T) {
 		t.Fatal(r.needed())
 	}
 }
+
+func TestManagedClaudeReportsMeasuredScheduledUsage(t *testing.T) {
+	for _, child := range []bool{true, false} {
+		name := "complete child coverage"
+		if !child {
+			name = "missing child coverage"
+		}
+		t.Run(name, func(t *testing.T) {
+			r := computer(t, false)
+			cloud := fake.NewChat(t)
+			cloud.EnableUsage()
+			r.runner.Version = "test"
+			r.write(".claude/version", "2.1.358 (Claude Code)")
+			r.job.Address = cloud.Address("FIRSTKEY")
+			r.host.base = cloud.URL
+			r.start()
+			cloud.Say("Check the result")
+			wait := func(what string, matches func(string) bool) {
+				t.Helper()
+				fake.Eventually(t, what, func() bool { return slices.ContainsFunc(cloud.Said(), matches) })
+			}
+			wait("the scheduled delivery starts", func(line string) bool {
+				return strings.HasPrefix(line, "report_turn ") && strings.Contains(line, `"state":"started"`)
+			})
+			r.do(map[string]any{"request": map[string]any{"subtype": "mcp_message", "server_name": "cloudready",
+				"message": map[string]any{"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": map[string]any{
+					"name": "report_usage", "arguments": map[string]any{"session": "forged"},
+				}}}})
+			assistant := func(id, parent string, usage map[string]int, content ...map[string]any) {
+				r.says(map[string]any{"type": "assistant", "session_id": "native-session", "parent_tool_use_id": parent,
+					"message": map[string]any{"id": id, "usage": usage, "content": content}})
+			}
+			root := map[string]int{"input_tokens": 400, "cache_creation_input_tokens": 250, "cache_read_input_tokens": 600, "output_tokens": 100}
+			assistant("root", "", root, map[string]any{"type": "tool_use", "name": "Agent", "id": "agent-call"})
+			if child {
+				usage := map[string]int{"input_tokens": 0, "cache_read_input_tokens": 600, "output_tokens": 84}
+				assistant("child", "agent-call", usage)
+				assistant("child", "agent-call", usage)
+			}
+			r.says(map[string]any{"type": "user", "message": map[string]any{
+				"content": []any{map[string]any{"type": "tool_result", "tool_use_id": "agent-call"}},
+			}})
+			root["output_tokens"] = 250
+			assistant("root", "", root)
+			root["output_tokens"] = 100
+			assistant("root", "", root)
+			r.says(map[string]any{"type": "result", "subtype": "error_during_execution", "is_error": true,
+				"usage": map[string]int{"input_tokens": 9999, "output_tokens": 9999}})
+			want := `"final":true,"complete":false`
+			if child {
+				want = `"final":true,"complete":true,"tokens":{"input":1850,"output":334,"cached":1200}`
+			}
+			wait("final usage has the coverage of the native stream", func(line string) bool {
+				return strings.HasPrefix(line, "report_usage ") && strings.Contains(line, want)
+			})
+			if slices.ContainsFunc(cloud.Said(), func(line string) bool { return strings.Contains(line, "forged") }) {
+				t.Fatal("an agent tool call reached the native usage endpoint")
+			}
+		})
+	}
+}
