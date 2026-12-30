@@ -127,7 +127,7 @@ func TestRealWindow(t *testing.T) {
 		if !p.shown || !settings.shown || settings.size.W != 780 || settings.size.H != 580 {
 			t.Error(p.shown, settings.shown, settings.size)
 		}
-		settings.view.run("document.querySelector('nav button:nth-child(3)').click(); document.querySelector('.page .set .link').click(); document.querySelector('.values .btn:last-child').click()")
+		settings.view.run("Array.from(document.querySelectorAll('nav button')).find(button => button.textContent.trim() === 'Permissions').click(); document.querySelector('.page .set .link').click(); document.querySelector('.values .btn:last-child').click()")
 	})
 	select {
 	case a := <-acts:

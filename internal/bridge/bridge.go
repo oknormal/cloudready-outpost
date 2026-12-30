@@ -123,13 +123,22 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 		open[id] = stop
 		mu.Unlock()
 		working.Go(func() {
-			defer stop()
 			if token := m.Params.Meta.Progress; len(token) > 0 && token.Kind() != 'n' {
-				working.Go(func() { progress(one, token, func(line []byte) { mu.Lock(); defer mu.Unlock(); c.Write(line) }) })
+				working.Go(func() {
+					progress(one, token, func(line []byte) {
+						mu.Lock()
+						defer mu.Unlock()
+						if one.Err() == nil {
+							c.Write(line)
+						}
+					})
+				})
 			}
 			data, err := json.Marshal(answer(one, line))
 			mu.Lock()
 			defer mu.Unlock()
+			// Stop progress before a waiting writer can send another notification.
+			defer stop()
 			delete(open, id)
 			if err == nil && one.Err() == nil {
 				c.Write(append(data, '\n'))

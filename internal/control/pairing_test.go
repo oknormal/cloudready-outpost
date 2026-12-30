@@ -615,7 +615,26 @@ func mockScopedAndLegacy(t *testing.T, ready <-chan settings.Store, migration *m
 
 func pairTestFolder(t *testing.T) string {
 	t.Helper()
-	real, err := filepath.EvalSymlinks(t.TempDir())
+	var folder string
+	if runtime.GOOS == "windows" {
+		// The Windows runner's temporary directory is in protected AppData.
+		home, err := os.UserHomeDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		folder, err = os.MkdirTemp(home, "outpost-test-project-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := os.RemoveAll(folder); err != nil {
+				t.Error(err)
+			}
+		})
+	} else {
+		folder = t.TempDir()
+	}
+	real, err := filepath.EvalSymlinks(folder)
 	if err != nil {
 		t.Fatal(err)
 	}
