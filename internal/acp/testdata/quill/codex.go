@@ -239,6 +239,15 @@ func (c *codex) does(l string, stop chan struct{}) (said, status string, failure
 		said = with
 	case "async":
 		c.tells("item/completed", map[string]any{"item": map[string]any{"type": "agentMessage", "id": "aside", "text": with, "delivery": "async"}})
+	case "usage":
+		var input, output, cached int
+		if _, err := fmt.Sscan(with, &input, &output, &cached); err != nil {
+			return "", "failed", map[string]any{"message": err.Error()}
+		}
+		c.tells("thread/tokenUsage/updated", map[string]any{"tokenUsage": map[string]any{
+			"total": map[string]int{"inputTokens": input, "outputTokens": output, "cachedInputTokens": cached},
+			"last":  map[string]int{"inputTokens": 1, "outputTokens": 1, "cachedInputTokens": 0},
+		}})
 	case "run", "helper":
 		about, method := command(with), "item/commandExecution/requestApproval"
 		if do == "helper" {

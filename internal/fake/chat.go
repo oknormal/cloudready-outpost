@@ -29,6 +29,8 @@ type Chat struct {
 	Clients    []string // the names of those that connected
 	down       bool
 	turns      bool
+	usage      bool
+	loseUsage  bool
 	deliveries int
 }
 
@@ -96,6 +98,18 @@ func (c *Chat) EnableTurns() {
 	c.turns = true
 }
 
+func (c *Chat) EnableUsage() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.turns, c.usage = true, true
+}
+
+func (c *Chat) LoseFinalUsageAcknowledgement() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.loseUsage = true
+}
+
 // Said is each call of a tool, such as `reply {"text":"Done"}`.
 func (c *Chat) Said() []string {
 	c.mu.Lock()
@@ -156,7 +170,11 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Mcp-Session-Id", session)
 			hello := map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "Call `listen`."}
 			if c.turns {
-				hello["capabilities"] = map[string]any{"experimental": map[string]any{"cloudready.dev/turns": map[string]int{"version": 1}}}
+				experimental := map[string]any{"cloudready.dev/turns": map[string]int{"version": 1}}
+				if c.usage {
+					experimental["cloudready.dev/usage"] = map[string]int{"version": 1}
+				}
+				hello["capabilities"] = map[string]any{"experimental": experimental}
 			}
 			answer(hello)
 			return
@@ -177,17 +195,38 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		tool := func(name, about string, takes map[string]any) any {
 			return map[string]any{"name": name, "description": about, "inputSchema": map[string]any{"type": "object", "properties": takes}}
 		}
-		answer(map[string]any{"tools": []any{tool("listen", "Waits", map[string]any{}), tool("reply", "Says something", map[string]any{"text": map[string]any{"type": "string"}}),
-			tool("sent_now", "For a hook", map[string]any{})}})
+		tools := []any{tool("listen", "Waits", map[string]any{}), tool("reply", "Says something", map[string]any{"text": map[string]any{"type": "string"}}),
+			tool("sent_now", "For a hook", map[string]any{})}
+		if c.usage {
+			tools = append(tools, tool("report_usage", "For the runtime", map[string]any{}))
+		}
+		answer(map[string]any{"tools": tools})
 		return
 	case m.Method != "tools/call":
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	case m.Params.Name != "listen":
+		var usage struct {
+			Session string `json:"session"`
+			Final   bool   `json:"final"`
+		}
+		if m.Params.Name == "report_usage" && (!c.usage || json.Unmarshal(m.Params.Arguments, &usage) != nil ||
+			usage.Session == "" || r.Header.Get("X-CloudReady-Turn-Session") != usage.Session) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		c.said = append(c.said, m.Params.Name+" "+string(m.Params.Arguments))
 		result := text("Done: " + m.Params.Name)
 		if m.Params.Name == "report_turn" {
 			result["_meta"] = map[string]string{"cloudready.dev/turns": "recorded"}
+		}
+		if m.Params.Name == "report_usage" {
+			if c.loseUsage && usage.Final {
+				c.loseUsage = false
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			result["_meta"] = map[string]string{"cloudready.dev/usage": "recorded"}
 		}
 		answer(result)
 		return

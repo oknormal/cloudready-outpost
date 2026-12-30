@@ -78,6 +78,11 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
 	for again := false; ; {
 		s := &Session{Agent: place.Agent(""), place: place, talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
+		s.Agent.HelperStarting = func() {
+			if usage := s.TurnUsage(); usage != nil {
+				usage.Invalidate()
+			}
+		}
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()

@@ -99,6 +99,9 @@ func (a *Agent) ask(ctx context.Context, input jsontext.Value) (string, error) {
 	}
 	id := w.Wait
 	if id == "" {
+		if a.HelperStarting != nil {
+			a.HelperStarting()
+		}
 		if id, err = a.begin(w); err != nil {
 			return "", err
 		}

@@ -85,6 +85,11 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
 		if turns != nil {
 			s.managed = newManagedChat(cloud, turns)
+			s.Agent.HelperStarting = func() {
+				if usage := s.managed.meter.Load(); usage != nil {
+					usage.Invalidate()
+				}
+			}
 		}
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {

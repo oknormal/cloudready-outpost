@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/chat"
@@ -26,6 +27,8 @@ type managedChat struct {
 	pending map[string]*chat.Delivery
 	seen    []string
 	turn    *chat.Turn
+	usage   *runUsage
+	meter   atomic.Pointer[chat.Usage] // Separate-agent calls run off the stream reader.
 	spoke   bool
 	stopped bool
 	prefix  string
@@ -131,6 +134,10 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 	delete(c.pending, id)
 	if c.turn == nil {
 		c.turn = c.turns.New(delivery)
+		c.meter.Store(c.turn.Usage())
+		if sink := c.turn.Usage(); sink != nil && s.resume == "" {
+			c.usage = newRunUsage(sink)
+		}
 		c.spoke, c.stopped = false, false
 		c.turn.Started(ctx)
 		s.busy(true)
@@ -164,8 +171,13 @@ func (s *session) managedResult(ctx context.Context, m message, kept bool) bool 
 			}
 		}
 	}
+	if c.usage != nil {
+		c.usage.sink.Finish(c.usage.tokens(true))
+		c.usage = nil
+	}
 	c.turn.Ended(ctx, state)
 	c.turn = nil
+	c.meter.Store(nil)
 	return state == "interrupted"
 }
 

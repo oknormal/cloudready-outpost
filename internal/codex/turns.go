@@ -45,9 +45,19 @@ func input(blocks []chat.Block) []any {
 
 func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 	over, known := make(chan turn, 10), make(chan struct{})
+	usage := w.TurnUsage()
 	w.mu.Lock()
 	w.begun, w.stopped, w.known, w.over, w.text, w.aside = "", false, known, over, "", nil
+	if usage != nil && w.freshUsage {
+		w.usage = &runUsage{sink: usage}
+	}
+	w.freshUsage = false
 	w.mu.Unlock()
+	defer func() {
+		w.mu.Lock()
+		w.usage = nil
+		w.mu.Unlock()
+	}()
 	var started struct {
 		Turn turn `json:"turn"`
 	}
@@ -78,6 +88,9 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 			}
 			w.mu.Lock()
 			said := strings.TrimSpace(strings.Join(append(w.aside, w.text), "\n\n"))
+			if w.usage != nil && w.usage.turn == t.ID && t.Status == "completed" {
+				w.usage.sink.Finish(w.usage.tokens())
+			}
 			w.mu.Unlock()
 			w.Wrote(said)
 			if t.Status == "interrupted" {
@@ -237,9 +250,13 @@ type item struct {
 // about is what most of its messages have.
 type about struct {
 	Thread string `json:"threadId"`
+	TurnID string `json:"turnId"`
 	Turn   turn   `json:"turn"`
 	Item   item   `json:"item"`
 	Limits limits `json:"rateLimits"`
+	Usage  struct {
+		Total tokenUsage `json:"total"`
+	} `json:"tokenUsage"`
 
 	// Of a question.
 	ID       string         `json:"itemId"`
@@ -264,6 +281,9 @@ func (w *way) Got(ctx context.Context, l acp.Line, working *sync.WaitGroup) {
 	switch l.Method {
 	case "turn/started":
 		w.turns[is.Thread] = is.Turn.ID
+		if w.usage != nil && !own {
+			w.usage.incomplete()
+		}
 	case "turn/completed":
 		delete(w.turns, is.Thread)
 		if own && w.over != nil {
@@ -273,6 +293,9 @@ func (w *way) Got(ctx context.Context, l acp.Line, working *sync.WaitGroup) {
 			}
 		}
 	case "item/started":
+		if w.usage != nil && own && is.Item.Type == "collabAgentToolCall" {
+			w.usage.incomplete()
+		}
 		if is.Item.Type == "fileChange" {
 			for _, c := range is.Item.Changes {
 				w.changes[is.Item.ID] = append(w.changes[is.Item.ID], c.Path)
@@ -293,6 +316,10 @@ func (w *way) Got(ctx context.Context, l acp.Line, working *sync.WaitGroup) {
 	case "account/rateLimits/updated":
 		if is.Limits.known() {
 			w.limits = is.Limits
+		}
+	case "thread/tokenUsage/updated":
+		if w.usage != nil && own && is.TurnID != "" && (is.TurnID == w.turns[is.Thread] || is.TurnID == w.begun) {
+			w.usage.record(is.TurnID, is.Usage.Total)
 		}
 	case "item/commandExecution/requestApproval":
 		if is.Kind != "" && is.Kind != "command" || !empty(is.Internet) || !empty(is.More) { // more than a command, which nobody could look at

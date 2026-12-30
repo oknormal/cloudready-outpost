@@ -98,6 +98,7 @@ type message struct {
 	Message   struct {
 		ID      string         `json:"id"`
 		Content jsontext.Value `json:"content"`
+		Usage   jsontext.Value `json:"usage"`
 	} `json:"message"`
 	// Of a message that it was sent while it worked
 	Command string `json:"command_uuid"`
@@ -144,6 +145,7 @@ type block struct {
 	Name    string         `json:"name"`
 	Use     string         `json:"tool_use_id"`
 	IsError bool           `json:"is_error"`
+	Input   jsontext.Value `json:"input"`
 	Content jsontext.Value `json:"content"`
 }
 
@@ -496,6 +498,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			}
 			s.follows(m, idle)
 			s.leaves(m)
+			if s.managed != nil && s.managed.usage != nil {
+				s.managed.usage.observe(m)
+			}
 			switch m.Type {
 			case "command_lifecycle":
 				if s.managed != nil && m.State == "started" && s.commandStarted(ctx, m.Command) {
