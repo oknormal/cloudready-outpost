@@ -41,19 +41,19 @@ type Usage struct {
 	turn    *Turn
 	changed chan struct{}
 
-	mu        sync.Mutex
-	sequence  int
-	tokens    *Tokens
-	confirmed *Tokens
-	end       time.Time
-	mixed     bool
+	mu         sync.Mutex
+	sequence   int
+	tokens     *Tokens
+	confirmed  *Tokens
+	end        time.Time
+	incomplete bool
 }
 
 // Update records usage so far. Nil withdraws a count whose coverage is uncertain.
 func (u *Usage) Update(tokens *Tokens) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.mixed || !u.end.IsZero() || sameTokens(tokens, u.tokens) {
+	if u.incomplete || !u.end.IsZero() || sameTokens(tokens, u.tokens) {
 		return
 	}
 	u.tokens = copyTokens(tokens)
@@ -65,16 +65,17 @@ func (u *Usage) Update(tokens *Tokens) {
 func (u *Usage) Finish(tokens *Tokens) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if !u.mixed {
+	if !u.incomplete {
 		u.confirmed = copyTokens(tokens)
 	}
 }
 
-func (u *Usage) disqualify() {
+// Invalidate discards counts when part of the work cannot be attributed to this delivery.
+func (u *Usage) Invalidate() {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if !u.mixed && u.end.IsZero() {
-		u.mixed = true
+	if !u.incomplete && u.end.IsZero() {
+		u.incomplete = true
 		u.tokens, u.confirmed = nil, nil
 		u.notify()
 	}

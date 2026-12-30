@@ -107,7 +107,7 @@ func (t *Turn) Started(ctx context.Context) {
 }
 func (t *Turn) Steered(ctx context.Context, into *Delivery) {
 	if t.usage != nil && into != nil && into.ID != t.into.ID {
-		t.usage.disqualify()
+		t.usage.Invalidate()
 	}
 	t.report(ctx, "steered", into)
 }

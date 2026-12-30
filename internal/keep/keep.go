@@ -66,6 +66,8 @@ type Agent struct {
 	// Where files for the agent go, and how that folder is called for the agent.
 	Shared, Seen string
 	deployEnv    []string
+	// HelperStarting is called when a valid request starts a separate agent.
+	HelperStarting func()
 
 	mu      sync.Mutex
 	files   int
