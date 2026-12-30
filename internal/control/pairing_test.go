@@ -876,6 +876,20 @@ func migrateTestProduct(t *testing.T, c *control.Control, p *scopedTestProduct) 
 	c.ConnectPairing(c.Look().Pairing.ID)
 }
 
+func startOnLegacy(t *testing.T, server *fake.Server, runner *fake.Runner, start protocol.Start, n int) *fake.Agent {
+	t.Helper()
+	// The real CloudReady offers the same pending start on each connection until it gets an answer.
+	last := 0
+	fake.Eventually(t, "the legacy start was delivered: "+start.Start, func() bool {
+		if runner.Count() >= n {
+			return true
+		}
+		last = server.SendOnNewConnection(start, last)
+		return false
+	})
+	return runner.Agent(t, n)
+}
+
 func TestMigrationReadinessMixedDispatchAndLegacyRetirement(t *testing.T) {
 	folderA, folderB := pairTestFolder(t), pairTestFolder(t)
 	a, b := mockProduct("shop", "Shop", "AB3CD-EF5GH"), mockProduct("ledger", "Ledger", "JK6MN-PQ7RS")
@@ -932,8 +946,7 @@ func TestMigrationReadinessMixedDispatchAndLegacyRetirement(t *testing.T) {
 	})
 	own := scopedStart(a, "start_own")
 	own.By, own.Own = fake.Runs, true
-	legacy.Send(own)
-	personal := runner.Agent(t, 1)
+	personal := startOnLegacy(t, legacy, runner, own, 1)
 	fake.Eventually(t, "the personal job blocks migration", func() bool {
 		return slices.ContainsFunc(c.Look().Upgrades, func(one control.ProductUpgrade) bool {
 			return one.ID == a.product.ID && !one.Ready && strings.Contains(one.Why, "personal agent")
@@ -941,8 +954,7 @@ func TestMigrationReadinessMixedDispatchAndLegacyRetirement(t *testing.T) {
 	})
 	legacy.Send(protocol.Stop{Start: own.Start})
 	fake.Eventually(t, "the personal agent ended", func() bool { return personal.Ctx.Err() != nil })
-	legacy.Send(scopedStart(a, "start_shared"))
-	agentA := runner.Agent(t, 2)
+	agentA := startOnLegacy(t, legacy, runner, scopedStart(a, "start_shared"), 2)
 	migrateTestProduct(t, c, a)
 	fake.Eventually(t, "readiness refusal kept the account connection", func() bool {
 		return c.Look().Legacy && slices.ContainsFunc(c.Look().Upgrades, func(one control.ProductUpgrade) bool {
@@ -963,8 +975,8 @@ func TestMigrationReadinessMixedDispatchAndLegacyRetirement(t *testing.T) {
 	})
 	agentA.Host.Wake()
 	scopedMessage(t, a, func(m protocol.Wake) bool { return m.Start == "start_shared" })
-	legacy.Send(scopedStart(b, "start_legacy_sibling"))
-	agentB := runner.Agent(t, 3)
+	legacy.Drop()
+	agentB := startOnLegacy(t, legacy, runner, scopedStart(b, "start_legacy_sibling"), 3)
 	if agentB.Job.Folder != folderB || agentA.Ctx.Err() != nil {
 		t.Fatal("Shop's migration stopped its work or interfered with legacy dispatch for Ledger")
 	}

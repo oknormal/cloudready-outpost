@@ -305,6 +305,27 @@ func (s *Server) Send(m protocol.FromServer) {
 	s.Raw("data: " + string(data) + "\n\n")
 }
 
+// SendOnNewConnection sends a message once per connection. It returns the last connection used.
+func (s *Server) SendOnNewConnection(m protocol.FromServer, last int) int {
+	s.t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := len(s.hellos)
+	if s.line == nil || now <= last {
+		return last
+	}
+	data, err := protocol.Write(m, s.hellos[now-1].Protocol)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	select {
+	case s.line <- "data: " + string(data) + "\n\n":
+		return now
+	default:
+		return last
+	}
+}
+
 // Raw sends anything.
 func (s *Server) Raw(text string) {
 	s.t.Helper()
