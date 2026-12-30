@@ -8,8 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/http/httputil"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -360,14 +358,6 @@ func mockScopedServer(t *testing.T, ready <-chan settings.Store, all ...*scopedT
 
 func mockScopedAndLegacy(t *testing.T, ready <-chan settings.Store, migration *mockMigration, all ...*scopedTestProduct) *httptest.Server {
 	t.Helper()
-	var proxy *httputil.ReverseProxy
-	if migration != nil {
-		address, err := url.Parse(migration.legacy.URL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		proxy = httputil.NewSingleHostReverseProxy(address)
-	}
 	var lock sync.Mutex
 	var store settings.Store
 	var getStore sync.Once
@@ -421,8 +411,9 @@ func mockScopedAndLegacy(t *testing.T, ready <-chan settings.Store, migration *m
 			w.Write(data)
 			return
 		}
-		if proxy != nil && r.Header.Get("Authorization") == "Bearer "+credential {
-			proxy.ServeHTTP(w, r)
+		if migration != nil && r.Header.Get("Authorization") == "Bearer "+credential {
+			// Use one HTTP listener for the trial's streams, as CloudReady does.
+			migration.legacy.Config.Handler.ServeHTTP(w, r)
 			return
 		}
 		switch r.URL.Path {
@@ -935,6 +926,10 @@ func TestMigrationReadinessMixedDispatchAndLegacyRetirement(t *testing.T) {
 	})
 	ready <- saved
 	legacy.Connected(1)
+	fake.Eventually(t, "Outpost is ready on the legacy connection", func() bool {
+		state := c.Look()
+		return state.Link.State == link.Connected && len(state.Upgrades) == 2
+	})
 	own := scopedStart(a, "start_own")
 	own.By, own.Own = fake.Runs, true
 	legacy.Send(own)
