@@ -92,7 +92,7 @@ func TestAddAnAgent(t *testing.T) {
 		t.Errorf("%+v", q)
 	}
 	if noSandbox() {
-		has(t, q.Text, "it can open whatever you can")
+		has(t, q.Text, "The Outpost sandbox is unavailable", "can read or change files outside your project folder")
 	} else {
 		has(t, q.Text, filepath.Join("~", ".quill"), "no other login")
 	}
@@ -188,12 +188,27 @@ func TestTurnOnWhatWasFound(t *testing.T) {
 	if said := r.must("agents"); strings.Contains(said, "Found here") || tests != 1 {
 		t.Errorf("%d tests, and:\n%s", tests, said)
 	}
+	asked := r.person.Asked()
+	prompt := asked[len(asked)-1]
+	if prompt.Yes != "Test it" || prompt.No != "No" {
+		t.Errorf("%+v", prompt)
+	}
+	has(t, prompt.Text, "The command runs with your user account’s permissions", "can read or change files outside your project folder", "Choose “Test it” to run the command shown above now", "If it passes, Outpost enables Quill for CloudReady chats", "Choose “No” to cancel")
+	if !noSandbox() {
+		has(t, prompt.Text, "The Outpost sandbox is off")
+	}
 
 	r.must("agents", "remove", "quill")
 	r.must("stop")
 	r.service.over.Wait()
 	r.person.Answers <- ask.Yes
 	has(t, r.must("agents", "on", "quill"), "tested before its first chat")
+	asked = r.person.Asked()
+	prompt = asked[len(asked)-1]
+	if prompt.Yes != "Add it" || prompt.No != "No" {
+		t.Errorf("%+v", prompt)
+	}
+	has(t, prompt.Text, "Outpost is not running", "Choose “Add it” to save the command shown above for Quill", "Outpost will test it before its first CloudReady chat", "Choose “No” to cancel")
 	if _, err := r.do("agents", "test", "quill"); err == nil || !strings.Contains(err.Error(), "outpost start") {
 		t.Error(err)
 	}

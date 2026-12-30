@@ -105,9 +105,13 @@ func (a App) takes(ctx context.Context, kind settings.Kind, now settings.Setting
 	}
 	_, gone := local.Ask(a.Store.Socket(), local.Look, "", false)
 	q := ask.Question{Title: "Add this program as an agent?", Text: text, Yes: "Test it", No: "No", Exact: true}
-	if gone != nil {
+	if gone == nil {
+		q.Text += "\n\nChoose “Test it” to run the command shown above now. Outpost checks that it starts and responds. If it passes, Outpost enables " + kind.Name + " for CloudReady chats."
+	} else {
 		q.Yes = "Add it"
+		q.Text += "\n\nOutpost is not running. Choose “Add it” to save the command shown above for " + kind.Name + ". Outpost will test it before its first CloudReady chat."
 	}
+	q.Text += " Choose “No” to cancel."
 	yes, err := a.decide(ctx, q)
 	if err != nil {
 		return err
@@ -244,12 +248,13 @@ func adding(k settings.Kind, now settings.Settings) (string, error) {
 	if len([]rune(said)) > protocol.MaxExact {
 		return "", errors.New("the command is too long to be shown. Put it in a program of its own")
 	}
-	parts := []string{said, "This was entered in a terminal on this computer, by you or by a program. Outpost will run it for your chats, as " + k.Name + "."}
+	parts := []string{said, "This command was entered in a terminal on this computer, by you or by a program."}
+	const unrestricted = " The command runs with your user account’s permissions and can read or change files outside your project folder."
 	switch {
 	case noSandbox():
-		parts = append(parts, "There is no sandbox on this system, so it can open whatever you can.")
+		parts = append(parts, "The Outpost sandbox is unavailable on this system."+unrestricted)
 	case now.Sandbox == protocol.SandboxOff:
-		parts = append(parts, "The sandbox is off, so it can open whatever you can.")
+		parts = append(parts, "The Outpost sandbox is off."+unrestricted)
 	case !known.NeedsFolder(k):
 		login, _ := known.Files(k)
 		for i := range login {
