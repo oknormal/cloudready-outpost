@@ -146,7 +146,9 @@ func Of(s control.State) State {
 	}
 	if !v.Off {
 		for _, p := range s.Settings.Products {
-			v.Here = append(v.Here, Place{p.ID, p.Name})
+			if s.Legacy || len(s.Connections) == 0 || slices.ContainsFunc(s.Connections, func(one control.ProductAccess) bool { return one.ID == p.ID && one.Active }) {
+				v.Here = append(v.Here, Place{p.ID, p.Name})
+			}
 		}
 	}
 	for _, a := range s.Agents {
@@ -239,6 +241,9 @@ func status(s control.State, needs int) (Status, *Trouble) {
 	case s.Ending:
 		return Status{"Stopping…", Quiet}, nil
 	case s.Link.State == link.LoggedOut:
+		if s.Settings.Account == "" && s.CanPair && s.Notice == "" {
+			return Status{"Not connected", Held}, &Trouble{Title: "Connect a product", Text: "Enter a pairing code under Connected products in Settings."}
+		}
 		text := "This computer isn’t connected to an account any more. Log in to run agents here."
 		if s.Notice != "" {
 			text = s.Notice

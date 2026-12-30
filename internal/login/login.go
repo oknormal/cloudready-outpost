@@ -54,7 +54,7 @@ func (l Login) In(ctx context.Context, show func(code, address string)) (now set
 		return before, err
 	}
 	// Before the credential, so that no connection of the new account ever goes with the name of the one before.
-	now, err = l.Store.Change(func(s *settings.Settings) error {
+	now, err = l.Store.SaveAccount(credential, func(s *settings.Settings) error {
 		if s.Server != before.Server { // it was set up anew meanwhile
 			return errors.New("the settings changed meanwhile. Log in again")
 		}
@@ -69,9 +69,6 @@ func (l Login) In(ctx context.Context, show func(code, address string)) (now set
 		s.Account, s.Runner = as.Account, "" // the next connection says who that is
 		return nil
 	})
-	if err == nil {
-		err = l.Store.LogIn(credential)
-	}
 	return now, err
 }
 

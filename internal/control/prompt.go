@@ -47,7 +47,7 @@ func (c *Control) Told(ctx context.Context, product string) (string, error) {
 // prompt gives an agent the text for all agents: the one of its Start. A CloudReady before Telling sends none, so it is the one in the settings then.
 func (c *Control) prompt(a *agent, m protocol.Start) {
 	a.prompt = c.settings.Prompt
-	if c.speaks >= protocol.Telling {
+	if c.speaksFor(a) >= protocol.Telling {
 		a.prompt = m.Prompt
 	}
 	a.browser = m.Browser

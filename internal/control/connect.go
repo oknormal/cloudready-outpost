@@ -97,7 +97,7 @@ func (c *Control) open() []Joining {
 		return list
 	}
 	for _, one := range c.wanted {
-		if c.left[one.ID] {
+		if c.left[one.ID] || !c.legacyProduct(one.ID) {
 			continue
 		}
 		if j := c.joining(one); j != nil {
@@ -182,6 +182,9 @@ func (c *Control) Connect(yes Agreed) error {
 func (c *Control) Leave(product string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if !c.legacyProduct(product) {
+		return errors.New("disconnect this product in CloudReady’s Outposts settings")
+	}
 	c.read()
 	if c.settings.Product(product) == nil && c.openOf(product) == nil {
 		return errAnswered

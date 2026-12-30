@@ -1068,6 +1068,21 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 
 ## Setting up
 
+### A product-scoped connection
+
+A product owner or admin creates a short-lived pairing code in CloudReady's Outposts settings. The operator enters the code in Outpost under Connected products, reviews the product and its folder, and confirms on the computer. A product connection has one credential and uses the existing HTTPS event stream and reply endpoint. The installation still holds the local settings for folders, sandboxing, agent logins and command approvals.
+
+| Request | JSON body | JSON response |
+| --- | --- | --- |
+| `POST /api/outpost/pairing/look` | `{"code":"AB3CD-EF5GH"}` | `{"product":{"id":"prod_example","name":"Shop"}}` |
+| `POST /api/outpost/pairing` | `{"code":"AB3CD-EF5GH","credential":"<product key>","installation":"<installation ID>","name":"office-desktop","system":"linux"}` | `{"product":{"id":"prod_example","name":"Shop"},"computer":"computer_example"}` |
+
+Outpost generates the product key from 32 random bytes encoded as unpadded base64url, with the `gcp_` prefix. It keeps the key in protected credential storage. The installation identifier associates the computer with its binding and grants no access on its own. Outpost durably stages the claim before sending it so that a lost response can be retried with the same key and installation. A code can activate one binding. The server checks the issuer's product permission when it activates it.
+
+Product-scoped links require protocol 10. They use the existing message shapes. The `runner` in `connected` is a binding-specific non-person identity. The `products` inventory and incoming starts are scoped to the bound product. Outpost applies the local shared-agent and sandbox checks for these starts and the server checks that the chat owner can use the product Outpost. Pairing by itself grants no member access and starts no agents. The product's Permissions settings grant access and the computer operator approves use in Outpost Permissions.
+
+The existing account-based setup below remains available for clients and connections on the legacy protocol.
+
 These are plain requests with one answer, for `outpost install`, `login`, `logout` and `uninstall`. They are read as strictly as the messages. A failed one has a status and a sentence for the log. Only the status counts.
 
 ### `POST /api/outpost/setup/look`

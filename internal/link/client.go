@@ -76,7 +76,7 @@ func (c *Client) Look(ctx context.Context, key string) (protocol.Looked, error) 
 	look := func(version int) (protocol.Looked, error) {
 		return plain[protocol.Look, protocol.Looked](ctx, c, http.MethodPost, "/setup/look", &protocol.Look{Key: key, Protocol: version})
 	}
-	for version := protocol.Version; ; version-- {
+	for version := protocol.Naming; ; version-- {
 		as, err := look(version)
 		var no *refused
 		older := errors.As(err, &no) && (no.status == http.StatusConflict || no.status == http.StatusBadRequest) // an older CloudReady can say either
@@ -88,18 +88,58 @@ func (c *Client) Look(ctx context.Context, key string) (protocol.Looked, error) 
 
 // Connect uses the setup key up. When the answer gets lost, it sends the same again, and CloudReady gives the same answer.
 func (c *Client) Connect(ctx context.Context, m protocol.Connect) error {
+	_, err := claim[protocol.Connect, protocol.ConnectedAs](ctx, c, "/setup", m)
+	return err
+}
+
+// ErrPairingCode is shown with the desktop code entry.
+var ErrPairingCode = errors.New("This pairing code is invalid or has expired. Create a new code in CloudReady.")
+
+func (c *Client) LookPairing(ctx context.Context, code string) (protocol.PairingProduct, error) {
+	found, err := plain[protocol.PairingLook, protocol.PairingProduct](ctx, c, http.MethodPost, "/pairing/look", &protocol.PairingLook{Code: code})
+	return found, pairingError(err)
+}
+
+func (c *Client) Pair(ctx context.Context, m protocol.Pairing) (protocol.PairedAs, error) {
+	found, err := claim[protocol.Pairing, protocol.PairedAs](ctx, c, "/pairing", m)
+	return found, pairingError(err)
+}
+
+func pairingError(err error) error {
+	var no *refused
+	if errors.Is(err, ErrKey) || errors.Is(err, ErrLoggedOut) ||
+		errors.As(err, &no) && (no.status == http.StatusBadRequest || no.status == http.StatusForbidden ||
+			no.status == http.StatusConflict || no.status == http.StatusGone) {
+		return ErrPairingCode
+	}
+	return err
+}
+
+// claim repeats the same request when CloudReady may have saved it before losing the response.
+func claim[Asks, Gets protocol.Plain](ctx context.Context, c *Client, path string, m Asks) (Gets, error) {
 	for tries := 1; ; tries++ {
-		_, err := plain[protocol.Connect, protocol.ConnectedAs](ctx, c, http.MethodPost, "/setup", &m)
+		found, err := plain[Asks, Gets](ctx, c, http.MethodPost, path, &m)
 		var final *refused
-		if err == nil || tries == 4 || errors.Is(err, ErrKey) || errors.Is(err, ErrBusy) || errors.As(err, &final) && final.status < 500 {
-			return err
+		if err == nil || tries == 4 || errors.Is(err, ErrKey) || errors.Is(err, ErrBusy) ||
+			errors.Is(err, ErrLoggedOut) || errors.As(err, &final) && final.status < 500 {
+			return found, err
 		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return found, ctx.Err()
 		case <-time.After(time.Duration(tries) * time.Second):
 		}
 	}
+}
+
+// MigrationProducts lists the current attachments of this legacy computer.
+func (c *Client) MigrationProducts(ctx context.Context) (protocol.MigrationProducts, error) {
+	return plain[protocol.MigrationClaim, protocol.MigrationProducts](ctx, c, http.MethodGet, "/migration", nil)
+}
+
+// StageMigration keeps the legacy connection authoritative until the candidate sends a ready hello.
+func (c *Client) StageMigration(ctx context.Context, m protocol.MigrationClaim) (protocol.PairedAs, error) {
+	return claim[protocol.MigrationClaim, protocol.PairedAs](ctx, c, "/migration", m)
 }
 
 // ---- Logging in again

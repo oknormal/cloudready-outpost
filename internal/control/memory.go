@@ -22,7 +22,8 @@ const (
 // start is what is remembered about one, also after a restart. There is no key and no name in it.
 type start struct {
 	protocol.AgentState
-	At time.Time `json:"at"`
+	At      time.Time `json:"at"`
+	Product string    `json:"product,omitzero"`
 	// Told says that CloudReady heard how it ended.
 	Told bool `json:"told"`
 	// Ended is what became of the agent in a terminal that this one took over from, once that is over.
@@ -70,16 +71,19 @@ func (m *memory) find(id string) *start {
 }
 
 // set remembers how the agent of a start is doing.
-func (m *memory) set(state protocol.AgentState) error {
+func (m *memory) set(product string, state protocol.AgentState) error {
 	if known := m.find(state.Start); known != nil {
 		known.AgentState = state
+		if known.Product == "" {
+			known.Product = product
+		}
 		return m.save()
 	}
 	m.all = slices.DeleteFunc(m.all, func(s start) bool { return s.State.Ends() && time.Since(s.At) > remembered })
 	if len(m.all) >= mostStarts {
 		return errors.New("there were too many starts in the last 24 hours")
 	}
-	m.all = append(m.all, start{AgentState: state, At: time.Now()})
+	m.all = append(m.all, start{AgentState: state, At: time.Now(), Product: product})
 	err := m.save()
 	if err != nil {
 		m.all = m.all[:len(m.all)-1]
@@ -113,9 +117,13 @@ func (m *memory) told(states ...protocol.AgentState) error {
 
 // untold are those that ended without CloudReady having heard it.
 func (m *memory) untold() []protocol.AgentState {
+	return m.untoldWhere(func(start) bool { return true })
+}
+
+func (m *memory) untoldWhere(include func(start) bool) []protocol.AgentState {
 	var found []protocol.AgentState
 	for _, s := range m.all {
-		if s.State.Ends() && !s.Told {
+		if s.State.Ends() && !s.Told && include(s) {
 			found = append(found, s.AgentState)
 		}
 	}

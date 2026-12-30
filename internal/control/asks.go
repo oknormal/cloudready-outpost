@@ -131,7 +131,7 @@ func (c *Control) Answer(id string, allow bool) bool {
 		}
 		a.answered[id] = allow
 		c.answers(a, i, agents.Answer{Allow: allow, Logins: allow}, ", on this computer")
-		c.out.Put(protocol.Answered{Request: id, Allow: allow})
+		c.sendFor(a, protocol.Answered{Request: id, Allow: allow})
 		return true
 	}
 	return false
@@ -151,7 +151,7 @@ func (c *Control) askRunner(ctx context.Context, a *agent, r *request) {
 	}
 	answered := func(yes bool) {
 		if yes && !whole {
-			c.browse(c.config.Open, c.now().Server+"/app/"+a.product.ID+"/settings/outposts")
+			c.browse(c.config.Open, a.settings.Server+"/app/"+a.product.ID+"/settings/outposts")
 		} else if !c.Answer(y.Request, yes) {
 			c.log("The answer to %s on this computer came too late", y.Request)
 		}

@@ -5,13 +5,12 @@ import (
 	"errors"
 	"io"
 	"net"
-	"os"
-	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/local"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
@@ -49,13 +48,16 @@ func TestOpen(t *testing.T) {
 	r.service.app = r.App
 	r.service.app.Out = io.Discard
 	t.Setenv("DESKTOP_STARTUP_ID", "")
+	t.Setenv("XDG_ACTIVATION_TOKEN", "")
 
-	// Before it is set up, it says so where the person sees it, and leaves nothing behind
-	if _, err := r.do("open"); err == nil || len(told) != 1 || !strings.Contains(told[0], "isn’t set up") || starts.starts.Load() != 0 {
-		t.Errorf("%v, %q", err, told)
+	// A fresh installation opens so the operator can enter a pairing code.
+	r.must("open")
+	if got := <-window.fronts; got != "" || starts.starts.Load() != 1 || len(told) != 0 {
+		t.Errorf("fresh Outpost did not open: token %q, service starts %d, notices %q", got, starts.starts.Load(), told)
 	}
-	if _, err := os.Stat(r.Store.Folder); err == nil {
-		t.Error("it made the folder of the settings")
+	fresh, err := local.Ask(r.Store.Socket(), local.Look, "", false)
+	if err != nil || !fresh.State.CanPair || fresh.State.Legacy || fresh.State.ProductAccess != nil {
+		t.Fatal("fresh Outpost cannot pair")
 	}
 
 	r.person.Answers <- ask.Yes
@@ -75,7 +77,7 @@ func TestOpen(t *testing.T) {
 		t.Errorf("%q, and started %d times", got, starts.starts.Load()-before)
 	}
 	window.fails = errors.New("WebKitGTK is missing")
-	if _, err := r.do("open"); err == nil || len(told) != 2 || told[1] != "Outpost can’t open: WebKitGTK is missing" {
+	if _, err := r.do("open"); err == nil || len(told) != 1 || told[0] != "Outpost can’t open: WebKitGTK is missing" {
 		t.Errorf("%v, %q", err, told)
 	}
 	<-window.fronts

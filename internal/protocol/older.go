@@ -327,8 +327,26 @@ func (m ask4) now() Message {
 	return AskPerson{Request: m.Request, Start: m.Start, Permission: m.Permission, Exact: m.Exact, Folder: m.Folder, To: ToPerson, Logins: []string{}, Why: []Why{}}
 }
 
+type answer9 struct {
+	Request string `json:"request"`
+	Allow   bool   `json:"allow"`
+}
+
+func (answer9) kind() string   { return Answer{}.kind() }
+func (answer9) fromServer()    {}
+func (m answer9) check() error { return id("request", m.Request) }
+func (m answer9) now() Message { return Answer{Request: m.Request, Allow: m.Allow} }
+
 // in gives a message as a connection of this version has it, and an error for one that it can't have.
 func in(m Message, version int) (Message, error) {
+	if version < ProductScoped {
+		if answer, ok := m.(Answer); ok {
+			if answer.By != "" {
+				return nil, fmt.Errorf("this protocol does not support an operator delegation")
+			}
+			return answer9{Request: answer.Request, Allow: answer.Allow}, nil
+		}
+	}
 	if version < Naming {
 		switch m := m.(type) {
 		case Kinds:

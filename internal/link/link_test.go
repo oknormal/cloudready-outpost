@@ -220,7 +220,7 @@ func TestWhenThereIsNoUseInTryingAgain(t *testing.T) {
 }
 
 func TestAnOlderCloudReady(t *testing.T) {
-	for older := protocol.Oldest; older < protocol.Version; older++ {
+	for older := protocol.Oldest; older < protocol.Naming; older++ {
 		t.Run(fmt.Sprint(older), func(t *testing.T) { anOlderCloudReady(t, older) })
 	}
 }
@@ -233,9 +233,9 @@ func anOlderCloudReady(t *testing.T, older int) {
 	r.server.Send(protocol.Stop{Start: "start_1"})
 	fake.Eventually(t, "a message", func() bool { return len(r.got()) == 1 })
 	// It is updated meanwhile
-	r.server.Speaks(protocol.Version)
+	r.server.Speaks(protocol.Naming)
 	r.server.Drop()
-	if hello := r.server.Connected(2); hello.Protocol != protocol.Version {
+	if hello := r.server.Connected(2); hello.Protocol != protocol.Naming {
 		t.Errorf("%+v", hello)
 	}
 }

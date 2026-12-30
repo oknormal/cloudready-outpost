@@ -13,7 +13,12 @@ import (
 
 // ReadFromServer reads what CloudReady sent on a connection of this version. An error means that it is refused: nothing of it counts.
 func ReadFromServer(data []byte, version int) (FromServer, error) {
-	known := []FromServer{Key{}, Name{}, Stop{}, Interrupt{}, Notify{}, End{}, Answer{}, Choose{}}
+	known := []FromServer{Key{}, Name{}, Stop{}, Interrupt{}, Notify{}, End{}, Choose{}}
+	if version >= ProductScoped {
+		known = append(known, Answer{})
+	} else {
+		known = append(known, answer9{})
+	}
 	if version < Sharing {
 		return read(data, MaxFromServer, append(known, connected4{}, start4{})...)
 	}
@@ -101,7 +106,8 @@ func Write(m Message, version int) ([]byte, error) {
 
 // Plain is a request or an answer of the setup. Those have no type, because the address says what they are.
 type Plain interface {
-	Look | Looked | Connect | ConnectedAs | LogIn | LogInCode | LoggedInAs | Speaks
+	Look | Looked | Connect | ConnectedAs | LogIn | LogInCode | LoggedInAs | Speaks |
+		PairingLook | PairingProduct | Pairing | PairedAs | MigrationProducts | MigrationClaim
 	check() error
 }
 
@@ -129,10 +135,15 @@ func WritePlain[T Plain](m T) ([]byte, error) {
 }
 
 // NewCredential makes what this computer proves with that it is itself.
-func NewCredential() string {
+func NewCredential() string { return newCredential("gc_") }
+
+// NewProductCredential is only for one product connection.
+func NewProductCredential() string { return newCredential("gcp_") }
+
+func newCredential(prefix string) string {
 	random := make([]byte, 32)
 	rand.Read(random) // never fails: it ends the program instead
-	return "gc_" + base64.RawURLEncoding.EncodeToString(random)
+	return prefix + base64.RawURLEncoding.EncodeToString(random)
 }
 
 // Line makes text of any origin, such as the name of a folder, fit where a message has one line. What is too long is cut.

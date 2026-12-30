@@ -22,7 +22,7 @@ Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux, or o
 
 ## Requirements
 
-- A CloudReady account
+- A CloudReady product owner or admin who can issue a pairing code
 - Claude Code 2.1.356 or later, or [another agent](#other-agents), installed and logged in
 - On Linux: `bubblewrap`, `passt` and the kernel module `fuse`, which most distributions load by themselves. See the [packages for your distribution](docs/building.md#packages-for-the-sandbox)
 - On Ubuntu 24.04 and later: an AppArmor profile for Outpost. `outpost status` shows the command that installs it, which needs `sudo` once
@@ -36,15 +36,21 @@ Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux, or o
 
 ## Install
 
-The usual way is to let your coding agent do it. In CloudReady, open the settings of your product, then Outposts, “Connect an Outpost”, choose what agents may do, and give the text to your agent. It checks what your computer is missing, downloads and checks the release, and connects it. When something has to be installed with your password, it gives you the command to run. You confirm the connection on your desktop.
+In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Connected products → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
+
+After CloudReady shows the connection, open that Outpost’s **Permissions** to choose who can see or use it. Approve use on the computer from **Permissions** in Outpost. You also control the sandbox, protected commands, and which local GitHub or deployment logins an agent may use. Existing personal Outposts can continue to connect during the rollout.
 
 [Installing Outpost](docs/installing.md) has the same steps for each system, with how to check a download, so you can also follow them yourself. The files for macOS are signed and notarized by Apple. The files for Windows aren't signed.
 
 Outpost is tested automatically on Linux, macOS and Windows. On macOS, the sandbox is tested on an Intel processor and not on Apple silicon, and these tests don't cover Claude Code in it. Only Linux is also tested by hand, and nobody has seen the window on macOS or Windows yet, so reports and pull requests for macOS and Windows are welcome.
 
+### Upgrade an existing connection
+
+When **Upgrade connection** is available under **Connected products**, review that product’s folder and approve the upgrade on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
+
 ## How it works
 
-1. Outpost opens an outgoing connection to CloudReady. It doesn't open any ports.
+1. Outpost opens an outgoing connection to CloudReady for each connected product. It doesn't open any ports.
 2. When you start a chat, CloudReady asks Outpost for an agent.
 3. Outpost checks your settings and starts the agent in the folder of the product, in the project that the chat is about if it finds it.
 4. The agent connects to the chat.
@@ -53,7 +59,7 @@ CloudReady can only send a small, fixed set of messages. None of them can contai
 
 ## The folder of a product
 
-Each product that a computer is connected to has a folder of its own there. `outpost install` takes the folder that you run it in, or the one after `--folder`. When you connect another product later, under Outposts in its settings in CloudReady, Outpost asks on your desktop whether to connect it, who can use it, and for its folder. `outpost connect` asks the same in a terminal.
+Each product that a computer is connected to has a folder of its own there. Choose it when you approve that product in Outpost. For a legacy personal connection, `outpost install` takes the folder that you run it in or the one after `--folder`. `outpost connect` handles pending connections for legacy products in a terminal.
 
 - **Every agent of a product can open everything in its folder**, including keys in files such as `.env`. With the sandbox on, it sees nothing of your other products. [Without it](#without-the-sandbox), the folder is only where your agents start.
 - **No other product can be in it, in a folder in it, or around it**, also not through a link. Outpost suggests a new one, such as `~/products/shop`. It only moves your projects when you say so, and never copies or deletes them.
@@ -104,7 +110,8 @@ It closes with Escape or a click beside it, and all of it works with the keyboar
 
 They are a normal window, which you can move, resize and minimize. It stays open when you click elsewhere, and a click on the icon still opens the small one.
 
-- **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents, log out and quit.
+- **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents and quit. A legacy personal connection can log out there.
+- **Connected products** shows products paired to this computer and their connection status.
 - **Agents** has the agents of this computer, its default agent, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).

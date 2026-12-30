@@ -72,6 +72,9 @@ var (
 	errWoke  = errors.New("the computer was asleep")
 )
 
+// ErrUnready says that CloudReady kept the legacy attachment because it could not switch safely.
+var ErrUnready = errors.New("CloudReady is keeping the legacy connection. Finish any pending terminal handoff and verify the dedicated folder and sandbox before retrying.")
+
 // Times are how long everything takes. Tests have shorter ones.
 type Times struct {
 	Pauses  []time.Duration // before each try. The last one counts for all that follow
@@ -130,7 +133,7 @@ func (l *Link) Run(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if errors.Is(err, ErrLoggedOut) || errors.Is(err, ErrTooOld) {
+		if errors.Is(err, ErrLoggedOut) || errors.Is(err, ErrTooOld) || errors.Is(err, ErrUnready) {
 			return err
 		}
 		if lasted >= l.times.Settled {
@@ -189,7 +192,11 @@ func (l *Link) once(above context.Context, woke <-chan struct{}) (time.Duration,
 	defer quiet.Stop()
 	drain(l.renew) // the Hello that comes now has it already
 	// The newest one each time, because CloudReady can be updated between two connections
-	hello, answer, err := l.greet(ctx, protocol.Version)
+	version := protocol.Naming
+	if strings.HasPrefix(l.client.credential, "gcp_") {
+		version = protocol.ProductScoped
+	}
+	hello, answer, err := l.greet(ctx, version)
 	if older := olderError(0); errors.As(err, &older) {
 		hello, answer, err = l.greet(ctx, int(older))
 	}
@@ -299,6 +306,8 @@ func (l *Link) greeted(answer *http.Response, version int) error {
 		return nil
 	case http.StatusUnauthorized:
 		return ErrLoggedOut
+	case http.StatusUnprocessableEntity:
+		return ErrUnready
 	case http.StatusTooManyRequests:
 		return waitError{"CloudReady says that it is too much", l.pause(answer)}
 	case http.StatusConflict:
@@ -313,7 +322,7 @@ func (l *Link) greeted(answer *http.Response, version int) error {
 		if slices.Contains(speaks.Speaks, version) {
 			return errors.New("CloudReady refused a version that it speaks")
 		}
-		for older := version - 1; version == protocol.Version && older >= protocol.Oldest; older-- {
+		for older := version - 1; version == protocol.Naming && older >= protocol.Oldest; older-- {
 			if slices.Contains(speaks.Speaks, older) {
 				return olderError(older)
 			}

@@ -168,6 +168,8 @@ nav small { font-weight: 700; }
   let changing = '', removing = '', form; // of the agents of this computer: whose settings are open, which one goes, and what is typed about one
   let tested, tried = false; // the test that was there last, and whether what is wrong is about something that was pressed here
   let reading; // whose instructions are read, in the starting prompt
+  let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '';
+  const draftOperator = new Map();
 
   // ---- What holds the page. Each system has its own way
   const pass = (text) => {
@@ -439,8 +441,77 @@ nav small { font-weight: 700; }
               { key: v.value, role: 'radio', 'aria-checked': String(v.value === itself.value), disabled: locked })))),
           !s.off && row('Rename this Outpost', 'In CloudReady', 'Rename', () => act('rename')),
           !s.off && row('Stop all agents', '', 'Stop all', () => act('stop-all')),
-          !s.off && row('Log out', s.account, 'Log out', () => act('log-out')),
+          !s.off && (s.legacy || !s.connections?.length) && row('Log out', s.account, 'Log out', () => act('log-out')),
           row('Quit Outpost', '', 'Quit', () => act('quit')));
+      },
+    },
+
+    connected: {
+      name: 'Connected products',
+      parts() {
+        const s = state.settings, p = s.pairing ?? {};
+        const cancel = () => { pairForm = false; pairCode = rotateFor = ''; act('pair-cancel'); draw(); };
+        const openPair = (id = '') => {
+          pairForm = true;
+          rotateFor = id;
+          draw();
+          root.querySelector('#pairing-code')?.focus();
+        };
+        if (!pairForm && !p.product && !p.wrong) return [
+          s.connections?.map((access) => el('section', { key: access.id },
+            el('div', { class: 'line set' },
+              el('div', { class: 'grow two' }, el('b', {}, access.name), el('small', {}, access.folder)),
+              el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
+            access.disconnecting && note('Outpost will finish disconnecting when it can reach CloudReady.'),
+            !access.active && !access.disconnecting && note('Create a new pairing code in CloudReady to reconnect this product.'),
+            access.wrong && wrong(access.wrong),
+            access.active && !access.disconnecting && el('div', { class: 'text' },
+              button('link', 'Permissions', () => turn('permissions'), { 'aria-label': `Permissions for ${access.name}` }),
+              button('link', 'Rotate key', () => openPair(access.id), { 'aria-label': `Rotate key for ${access.name}`, disabled: !s.canPair }),
+              button('link', 'Disconnect', () => { disconnecting = access.id; draw(); }, { 'aria-label': `Disconnect ${access.name}`, disabled: s.locked })),
+            disconnecting === access.id && access.active && !access.disconnecting && el('div', { class: 'more', key: 'confirm-disconnect' },
+              el('span', { class: 'small' }, `Disconnect ${access.name}? Its agents will stop. Reconnecting requires a new pairing code.`),
+              el('div', { class: 'answers' }, button('btn blue', 'Disconnect product', () => {
+                disconnecting = '';
+                act('disconnect-product', access.id);
+                draw();
+              }), button('link', 'Cancel', () => { disconnecting = ''; draw(); }))))),
+          s.legacy && el('section', { key: 'legacy' }, note('CloudReady account connection'),
+            s.folders?.filter((f) => f.name && f.id !== 'all' && !s.connections?.some((p) => p.id === f.id)).map((f) => {
+              const upgrade = s.upgrades?.find((one) => one.id === f.id);
+              return el('div', { class: 'line set', key: f.id },
+                el('div', { class: 'grow two' }, el('b', {}, upgrade?.name || f.name), el('small', {}, f.about),
+                  upgrade?.why && el('small', { role: 'status' }, upgrade.why)),
+                upgrade && button('btn', 'Upgrade connection', () => act('upgrade-review', f.id),
+                  { 'aria-label': `Upgrade connection for ${f.name}`, disabled: !upgrade.ready || !s.canPair }));
+            })),
+          el('section', { key: 'connect' }, el('div', { class: 'text' },
+            button('btn blue', 'Connect a product', () => openPair(), { disabled: !s.canPair }))),
+        ];
+        if (p.product) return el('section', { key: 'review' }, el('div', { class: 'text whole question' },
+          el('h2', {}, p.upgrade ? `Upgrade the connection for ${p.product}` : p.rotation ? `Replace the key for ${p.product}` : `Connect to ${p.product}`),
+          el('div', { class: 'line set' }, el('div', { class: 'grow two' }, el('b', {}, 'Working folder'),
+            el('span', {}, p.folder || 'Choose a folder'), p.about && el('small', {}, p.about)),
+            !p.rotation && !p.upgrade && s.canPickPairing && button('btn', 'Choose folder', () => act('pair-choose', p.id), { disabled: p.busy })),
+          p.upgrade && note('This product uses its current folder and the sandbox. Operator approvals stay on this computer.'),
+          p.wrong && wrong(p.wrong),
+          el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Working…' : p.upgrade ? 'Upgrade connection' : p.rotation ? 'Replace key' : 'Connect',
+            () => { pairForm = false; act('pair-connect', p.id); }, { disabled: !s.canPair || p.busy || !p.rotation && !p.folder }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
+        const code = el('input', { type: 'text', id: 'pairing-code', maxlength: 32, autocomplete: 'off', spellcheck: 'false',
+          placeholder: 'XXXXX-XXXXX', disabled: p.busy, change: (value) => { pairCode = value; draw(); } });
+        code.value = pairCode;
+        return el('section', { key: 'code' }, el('div', { class: 'text whole question' },
+          el('h2', {}, (rotateFor || p.target) ? 'Rotate key' : 'Connect a product'),
+          el('label', { class: 'field', for: 'pairing-code' }, el('b', {}, (rotateFor || p.target) ? 'Replacement code' : 'Pairing code'), code,
+            el('small', {}, 'Enter the code from CloudReady’s Outposts settings.')),
+          p.wrong && wrong(p.wrong),
+          el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Checking…' : 'Review connection', () => {
+            const typed = pairCode.trim();
+            pairCode = '';
+            const target = rotateFor || p.target;
+            if (typed && target) act('rotate-look', target, typed);
+            else if (typed) act('pair-look', undefined, typed);
+          }, { disabled: !s.canPair || p.busy || !pairCode.trim() }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
       },
     },
 
@@ -479,8 +550,38 @@ nav small { font-weight: 700; }
     permissions: {
       name: 'Permissions',
       parts() {
-        return state.settings.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
-          rows(g.settings, state.settings.locked, (id, value) => act('set', id, value)), g.notes?.map(note)));
+        const s = state.settings;
+        const delegate = (p) => {
+          if (!p.allowed) return;
+          const chosen = draftOperator.get(p.id) ?? '';
+          const eligible = p.users?.some((user) => user.id === chosen);
+          const select = el('select', { id: `operator-${p.id}`, disabled: s.locked || !p.canAllow,
+            change: (id) => { draftOperator.set(p.id, id); draw(); } },
+            el('option', { value: '', selected: !chosen }, 'Choose a product member'),
+            p.users?.map((user) => el('option', { key: user.id, value: user.id, selected: chosen === user.id }, user.name)));
+          const current = p.users?.find((user) => user.id === p.operator);
+          return el('div', { class: 'two', key: 'delegate' },
+            el('label', { for: `operator-${p.id}` }, 'Web operator'),
+            el('small', {}, current ? `${current.name} can approve operator requests in CloudReady.` : 'Approve a product member to answer operator requests in CloudReady.'),
+            select,
+            el('div', { class: 'answers' }, button('btn', 'Approve delegate', () => {
+              act('operator', p.id, chosen);
+              draftOperator.delete(p.id);
+            }, { disabled: s.locked || !p.canAllow || !eligible || chosen === p.operator }),
+            p.operator && button('link', 'Remove delegate', () => { act('operator', p.id, 'none'); draftOperator.delete(p.id); }, { disabled: s.locked })));
+        };
+        return [s.connections?.filter((p) => p.active && !p.disconnecting).map((p) => el('section', { key: p.id }, el('h2', {}, p.name),
+          el('div', { class: 'text whole' },
+            el('div', { class: 'two' }, el('b', {}, 'Product access'), el('small', {}, p.folder), el('small', {}, p.sandbox),
+              el('small', { role: 'status' }, p.allowed ? 'Allowed on this computer' : p.grant ? 'Waiting for local approval' : 'Waiting for a Can use grant in CloudReady'),
+              p.grant && el('small', {}, p.grant), p.users?.length && el('small', {}, p.users.map((user) => user.name).join(', '))),
+            p.wrong && wrong(p.wrong),
+            el('div', { class: 'answers' }, p.allowed
+              ? button('btn', 'Revoke local approval', () => act('allow-product', p.id, 'no'), { disabled: s.locked })
+              : button('btn blue', 'Allow product use', () => act('allow-product', p.id, 'yes'), { disabled: !p.canAllow || s.locked })),
+            delegate(p)))),
+          s.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
+            rows(g.settings, s.locked, (id, value) => act('set', id, value)), g.notes?.map(note)))];
       },
     },
 
@@ -610,7 +711,9 @@ nav small { font-weight: 700; }
     sure = draft = form = undefined;
     changing = removing = '';
     tried = false;
+    if (to !== 'connected') pairCode = '';
     if (to === 'agents') act('look-again');
+    if (to === 'connected' && state.settings.legacy) act('upgrade-list');
     if (to === 'prompt') read(state.settings.folders?.[0].id);
     draw();
   }
@@ -670,7 +773,10 @@ nav small { font-weight: 700; }
     const one = e.target.closest?.('button');
     if (one && !one.disabled) one.press?.();
   });
-  document.addEventListener('change', (e) => { if (e.target.type === 'checkbox') e.target.change?.(e.target.checked); });
+  document.addEventListener('change', (e) => {
+    if (e.target.type === 'checkbox') e.target.change?.(e.target.checked);
+    if (e.target.nodeName === 'SELECT') e.target.change?.(e.target.value);
+  });
   document.addEventListener('input', (e) => { if (e.target.nodeName === 'TEXTAREA' || e.target.type === 'text') e.target.change?.(e.target.value); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !apart) {

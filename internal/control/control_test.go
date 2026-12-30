@@ -185,7 +185,7 @@ func TestAChatGetsAnAgent(t *testing.T) {
 // What is new since an older CloudReady isn't said to it, and the fake one complains about what it doesn't know.
 func TestWhatTheHelloSays(t *testing.T) {
 	r := set(t, func(s *settings.Settings) { s.Websites = []string{"example.com", "example.org"} })
-	if hello := r.server.Connected(1); hello.Protocol != protocol.Version || hello.Websites != 2 || len(hello.People) != 0 {
+	if hello := r.server.Connected(1); hello.Protocol != protocol.Naming || hello.Websites != 2 || len(hello.People) != 0 {
 		t.Errorf("%+v", hello)
 	}
 	r.server.Speaks(protocol.Sharing)
@@ -584,19 +584,18 @@ func TestALostConnection(t *testing.T) {
 	r.server.Connected(1)
 	r.server.Send(start(1))
 	r.server.Send(start(2))
-	a := r.runner.Agent(t, 1)
-	r.runner.Agent(t, 2)
+	a, b := r.runner.Agent(t, 1), r.runner.Agent(t, 2)
+	one := a
+	if one.Job.Start != "start_1" {
+		one = b
+	}
 	r.states("start_1", "starting running")
 	r.states("start_2", "starting running")
-	back := a.Host.Reconnected()
+	back := one.Host.Reconnected()
 
 	r.server.Refuse(func(*http.Request) int { return http.StatusBadGateway })
 	r.server.Drop()
 	fake.Eventually(t, "a pause", func() bool { return r.Look().Link.State == link.Pausing })
-	one := a
-	if one.Job.Start != "start_1" {
-		one = r.runner.Agent(t, 2)
-	}
 	one.End(&agents.Failure{Reason: protocol.Crashed})
 	fake.Eventually(t, "one agent", func() bool { return len(r.Look().Agents) == 1 })
 	select {
@@ -606,7 +605,11 @@ func TestALostConnection(t *testing.T) {
 	}
 	r.server.Refuse(nil)
 	hello := r.server.Connected(2)
-	<-back
+	select {
+	case <-back:
+	case <-time.After(time.Second):
+		t.Fatal("the finished agent did not receive the reconnection signal")
+	}
 	want := []protocol.AgentState{{Start: "start_2", State: protocol.Running, Agent: protocol.ClaudeCode}, {Start: "start_1", State: protocol.Failed, Reason: protocol.Crashed, Agent: protocol.ClaudeCode}}
 	if fmt.Sprint(hello.Agents) != fmt.Sprint(want) {
 		t.Errorf("%+v", hello.Agents)

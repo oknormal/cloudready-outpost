@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/control"
+	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -16,8 +17,14 @@ import (
 // Settings are what the person can change in Outpost.
 type Settings struct {
 	// Limit is how many agents run at a time, and MostAgents is the highest that it can be.
-	Limit      int
-	MostAgents int
+	Limit          int
+	MostAgents     int
+	Legacy         bool
+	CanPair        bool
+	CanPickPairing bool
+	Pairing        window.Pairing
+	Connections    []window.ProductAccess
+	Upgrades       []window.ProductUpgrade
 	// Permissions, Sandbox and Others are what agents may do. Others is only there while agents of others can start here.
 	Permissions, Sandbox, Others Group
 	Browser                      Browser
@@ -132,6 +139,31 @@ func settingsOf(s control.State) Settings {
 		Limit: s.Settings.AgentLimit, MostAgents: protocol.MaxAgentLimit, Account: s.Settings.Account, Rules: s.Settings,
 		Keep: s.Settings.KeepFolders, Locked: s.Broken != "" || s.Ending, Update: updateOf(s),
 	}
+	v.Legacy, v.CanPair, v.CanPickPairing, v.Pairing = s.Legacy, s.CanPair, s.CanPickPairing, window.Pairing(s.Pairing)
+	for _, upgrade := range s.Upgrades {
+		v.Upgrades = append(v.Upgrades, window.ProductUpgrade(upgrade))
+	}
+	for _, p := range s.Connections {
+		if p.Upgrading || slices.ContainsFunc(s.Upgrades, func(one control.ProductUpgrade) bool { return one.ID == p.ID }) {
+			continue
+		}
+		product := window.ProductAccess{ID: p.ID, Name: p.Name, Active: p.Active, Disconnecting: p.Disconnecting, Folder: p.Folder, Sandbox: p.Sandbox,
+			Allowed: p.Allowed, CanAllow: p.CanAllow, Grant: p.Grant, Operator: p.Operator, Wrong: p.Wrong}
+		for _, user := range p.Users {
+			product.Users = append(product.Users, window.ProductUser(user))
+		}
+		switch {
+		case p.Disconnecting:
+			product.Status = window.Status{Text: "Disconnecting", Tone: window.Held}
+		case p.Link.State == link.Connected:
+			product.Status = window.Status{Text: "Connected", Tone: window.Good}
+		case p.Link.State == link.Connecting:
+			product.Status = window.Status{Text: "Connecting"}
+		default:
+			product.Status = window.Status{Text: "Not connected", Tone: window.Held}
+		}
+		v.Connections = append(v.Connections, product)
+	}
 	if !s.Moving {
 		v.Moves = s.Moves
 	}
@@ -160,6 +192,7 @@ func settingsOf(s control.State) Settings {
 		v.Sandbox.Notes = []string{"Your agents can work and push in every project on this computer. Your permissions count there too"}
 	}
 	shared := slices.ContainsFunc(s.Settings.Products, func(p settings.Product) bool { return p.Others == protocol.Yes })
+	shared = shared && (s.Legacy || len(s.Connections) == 0) || slices.ContainsFunc(s.Connections, func(p control.ProductAccess) bool { return p.Allowed })
 	for _, c := range settings.Choices {
 		now, c := c.Get(s.Settings), c.With(s.Sandbox)
 		one := settingOf(c)

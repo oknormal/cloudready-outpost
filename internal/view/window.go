@@ -76,7 +76,8 @@ func (a Agent) window() window.Agent {
 }
 
 func (s Settings) window() window.Settings {
-	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Account: s.Account, Locked: s.Locked, Agents: s.Agents}
+	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Account: s.Account, Locked: s.Locked, Agents: s.Agents,
+		Legacy: s.Legacy, CanPair: s.CanPair, CanPickPairing: s.CanPickPairing, Pairing: s.Pairing, Connections: s.Connections, Upgrades: s.Upgrades}
 	for _, g := range []struct {
 		name string
 		Group

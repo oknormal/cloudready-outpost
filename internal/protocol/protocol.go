@@ -20,15 +20,16 @@ import (
 // Version is the number of the protocol. Every change of a message is a new number. With a CloudReady that doesn't know this one, Outpost still speaks
 // those before it, down to Oldest.
 const (
-	Version  = 9 // older.go has what is different before that
-	Naming   = 9 // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
-	Browsing = 8 // which browser agents can use here, and what for: AgentBrowser in Hello, and Browser in Start
-	Updating = 7 // Update is new
-	Telling  = 6 // what this computer has and how busy it is, permissions for each person, and a prompt that CloudReady keeps
-	Sharing  = 5 // a folder for each product, and agents of others
-	Waking   = 4 // Interrupt, Notify and Wake are new
-	Needing  = 3 // Needs, Blocked and Choose are new
-	Oldest   = 2
+	Version       = 10 // older.go has what is different before Naming
+	ProductScoped = 10 // product credentials use the same messages as Naming
+	Naming        = 9  // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
+	Browsing      = 8  // which browser agents can use here, and what for: AgentBrowser in Hello, and Browser in Start
+	Updating      = 7  // Update is new
+	Telling       = 6  // what this computer has and how busy it is, permissions for each person, and a prompt that CloudReady keeps
+	Sharing       = 5  // a folder for each product, and agents of others
+	Waking        = 4  // Interrupt, Notify and Wake are new
+	Needing       = 3  // Needs, Blocked and Choose are new
+	Oldest        = 2
 )
 
 // ClaudeCode is the id of the only agent that there was before Naming.
@@ -266,6 +267,7 @@ type End struct {
 type Answer struct {
 	Request string `json:"request"`
 	Allow   bool   `json:"allow"`
+	By      string `json:"by,omitzero"` // the delegated operator, on a scoped connection
 }
 
 // Choose is what the person chose for a Needs that is a Safeguard. It counts for that one, once.
@@ -301,7 +303,8 @@ type Hello struct {
 	AgentLimit int `json:"agentLimit"`
 	// Prompt is the one that Outpost keeps itself. From Telling on it is only there while Outpost still has one from before, and never empty. CloudReady
 	// takes it when it keeps none. See Connected.PromptKept.
-	Prompt string `json:"prompt,omitzero"`
+	Prompt   string `json:"prompt,omitzero"`
+	Operator string `json:"operator,omitzero"` // the explicitly confirmed delegate for this product, if any
 	// The agents that are here, and those that ended without CloudReady having heard it.
 	Agents []AgentState `json:"agents"`
 	// See Terminals.
@@ -779,6 +782,51 @@ type Connect struct {
 	System     System `json:"system"`
 }
 
+// PairingLook resolves a short-lived code to the product the operator will review.
+type PairingLook struct {
+	Code string `json:"code"`
+}
+
+type PairingProduct struct {
+	Product  Product          `json:"product"`
+	Rotation *PairingRotation `json:"rotation,omitzero"`
+}
+
+type PairingRotation struct {
+	Computer string `json:"computer"`
+}
+
+// Pairing claims a reviewed code using a credential generated and staged on this computer.
+type Pairing struct {
+	Code         string `json:"code"`
+	Credential   string `json:"credential"`
+	Name         string `json:"name"`
+	System       System `json:"system"`
+	Installation string `json:"installation"`
+}
+
+type PairedAs struct {
+	Product  Product `json:"product"`
+	Computer string  `json:"computer"`
+}
+
+// MigrationProducts are the authorized legacy attachments this installation can review.
+type MigrationProducts struct {
+	Products []MigrationProduct `json:"products"`
+}
+
+type MigrationProduct struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Computer string `json:"computer"`
+}
+
+type MigrationClaim struct {
+	Product      string `json:"product"`
+	Credential   string `json:"credential"`
+	Installation string `json:"installation"`
+}
+
 type ConnectedAs struct {
 	Computer string `json:"computer"`
 }
@@ -880,14 +928,17 @@ func (Alive) fromComputer()        {}
 // ---- What fits
 
 var (
-	kindForm       = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
-	idForm         = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
-	keyForm        = regexp.MustCompile(`^[a-z0-9]{32,64}$`)
-	credentialForm = regexp.MustCompile(`^gc_[A-Za-z0-9_-]{43}$`)
-	hashForm       = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	codeForm       = regexp.MustCompile(`^[A-Z]{4}-[0-9]{4}$`)
-	versionForm    = regexp.MustCompile(`^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$`)
-	timeForm       = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
+	kindForm              = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+	idForm                = regexp.MustCompile(`^[A-Za-z0-9_]{1,64}$`)
+	keyForm               = regexp.MustCompile(`^[a-z0-9]{32,64}$`)
+	productCredentialForm = regexp.MustCompile(`^gcp_[A-Za-z0-9_-]{43}$`)
+	pairingCodeForm       = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$`)
+	installationForm      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+	credentialForm        = regexp.MustCompile(`^gc_[A-Za-z0-9_-]{43}$`)
+	hashForm              = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	codeForm              = regexp.MustCompile(`^[A-Z]{4}-[0-9]{4}$`)
+	versionForm           = regexp.MustCompile(`^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$`)
+	timeForm              = regexp.MustCompile(`^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`)
 )
 
 func matches(name string, form *regexp.Regexp, value string) error {
@@ -1059,12 +1110,22 @@ func (m Stop) check() error      { return id("start", m.Start) }
 func (m Interrupt) check() error { return id("start", m.Start) }
 func (m Notify) check() error    { return id("start", m.Start) }
 func (m End) check() error       { return id("start", m.Start) }
-func (m Answer) check() error    { return id("request", m.Request) }
+func (m Answer) check() error {
+	return first(id("request", m.Request), optional(m.By, func(value string) error { return id("delegate", value) }))
+}
 func (m Choose) check() error {
 	return first(id("request", m.Request), oneOf("choice", m.Choice, SwitchModel, KeepModel))
 }
 
 func (m Hello) check() error {
+	if m.Operator != "" {
+		if m.Protocol != ProductScoped {
+			return errors.New("this protocol does not support an operator delegation")
+		}
+		if err := id("operator", m.Operator); err != nil {
+			return err
+		}
+	}
 	return first(between("protocol", m.Protocol, Naming, Version), m.checkBrowses(), Kinds{m.Kinds}.check())
 }
 
@@ -1333,6 +1394,31 @@ func (m Looked) check() error {
 func (m Connect) check() error {
 	return first(matches("key", keyForm, m.Key), matches("credential", credentialForm, m.Credential), line("name", m.Name, 1, maxName), m.System.check())
 }
+func (m PairingLook) check() error { return matches("pairing code", pairingCodeForm, m.Code) }
+func (m PairingProduct) check() error {
+	if m.Rotation != nil {
+		if err := id("rotation computer", m.Rotation.Computer); err != nil {
+			return err
+		}
+	}
+	return m.Product.check()
+}
+func (m Pairing) check() error {
+	return first(PairingLook{m.Code}.check(), matches("credential", productCredentialForm, m.Credential),
+		line("name", m.Name, 1, maxName), m.System.check(), matches("installation", installationForm, m.Installation))
+}
+func (m PairedAs) check() error { return first(m.Product.check(), id("computer", m.Computer)) }
+
+func (m MigrationProducts) check() error {
+	return each("products", m.Products, 0, MaxProducts, func(p MigrationProduct) error {
+		return first(Product{ID: p.ID, Name: p.Name}.check(), id("computer", p.Computer))
+	})
+}
+func (m MigrationClaim) check() error {
+	return first(id("product", m.Product), matches("credential", productCredentialForm, m.Credential),
+		matches("installation", installationForm, m.Installation))
+}
+
 func (m ConnectedAs) check() error { return id("computer", m.Computer) }
 func (m LogIn) check() error {
 	return first(matches("credential", credentialForm, m.Credential), line("name", m.Name, 1, maxName), m.System.check())

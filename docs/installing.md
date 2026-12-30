@@ -265,7 +265,17 @@ The Windows files aren't signed:
 
 ## 4. Connect it
 
-The text from CloudReady has the setup command, with your settings and a key. It connects the computer to one product. Run it in the folder where the projects of that product are, and nothing of another product:
+### With a product pairing code
+
+Run `outpost open` on the computer. If the program is outside your PATH, use `~/.local/bin/outpost open` on Linux or macOS. In Windows PowerShell use `& "$env:LOCALAPPDATA\Programs\cloudready-outpost\outpost.exe" open`.
+
+In CloudReady, go to the product’s **Settings → Outposts → Connect an Outpost** and create a pairing code. In the Outpost window, go to **Connected products → Connect a product** and enter that code. Check the product name and choose a folder dedicated to it. Each product gets its own connection and workspace.
+
+Once CloudReady shows the new connection, open its **Permissions** to grant access. The computer operator approves use in Outpost **Permissions**. One-time pairing codes expire after 10 minutes. A new code can be created in CloudReady if needed.
+
+### With a legacy install command
+
+During the transition, some CloudReady pages provide a setup command with a key. Run it in the folder that contains the projects of that product:
 
 ```sh
 outpost install --key <key> …

@@ -412,7 +412,7 @@ func (c *Control) still(a *agent, enters bool) error {
 // placed gives an agent its folder as it is now.
 func (c *Control) placed(a *agent) error {
 	c.suits()
-	folder, only, failure := c.place(a.product, a.by)
+	folder, only, failure := c.place(a.scope, a.product, a.by)
 	if failure != nil {
 		return failure
 	}
@@ -424,7 +424,7 @@ func (c *Control) placed(a *agent) error {
 	if a.takes != nil {
 		a.project = takesOverIn(folder, a.takes.Folder)
 	}
-	a.folder, a.only, a.settings = folder, only, c.settingsFor(a.by, a.whose)
+	a.folder, a.only, a.settings = folder, only, c.settingsFor(a.scope, a.by, a.whose)
 	return nil
 }
 

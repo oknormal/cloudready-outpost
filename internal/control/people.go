@@ -2,6 +2,7 @@ package control
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -43,17 +44,29 @@ func (s State) People() (all []protocol.Person) {
 // users are those that CloudReady named last, of the products that others can use here. One before protocol.Telling names nobody.
 func (c *Control) users() []Users {
 	list := []Users{}
-	for _, one := range c.wanted {
-		if all := c.others(one); len(all) > 0 && slices.ContainsFunc(c.settings.Products, func(p settings.Product) bool { return p.ID == one.ID && p.Others == protocol.Yes }) {
+	add := func(one protocol.ForProduct, runner, firstRunner string) {
+		if all := others(one, runner, firstRunner); len(all) > 0 {
 			list = append(list, Users{Product: one.ID, Name: one.Name, All: all, People: max(one.People, len(all))})
 		}
 	}
+	for _, one := range c.wanted {
+		if p := c.settings.Product(one.ID); p != nil && p.Others == protocol.Yes && c.legacyProduct(one.ID) {
+			add(one, c.runner, c.settings.Runner)
+		}
+	}
+	for _, p := range c.productLinks {
+		if p.wanted != nil && p.record.Approved {
+			add(*p.wanted, p.runner, "")
+		}
+	}
+	slices.SortFunc(list, func(a, b Users) int { return strings.Compare(a.Product, b.Product) })
 	return list
 }
 
-// others are the users of a product, each once, without who runs this computer.
-func (c *Control) others(of protocol.ForProduct) (all []protocol.Person) {
-	seen := map[string]bool{c.settings.Runner: true, c.runner: true}
+// others are the users of a product, each once, without the runner or binding identity.
+func others(of protocol.ForProduct, runner, firstRunner string) (all []protocol.Person) {
+	seen := map[string]bool{runner: true}
+	seen[firstRunner] = true
 	for _, p := range of.Users {
 		if !seen[p.ID] {
 			seen[p.ID] = true
@@ -68,7 +81,7 @@ func (c *Control) others(of protocol.ForProduct) (all []protocol.Person) {
 func (c *Control) peopleOf(products []protocol.ForProduct) func(*settings.Settings) {
 	names := map[string]string{}
 	for _, one := range products {
-		for _, p := range c.others(one) {
+		for _, p := range others(one, c.runner, c.settings.Runner) {
 			names[p.ID] = p.Name
 		}
 	}
@@ -80,11 +93,15 @@ func (c *Control) peopleOf(products []protocol.ForProduct) func(*settings.Settin
 }
 
 // settingsFor are those that an agent starts with. With `by`, it is one of the person with the id `whose`.
-func (c *Control) settingsFor(by, whose string) settings.Settings {
+func (c *Control) settingsFor(scope *productLink, by, whose string) settings.Settings {
+	s := c.settings
 	if by != "" {
-		return c.settings.For(whose)
+		s = s.For(whose)
 	}
-	return c.settings
+	if scope != nil {
+		s.Server = scope.record.Server
+	}
+	return s
 }
 
 // may is what counts for an agent right now. One of the runner keeps what it started with. For one of someone else, what was taken away since counts at once.
@@ -122,7 +139,7 @@ func (c *Control) askAgain() {
 				continue
 			}
 			a.asks = slices.DeleteFunc(a.asks, func(one *request) bool { return one == q })
-			c.out.Put(protocol.Withdraw{Request: q.message.Request})
+			c.sendFor(a, protocol.Withdraw{Request: q.message.Request})
 			if never {
 				c.log("%s can't do that any more, so nobody has to answer %s", a.called(), q.message.Request)
 				q.over <- agents.ErrNotAllowed

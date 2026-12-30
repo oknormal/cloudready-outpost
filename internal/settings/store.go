@@ -251,14 +251,29 @@ func (s Store) Credential() (string, error) {
 
 // LogIn keeps the credential.
 func (s Store) LogIn(credential string) error {
-	if err := private.Folder(s.Folder); err != nil {
-		return err
+	_, err := s.SaveAccount(credential, nil)
+	return err
+}
+
+// SaveAccount serializes the legacy account settings and credential with a product pairing that might be completing.
+func (s Store) SaveAccount(credential string, change func(*Settings) error) (Settings, error) {
+	unlock, err := s.LockProductConnections()
+	if err != nil {
+		return Settings{}, err
 	}
+	defer unlock()
 	sealed, err := private.Seal([]byte(credential))
 	if err != nil {
-		return err
+		return Settings{}, err
 	}
-	return private.Write(s.credential(), sealed)
+	var now Settings
+	if change != nil {
+		now, err = s.Change(change)
+		if err != nil {
+			return now, err
+		}
+	}
+	return now, private.Write(s.credential(), sealed)
 }
 
 // LogOut deletes the credential. The folder and the permissions stay.
@@ -273,15 +288,21 @@ func remove(path string) error {
 
 // Remove deletes all files of Outpost, and its folder. It only takes away what it knows, so a file of someone else is never lost.
 func (s Store) Remove() error {
-	names := []string{s.File(), s.before(2), s.before(3), s.credential(), s.Starts(), s.kinds(), s.Projects(), s.Moves(), s.Update(), s.Log(), journal.Before(s.Log()), s.Socket(), s.Running(), s.lock(), s.Agents()}
+	names := []string{s.File(), s.before(2), s.before(3), s.credential(), s.productCredentialFile(), s.productCredentialLock(), s.Starts(), s.kinds(), s.Projects(), s.Moves(), s.Update(), s.Log(), journal.Before(s.Log()), s.Socket(), s.Running(), s.lock(), s.Agents()}
 	unfinished, _ := filepath.Glob(s.path(private.Unfinished + "*"))
 	drafts, _ := filepath.Glob(s.path(Drafts + "*"))
+	productStarts, _ := filepath.Glob(s.path("starts-*.json"))
+	productStarts = slices.DeleteFunc(productStarts, func(path string) bool {
+		digest := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "starts-"), ".json")
+		_, err := hex.DecodeString(digest)
+		return len(digest) != 64 || err != nil
+	})
 	failed := []error{os.RemoveAll(filepath.Join(s.Docker(), "programs")), os.RemoveAll(filepath.Join(s.Docker(), "images")), remove(s.Docker())}
 	failed = append(failed, os.RemoveAll(s.Browser()))
 	for _, name := range drafts {
 		failed = append(failed, os.RemoveAll(name))
 	}
-	for _, name := range append(append(names, unfinished...), s.Folder) {
+	for _, name := range append(append(append(names, unfinished...), productStarts...), s.Folder) {
 		failed = append(failed, remove(name))
 	}
 	return errors.Join(failed...)

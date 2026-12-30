@@ -25,6 +25,11 @@ func (c *Control) LogOut(open func(string) error) {
 	if c.ending {
 		return
 	}
+	for _, p := range c.productLinks {
+		if p.upgrade != nil && !p.upgrade.failed {
+			p.abortMigration(errors.New("the account connection was logged out"))
+		}
+	}
 	c.log("Logging out")
 	c.working.Go(func() {
 		ctx, done := context.WithTimeout(context.Background(), telling)

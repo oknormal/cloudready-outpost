@@ -315,6 +315,11 @@ func (a App) install(ctx context.Context, arguments []string) error {
 	} else if credential != "" {
 		return errors.New("this computer is connected already. Run \"outpost folders\" to change a folder, or \"outpost permissions\" to change what agents may do")
 	}
+	if product, err := a.Store.ProductConnection(); err != nil {
+		return err
+	} else if product != nil {
+		return errors.New("this Outpost is connected to a product")
+	}
 	client := link.NewClient(server, "", a.Version)
 	fresh := settings.Defaults() // what isn't in the command gets its default
 	// An agent can have run this, with something else than what the person chose
@@ -402,7 +407,12 @@ func (a App) install(ctx context.Context, arguments []string) error {
 	if err := client.Connect(ctx, protocol.Connect{Key: key, Credential: credential, Name: computer(), System: system()}); err != nil {
 		return err
 	}
-	now, err := a.Store.Change(func(s *settings.Settings) error {
+	now, err := a.Store.SaveAccount(credential, func(s *settings.Settings) error {
+		if product, err := a.Store.ProductConnection(); err != nil {
+			return err
+		} else if product != nil {
+			return errors.New("this Outpost is connected to a product")
+		}
 		fresh.Server, fresh.Account, fresh.Websites, fresh.Logins, fresh.Prompt = server, found.Account, s.Websites, s.Logins, s.Prompt
 		if !limited {
 			fresh.AgentLimit = s.AgentLimit
@@ -410,9 +420,6 @@ func (a App) install(ctx context.Context, arguments []string) error {
 		*s = fresh
 		return nil
 	})
-	if err == nil {
-		err = a.Store.LogIn(credential)
-	}
 	if err != nil { // nothing that CloudReady takes for connected stays behind
 		link.NewClient(server, credential, a.Version).LogOut(ctx)
 		return err
@@ -933,13 +940,18 @@ func (a App) status(ctx context.Context, arguments []string) error {
 	running := err == nil
 	now, broken := a.Store.Load()
 	if errors.Is(broken, settings.ErrNone) {
-		fmt.Fprintln(a.Out, "Not set up on this computer. Copy the setup command in CloudReady.")
+		fmt.Fprintln(a.Out, "Not set up on this computer. Run outpost open to connect a product.")
 		return nil
 	}
 	credential, _ := a.Store.Credential()
+	pair, pairErr := a.Store.ProductConnection()
 	switch {
-	case credential == "":
+	case credential == "" && pairErr != nil:
+		return pairErr
+	case credential == "" && pair == nil && now.Account != "":
 		fmt.Fprintln(a.Out, "Not logged in. Log in with: outpost login")
+	case credential == "" && pair == nil:
+		fmt.Fprintln(a.Out, "No connection. Open Outpost settings to connect a product.")
 	case !running:
 		fmt.Fprintln(a.Out, "Not running. Start it with: outpost start")
 	default:
@@ -1043,6 +1055,9 @@ func (a App) sayNewer(found <-chan string) {
 func connection(s control.State) string {
 	switch s.Link.State {
 	case link.Connected:
+		if s.ProductAccess != nil {
+			return "Connected to " + s.ProductAccess.Name
+		}
 		return "Connected to CloudReady as " + s.Settings.Account
 	case link.Connecting:
 		return "Connecting"
@@ -1123,7 +1138,9 @@ func (a App) front(ctx context.Context) error {
 		}
 		if !started && !a.running() {
 			if _, err := a.Store.Load(); errors.Is(err, settings.ErrNone) {
-				return errors.New("Outpost isn’t set up on this computer. Copy the setup command in CloudReady, under Outposts")
+				if _, err := a.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
+					return err
+				}
 			}
 			if err := a.Service.Install(a.Program); err != nil && !errors.Is(err, background.ErrOnlyNow) {
 				return fmt.Errorf("Outpost couldn’t be started: %w", err)

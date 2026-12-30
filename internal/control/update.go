@@ -35,21 +35,33 @@ func (c *Control) SetUpdate(is update.State) {
 	c.update = is
 	if was.Kind != is.Kind || was.Latest != is.Latest || !was.Since.Equal(is.Since) || was.Days != is.Days { // the rest is only for the person here
 		c.tellUpdate()
+		for _, p := range c.productLinks {
+			p.tellUpdate()
+		}
 	}
 	c.tell()
 }
 
 // tellUpdate tells CloudReady. While there is no connection, the next one starts with it.
 func (c *Control) tellUpdate() {
-	is := c.update
-	if c.speaks < protocol.Updating || is.Kind == "" {
-		return
+	if c.speaks >= protocol.Updating && c.update.Kind != "" {
+		c.out.Put(c.updateMessage())
 	}
+}
+
+func (p *productLink) tellUpdate() {
+	if p.out != nil && p.control.update.Kind != "" {
+		p.out.Put(p.control.updateMessage())
+	}
+}
+
+func (c *Control) updateMessage() protocol.Update {
+	is := c.update
 	m := protocol.Update{State: protocol.UpdateState(is.Kind), Latest: is.Latest}
 	if is.Latest != "" {
 		m.Since = protocol.Moment(is.Since)
 	}
-	c.out.Put(m)
+	return m
 }
 
 // AskUpdate is the button "Update". The person is asked before anything is interrupted.

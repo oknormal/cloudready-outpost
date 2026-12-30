@@ -89,7 +89,7 @@ func (c *Control) measure(ctx context.Context) <-chan struct{} {
 		}()
 	}
 	c.mu.Lock()
-	back := c.back
+	back := c.measuringBack
 	c.mu.Unlock()
 	looking, waited := true, false
 	var at spot // that of the last look
@@ -118,7 +118,7 @@ func (c *Control) measure(ctx context.Context) <-chan struct{} {
 				looking, waited, at = false, false, s.at
 			case <-back:
 				c.mu.Lock()
-				back = c.back
+				back = c.measuringBack
 				c.mu.Unlock()
 				if !looking {
 					looking = true
@@ -159,8 +159,15 @@ func (c *Control) looksLike(has protocol.Computer, tell bool) {
 	defer c.mu.Unlock()
 	different := !reflect.DeepEqual(c.parts, has)
 	c.parts = has
-	if tell && different && c.link != nil && c.speaks >= protocol.Telling {
-		c.link.Renew()
+	if tell && different {
+		if c.link != nil && c.speaks >= protocol.Telling {
+			c.link.Renew()
+		}
+		for _, p := range c.productLinks {
+			if p.current() && p.line != nil {
+				p.line.Renew()
+			}
+		}
 	}
 }
 
@@ -168,7 +175,14 @@ func (c *Control) looksLike(has protocol.Computer, tell bool) {
 func (c *Control) tellUsage(is protocol.Usage) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.speaks < protocol.Telling || c.status.State == link.Pausing {
+	for _, p := range c.productLinks {
+		if p.status.State == link.Connected && (p.usage == nil ||
+			time.Since(p.usageAt) >= c.config.Times.Usage && far(*p.usage, is, c.parts)) {
+			p.usage, p.usageAt = &is, time.Now()
+			p.out.Put(is)
+		}
+	}
+	if c.speaks < protocol.Telling || c.status.State != link.Connected {
 		return
 	}
 	if was := c.usage; was != nil && (time.Since(c.usageAt) < c.config.Times.Usage || !far(*was, is, c.parts)) {
@@ -176,6 +190,11 @@ func (c *Control) tellUsage(is protocol.Usage) {
 	}
 	c.usage, c.usageAt = &is, time.Now()
 	c.out.Put(is)
+}
+
+func (c *Control) wakeMeasurements() {
+	close(c.measuringBack)
+	c.measuringBack = make(chan struct{})
 }
 
 // far says whether one of the three is news.

@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -28,6 +29,7 @@ func (c *Control) has(all []protocol.ForProduct) {
 	if c.broken != nil {
 		return
 	}
+	all = slices.DeleteFunc(slices.Clone(all), func(one protocol.ForProduct) bool { return c.activeProduct(one.ID) })
 	now := c.settings
 	now.Products = slices.Clone(now.Products)
 	// After the update to a folder for each product, those that were here before go on in the one folder of all
@@ -47,7 +49,8 @@ func (c *Control) has(all []protocol.ForProduct) {
 		}
 	}
 	gone := func(id string) bool {
-		return !slices.ContainsFunc(all, func(one protocol.ForProduct) bool { return one.ID == id })
+		p := c.productLinks[id]
+		return (p == nil || p.upgrade != nil && !p.handingOff()) && !slices.ContainsFunc(all, func(one protocol.ForProduct) bool { return one.ID == id })
 	}
 	for _, forget := range []map[string]bool{c.left, c.closed} {
 		maps.DeleteFunc(forget, func(id string, _ bool) bool { return gone(id) })
@@ -86,20 +89,79 @@ func (c *Control) has(all []protocol.ForProduct) {
 	c.tell()
 }
 
+// activeProduct says whether CloudReady work for this product must use its scoped link.
+func (c *Control) activeProduct(id string) bool {
+	p := c.productLinks[id]
+	return p != nil && p.upgrade == nil && p.record.Credential != ""
+}
+
+func (c *Control) legacyProduct(id string) bool {
+	p := c.productLinks[id]
+	return p == nil || p.upgrade != nil || p.record.Credential == "" && slices.ContainsFunc(c.wanted, func(one protocol.ForProduct) bool { return one.ID == id })
+}
+
+func (c *Control) legacyFolder() string {
+	if c.settings.CommonFolder != "" {
+		return settings.Show(c.settings.CommonFolder)
+	}
+	for _, p := range c.settings.Products {
+		if c.legacyProduct(p.ID) && p.Folder != "" {
+			return settings.Show(p.Folder)
+		}
+	}
+	return ""
+}
+
+// Products supplies only the member grants for this binding.
+func (p *productLink) has(all []protocol.ForProduct) {
+	p.wanted = nil
+	for _, one := range all {
+		if one.ID == p.id() {
+			p.wanted = &one
+			break
+		}
+	}
+	if operator := p.record.Operator; operator != "" && !p.eligibleOperator(operator) {
+		if err := p.control.config.Store.ChangeProductBinding(p.record.ProductConnection, func(b *settings.ProductBinding) {
+			if b.Operator == operator {
+				b.Operator = ""
+			}
+		}); err != nil {
+			p.control.log("The web operator for %s couldn't be cleared: %v", p.record.Product.Name, err)
+		} else {
+			p.record.Operator = ""
+			p.line.Renew()
+		}
+	}
+	p.control.tell()
+}
+
 // untold says that these settings are from before there were folders for products, and that no CloudReady has named the products since.
 func untold(s settings.Settings) bool {
 	return s.Runner == "" && len(s.Products) == 0 && s.CommonFolder != ""
 }
 
 // products are what CloudReady hears about those that are here.
-func (c *Control) products() []protocol.ToldProduct {
+func (c *Control) productsFor(scope *productLink) []protocol.ToldProduct {
 	list := []protocol.ToldProduct{}
 	for _, p := range c.settings.Products {
+		if scope == nil && !c.legacyProduct(p.ID) || scope != nil && p.ID != scope.id() {
+			continue
+		}
 		one := protocol.ToldProduct{Product: p.ID, Others: p.Others, Alone: c.settings.Alone(p.ID)}
+		if scope != nil {
+			one.Others = protocol.No
+			if scope.record.Approved && c.sharedFolder(c.settings, &p) == nil {
+				one.Others = protocol.Yes
+			}
+		}
 		if folder, _ := c.settings.FolderOf(p.ID); folder != "" {
 			one.Folder = settings.Show(folder)
 		}
 		list = append(list, one)
+	}
+	if scope != nil {
+		return list
 	}
 	for _, j := range c.open() {
 		if i := slices.IndexFunc(list, func(one protocol.ToldProduct) bool { return one.Product == j.Product }); i < 0 {
@@ -113,7 +175,7 @@ func (c *Control) products() []protocol.ToldProduct {
 
 // tellProducts says it when that is different.
 func (c *Control) tellProducts() {
-	if now := c.products(); c.speaks >= protocol.Sharing && !slices.Equal(now, c.told) {
+	if now := c.productsFor(nil); c.speaks >= protocol.Sharing && !slices.Equal(now, c.told) {
 		c.told = now
 		c.out.Put(protocol.ProductsHere{Products: now})
 	}
@@ -145,22 +207,32 @@ func (c *Control) folderOf(product string) (string, bool) {
 }
 
 // shared says why no agent of someone else can work on a product here, or nothing. It looks at how the folders are now.
-func (c *Control) shared(product string) error {
+func (c *Control) shared(product string) error { return c.sharedFor(nil, product) }
+
+func (c *Control) sharedFor(scope *productLink, product string) error {
 	s := c.settings
 	p := s.Product(product)
 	switch {
-	case s.Runner == "" || s.Runner != c.runner:
+	case scope != nil && (!scope.current() || scope.id() != product || scope.status.State == link.LoggedOut || scope.record.Disconnecting):
+		return errors.New("the product connection is gone")
+	case scope == nil && (s.Runner == "" || s.Runner != c.runner):
 		return errors.New("it isn't sure who runs this computer")
 	case p == nil:
 		return errors.New("this computer isn't connected to that product")
-	case p.Others != protocol.Yes:
+	case scope != nil && !scope.record.Approved, scope == nil && p.Others != protocol.Yes:
 		return fmt.Errorf("nobody at this computer agreed to agents of others for %s", p.Name)
+	}
+	return c.sharedFolder(s, p)
+}
+
+func (c *Control) sharedFolder(s settings.Settings, p *settings.Product) error {
+	switch {
 	case c.sandbox(s) != protocol.SandboxOn:
 		return errors.New("agents of others need the sandbox")
 	case p.Folder == "":
 		return fmt.Errorf("%s has no folder of its own", p.Name)
 	}
-	if other := s.Beside(product); other != nil {
+	if other := s.Beside(p.ID); other != nil {
 		return fmt.Errorf("the folder of %s is that of %s too, or one of them is in the other", p.Name, other.Name)
 	}
 	return c.leads(p.ID, p.Folder, c.config.Programs...)
@@ -189,7 +261,7 @@ func (c *Control) stopOthers() {
 		if a.by == "" || a.ctx.Err() != nil {
 			continue
 		}
-		err := c.shared(a.product.ID)
+		err := c.sharedFor(a.scope, a.product.ID)
 		if folder, _ := c.folderOf(a.product.ID); err == nil && folder != a.folder {
 			err = fmt.Errorf("%s has another folder now", a.product.Name)
 		}

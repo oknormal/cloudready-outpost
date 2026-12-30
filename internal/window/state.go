@@ -167,8 +167,55 @@ type Folder struct {
 	None bool `json:"none,omitempty"`
 }
 
+// Pairing is a product and folder under review, or a code entry in progress.
+type Pairing struct {
+	ID       string `json:"id,omitempty"`
+	Product  string `json:"product,omitempty"`
+	Folder   string `json:"folder,omitempty"`
+	About    string `json:"about,omitempty"`
+	Rotation bool   `json:"rotation,omitempty"`
+	Upgrade  bool   `json:"upgrade,omitempty"`
+	Target   string `json:"target,omitempty"`
+	Busy     bool   `json:"busy,omitempty"`
+	Wrong    string `json:"wrong,omitempty"`
+}
+
+type ProductAccess struct {
+	ID            string        `json:"id"`
+	Name          string        `json:"name"`
+	Status        Status        `json:"status"`
+	Active        bool          `json:"active"`
+	Disconnecting bool          `json:"disconnecting,omitempty"`
+	Folder        string        `json:"folder"`
+	Sandbox       string        `json:"sandbox"`
+	Allowed       bool          `json:"allowed"`
+	CanAllow      bool          `json:"canAllow"`
+	Grant         string        `json:"grant,omitempty"`
+	Users         []ProductUser `json:"users,omitempty"`
+	Operator      string        `json:"operator,omitempty"`
+	Wrong         string        `json:"wrong,omitempty"`
+}
+
+type ProductUser struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type ProductUpgrade struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Ready bool   `json:"ready"`
+	Why   string `json:"why,omitempty"`
+}
+
 // Settings are what the window of the settings has.
 type Settings struct {
+	Legacy         bool             `json:"legacy,omitempty"`
+	CanPair        bool             `json:"canPair,omitempty"`
+	CanPickPairing bool             `json:"canPickPairing,omitempty"`
+	Pairing        Pairing          `json:"pairing"`
+	Connections    []ProductAccess  `json:"connections,omitempty"`
+	Upgrades       []ProductUpgrade `json:"upgrades,omitempty"`
 	// Question comes from something that was pressed in the settings, such as which projects move. While there is one, nothing else there can be pressed.
 	Question *Question `json:"question,omitempty"`
 	// Limit is how many agents run at a time, and MostAgents the highest that it can be.

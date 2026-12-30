@@ -120,7 +120,7 @@ func (c *Control) tellsBlocked() bool {
 // movable are the agents in terminals that CloudReady is offered, and that an agent can take over from: all that were found, wherever they work. Where
 // the new one works then is up to takesOverIn. While no folder is chosen, there are none.
 func (c *Control) movable() []terminals.Terminal {
-	if len(c.settings.Folders()) == 0 {
+	if c.legacyFolder() == "" {
 		return nil
 	}
 	return c.found[:min(len(c.found), protocol.MaxTerminals)]
@@ -192,7 +192,7 @@ func (c *Control) endTerminal(start string) {
 		c.out.Put(protocol.Ended{Start: start, How: known.Ended})
 		return
 	}
-	a := c.find(start)
+	a := c.findOn(nil, start)
 	if a == nil || a.takes == nil || a.state != protocol.Running || c.finder == nil {
 		c.log("CloudReady asked to end an agent in a terminal, but nothing that runs here took over from one")
 		c.out.Put(protocol.Ended{Start: start, How: protocol.NotClosed})

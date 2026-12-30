@@ -108,6 +108,11 @@ func (h Hands) do(a Action) error {
 		if a.ID == "" {
 			return h.Browse(now.Settings.Server + "/app")
 		}
+		for _, p := range now.Connections {
+			if p.ID == a.ID && p.Active {
+				return h.Browse(outposts(p.Server, p.ID))
+			}
+		}
 		if !slices.ContainsFunc(now.Settings.Products, func(p settings.Product) bool { return p.ID == a.ID }) {
 			return errGone
 		}
@@ -166,6 +171,30 @@ func (h Hands) do(a Action) error {
 		c.LogIn(h.Browse)
 	case LogOut:
 		c.LogOut(h.Browse)
+	case Do(window.PairLook):
+		c.BeginPairing(a.Value)
+	case Do(window.UpgradeList):
+		c.RefreshMigrations()
+	case Do(window.UpgradeReview):
+		c.BeginProductUpgrade(a.ID)
+	case Do(window.RotateLook):
+		c.BeginProductRotation(a.ID, a.Value)
+	case Do(window.DisconnectProduct):
+		c.DisconnectProduct(a.ID)
+	case Do(window.PairChoose):
+		c.ChoosePairingFolder(a.ID)
+	case Do(window.PairConnect):
+		c.ConnectPairing(a.ID)
+	case Do(window.PairCancel):
+		c.CancelPairing()
+	case Do(window.AllowProduct):
+		c.SetProductAccess(a.ID, a.Value == Yes)
+	case Do(window.Operator):
+		operator := a.Value
+		if operator == "none" {
+			operator = ""
+		}
+		c.SetProductOperator(a.ID, operator)
 	case Quit:
 		h.Quit()
 	case ChooseFolder:
@@ -210,7 +239,10 @@ func (h Hands) do(a Action) error {
 			return err
 		}
 		return c.SetLimit(limit, h.Where)
-	case Rename: // in the settings of any product: the name is the same in all
+	case Rename:
+		if p := now.ProductAccess; p != nil && !now.Legacy {
+			return h.Browse(outposts(p.Server, p.ID))
+		}
 		if len(now.Settings.Products) == 0 {
 			return h.Browse(now.Settings.Server + "/app")
 		}

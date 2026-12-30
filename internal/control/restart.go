@@ -108,7 +108,7 @@ func (c *Control) restarted(a *agent) bool {
 
 // lose writes down that an agent didn't come back.
 func (c *Control) lose(a *agent, reason protocol.Reason) {
-	c.lost = append(c.lost, Lost{Start: a.start, By: a.by, Chat: a.chat, Name: a.name, Product: a.product.Name, Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
+	c.lost = append(c.lost, Lost{Start: a.localID(), By: a.by, Chat: a.chat, Name: a.name, Product: a.product.Name, Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
 	c.lost = c.lost[max(0, len(c.lost)-mostLost):]
 }
 

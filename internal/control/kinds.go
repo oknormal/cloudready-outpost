@@ -80,6 +80,9 @@ func moment(at time.Time) string { return at.UTC().Format("2006-01-02T15:04:05Z"
 // tellKinds tells CloudReady about them when something is different.
 func (c *Control) tellKinds() {
 	now := c.toldKinds()
+	for _, p := range c.productLinks {
+		p.tellKinds(now)
+	}
 	if slices.Equal(now, c.saidKinds) {
 		return
 	}
@@ -185,7 +188,7 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 
 // kindFor is the agent that a Start is about, or why it can't be that one. `by` is whose it is, when that is someone else.
 func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure) {
-	return c.kindWith(id, by, c.settingsFor(by, whose))
+	return c.kindWith(id, by, c.settingsFor(nil, by, whose))
 }
 
 func (c *Control) kindWith(id, by string, s settings.Settings) (settings.Kind, *agents.Failure) {
