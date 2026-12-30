@@ -29,7 +29,7 @@ func (c *Control) has(all []protocol.ForProduct) {
 	if c.broken != nil {
 		return
 	}
-	all = slices.DeleteFunc(slices.Clone(all), func(one protocol.ForProduct) bool { return c.activeProduct(one.ID) })
+	all = slices.DeleteFunc(append([]protocol.ForProduct{}, all...), func(one protocol.ForProduct) bool { return c.activeProduct(one.ID) })
 	now := c.settings
 	now.Products = slices.Clone(now.Products)
 	// After the update to a folder for each product, those that were here before go on in the one folder of all
@@ -39,8 +39,9 @@ func (c *Control) has(all []protocol.ForProduct) {
 	}
 	c.wanted = all
 	for _, one := range all {
-		if c.left[one.ID] { // it was said while there was no connection, or it is on its way
+		if slices.Contains(now.Leaving, one.ID) {
 			c.out.Put(protocol.Leave{Product: one.ID})
+			continue
 		}
 		if p := now.Product(one.ID); p != nil {
 			p.Name, p.Refused = one.Name, p.Refused && one.Others != protocol.Nobody
@@ -49,12 +50,14 @@ func (c *Control) has(all []protocol.ForProduct) {
 		}
 	}
 	gone := func(id string) bool {
+		if slices.Contains(now.Leaving, id) && c.upgradingProduct(id) {
+			return false // a missing legacy row can also mean the candidate has been promoted
+		}
 		p := c.productLinks[id]
 		return (p == nil || p.upgrade != nil && !p.handingOff()) && !slices.ContainsFunc(all, func(one protocol.ForProduct) bool { return one.ID == id })
 	}
-	for _, forget := range []map[string]bool{c.left, c.closed} {
-		maps.DeleteFunc(forget, func(id string, _ bool) bool { return gone(id) })
-	}
+	maps.DeleteFunc(c.closed, func(id string, _ bool) bool { return gone(id) })
+	now.Leaving = slices.DeleteFunc(slices.Clone(now.Leaving), gone)
 	var over []string
 	for _, p := range now.Products {
 		if gone(p.ID) {
@@ -62,14 +65,14 @@ func (c *Control) has(all []protocol.ForProduct) {
 			c.log("CloudReady disconnected %s from this computer", p.Name)
 		}
 	}
-	if c.forget(over...) == nil {
+	if c.forget(over, false) == nil {
 		now.Products = slices.DeleteFunc(now.Products, func(p settings.Product) bool { return gone(p.ID) })
 	}
 	people := c.peopleOf(all)
 	people(&now)
 	if !reflect.DeepEqual(now, c.settings) {
 		found, err := c.config.Store.Change(func(s *settings.Settings) error {
-			s.Runner, s.Products = now.Runner, now.Products
+			s.Runner, s.Products, s.Leaving = now.Runner, now.Products, now.Leaving
 			people(s)
 			return nil
 		})
@@ -228,7 +231,7 @@ func (c *Control) sharedFor(scope *productLink, product string) error {
 func (c *Control) sharedFolder(s settings.Settings, p *settings.Product) error {
 	switch {
 	case c.sandbox(s) != protocol.SandboxOn:
-		return errors.New("agents of others need the sandbox")
+		return errors.New("turn on the sandbox to let other people run agents here")
 	case p.Folder == "":
 		return fmt.Errorf("%s has no folder of its own", p.Name)
 	}

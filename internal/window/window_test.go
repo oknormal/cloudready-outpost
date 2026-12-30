@@ -47,7 +47,6 @@ func TestAllows(t *testing.T) {
 		{state("well"), window.Action{Do: window.OpenPage, ID: "start_3"}, false}, // has none
 		{state("well"), window.Action{Do: window.StopAll}, true},
 		{state("logged-out"), window.Action{Do: window.StopAll}, false},
-		{state("logged-out"), window.Action{Do: window.LogOut}, false},
 		{state("logged-out"), window.Action{Do: window.LogIn}, true},
 		{state("well"), window.Action{Do: window.LogIn}, false},
 		{state("not-connected"), window.Action{Do: window.TryAgain}, true},
@@ -141,11 +140,6 @@ func TestAllows(t *testing.T) {
 		{state("well"), window.Action{Do: window.AddSite, ID: "fonts.example.com"}, true},
 		{state("well"), window.Action{Do: window.AddSite, ID: "evil.example.com"}, false},
 		{locked, window.Action{Do: window.AddSite, ID: "fonts.example.com"}, false},
-
-		{state("well"), window.Action{Do: window.ReadPrompt, ID: "product_2"}, true},
-		{state("well"), window.Action{Do: window.ReadPrompt, ID: "product_9"}, false},
-		{state("well"), window.Action{Do: window.ReadPrompt}, false},
-		{none, window.Action{Do: window.ReadPrompt, ID: "all"}, false},
 	} {
 		if err := one.state.Allows(one.act); (err == nil) != one.want {
 			t.Errorf("%+v: %v", one.act, err)

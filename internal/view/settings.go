@@ -44,13 +44,10 @@ type Settings struct {
 	Moves []control.Moved
 	// Refused are websites that agents couldn't open, and that the person can add to the list.
 	Refused []string
-	Account string
 	// Update is the version of Outpost, and nil until something is known about that.
 	Update *Update
 	// Locked says that nothing here can be changed now, such as while the settings file is broken.
 	Locked bool
-	// Rules are all of the settings as they are, to see whether one of them is different.
-	Rules settings.Settings
 }
 
 // Update is the version of Outpost and whether there is a newer one.
@@ -123,7 +120,8 @@ type Folder struct {
 	// With is how many other products are in the same one.
 	With int
 	// Worked is where its agents worked last in that, or empty.
-	Worked string
+	Worked        string
+	Disconnecting bool
 }
 
 // Value is one that a setting can have.
@@ -136,7 +134,7 @@ const (
 
 func settingsOf(s control.State) Settings {
 	v := Settings{
-		Limit: s.Settings.AgentLimit, MostAgents: protocol.MaxAgentLimit, Account: s.Settings.Account, Rules: s.Settings,
+		Limit: s.Settings.AgentLimit, MostAgents: protocol.MaxAgentLimit,
 		Keep: s.Settings.KeepFolders, Locked: s.Broken != "" || s.Ending, Update: updateOf(s),
 	}
 	v.Legacy, v.CanPair, v.CanPickPairing, v.Pairing = s.Legacy, s.CanPair, s.CanPickPairing, window.Pairing(s.Pairing)
@@ -144,15 +142,17 @@ func settingsOf(s control.State) Settings {
 		v.Upgrades = append(v.Upgrades, window.ProductUpgrade(upgrade))
 	}
 	for _, p := range s.Connections {
-		if p.Upgrading || slices.ContainsFunc(s.Upgrades, func(one control.ProductUpgrade) bool { return one.ID == p.ID }) {
+		if !p.Upgrading && slices.ContainsFunc(s.Upgrades, func(one control.ProductUpgrade) bool { return one.ID == p.ID }) {
 			continue
 		}
-		product := window.ProductAccess{ID: p.ID, Name: p.Name, Active: p.Active, Disconnecting: p.Disconnecting, Folder: p.Folder, Sandbox: p.Sandbox,
+		product := window.ProductAccess{ID: p.ID, Name: p.Name, Active: p.Active, Upgrading: p.Upgrading, Disconnecting: p.Disconnecting, Folder: p.Folder, Sandbox: p.Sandbox,
 			Allowed: p.Allowed, CanAllow: p.CanAllow, Grant: p.Grant, Operator: p.Operator, Wrong: p.Wrong}
 		for _, user := range p.Users {
 			product.Users = append(product.Users, window.ProductUser(user))
 		}
 		switch {
+		case p.Upgrading:
+			product.Status = window.Status{Text: "Switching connection key", Tone: window.Held}
 		case p.Disconnecting:
 			product.Status = window.Status{Text: "Disconnecting", Tone: window.Held}
 		case p.Link.State == link.Connected:
@@ -169,7 +169,7 @@ func settingsOf(s control.State) Settings {
 	}
 	v.Browser, v.Agents = browserOf(s), agentsOf(s)
 	for _, p := range s.Settings.Products {
-		one := Folder{ID: p.ID, Name: p.Name}
+		one := Folder{ID: p.ID, Name: p.Name, Disconnecting: slices.Contains(s.Settings.Leaving, p.ID)}
 		folder, own := s.Settings.FolderOf(p.ID)
 		if folder != "" {
 			one.Path = settings.Show(folder)

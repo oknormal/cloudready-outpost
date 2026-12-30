@@ -47,6 +47,8 @@ func (p pairing) review() PairingReview {
 	found := PairingReview{ID: p.id, Product: p.product.Name, About: p.place.Says, Rotation: p.rotation != nil, Upgrade: p.upgrade != nil, Busy: p.busy, Wrong: p.wrong}
 	if p.rotation != nil {
 		found.Target = p.rotation.Product.ID
+	} else if p.upgrade != nil {
+		found.Target = p.product.ID
 	}
 	if p.place.Path != "" {
 		found.Folder = settings.Show(p.place.Path)
@@ -234,6 +236,7 @@ func (c *Control) finishPairing(p pairing, err error) {
 		p.wrong = err.Error()
 	}
 	c.pairing = p
+	c.settleLegacyDisconnects()
 	c.tell()
 }
 
@@ -494,22 +497,28 @@ func (c *Control) changeProductAccess(id string, change func(*productLink, *sett
 }
 
 // DisconnectProduct revokes the local grant immediately and retains the key until CloudReady acknowledges the scoped leave.
-func (c *Control) DisconnectProduct(id string) {
+func (c *Control) DisconnectProduct(id string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.ending || id == "" {
+		return errAnswered
+	}
 	p := c.productLinks[id]
-	if c.ending || p == nil || !p.current() || p.upgrade != nil || p.record.Disconnecting {
-		return
+	if p == nil || p.upgrade != nil {
+		return c.leave(id)
+	}
+	if !p.current() || p.record.Disconnecting {
+		return errAnswered
 	}
 	if err := c.config.Store.ChangeProductBinding(p.record.ProductConnection, func(b *settings.ProductBinding) {
 		b.Disconnecting, b.Approved, b.Operator = true, false, ""
 	}); err != nil {
-		p.accessError = err.Error()
-	} else {
-		p.record.Disconnecting, p.record.Approved, p.record.Operator = true, false, ""
-		p.accessError = ""
-		c.stopConnectionAgents(p)
-		p.sendLeave()
+		return err
 	}
+	p.record.Disconnecting, p.record.Approved, p.record.Operator = true, false, ""
+	p.accessError = ""
+	c.stopConnectionAgents(p)
+	p.sendLeave()
 	c.tell()
+	return nil
 }

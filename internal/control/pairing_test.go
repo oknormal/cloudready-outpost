@@ -846,7 +846,9 @@ func TestScopedKeyRotationPreservesRunningJobsAndOfflineDisconnectPersists(t *te
 	b.offline.Store(true)
 	b.drop <- struct{}{}
 	fake.Eventually(t, "Ledger is offline", func() bool { return lookProduct(c, b.product.ID).Link.State == link.Pausing })
-	c.DisconnectProduct(b.product.ID)
+	if err := c.DisconnectProduct(b.product.ID); err != nil {
+		t.Fatal(err)
+	}
 	staged := storedBinding(t, store, b.product.ID)
 	if !staged.Disconnecting || staged.Credential == "" || staged.Approved || agentB.Ctx.Err() == nil || agentA.Ctx.Err() != nil {
 		t.Fatal("offline disconnect did not stop only Ledger and retain its pending leave")
@@ -994,6 +996,97 @@ func TestMigrationReadinessMixedDispatchAndLegacyRetirement(t *testing.T) {
 	}
 	agentB.Host.Wake()
 	scopedMessage(t, b, func(m protocol.Wake) bool { return m.Start == "start_legacy_sibling" })
+}
+
+func TestDisconnectDuringProductKeySwitch(t *testing.T) {
+	t.Run("new key accepted", func(t *testing.T) { disconnectDuringProductKeySwitch(t, false) })
+	t.Run("new key refused", func(t *testing.T) { disconnectDuringProductKeySwitch(t, true) })
+}
+
+func disconnectDuringProductKeySwitch(t *testing.T, refuse bool) {
+	t.Helper()
+	folderA, folderB := pairTestFolder(t), pairTestFolder(t)
+	a, b := mockProduct("shop", "Shop", "AB3CD-EF5GH"), mockProduct("ledger", "Ledger", "JK6MN-PQ7RS")
+	legacy := fake.NewServer(t)
+	legacy.Know(credential)
+	legacy.Speaks(protocol.Naming)
+	shop := protocol.ForProduct{ID: a.product.ID, Name: a.product.Name, Others: protocol.Some, People: 1}
+	ledger := protocol.ForProduct{ID: b.product.ID, Name: b.product.Name, Others: protocol.Some, People: 1}
+	legacy.Has(shop, ledger)
+	ready := make(chan settings.Store, 1)
+	switching, finish := make(chan struct{}), make(chan struct{})
+	var done sync.Once
+	release := func() { done.Do(func() { close(finish) }) }
+	server := mockScopedAndLegacy(t, ready, &mockMigration{legacy: legacy, beforeAck: func(p *scopedTestProduct, h protocol.Hello) error {
+		if p != a {
+			return errors.New("only Shop switches keys")
+		}
+		// The old catalog has lost Shop, but the new stream has not confirmed the key to Outpost.
+		legacy.Has(ledger)
+		close(switching)
+		<-finish
+		if refuse {
+			return errors.New("the legacy attachment was removed before cutover")
+		}
+		return nil
+	}}, a, b)
+	defer release()
+	saved := settings.Store{Folder: filepath.Join(t.TempDir(), "outpost")}
+	if err := saved.LogIn(credential); err != nil {
+		t.Fatal(err)
+	}
+	c, saved, runner, _ := pairingControl(t, saved, server.URL, folderA, func(s *settings.Settings) {
+		s.Account, s.Runner = "runner@example.com", fake.Runs.ID
+		s.Products = []settings.Product{
+			{ID: a.product.ID, Name: a.product.Name, Folder: folderA, Others: protocol.Yes},
+			{ID: b.product.ID, Name: b.product.Name, Folder: folderB, Others: protocol.Yes},
+		}
+	})
+	ready <- saved
+	legacy.Connected(1)
+	aJob := startOnLegacy(t, legacy, runner, scopedStart(a, "start_shop"), 1)
+	bJob := startOnLegacy(t, legacy, runner, scopedStart(b, "start_ledger"), 2)
+	migrateTestProduct(t, c, a)
+	select {
+	case <-switching:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the product key switch never reached CloudReady")
+	}
+	if err := c.DisconnectProduct(a.product.ID); err != nil {
+		t.Fatal(err)
+	}
+	settingsNow, err := saved.Load()
+	if err != nil || !slices.Contains(settingsNow.Leaving, a.product.ID) || settingsNow.Product(a.product.ID) == nil ||
+		aJob.Ctx.Err() == nil || bJob.Ctx.Err() != nil {
+		t.Fatalf("disconnect did not stop and fence Shop during cutover: %v, %v", settingsNow.Leaving, err)
+	}
+	late := scopedStart(a, "start_late_legacy")
+	last := 0
+	fake.Eventually(t, "the old stream cannot start a job after disconnect", func() bool {
+		if strings.Contains(legacy.States(late.Start), "failed:not-shared") {
+			return true
+		}
+		last = legacy.SendOnNewConnection(late, last)
+		return false
+	})
+	release()
+	if refuse {
+		fake.Eventually(t, "the refused switch settled the acknowledged legacy leave", func() bool {
+			now, err := saved.Load()
+			return err == nil && now.Product(a.product.ID) == nil && !slices.Contains(now.Leaving, a.product.ID)
+		})
+	} else {
+		scopedHello(t, a)
+		scopedMessage(t, a, func(m protocol.Leave) bool { return m.Product == a.product.ID })
+		fake.Eventually(t, "the new product key was revoked", func() bool {
+			binding := storedBinding(t, saved, a.product.ID)
+			return binding.Credential == "" && !binding.Approved
+		})
+	}
+	settingsNow, err = saved.Load()
+	if err != nil || slices.Contains(settingsNow.Leaving, a.product.ID) || runner.Count() != 2 || bJob.Ctx.Err() != nil {
+		t.Fatal("the pending disconnect did not settle independently")
+	}
 }
 
 func TestMigrationRestoresCandidateAfterCloudReadyRetiredLegacyKey(t *testing.T) {

@@ -3,12 +3,18 @@ package desktop
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
+	"github.com/oknormal/cloudready-outpost/internal/control"
+	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/journal"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
 	"github.com/oknormal/cloudready-outpost/internal/view"
 	"github.com/oknormal/cloudready-outpost/internal/window"
 )
@@ -391,4 +397,16 @@ func TestAPageOfTheSettings(t *testing.T) {
 			t.Errorf("%v %+v", err, f.opens)
 		}
 	})
+}
+
+func nobody(t *testing.T) *control.Control {
+	store := settings.Store{Folder: filepath.Join(t.TempDir(), "settings")}
+	if _, err := store.Change(func(s *settings.Settings) error { s.Server = "https://example.com"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	c, err := control.New(control.Config{Version: "0.4.0", Computer: "desk", System: protocol.Linux, Store: store, Journal: journal.Open(store.Log()), Runner: &fake.Runner{}, Desktop: fake.NewPerson(), Times: fake.Quick})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
 }

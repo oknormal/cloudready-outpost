@@ -36,7 +36,7 @@ Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux, or o
 
 ## Install
 
-In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Connected products → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
+In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Folders → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
 
 After CloudReady shows the connection, open that Outpost’s **Permissions** to choose who can see or use it. Approve use on the computer from **Permissions** in Outpost. You also control the sandbox, protected commands, and which local GitHub or deployment logins an agent may use. Existing personal Outposts can continue to connect during the rollout.
 
@@ -46,7 +46,7 @@ Outpost is tested automatically on Linux, macOS and Windows. On macOS, the sandb
 
 ### Upgrade an existing connection
 
-When **Upgrade connection** is available under **Connected products**, review that product’s folder and approve the upgrade on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
+In **General → Product connection keys**, select **Use product key** for a product, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
 
 ## How it works
 
@@ -110,14 +110,12 @@ It closes with Escape or a click beside it, and all of it works with the keyboar
 
 They are a normal window, which you can move, resize and minimize. It stays open when you click elsewhere, and a click on the icon still opens the small one.
 
-- **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents and quit. A legacy personal connection can log out there.
-- **Connected products** shows products paired to this computer and their connection status.
+- **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents and quit.
 - **Agents** has the agents of this computer, its default agent, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
 - **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
-- **Starting prompt** is what every agent is told first. You read it here and change your part in CloudReady. See [The starting prompt](#the-starting-prompt).
-- **Folders** has the folder of each product, and the projects that moved.
+- **Folders** shows which folder each product uses. Here you can change a folder, connect a product, or disconnect it. Disconnect stops that product’s agents on this computer.
 - **Refused websites** is there when agents couldn't open some. You can add them to the list.
 
 **The agent limit** is how many agents run at a time on this computer. It counts at once, and also for agents of others. When you choose fewer than are running, none of them is stopped, and no new one starts until there is room. `outpost limit <number>` does the same.
@@ -350,7 +348,7 @@ An agent of yours keeps the permissions that it started with. What you take away
 
 ## The starting prompt
 
-This is what every agent is told first, before the messages of its chat. It has two parts: yours, which you write in CloudReady, and Outpost's, which you can read under "Starting prompt" in the settings of Outpost or with `outpost prompt`.
+This is what every agent is told first, before the messages of its chat. It has two parts: yours, which you write in CloudReady, and Outpost's, which you can read with `outpost prompt`.
 
 **Your part** is one text for this computer, of up to 4,000 characters. Tell agents what it has and what they can try, such as "This computer has an RTX 4090. Use it for training and for rendering videos." You change it in CloudReady, in the settings of a product under Outposts. CloudReady keeps it and sends it with each agent that it starts here. Outpost doesn't store it.
 

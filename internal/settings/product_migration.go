@@ -61,7 +61,7 @@ func (s Store) StageProductMigration(server, legacy, folder string, offered prot
 			LegacyDigest: pairingDigest(legacy),
 		}
 	}
-	approved, release, err := s.migrationApproval(offered.ID, folder)
+	approved, _, release, err := s.migrationApproval(offered.ID, folder)
 	if err != nil {
 		return MigrationCandidate{}, "", err
 	}
@@ -85,7 +85,7 @@ func (s Store) RefreshProductMigration(candidate MigrationCandidate) (MigrationC
 	if found.Migrations[candidate.Product.ID] != candidate {
 		return MigrationCandidate{}, errors.New("the local upgrade was replaced")
 	}
-	approved, release, err := s.migrationApproval(candidate.Product.ID, candidate.Folder)
+	approved, _, release, err := s.migrationApproval(candidate.Product.ID, candidate.Folder)
 	if err != nil {
 		return MigrationCandidate{}, err
 	}
@@ -100,22 +100,25 @@ func (s Store) RefreshProductMigration(candidate MigrationCandidate) (MigrationC
 
 // migrationApproval keeps the settings lock until the caller has recorded its decision in protected storage.
 // Callers already hold the connection lock, in the same order as SaveAccount.
-func (s Store) migrationApproval(product, folder string) (bool, func(), error) {
+func (s Store) migrationApproval(product, folder string) (approved, disconnecting bool, release func(), err error) {
 	unlock, err := private.Lock(s.lock())
 	if err != nil {
-		return false, nil, err
+		return false, false, nil, err
 	}
 	now, _, err := s.load()
 	if err != nil {
 		unlock()
-		return false, nil, err
+		return false, false, nil, err
+	}
+	if slices.Contains(now.Leaving, product) {
+		return false, true, unlock, nil
 	}
 	p := now.Product(product)
 	if p == nil || folder == "" || p.Folder != folder {
 		unlock()
-		return false, nil, errors.New("the product folder changed before the upgrade")
+		return false, false, nil, errors.New("the product folder changed before the upgrade")
 	}
-	return p.Others == protocol.Yes, unlock, nil
+	return p.Others == protocol.Yes, false, unlock, nil
 }
 
 // PromoteProductMigration runs only after the candidate has opened its authenticated scoped connection.
@@ -136,12 +139,12 @@ func (s Store) PromoteProductMigration(candidate MigrationCandidate) (ProductBin
 	if active.Credential != "" || found.Migrations[candidate.Product.ID] != candidate {
 		return ProductBinding{}, errors.New("the local upgrade was replaced")
 	}
-	approved, release, err := s.migrationApproval(candidate.Product.ID, candidate.Folder)
+	approved, disconnecting, release, err := s.migrationApproval(candidate.Product.ID, candidate.Folder)
 	if err != nil {
 		return ProductBinding{}, err
 	}
 	defer release()
-	active = ProductBinding{ProductConnection: candidate.ProductConnection, Approved: approved}
+	active = ProductBinding{ProductConnection: candidate.ProductConnection, Approved: approved, Disconnecting: disconnecting}
 	found.Products[candidate.Product.ID] = active
 	delete(found.Migrations, candidate.Product.ID)
 	return active, s.writeProductCredentials(found)

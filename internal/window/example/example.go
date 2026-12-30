@@ -70,7 +70,6 @@ func All() []Example {
 			s.Needs = []window.Agent{{ID: "start_4", Name: "Prices", Chat: true, Lost: true,
 				Doing: window.Status{Text: "Didn’t come back after the restart: Claude Code isn’t logged in", Tone: window.Bad}}}
 		})},
-		{"prompt", window.Open{Settings: true}, with(Well(), prompt)},
 		{"agents", window.Open{Page: "agents"}, Well()},
 		{"agents-only-here", window.Open{Page: "agents"}, with(Well(), func(s *window.State) {
 			a := &s.Settings.Agents
@@ -168,12 +167,6 @@ func NeedsYou() window.State {
 	return s
 }
 
-// prompt has the part of Outpost as if it was asked for already.
-func prompt(s *window.State) {
-	s.Settings.Prompt.Told = &window.Told{ID: "product_1", Text: "You were started by CloudReady Outpost.\n\n# What you may do\n\n- Read and edit files in ~/dev: allowed\n- Push to main or master, and merge: the person is asked\n\n" +
-		strings.Repeat("When something is refused, don't look for another way: say so in the chat, and what you would need it for.\n\n", 8)}
-}
-
 func NotConnected() window.State {
 	s := Well()
 	s.Line, s.Status = "", window.Status{Text: "Not connected", Tone: window.Held}
@@ -230,7 +223,7 @@ func Settings() window.Settings {
 			{ID: "push-main", Label: "Push to main, and merge", Values: others},
 			{ID: "deploy", Label: "Deploy or publish", Values: others},
 		},
-		Folders: Split().Folders, Shared: "2 products share one", Account: "sam@example.com",
+		Folders: Split().Folders, Shared: "2 products share one",
 		Update: &window.Update{Version: "0.6.0", Text: "Up to date", Checks: true,
 			Itself: &window.Setting{ID: "updates", Label: "Update by itself", Value: "on", Values: []window.Value{{Value: "on", Label: "On"}, {Value: "off", Label: "Off"}}}},
 		Moves:   []window.Moved{{ID: "moved_1", Name: "Photo prints", About: "2 projects, from ~/dev to ~/products/photo-prints"}},
@@ -327,7 +320,6 @@ func Hostile() window.State {
 	s.Products[0].Name = mark
 	s.Products[0].Agents[0].Name = "\u202etxet desrever, " + mark
 	s.Settings.Users[0].Product, s.Settings.Users[0].All[0].Name = mark, mark+" "+strings.Repeat("a_very_long_name", 9)
-	s.Settings.Prompt.Told = &window.Told{ID: "product_1", Text: mark + "</div>" + mark}
 	s.Settings.Agents.On[0].Name, s.Settings.Agents.On[0].Doing.Text = mark, mark
 	s.Settings.Agents.Off[0].Name, s.Settings.Agents.Wrong = "\u202e"+strings.Repeat("a_very_long_name", 9), mark
 	s.Settings.Refused = []string{mark, "a.very.long.name.of.a.website.that.goes.on.and.on.and.does.not.fit.in.one.line.example.com"}

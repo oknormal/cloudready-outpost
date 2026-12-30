@@ -162,9 +162,9 @@ type Folder struct {
 	Name string `json:"name"`
 	// About is its folder, or which projects its agents worked in.
 	About string `json:"about,omitempty"`
-	// Own says that no other product is in it, and None that it has no folder yet.
-	Own  bool `json:"own,omitempty"`
-	None bool `json:"none,omitempty"`
+	// Own says that no other product is in it.
+	Own           bool `json:"own,omitempty"`
+	Disconnecting bool `json:"disconnecting,omitempty"`
 }
 
 // Pairing is a product and folder under review, or a code entry in progress.
@@ -185,6 +185,7 @@ type ProductAccess struct {
 	Name          string        `json:"name"`
 	Status        Status        `json:"status"`
 	Active        bool          `json:"active"`
+	Upgrading     bool          `json:"upgrading,omitempty"`
 	Disconnecting bool          `json:"disconnecting,omitempty"`
 	Folder        string        `json:"folder"`
 	Sandbox       string        `json:"sandbox"`
@@ -232,22 +233,20 @@ type Settings struct {
 	Own   []Setting `json:"own,omitempty"`
 	// Restart is there while agents have earlier settings than these.
 	Restart *Restart `json:"restart,omitempty"`
-	// Prompt is what every agent here is told first.
-	Prompt Prompt `json:"prompt"`
 	// Folders are those of the products, and Shared says in short that some are in the same one, such as "2 products share one".
 	Folders []Folder `json:"folders,omitempty"`
 	Shared  string   `json:"shared,omitempty"`
+	// FolderWrong is why a request to disconnect a product failed.
+	FolderWrong string `json:"folderWrong,omitempty"`
 	// Moves are projects that moved into the folder of their product, and that can move back.
 	Moves []Moved `json:"moves,omitempty"`
 	// Refused are websites that agents couldn't open. The person can add each to the list.
 	Refused []string `json:"refused,omitempty"`
-	// Account is the one that LogOut leaves.
-	Account string `json:"account,omitempty"`
 	// Update is the version of Outpost and whether there is a newer one.
 	Update *Update `json:"update,omitempty"`
 	// Locked says that nothing here can be changed now, such as when the settings file is broken.
 	Locked bool `json:"locked,omitempty"`
-	// Off says that nobody is logged in, so there is nothing to stop and to log out from.
+	// Off says Outpost has no connection.
 	Off bool `json:"off,omitempty"`
 }
 
@@ -332,20 +331,6 @@ type Update struct {
 	Checks   bool     `json:"checks,omitempty"`
 	Checking bool     `json:"checking,omitempty"`
 	Itself   *Setting `json:"itself,omitempty"`
-}
-
-// Prompt is the starting prompt. It has two parts: what the person wrote, which is changed in CloudReady, and what Outpost tells agents, which can only be
-// read and is here.
-type Prompt struct {
-	// Told is the part of Outpost, after ReadPrompt asked for it.
-	Told *Told `json:"told,omitempty"`
-}
-
-// Told is what Outpost tells an agent that starts now, or why it can't be read.
-type Told struct {
-	ID   string `json:"id"` // of the product, as ReadPrompt had it
-	Text string `json:"text,omitempty"`
-	Why  string `json:"why,omitempty"`
 }
 
 // Users are those of one product. More says that not all of them are here.

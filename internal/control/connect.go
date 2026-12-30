@@ -97,7 +97,7 @@ func (c *Control) open() []Joining {
 		return list
 	}
 	for _, one := range c.wanted {
-		if c.left[one.ID] || !c.legacyProduct(one.ID) {
+		if slices.Contains(c.settings.Leaving, one.ID) || !c.legacyProduct(one.ID) {
 			continue
 		}
 		if j := c.joining(one); j != nil {
@@ -182,21 +182,56 @@ func (c *Control) Connect(yes Agreed) error {
 func (c *Control) Leave(product string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.legacyProduct(product) {
-		return errors.New("disconnect this product in CloudReady’s Outposts settings")
-	}
+	return c.leave(product)
+}
+
+// leave disconnects a legacy product with the controller lock held.
+func (c *Control) leave(product string) error {
 	c.read()
-	if c.settings.Product(product) == nil && c.openOf(product) == nil {
+	if !c.legacyProduct(product) {
+		return errors.New("disconnect this product in Outpost Settings")
+	}
+	if slices.Contains(c.settings.Leaving, product) || c.settings.Product(product) == nil && c.openOf(product) == nil {
 		return errAnswered
 	}
-	if err := c.forget(product); err != nil {
+	if err := c.forget([]string{product}, true); err != nil {
 		return err
 	}
 	c.log("%s isn't connected to this computer any more", product)
-	c.left[product] = true
 	c.out.Put(protocol.Leave{Product: product})
 	c.decided(product)
 	return nil
+}
+
+// settleLegacyDisconnects handles an acknowledged legacy leave once a competing key switch has finished.
+func (c *Control) settleLegacyDisconnects() {
+	if len(c.settings.Leaving) == 0 || c.legacy && c.wanted == nil {
+		return
+	}
+	finished := func(id string) bool {
+		return !c.upgradingProduct(id) && !c.activeProduct(id) && (!c.legacy ||
+			!slices.ContainsFunc(c.wanted, func(p protocol.ForProduct) bool { return p.ID == id }))
+	}
+	if !slices.ContainsFunc(c.settings.Leaving, finished) {
+		return
+	}
+	now, err := c.config.Store.Change(func(s *settings.Settings) error {
+		s.Leaving = slices.DeleteFunc(s.Leaving, func(id string) bool {
+			if !finished(id) {
+				return false
+			}
+			if s.Product(id) != nil {
+				s.Forget(id)
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		c.log("The pending product disconnects couldn't be cleared: %v", err)
+		return
+	}
+	c.settings = now
 }
 
 // sweep deletes the profiles of products that this computer isn't connected to any more. One can be left when Outpost ended right after a product was disconnected.
@@ -219,7 +254,7 @@ func (c *Control) sweep() {
 }
 
 // forget stops the agents of products, and takes those out of the settings.
-func (c *Control) forget(products ...string) error {
+func (c *Control) forget(products []string, locally bool) error {
 	var live []*agent
 	for _, a := range c.live {
 		if slices.Contains(products, a.product.ID) {
@@ -230,12 +265,18 @@ func (c *Control) forget(products ...string) error {
 			a.stop()
 		}
 	}
-	if !slices.ContainsFunc(products, func(id string) bool { return c.settings.Product(id) != nil }) {
+	if !locally && !slices.ContainsFunc(products, func(id string) bool { return c.settings.Product(id) != nil }) {
 		return nil
 	}
 	now, err := c.config.Store.Change(func(s *settings.Settings) error {
 		for _, id := range products {
-			s.Forget(id)
+			// Keep the folder during a key switch so a committed candidate can reconnect to send its own Leave.
+			if s.Product(id) != nil && (!locally || !c.upgradingProduct(id)) {
+				s.Forget(id)
+			}
+			if locally && !slices.Contains(s.Leaving, id) {
+				s.Leaving = append(s.Leaving, id)
+			}
 		}
 		return nil
 	})
@@ -362,7 +403,6 @@ func (c *Control) askProduct(ctx context.Context, j Joining) bool {
 // nothingOpen takes all questions about products away.
 func (c *Control) nothingOpen() {
 	c.wanted = nil
-	clear(c.left)
 	clear(c.closed)
 	if c.asked != "" {
 		c.unask()

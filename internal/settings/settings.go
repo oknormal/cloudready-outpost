@@ -36,6 +36,8 @@ type Settings struct {
 	Runner string `json:"runner"`
 	// Products are those that the person agreed to at this computer.
 	Products []Product `json:"products"`
+	// Leaving records local disconnections still to be sent over the legacy connection.
+	Leaving []string `json:"leaving,omitempty"`
 	// CommonFolder has all products in it that have no folder of their own. It is from before there was a folder for each: nothing new comes into it.
 	CommonFolder string `json:"commonFolder"`
 	// KeepFolders says that the person chose "Later" when they were asked whether each product should have a folder of its own.

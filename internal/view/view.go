@@ -242,7 +242,7 @@ func status(s control.State, needs int) (Status, *Trouble) {
 		return Status{"Stopping…", Quiet}, nil
 	case s.Link.State == link.LoggedOut:
 		if s.Settings.Account == "" && s.CanPair && s.Notice == "" {
-			return Status{"Not connected", Held}, &Trouble{Title: "Connect a product", Text: "Enter a pairing code under Connected products in Settings."}
+			return Status{"Not connected", Held}, &Trouble{Title: "Connect a product", Text: "In Settings, open Folders and select Connect a product."}
 		}
 		text := "This computer isn’t connected to an account any more. Log in to run agents here."
 		if s.Notice != "" {

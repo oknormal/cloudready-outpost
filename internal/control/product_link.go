@@ -162,6 +162,9 @@ func (t *productTransport) retire(recoverRotation bool) {
 	if candidate != nil && !c.ending {
 		p.connect(c.online, candidate)
 	} else if retired || err != nil {
+		if retired && p.record.Disconnecting {
+			c.clearMigrationLeave(p.id())
+		}
 		p.status, p.wanted = link.Status{State: link.LoggedOut}, nil
 		p.record.Approved, p.record.Operator = false, ""
 		c.stopConnectionAgents(p)
@@ -231,13 +234,15 @@ func (t *productTransport) Hello(version int) protocol.Hello {
 	}
 	if p.upgrade != nil {
 		c.read()
-		folder, err := c.upgradeFolder(p.id())
-		if err == nil && folder != p.upgrade.candidate.Folder {
-			err = errors.New("the product folder changed before the upgrade")
-		}
-		if err != nil {
-			p.abortMigration(err)
-			return protocol.Hello{}
+		if !slices.Contains(c.settings.Leaving, p.id()) {
+			folder, err := c.upgradeFolder(p.id())
+			if err == nil && folder != p.upgrade.candidate.Folder {
+				err = errors.New("the product folder changed before the upgrade")
+			}
+			if err != nil {
+				p.abortMigration(err)
+				return protocol.Hello{}
+			}
 		}
 		candidate, err := c.config.Store.RefreshProductMigration(p.upgrade.candidate)
 		if err != nil {
@@ -280,6 +285,9 @@ func (t *productTransport) Opened(hello protocol.Hello, as protocol.Connected) {
 			c.tell()
 			return
 		}
+	}
+	if p.record.Disconnecting {
+		c.clearMigrationLeave(p.id())
 	}
 	p.wanted = nil // wait for the new stream's current grants before accepting delegated approvals
 	c.saved(p.starts.told(hello.Agents...))

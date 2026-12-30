@@ -3,7 +3,6 @@ package desktop
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,9 +48,9 @@ type panel struct {
 	// from is where something was pressed last that can ask more, such as another folder.
 	from window.Which
 
-	prompt prompt
-	wrong  string // why the text about the other browser wasn't taken, until something else is pressed
-	unfit  string // the same for what was typed about an agent
+	wrong       string // why the text about the other browser wasn't taken, until something else is pressed
+	unfit       string // the same for what was typed about an agent
+	folderWrong string // why a product could not be disconnected
 }
 
 // side is what one of the windows asks.
@@ -87,11 +86,7 @@ type asked struct {
 func (p *panel) show(s view.State) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	other := !reflect.DeepEqual(p.state.Settings.Rules, s.Settings.Rules)
 	p.state = s
-	if other { // and not each time that an agent does something, because it looks through the whole folder
-		p.read()
-	}
 	p.draw()
 }
 
@@ -101,8 +96,7 @@ func (p *panel) draw() {
 	if s.Question = p.small.question(); s.Question == nil && p.home {
 		s.Question = p.state.Settings.Split()
 	}
-	s.Settings.Question = p.settings.question()
-	p.prompt.in(&s.Settings.Prompt)
+	s.Settings.Question, s.Settings.FolderWrong = p.settings.question(), p.folderWrong
 	s.Settings.Browser.Wrong, s.Settings.Agents.Wrong = p.wrong, p.unfit
 	p.window.Show(s)
 }
@@ -268,7 +262,7 @@ func (p *panel) act(in window.Which, a window.Action) {
 		one = here.asked[0]
 	}
 	state, over := p.state, here.last != nil && here.last.ID == a.ID
-	if one == nil && !over && slices.Contains([]window.Do{window.ChooseFolder, window.UndoMove, window.FinishMove, window.LogOut}, a.Do) {
+	if one == nil && !over && slices.Contains([]window.Do{window.ChooseFolder, window.UndoMove, window.FinishMove}, a.Do) {
 		p.from = in
 	}
 	p.mu.Unlock()
@@ -296,8 +290,6 @@ func (p *panel) act(in window.Which, a window.Action) {
 			}
 		}()
 		return
-	case p.prompts(state, a):
-		return
 	}
 	err := p.hands.Do(state.Pressed(a)) // a failure is in the log
 	p.mu.Lock()
@@ -305,12 +297,14 @@ func (p *panel) act(in window.Which, a window.Action) {
 	if a.Do == window.LookAgain { // nobody pressed that
 		return
 	}
-	if p.wrong, p.unfit = "", ""; err != nil { // what was typed is still there, so the page says it
+	if p.wrong, p.unfit, p.folderWrong = "", "", ""; err != nil { // what was typed is still there, so the page says it
 		first, size := utf8.DecodeRuneInString(err.Error())
 		why := string(unicode.ToUpper(first)) + err.Error()[size:] + "."
 		switch {
 		case a.Do == window.Set && a.ID == window.OtherBrowser:
 			p.wrong = why
+		case a.Do == window.DisconnectProduct:
+			p.folderWrong = why
 		case a.Do == window.AddAgent, a.Do == window.TurnOn, a.Do == window.TestAgent:
 			p.unfit = why
 		}
@@ -333,8 +327,7 @@ func (p *panel) shown(in window.Which, open bool) {
 		p.alone, p.home = false, false
 	} else {
 		p.from = window.Small
-		p.prompt.closed()
-		p.wrong, p.unfit = "", ""
+		p.wrong, p.unfit, p.folderWrong = "", "", ""
 	}
 	p.draw()
 	p.mu.Unlock()

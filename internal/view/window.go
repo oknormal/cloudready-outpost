@@ -76,7 +76,7 @@ func (a Agent) window() window.Agent {
 }
 
 func (s Settings) window() window.Settings {
-	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Account: s.Account, Locked: s.Locked, Agents: s.Agents,
+	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Locked: s.Locked, Agents: s.Agents,
 		Legacy: s.Legacy, CanPair: s.CanPair, CanPickPairing: s.CanPickPairing, Pairing: s.Pairing, Connections: s.Connections, Upgrades: s.Upgrades}
 	for _, g := range []struct {
 		name string
@@ -123,13 +123,13 @@ func (s Settings) window() window.Settings {
 		w.Restart = &window.Restart{Agents: r.Agents, Title: r.Title, Text: r.Text, Label: r.Label}
 	}
 	for _, f := range s.Folders {
-		one := window.Folder{ID: f.ID, Name: f.Name, About: f.Path, Own: f.Path != "" && f.With == 0 && f.ID != ""}
+		one := window.Folder{ID: f.ID, Name: f.Name, About: f.Path, Own: f.Path != "" && f.With == 0 && f.ID != "", Disconnecting: f.Disconnecting}
 		if f.ID == "" {
 			one.ID, one.Name = everything, "All products"
 		}
 		switch {
 		case f.Path == "":
-			one.About, one.None = "No folder yet", true
+			one.About = "No folder yet"
 		case f.With > 0:
 			w.Shared = Number(f.With+1, "product") + " share one"
 			one.About += ", with " + Number(f.With, "other product")
@@ -171,7 +171,7 @@ func (s Settings) Split() *window.Question {
 func (s State) Pressed(a window.Action) Action {
 	is := Action{Do: Do(a.Do), ID: a.ID, Value: a.Value, Who: a.Who, Typed: a.Typed}
 	switch {
-	case (a.Do == window.ChooseFolder || a.Do == window.ReadPrompt) && a.ID == everything:
+	case a.Do == window.ChooseFolder && a.ID == everything:
 		is.ID = ""
 	case a.Do == window.Answer && s.Settings.Agents.Test != nil && a.ID == s.Settings.Agents.Test.ID:
 		is.Do = OfTest

@@ -112,7 +112,6 @@ type Control struct {
 	shown   time.Time      // when CloudReady opened something here
 	// What CloudReady wants this computer to be connected to, and what became of the questions about that.
 	wanted      []protocol.ForProduct
-	left        map[string]bool // the person said "Don't connect", and CloudReady may not know it yet
 	closed      map[string]bool // the question was closed, so it doesn't come up again by itself
 	asks        bool            // askOpen is at work
 	asked       string          // the product that it asks about now
@@ -170,7 +169,7 @@ const goodbye = 3 * time.Second
 func New(config Config) (*Control, error) {
 	c := &Control{
 		config: config, out: link.NewOutbox(), screen: make(chan struct{}, 1), reload: make(chan struct{}, 1), back: make(chan struct{}), changed: make(chan struct{}),
-		status: link.Status{State: link.Connecting}, productLinks: map[string]*productLink{}, measuringBack: make(chan struct{}), endedBack: map[*productLink][]chan struct{}{}, left: map[string]bool{}, closed: map[string]bool{}, doing: map[string]doing{}, versions: map[string]string{}, relook: make(chan struct{}, 1), testing: make(chan struct{}, 1), parts: protocol.Computer{Graphics: []protocol.Graphics{}},
+		status: link.Status{State: link.Connecting}, productLinks: map[string]*productLink{}, measuringBack: make(chan struct{}), endedBack: map[*productLink][]chan struct{}{}, closed: map[string]bool{}, doing: map[string]doing{}, versions: map[string]string{}, relook: make(chan struct{}, 1), testing: make(chan struct{}, 1), parts: protocol.Computer{Graphics: []protocol.Graphics{}},
 	}
 	c.life, c.over = context.WithCancel(context.Background())
 	var err error
@@ -344,6 +343,7 @@ func (c *Control) loggedOut(credential string) bool {
 	c.saved(c.starts.told(c.starts.untold()...))
 	c.lost = slices.DeleteFunc(c.lost, func(one Lost) bool { return !strings.HasPrefix(one.Start, "scope:") })
 	c.nothingOpen()
+	c.settleLegacyDisconnects()
 	c.tell()
 	return true
 }
@@ -856,6 +856,9 @@ func (c *Control) Changed(s link.Status) {
 	defer c.mu.Unlock()
 	if c.status != s {
 		c.status = s
+		if s.State == link.LoggedOut && !c.legacy {
+			c.settleLegacyDisconnects()
+		}
 		c.tell()
 		if s.State == link.Connected { // something can have changed since the hello
 			c.tellKinds()
@@ -1136,7 +1139,8 @@ func (c *Control) begin(scope *productLink, m protocol.Start) {
 		return
 	}
 	if scope == nil {
-		if pending := c.productLinks[m.Product.ID]; pending != nil && pending.handingOff() {
+		if pending := c.productLinks[m.Product.ID]; pending != nil && pending.handingOff() &&
+			!slices.Contains(c.settings.Leaving, m.Product.ID) {
 			pending.upgrade.hold(m)
 			return
 		}
@@ -1231,6 +1235,9 @@ func (c *Control) suits() {
 func (c *Control) place(scope *productLink, product protocol.Product, by string) (string, bool, *agents.Failure) {
 	if c.broken != nil {
 		return "", false, &agents.Failure{Reason: protocol.Other, Err: errors.New("the settings are broken")}
+	}
+	if slices.Contains(c.settings.Leaving, product.ID) {
+		return "", false, &agents.Failure{Reason: protocol.NotShared, Err: errors.New("the operator disconnected this product")}
 	}
 	if scope == nil && c.activeProduct(product.ID) {
 		return "", false, &agents.Failure{Reason: protocol.NotShared, Err: errors.New("the product has a scoped connection")}

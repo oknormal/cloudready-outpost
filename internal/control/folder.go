@@ -327,7 +327,7 @@ func (c *Control) ChooseFolder(id string) {
 	if p == nil && id == "" && len(c.settings.Products) == 0 {
 		p = &settings.Product{Name: "all your products"}
 	}
-	if c.ending || c.choosing || p == nil {
+	if c.ending || c.choosing || p == nil || c.upgradingProduct(id) || slices.Contains(c.settings.Leaving, id) {
 		return
 	}
 	c.choosing = true
@@ -361,6 +361,9 @@ func (c *Control) ChooseFolder(id string) {
 
 // Give makes a folder that was checked the one of a product that is there. It looks again whether it still can be, because the settings can have changed.
 func (f Folders) Give(s *settings.Settings, id, folder string) error {
+	if slices.Contains(s.Leaving, id) {
+		return errors.New("this product is disconnecting")
+	}
 	p := s.Product(id)
 	if id == "" && len(s.Products) == 0 {
 		s.CommonFolder = folder

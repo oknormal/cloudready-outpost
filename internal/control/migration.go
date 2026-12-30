@@ -40,6 +40,13 @@ func (p *productLink) handingOff() bool {
 	return p.upgrade != nil && p.upgrade.started && !p.upgrade.failed
 }
 
+// upgradingProduct covers the claim in flight as well as the candidate that can still be promoted.
+func (c *Control) upgradingProduct(id string) bool {
+	p := c.productLinks[id]
+	return c.pairing.upgrade != nil && c.pairing.busy && c.pairing.product.ID == id ||
+		p != nil && p.upgrade != nil && !p.upgrade.failed
+}
+
 // RefreshMigrations fetches the authoritative list for the current account connection.
 func (c *Control) RefreshMigrations() {
 	c.mu.Lock()
@@ -71,7 +78,7 @@ func (c *Control) refreshMigrations() {
 func (c *Control) upgrades() []ProductUpgrade {
 	var all []ProductUpgrade
 	for _, offered := range c.migrationOffers {
-		if c.activeProduct(offered.ID) {
+		if c.activeProduct(offered.ID) || slices.Contains(c.settings.Leaving, offered.ID) {
 			continue
 		}
 		row := ProductUpgrade{ID: offered.ID, Name: offered.Name}
@@ -95,7 +102,8 @@ func (c *Control) upgrades() []ProductUpgrade {
 func (c *Control) BeginProductUpgrade(id string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.legacy || c.linked == "" || !c.pairingAvailable() || c.pairing.busy || c.activeProduct(id) {
+	if !c.legacy || c.linked == "" || !c.pairingAvailable() || c.pairing.busy || c.activeProduct(id) ||
+		slices.Contains(c.settings.Leaving, id) {
 		return
 	}
 	i := slices.IndexFunc(c.migrationOffers, func(one protocol.MigrationProduct) bool { return one.ID == id })
@@ -197,7 +205,9 @@ func (c *Control) restoreMigrations() {
 		if c.activeProduct(id) || credential != "" && !candidate.MatchesLegacy(credential) {
 			continue
 		}
-		if folder, err := c.upgradeFolder(id); err == nil && folder == candidate.Folder {
+		if slices.Contains(c.settings.Leaving, id) {
+			c.startMigration(candidate) // recover the key only to disconnect if CloudReady had already switched
+		} else if folder, err := c.upgradeFolder(id); err == nil && folder == candidate.Folder {
 			c.startMigration(candidate)
 		}
 	}
@@ -230,6 +240,7 @@ func (p *productLink) abortMigration(err error) {
 	p.transport.cancel()
 	held := p.upgrade.held
 	p.upgrade.held = nil
+	c.settleLegacyDisconnects()
 	if c.status.State == link.Connected && !c.ending {
 		for _, m := range held {
 			c.begin(nil, m)
@@ -285,6 +296,9 @@ func (p *productLink) adoptMigration(hello protocol.Hello) error {
 		}
 	}
 	p.out.Restart(replay...)
+	if got.Disconnecting {
+		p.sendLeave()
+	}
 	c.saved(p.starts.told(hello.Agents...))
 	c.saved(p.starts.save())
 	c.tellProducts()
@@ -293,4 +307,20 @@ func (p *productLink) adoptMigration(hello protocol.Hello) error {
 	}
 	c.log("Upgraded the connection for %s", p.record.Product.Name)
 	return nil
+}
+
+// clearMigrationLeave clears the legacy fence after the scoped binding durably owns the disconnect.
+func (c *Control) clearMigrationLeave(id string) {
+	if !slices.Contains(c.settings.Leaving, id) {
+		return
+	}
+	now, err := c.config.Store.Change(func(s *settings.Settings) error {
+		s.Leaving = slices.DeleteFunc(s.Leaving, func(one string) bool { return one == id })
+		return nil
+	})
+	if err != nil {
+		c.log("The pending legacy disconnect for %s couldn't be cleared: %v", id, err)
+		return
+	}
+	c.settings = now
 }

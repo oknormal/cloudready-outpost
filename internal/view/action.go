@@ -180,7 +180,7 @@ func (h Hands) do(a Action) error {
 	case Do(window.RotateLook):
 		c.BeginProductRotation(a.ID, a.Value)
 	case Do(window.DisconnectProduct):
-		c.DisconnectProduct(a.ID)
+		return c.DisconnectProduct(a.ID)
 	case Do(window.PairChoose):
 		c.ChoosePairingFolder(a.ID)
 	case Do(window.PairConnect):

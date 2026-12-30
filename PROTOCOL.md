@@ -1070,7 +1070,7 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 
 ### A product-scoped connection
 
-A product owner or admin creates a short-lived pairing code in CloudReady's Outposts settings. The operator enters the code in Outpost under Connected products, reviews the product and its folder, and confirms on the computer. A product connection has one credential and uses the existing HTTPS event stream and reply endpoint. The installation still holds the local settings for folders, sandboxing, agent logins and command approvals.
+A product owner or admin creates a short-lived pairing code in CloudReady's Outposts settings. The operator enters the code in Outpost under Folders, reviews the product and its folder, and confirms on the computer. A product connection has one credential and uses the existing HTTPS event stream and reply endpoint. The installation still holds the local settings for folders, sandboxing, agent logins and command approvals.
 
 | Request | JSON body | JSON response |
 | --- | --- | --- |

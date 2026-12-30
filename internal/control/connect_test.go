@@ -1,8 +1,10 @@
 package control_test
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -262,6 +264,63 @@ func TestCloudReadyDisconnectsAProduct(t *testing.T) {
 	}
 	r.person.Answers <- ask.Yes
 	if q := r.asks(2); !strings.HasSuffix(q.Text, "\n"+filepath.Join("~", "blog")) { // where it was before is suggested
+		t.Errorf("%+v", q)
+	}
+}
+
+func TestLocalLegacyDisconnectSurvivesRestart(t *testing.T) {
+	r := set(t, func(s *settings.Settings) {
+		home, _ := os.UserHomeDir()
+		folder := filepath.Join(home, "blog")
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		folder, err := filepath.EvalSymlinks(folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Products = append(s.Products, settings.Product{ID: blog.ID, Name: blog.Name, Folder: folder, Others: protocol.Yes})
+	})
+	r.server.Connected(1)
+	shared := start(1)
+	shared.Product, shared.By = protocol.Product{ID: blog.ID, Name: blog.Name}, fake.Nora
+	shared.Chat, shared.Name = "other", ""
+	r.server.Send(shared)
+	blogAgent := r.runner.Agent(t, 1)
+	r.server.Send(start(2))
+	shopAgent := r.runner.Agent(t, 2)
+
+	r.server.Refuse(func(*http.Request) int { return http.StatusBadGateway })
+	r.server.Drop()
+	if err := r.DisconnectProduct(blog.ID); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := r.store.Load()
+	if err != nil || !slices.Equal(saved.Leaving, []string{blog.ID}) || saved.Product(blog.ID) != nil ||
+		blogAgent.Ctx.Err() == nil || shopAgent.Ctx.Err() != nil {
+		t.Fatalf("disconnect did not stop only Blog and persist the leave: %v, %v", saved.Leaving, err)
+	}
+
+	r.quit()
+	r.server.Refuse(nil)
+	r.run()
+	r.server.Connected(2)
+	fake.Eventually(t, "CloudReady gets the disconnect after Outpost restarts", func() bool {
+		return slices.ContainsFunc(r.server.Got(), func(m protocol.FromComputer) bool {
+			leave, ok := m.(protocol.Leave)
+			return ok && leave.Product == blog.ID
+		})
+	})
+	shared.Start = "start_3"
+	r.server.Send(shared)
+	r.states(shared.Start, "failed:not-shared")
+	r.server.Has(shop)
+	fake.Eventually(t, "the disconnect is cleared after CloudReady stops listing Blog", func() bool {
+		saved, err := r.store.Load()
+		return err == nil && len(saved.Leaving) == 0
+	})
+	r.server.Has(shop, blog)
+	if q := r.asks(1); q.Title != "Connect this computer to Blog?" {
 		t.Errorf("%+v", q)
 	}
 }

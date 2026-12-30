@@ -52,7 +52,6 @@ func TestWindow(t *testing.T) {
 		{window.Action{Do: window.ChooseFolder, ID: "prod_blog"}, Action{Do: ChooseFolder, ID: "prod_blog"}},
 		{window.Action{Do: window.Rename}, Action{Do: Rename}},
 		{window.Action{Do: window.StopAll}, Action{Do: StopAll}},
-		{window.Action{Do: window.LogOut}, Action{Do: LogOut}},
 		{window.Action{Do: window.Quit}, Action{Do: Quit}},
 	} {
 		if err := w.Allows(one.pressed); err != nil {

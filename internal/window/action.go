@@ -23,7 +23,6 @@ const (
 	Migrate           Do = "migrate"       // ID is the terminal
 	TryAgain          Do = "try-again"     // connect now
 	LogIn             Do = "log-in"        //
-	LogOut            Do = "log-out"       //
 	Quit              Do = "quit"          //
 	Answer            Do = "answer"        // ID is the question, Value the answer, and Items what was chosen in it
 	ChooseFolder      Do = "choose-folder" // opens the question of the system for a folder. ID is the product, or the question with a Pick
@@ -38,7 +37,6 @@ const (
 	AddSite           Do = "add-site"      // ID is one of the refused websites
 	UpdateIt          Do = "update"        // the newer version of Settings.Update. The person is asked first
 	CheckNow          Do = "check-now"     // looks for a newer version than that of Settings.Update
-	ReadPrompt        Do = "read-prompt"   // brings Told, and keeps it as it is now until the window of the settings closes. ID is the product
 	LookAgain         Do = "look-again"    // looks now which agents are installed and ready, because somebody opened their page
 	MakeDefault       Do = "make-default"  // ID is the enabled agent to make the default
 	TurnOn            Do = "turn-on"       // ID is one of the agents that are off, or that were found. It is tested first
@@ -70,9 +68,9 @@ type Action struct {
 
 // has says which fields an action has, as "id", "value", "items", "who" and "typed". Only Items can be left out.
 var has = map[Do]string{
-	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", LogOut: "", Quit: "",
+	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", Quit: "",
 	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", Rename: "", AskProducts: "", AddSite: "id",
-	ReadPrompt: "id", UpdateIt: "", CheckNow: "",
+	UpdateIt: "", CheckNow: "",
 	LookAgain: "", MakeDefault: "id", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
 	PairLook: "value", PairChoose: "id", PairConnect: "id", PairCancel: "", AllowProduct: "id value", Operator: "id value", RotateLook: "id value", DisconnectProduct: "id", UpgradeList: "", UpgradeReview: "id",
 }
@@ -126,8 +124,6 @@ func (s State) Allows(a Action) error {
 		ok = len(s.Joining) > 0
 	case StopAll, Rename:
 		ok = !s.Settings.Off
-	case LogOut:
-		ok = !s.Settings.Off && (s.Settings.Legacy || len(s.Settings.Connections) == 0)
 	case PairLook:
 		ok = s.Settings.CanPair && !s.Settings.Pairing.Busy && s.Settings.Pairing.Product == "" && len(a.Value) <= 128
 	case PairChoose, PairConnect:
@@ -141,14 +137,24 @@ func (s State) Allows(a Action) error {
 	case UpgradeReview:
 		ok = s.Settings.Legacy && s.Settings.CanPair && !s.Settings.Pairing.Busy &&
 			slices.ContainsFunc(s.Settings.Upgrades, func(one ProductUpgrade) bool { return one.ID == a.ID && one.Ready })
-	case RotateLook, DisconnectProduct:
-		for _, p := range s.Settings.Connections {
-			if p.ID != a.ID || !p.Active || p.Disconnecting || s.Settings.Locked {
-				continue
-			}
-			ok = a.Do == DisconnectProduct || s.Settings.CanPair && !s.Settings.Pairing.Busy && s.Settings.Pairing.Product == "" && len(a.Value) <= 128
+	case DisconnectProduct:
+		if s.Settings.Locked || slices.ContainsFunc(s.Settings.Folders, func(f Folder) bool {
+			return f.ID == a.ID && f.Disconnecting
+		}) {
 			break
 		}
+		scoped := slices.IndexFunc(s.Settings.Connections, func(p ProductAccess) bool { return p.ID == a.ID })
+		if scoped >= 0 {
+			p := s.Settings.Connections[scoped]
+			ok = (p.Active || p.Upgrading) && !p.Disconnecting
+		} else {
+			ok = s.Settings.Legacy && a.ID != "all" && in(s.Settings.Folders, a.ID)
+		}
+	case RotateLook:
+		ok = !s.Settings.Locked && s.Settings.CanPair && !s.Settings.Pairing.Busy && s.Settings.Pairing.Product == "" &&
+			len(a.Value) <= 128 && slices.ContainsFunc(s.Settings.Connections, func(p ProductAccess) bool {
+			return p.ID == a.ID && p.Active && !p.Disconnecting
+		})
 	case AllowProduct, Operator:
 		for _, p := range s.Settings.Connections {
 			if s.Settings.Locked || !p.Active || p.ID != a.ID {
@@ -200,8 +206,6 @@ func (s State) Allows(a Action) error {
 		ok = err == nil && n >= 1 && n <= s.Settings.MostAgents && !s.Settings.Locked
 	case AddSite:
 		ok = slices.Contains(s.Settings.Refused, a.ID) && !s.Settings.Locked
-	case ReadPrompt:
-		ok = in(s.Settings.Folders, a.ID)
 	case LookAgain:
 		ok = true
 	case MakeDefault:

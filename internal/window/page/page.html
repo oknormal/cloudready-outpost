@@ -82,7 +82,6 @@ footer { display: flex; justify-content: space-between; gap: 18px; padding: 14px
 .step:hover:enabled { border-color: var(--brand); }
 output { flex: none; min-width: 32px; font-size: 20px; font-weight: 800; text-align: center; }
 .note { padding: 2px var(--side) 8px; }
-.told { width: 100%; height: 220px; overflow: hidden auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); font-size: 14px; line-height: 1.45; white-space: pre-wrap; -webkit-user-select: text; user-select: text; cursor: text; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .two { display: grid; gap: 2px; }
 .two small { font-weight: 400; }
 .question { display: grid; gap: 14px; padding: 28px; }
@@ -113,6 +112,8 @@ textarea:disabled { opacity: 0.7; cursor: default; }
 .line > svg { flex: none; color: var(--mute); }
 .box > * + * { border-top: 1px solid var(--line); }
 .box .in { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.folder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.folder-list > div + div { border-top: 1px solid var(--line); }
 .in > .grow { display: grid; gap: 2px; }
 .box.on { border-color: var(--blue); background: var(--ground); }
 .pick { justify-self: start; }
@@ -167,8 +168,7 @@ nav small { font-weight: 700; }
   let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
   let changing = '', removing = '', form; // of the agents of this computer: whose settings are open, which one goes, and what is typed about one
   let tested, tried = false; // the test that was there last, and whether what is wrong is about something that was pressed here
-  let reading; // whose instructions are read, in the starting prompt
-  let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '';
+  let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '', showUpgrades = false;
   const draftOperator = new Map();
 
   // ---- What holds the page. Each system has its own way
@@ -308,11 +308,11 @@ nav small { font-weight: 700; }
       a.lost ? button('btn', 'OK', () => act('seen', a.id), { 'aria-label': `OK: ${a.name}` }) : button('btn', 'Stop', () => act('stop', a.id), { 'aria-label': `Stop ${a.name}` }));
   };
 
-  /** Products with their folders. In a question, one that has its own needs nothing more. In the settings, all can get another one. */
-  const folders = (all, asked, locked) => el('div', { class: 'box' }, all.map((f) => el('div', { class: 'in', key: f.id },
-    el('div', { class: 'grow' }, el('b', {}, f.name), el('small', {}, f.about), f.own && !asked && el('b', { class: 'good small' }, 'Only this product')),
-    f.own && asked ? el('span', { class: 'good small' }, el('b', {}, 'Only this product'))
-      : button('btn', asked || f.none ? 'Choose a folder' : 'Change', () => act('choose-folder', f.id), { key: 'choose', 'aria-label': `${asked || f.none ? 'Choose a' : 'Change the'} folder for ${f.name}`, disabled: locked }))));
+  /** Folder choices in the question about giving each product its own folder. */
+  const folderChoices = (all) => el('div', { class: 'box' }, all.map((f) => el('div', { class: 'in', key: f.id },
+    el('div', { class: 'grow' }, el('b', {}, f.name), el('small', {}, f.about)),
+    f.own ? el('span', { class: 'good small' }, el('b', {}, 'Only this product'))
+      : button('btn', 'Choose a folder', () => act('choose-folder', f.id), { 'aria-label': `Choose a folder for ${f.name}` }))));
 
   /** Agents have earlier settings. After "Not now" it is one line, until there are more of them or something else is changed here. */
   const offer = (r, locked) => {
@@ -321,12 +321,6 @@ nav small { font-weight: 700; }
     return el('div', { class: 'ask', key: 'offer' }, el('b', {}, r.title), el('small', {}, r.text), el('div', { class: 'answers' }, button('btn large blue', r.label, restart, { key: 'restart', disabled: locked }),
       button('btn large', 'Not now', () => { later = r.agents; draw(); })));
   };
-
-  /** Asks for what Outpost tells an agent of one product. */
-  function read(id) {
-    reading = id;
-    if (id) act('read-prompt', id);
-  }
 
   // ---- Its views
   const views = {
@@ -366,7 +360,7 @@ nav small { font-weight: 700; }
         q.pick && el('div', { class: 'box on', key: 'pick' }, el('div', { class: 'in' }, el('div', { class: 'grow' }, el('b', {}, q.pick.path), el('small', {}, q.pick.about)))),
         q.pick && button('link pick', 'Choose another folder', () => act('choose-folder', q.id)),
         wrong(q.pick?.wrong),
-        q.folders && folders(q.folders, true),
+        q.folders && folderChoices(q.folders),
         q.items && items(q), q.note && el('small', { key: 'note' }, q.note), answers(q));
   const wordOf = (one) => one.values.find((v) => v.value === one.value)?.label ?? one.value;
 
@@ -420,6 +414,92 @@ nav small { font-weight: 700; }
     rest().focus();
   };
 
+  function openPair(id = '') {
+    pairForm = true;
+    pairCode = '';
+    rotateFor = id;
+    if (page !== 'folders') turn('folders');
+    else draw();
+    root.querySelector('#pairing-code')?.focus();
+  }
+
+  function pairing(s, p) {
+    const cancel = () => { pairForm = false; pairCode = rotateFor = ''; act('pair-cancel'); draw(); };
+    if (p.product) return el('section', { key: 'review' }, el('div', { class: 'text whole question' },
+      el('h2', {}, p.upgrade ? `Use a product key for ${p.product}` : p.rotation ? `Replace the key for ${p.product}` : `Connect to ${p.product}`),
+      el('div', { class: 'line set' }, el('div', { class: 'grow two' }, el('b', {}, 'Working folder'),
+        el('span', {}, p.folder || 'Choose a folder'), p.about && el('small', {}, p.about)),
+        !p.rotation && !p.upgrade && s.canPickPairing && button('btn', 'Choose folder', () => act('pair-choose', p.id), { disabled: p.busy })),
+      p.upgrade && note('This product uses its current folder and the sandbox. Operator approvals stay on this computer.'),
+      p.wrong && wrong(p.wrong),
+      el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Working…' : p.upgrade ? 'Use product key' : p.rotation ? 'Replace key' : 'Connect',
+        () => { pairForm = false; rotateFor = ''; act('pair-connect', p.id); }, { disabled: !s.canPair || p.busy || !p.rotation && !p.folder }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
+    const code = el('input', { type: 'text', id: 'pairing-code', maxlength: 32, autocomplete: 'off', spellcheck: 'false',
+      placeholder: 'XXXXX-XXXXX', disabled: p.busy, change: (value) => { pairCode = value; draw(); } });
+    code.value = pairCode;
+    return el('section', { key: 'code' }, el('div', { class: 'text whole question' },
+      el('h2', {}, (rotateFor || p.target) ? 'Rotate key' : 'Connect a product'),
+      el('label', { class: 'field', for: 'pairing-code' }, el('b', {}, (rotateFor || p.target) ? 'Replacement code' : 'Pairing code'), code,
+        el('small', {}, 'Enter the code from CloudReady’s Outposts settings.')),
+      p.wrong && wrong(p.wrong),
+      el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Checking…' : 'Review connection', () => {
+        const typed = pairCode.trim();
+        pairCode = '';
+        const target = rotateFor || p.target;
+        if (typed && target) act('rotate-look', target, typed);
+        else if (typed) act('pair-look', undefined, typed);
+      }, { disabled: !s.canPair || p.busy || !pairCode.trim() }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
+  }
+
+  function folderSettings(s) {
+    return el('div', { class: 'box folder-list' }, s.folders.map((f) => {
+      const access = s.connections?.find((p) => p.id === f.id);
+      const leaving = f.disconnecting || access?.disconnecting;
+      const changingKey = s.pairing?.upgrade && s.pairing.busy && s.pairing.target === f.id;
+      const canDisconnect = !leaving && f.id !== 'all' && (access ? access.active || access.upgrading : s.legacy);
+      const confirm = canDisconnect && disconnecting === f.id;
+      return el('div', { key: f.id },
+        el('div', { class: 'in' }, el('div', { class: 'grow' },
+          el('b', {}, f.name), el('small', {}, f.about),
+          leaving ? el('small', { class: 'held', role: 'status' }, 'Disconnecting')
+            : access && el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
+          el('div', { class: 'folder-actions' },
+            button('btn', 'Change Folder', () => act('choose-folder', f.id), { 'aria-label': `Change Folder for ${f.name}`, disabled: s.locked || leaving || changingKey || access && !access.active }),
+            canDisconnect && button('btn', 'Disconnect', () => { disconnecting = f.id; draw(); }, { 'aria-label': `Disconnect ${f.name}`, disabled: s.locked }))),
+        access?.wrong && el('div', { class: 'more' }, wrong(access.wrong)),
+        leaving && el('div', { class: 'more' }, el('small', {}, 'Outpost will finish disconnecting when it can reach CloudReady.')),
+        confirm && el('div', { class: 'more', role: 'alert' },
+          el('span', { class: 'small' }, `Disconnect ${f.name}? Its agents will stop. Your files stay in this folder.`),
+          el('div', { class: 'answers' },
+            button('btn blue', 'Disconnect product', () => {
+              disconnecting = '';
+              act('disconnect-product', f.id);
+              draw();
+            }, { disabled: s.locked }),
+            button('link', 'Cancel', () => { disconnecting = ''; draw(); }))));
+    }));
+  }
+
+  function upgrades(s) {
+    if (!s.legacy || !s.folders?.some((f) => f.id !== 'all' && !s.connections?.some((p) => p.id === f.id))) return;
+    return [
+      el('div', { class: 'line set', key: 'upgrades' }, el('span', { class: 'grow' }, 'Product connection keys'),
+        button('btn', 'Manage', () => {
+          showUpgrades = !showUpgrades;
+          if (showUpgrades) act('upgrade-list');
+          draw();
+        }, { 'aria-expanded': String(showUpgrades), 'aria-label': 'Manage product connection keys' })),
+      showUpgrades && el('div', { class: 'rows', key: 'upgrade-list' },
+        s.upgrades?.length ? s.upgrades.map((one) => el('div', { class: 'line set', key: one.id },
+          el('div', { class: 'grow two' }, el('b', {}, one.name), one.why && el('small', { role: 'status' }, one.why)),
+          button('btn', 'Use product key', () => {
+            turn('folders');
+            act('upgrade-review', one.id);
+          }, { 'aria-label': `Use product key for ${one.name}`, disabled: !one.ready || !s.canPair })))
+          : note('No connections are ready to switch to a product key.')),
+    ];
+  }
+
   // ---- The pages of the settings
   const pages = {
     general: {
@@ -441,77 +521,27 @@ nav small { font-weight: 700; }
               { key: v.value, role: 'radio', 'aria-checked': String(v.value === itself.value), disabled: locked })))),
           !s.off && row('Rename this Outpost', 'In CloudReady', 'Rename', () => act('rename')),
           !s.off && row('Stop all agents', '', 'Stop all', () => act('stop-all')),
-          !s.off && (s.legacy || !s.connections?.length) && row('Log out', s.account, 'Log out', () => act('log-out')),
+          upgrades(s),
           row('Quit Outpost', '', 'Quit', () => act('quit')));
       },
     },
 
-    connected: {
-      name: 'Connected products',
+    folders: {
+      name: 'Folders',
+      mark: () => state.settings.shared,
       parts() {
         const s = state.settings, p = s.pairing ?? {};
-        const cancel = () => { pairForm = false; pairCode = rotateFor = ''; act('pair-cancel'); draw(); };
-        const openPair = (id = '') => {
-          pairForm = true;
-          rotateFor = id;
-          draw();
-          root.querySelector('#pairing-code')?.focus();
-        };
-        if (!pairForm && !p.product && !p.wrong) return [
-          s.connections?.map((access) => el('section', { key: access.id },
-            el('div', { class: 'line set' },
-              el('div', { class: 'grow two' }, el('b', {}, access.name), el('small', {}, access.folder)),
-              el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
-            access.disconnecting && note('Outpost will finish disconnecting when it can reach CloudReady.'),
-            !access.active && !access.disconnecting && note('Create a new pairing code in CloudReady to reconnect this product.'),
-            access.wrong && wrong(access.wrong),
-            access.active && !access.disconnecting && el('div', { class: 'text' },
-              button('link', 'Permissions', () => turn('permissions'), { 'aria-label': `Permissions for ${access.name}` }),
-              button('link', 'Rotate key', () => openPair(access.id), { 'aria-label': `Rotate key for ${access.name}`, disabled: !s.canPair }),
-              button('link', 'Disconnect', () => { disconnecting = access.id; draw(); }, { 'aria-label': `Disconnect ${access.name}`, disabled: s.locked })),
-            disconnecting === access.id && access.active && !access.disconnecting && el('div', { class: 'more', key: 'confirm-disconnect' },
-              el('span', { class: 'small' }, `Disconnect ${access.name}? Its agents will stop. Reconnecting requires a new pairing code.`),
-              el('div', { class: 'answers' }, button('btn blue', 'Disconnect product', () => {
-                disconnecting = '';
-                act('disconnect-product', access.id);
-                draw();
-              }), button('link', 'Cancel', () => { disconnecting = ''; draw(); }))))),
-          s.legacy && el('section', { key: 'legacy' }, note('CloudReady account connection'),
-            s.folders?.filter((f) => f.name && f.id !== 'all' && !s.connections?.some((p) => p.id === f.id)).map((f) => {
-              const upgrade = s.upgrades?.find((one) => one.id === f.id);
-              return el('div', { class: 'line set', key: f.id },
-                el('div', { class: 'grow two' }, el('b', {}, upgrade?.name || f.name), el('small', {}, f.about),
-                  upgrade?.why && el('small', { role: 'status' }, upgrade.why)),
-                upgrade && button('btn', 'Upgrade connection', () => act('upgrade-review', f.id),
-                  { 'aria-label': `Upgrade connection for ${f.name}`, disabled: !upgrade.ready || !s.canPair }));
-            })),
+        const switching = p.upgrade && p.busy;
+        if (!switching && (pairForm || p.product || p.wrong)) return pairing(s, p);
+        return [switching && pairing(s, p),
+          s.folderWrong && el('div', { class: 'text', key: 'folder-error' }, wrong(s.folderWrong)),
+          !!s.folders?.length && el('section', { key: 'folders' },
+          el('div', { class: 'text whole' }, folderSettings(s))),
+          s.moves?.length && el('section', { key: 'moves' }, el('h2', {}, 'Moved projects'), s.moves.map((m) => el('div', { class: 'line', key: m.id },
+            el('div', { class: 'agent' }, el('b', { class: 'name' }, m.name), el('small', {}, m.about)),
+            button('btn', 'Undo', () => act('undo-move', m.id), { 'aria-label': `Undo moving the projects of ${m.name}`, disabled: s.locked })))),
           el('section', { key: 'connect' }, el('div', { class: 'text' },
-            button('btn blue', 'Connect a product', () => openPair(), { disabled: !s.canPair }))),
-        ];
-        if (p.product) return el('section', { key: 'review' }, el('div', { class: 'text whole question' },
-          el('h2', {}, p.upgrade ? `Upgrade the connection for ${p.product}` : p.rotation ? `Replace the key for ${p.product}` : `Connect to ${p.product}`),
-          el('div', { class: 'line set' }, el('div', { class: 'grow two' }, el('b', {}, 'Working folder'),
-            el('span', {}, p.folder || 'Choose a folder'), p.about && el('small', {}, p.about)),
-            !p.rotation && !p.upgrade && s.canPickPairing && button('btn', 'Choose folder', () => act('pair-choose', p.id), { disabled: p.busy })),
-          p.upgrade && note('This product uses its current folder and the sandbox. Operator approvals stay on this computer.'),
-          p.wrong && wrong(p.wrong),
-          el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Working…' : p.upgrade ? 'Upgrade connection' : p.rotation ? 'Replace key' : 'Connect',
-            () => { pairForm = false; act('pair-connect', p.id); }, { disabled: !s.canPair || p.busy || !p.rotation && !p.folder }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
-        const code = el('input', { type: 'text', id: 'pairing-code', maxlength: 32, autocomplete: 'off', spellcheck: 'false',
-          placeholder: 'XXXXX-XXXXX', disabled: p.busy, change: (value) => { pairCode = value; draw(); } });
-        code.value = pairCode;
-        return el('section', { key: 'code' }, el('div', { class: 'text whole question' },
-          el('h2', {}, (rotateFor || p.target) ? 'Rotate key' : 'Connect a product'),
-          el('label', { class: 'field', for: 'pairing-code' }, el('b', {}, (rotateFor || p.target) ? 'Replacement code' : 'Pairing code'), code,
-            el('small', {}, 'Enter the code from CloudReady’s Outposts settings.')),
-          p.wrong && wrong(p.wrong),
-          el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Checking…' : 'Review connection', () => {
-            const typed = pairCode.trim();
-            pairCode = '';
-            const target = rotateFor || p.target;
-            if (typed && target) act('rotate-look', target, typed);
-            else if (typed) act('pair-look', undefined, typed);
-          }, { disabled: !s.canPair || p.busy || !pairCode.trim() }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
+            button('btn blue', 'Connect a product', () => openPair(), { disabled: !s.canPair || p.busy })))];
       },
     },
 
@@ -579,7 +609,8 @@ nav small { font-weight: 700; }
             el('div', { class: 'answers' }, p.allowed
               ? button('btn', 'Revoke local approval', () => act('allow-product', p.id, 'no'), { disabled: s.locked })
               : button('btn blue', 'Allow product use', () => act('allow-product', p.id, 'yes'), { disabled: !p.canAllow || s.locked })),
-            delegate(p)))),
+            delegate(p),
+            button('link', 'Rotate key', () => openPair(p.id), { 'aria-label': `Rotate key for ${p.name}`, disabled: !s.canPair })))),
           s.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
             rows(g.settings, s.locked, (id, value) => act('set', id, value)), g.notes?.map(note)))];
       },
@@ -640,37 +671,6 @@ nav small { font-weight: 700; }
       },
     },
 
-    prompt: {
-      name: 'Starting prompt',
-      parts() {
-        const s = state.settings, p = s.prompt, of = s.folders?.find((f) => f.id === reading), told = p.told?.id === reading ? p.told : undefined;
-        return [
-          el('section', { key: 'yours' }, el('div', { class: 'text' },
-            el('div', { class: 'two' }, el('b', {}, 'Your part'), el('small', {}, 'You change it in CloudReady.')),
-            !s.off && button('link', 'Open CloudReady', () => act('rename')))),
-          el('section', { key: 'told' }, el('div', { class: 'text whole' },
-            el('div', { class: 'two' }, el('b', { id: 'told' }, 'Outpost’s part'), el('small', {}, 'Outpost writes this from your settings, so it can’t be edited.')),
-            s.folders?.length > 1 && el('div', { class: 'answers', role: 'radiogroup', key: 'products', 'aria-label': 'Product' },
-              s.folders.map((f) => button('btn', f.name, () => { read(f.id); draw(); }, { key: f.id, role: 'radio', 'aria-checked': String(f.id === reading) }))),
-            !of ? el('small', { key: 'none' }, 'It is here once this computer is connected to a product.')
-              : told?.why ? el('small', { key: 'why' }, told.why) : el('div', { class: 'told', key: `told ${reading}`, tabindex: '0', role: 'region', 'aria-labelledby': 'told', 'aria-busy': !told && 'true' }, told?.text))),
-        ];
-      },
-    },
-
-    folders: {
-      name: 'Folders',
-      is: () => state.settings.folders?.length,
-      mark: () => state.settings.shared,
-      parts() {
-        const s = state.settings;
-        return [el('section', { key: 'folders' }, el('p', { class: 'text small' }, s.shared ? 'Your agents can use the shared folder. Assign a dedicated folder to isolate a product’s agents and share this Outpost with your team.' : 'Agents can access their product’s folder.'),
-          el('div', { class: 'text whole' }, folders(s.folders, false, s.locked))),
-          s.moves?.length && el('section', { key: 'moves' }, el('h2', {}, 'Moved projects'), s.moves.map((m) => el('div', { class: 'line', key: m.id },
-            el('div', { class: 'agent' }, el('b', { class: 'name' }, m.name), el('small', {}, m.about)),
-            button('btn', 'Undo', () => act('undo-move', m.id), { 'aria-label': `Undo moving the projects of ${m.name}`, disabled: s.locked }))))];
-      },
-    },
 
     sites: {
       name: 'Refused websites',
@@ -711,10 +711,13 @@ nav small { font-weight: 700; }
     sure = draft = form = undefined;
     changing = removing = '';
     tried = false;
-    if (to !== 'connected') pairCode = '';
+    disconnecting = '';
+    if (to !== 'folders') {
+      pairForm = false;
+      pairCode = rotateFor = '';
+      if (!state.settings.pairing.busy && (state.settings.pairing.product || state.settings.pairing.wrong)) act('pair-cancel');
+    }
     if (to === 'agents') act('look-again');
-    if (to === 'connected' && state.settings.legacy) act('upgrade-list');
-    if (to === 'prompt') read(state.settings.folders?.[0].id);
     draw();
   }
 
@@ -797,8 +800,6 @@ nav small { font-weight: 700; }
     /** What is shown from now on. */
     state(next) {
       state = next;
-      const folders = next.settings.folders;
-      if (apart && page === 'prompt' && folders?.length && !folders.some((f) => f.id === reading)) read(folders[0].id); // that product is gone
       limit = undefined;
       const { test } = next.settings.agents;
       if (test && test.id !== tested) form = undefined; // it is taken
