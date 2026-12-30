@@ -130,7 +130,11 @@ CGO_ENABLED=0 go test ./...
 
 Tests that need something the computer doesn't have are skipped. `go test -v ./...` shows which ones and why. On Linux, the sandbox tests need the packages above and `curl`, `git`, `python3` and `procps`. The tests of the icon need `dbus-daemon`, and those of the window need `Xvfb` and WebKitGTK 4.1. On Windows, the sandbox tests need the sandbox and `git`, and that of the window needs WebView2. On Windows and macOS, the window comes up on the screen for a few seconds.
 
-The tests use temporary folders and don't change your settings. `OUTPOST_TEST_LOGIN=1` enables an additional test that starts and removes a real service in your account.
+The tests use temporary folders and don't change your settings.
+
+`OUTPOST_TEST_CODEX_PREFERENCES=1 go test -v ./internal/acp -run TestRealCodexPersonalPreflight` opts into isolated checks of the installed Codex app-server using its existing account. Model names are test fixtures only. It verifies Chat, Planning and Execution model/effort settings through Outpost's real no-turn preflight and a provider thread read. It creates ephemeral threads, sends no prompt and stops the isolated processes. Persistent cross-process resume is not covered because Codex cannot resume an ephemeral rollout. The fixture tests cover resume and failure handling independently.
+
+ `OUTPOST_TEST_LOGIN=1` enables an additional test that starts and removes a real service in your account.
 
 The tests of the Docker for agents need the internet, and a folder that keeps its programs between them: `OUTPOST_TEST_DOCKER=~/.cache/outpost-test-docker go test ./internal/sandbox`. That downloads about 330 MB once. Those in `internal/claude` need a folder that has them already.
 

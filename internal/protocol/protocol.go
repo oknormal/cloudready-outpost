@@ -20,7 +20,8 @@ import (
 // Version is the number of the protocol. Every change of a message is a new number. With a CloudReady that doesn't know this one, Outpost still speaks
 // those before it, down to Oldest.
 const (
-	Version       = 10 // older.go has what is different before Naming
+	Version       = 11 // older.go has what is different before Naming
+	Preferences   = 11 // personal role policy and verified runtime
 	ProductScoped = 10 // product credentials use the same messages as Naming
 	Naming        = 9  // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
 	Browsing      = 8  // which browser agents can use here, and what for: AgentBrowser in Hello, and Browser in Start
@@ -198,7 +199,9 @@ type Start struct {
 	Browser ForBrowser `json:"browser"`
 	// Agent is the id of the Kind to start, one of those that this computer named itself. Empty for the one that is First here. It is never a command. Before
 	// Naming it is ClaudeCode.
-	Agent string `json:"agent"`
+	Agent  string  `json:"agent"`
+	Policy *Policy `json:"policy,omitzero"`
+	Role   Role    `json:"role,omitzero"`
 }
 
 // ForBrowser is what the owner and admins of the product chose in CloudReady for the browser of this computer. It can only take away: what counts first is
@@ -323,7 +326,8 @@ type Hello struct {
 	Kinds []Kind `json:"kinds"`
 	// Folder is the one that all agents work in, as the person sees it. Only a CloudReady before Sharing gets it, in place of Products, OthersMay,
 	// AgentLimit and Prompt.
-	Folder string `json:"-"`
+	Folder           string `json:"-"`
+	PreferredBrowser string `json:"preferredBrowser,omitzero"`
 }
 
 // Kind is one of the agents that this computer has, such as Claude Code, as far as CloudReady hears about it. Its command and where its login is are never sent.
@@ -1084,7 +1088,7 @@ func (m Start) check() error {
 	if !m.Own && (m.Name != "" || m.Takes != "") {
 		return fmt.Errorf("an agent of someone else has a name or takes over") // without either of them
 	}
-	return first(m.checkOwn(), m.By.check(), CheckPrompt(m.Prompt), m.Browser.check(), optional(m.Agent, kindID))
+	return first(m.checkOwn(), m.By.check(), CheckPrompt(m.Prompt), m.Browser.check(), optional(m.Agent, kindID), m.Policy.Check(), optional(string(m.Role), checkRole))
 }
 
 func (b ForBrowser) check() error {
@@ -1119,14 +1123,14 @@ func (m Choose) check() error {
 
 func (m Hello) check() error {
 	if m.Operator != "" {
-		if m.Protocol != ProductScoped {
+		if m.Protocol < ProductScoped {
 			return errors.New("this protocol does not support an operator delegation")
 		}
 		if err := id("operator", m.Operator); err != nil {
 			return err
 		}
 	}
-	return first(between("protocol", m.Protocol, Naming, Version), m.checkBrowses(), Kinds{m.Kinds}.check())
+	return first(between("protocol", m.Protocol, Naming, Version), m.checkBrowses(), Kinds{m.Kinds}.check(), optional(m.PreferredBrowser, func(v string) error { return oneOf("preferredBrowser", v, "debugger", "headless", "other") }))
 }
 
 // checkBrowses is what a hello has since Browsing.

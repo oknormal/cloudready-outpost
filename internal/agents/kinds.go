@@ -20,6 +20,10 @@ type Kinds struct {
 }
 
 func (k Kinds) of(job Job) (Runner, error) {
+	if job.Policy != nil && job.Kind.Way != settings.WayCodex {
+		return nil, PolicyUnsupported(job, "This provider cannot verify personal model preferences; choose Codex or update its adapter")
+	}
+
 	runner := k.Ways[job.Kind.Way]
 	if job.Kind.ID == "" {
 		runner = k.Own[protocol.ClaudeCode]
@@ -114,4 +118,16 @@ func Keeps(kind settings.Kind, s settings.Settings, sandbox protocol.Sandbox, by
 		return &Failure{Reason: protocol.CantKeep, Permission: of, Err: fmt.Errorf("%s can't be held to %q, which is set to %q, because it isn't known to ask", kind.Name, of, is)}
 	}
 	return nil
+}
+
+func (k Kinds) Verify(ctx context.Context, job Job, host Host) error {
+	runner, err := k.of(job)
+	if err != nil {
+		return err
+	}
+	v, ok := runner.(Verifier)
+	if !ok {
+		return PolicyUnsupported(job, "This provider cannot preflight a safe replacement")
+	}
+	return v.Verify(ctx, job, host)
 }

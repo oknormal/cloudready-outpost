@@ -15,6 +15,8 @@
 package keep
 
 import (
+	"context"
+	"encoding/json/jsontext"
 	"sync"
 	"time"
 
@@ -68,6 +70,7 @@ type Agent struct {
 	deployEnv    []string
 	// HelperStarting is called when a valid request starts a separate agent.
 	HelperStarting func()
+	DelegateTools  func(func() string) func(context.Context, jsontext.Value) any
 
 	mu      sync.Mutex
 	files   int

@@ -71,7 +71,8 @@ func (c *managedChat) listen(ctx context.Context, urgent, idle bool) {
 		if urgent {
 			h.Heard, h.err = c.cloud.Urgent(ctx)
 		} else {
-			h.Heard, h.err = c.cloud.Listen(ctx, &chat.Runtime{Model: model, Effort: "low"})
+			// Only the model came from the client. A CLI effort flag is not runtime evidence.
+			h.Heard, h.err = c.cloud.Listen(ctx, &chat.Runtime{Model: model})
 		}
 		// The reader can be between turns when a short poll expires.
 		select {

@@ -3,6 +3,9 @@ package agents
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -37,6 +40,22 @@ func (s *Said) Error() string { return s.Text }
 
 // Job is one agent for one chat. Nothing in it can change while the agent runs.
 type Job struct {
+	Preflight     bool
+	Run           string
+	Generation    int64
+	Tools         func(context.Context, jsontext.Value) any
+	DelegateTools func(func() string) func(context.Context, jsontext.Value) any
+
+	Models  func([]ModelInfo)
+	Refresh func(context.Context) (*protocol.Policy, error)
+	Policy  *protocol.Policy
+	Role    protocol.Role
+	Parent  string
+	Request string
+	Refine  *protocol.RoleChoice
+	NewRun  func() (string, int64)
+	Report  func(protocol.Runtime)
+
 	Start string
 	// Kind is which agent it is. The zero value is Claude Code.
 	Kind settings.Kind
@@ -209,3 +228,61 @@ func (None) Run(context.Context, Job, Host) error {
 func (None) Told(context.Context, Job) (string, error) { return "", errNone }
 
 var errNone = &Failure{Reason: protocol.Other, Err: errors.New("this version of Outpost can't run agents yet")}
+
+// PolicyUnsupported refuses clients whose effective model and descendants cannot be verified.
+func PolicyUnsupported(job Job, detail string) error {
+	if job.Policy == nil {
+		return nil
+	}
+	run, generation := "", int64(1)
+	if job.NewRun != nil {
+		run, generation = job.NewRun()
+	} else {
+		var b [16]byte
+		rand.Read(b[:])
+		run = "run_" + hex.EncodeToString(b[:])
+	}
+	role := job.Role
+	if role == "" {
+		role = protocol.ChatRole
+	}
+	c := job.Policy.Choice(job.Kind.ID, role)
+	if job.Report != nil {
+		job.Report(protocol.Runtime{Start: job.Start, Run: run, Generation: generation, Provider: job.Kind.ID, Role: role, Revision: job.Policy.Revision, RequestedModel: c.Model.ID, RequestedEffort: c.Effort, State: "unsupported", Detail: detail, Parent: job.Parent, Request: job.Request})
+	}
+	return &Failure{Reason: protocol.Other, Err: errors.New(detail)}
+}
+
+// HelpRequest carries refinements and an optional locally scoped planning bridge.
+type HelpRequest struct {
+	Verified              func(string)
+	Agent, Prompt, Folder string
+	Role                  protocol.Role
+	Model, Effort         string
+	Parent                string
+	Bridge                func(func() string) func(context.Context, jsontext.Value) any
+}
+type RoleHelping interface {
+	HelpWith(context.Context, HelpRequest) (string, error)
+}
+
+// Verifier checks a replacement before its current process is interrupted.
+type Verifier interface {
+	Verify(context.Context, Job, Host) error
+}
+
+// CheckLegacy also covers a helper or relaunch following the first Save only.
+// Codex refreshes separately before opening each provider thread.
+func (job Job) CheckLegacy(ctx context.Context) error {
+	if job.Kind.Way == settings.WayCodex {
+		return nil
+	}
+	if job.Policy == nil && job.Refresh != nil {
+		p, err := job.Refresh(ctx)
+		if err != nil {
+			return &Failure{Reason: protocol.Other, Err: err}
+		}
+		job.Policy = p
+	}
+	return PolicyUnsupported(job, "This provider cannot verify your personal preferences. Choose a supported client before retrying.")
+}

@@ -339,6 +339,20 @@ func (m answer9) now() Message { return Answer{Request: m.Request, Allow: m.Allo
 
 // in gives a message as a connection of this version has it, and an error for one that it can't have.
 func in(m Message, version int) (Message, error) {
+	if version < Preferences {
+		switch v := m.(type) {
+		case Start:
+			if v.Policy != nil || v.Role != "" {
+				return nil, fmt.Errorf("personal policy requires protocol %d", Preferences)
+			}
+		case Runtime, Inspect, Impact, Apply, Refresh, Refreshed:
+			return nil, fmt.Errorf("personal policy requires protocol %d", Preferences)
+		case Hello:
+			v.PreferredBrowser = ""
+			m = v
+		}
+	}
+
 	if version < ProductScoped {
 		if answer, ok := m.(Answer); ok {
 			if answer.By != "" {

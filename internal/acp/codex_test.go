@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -301,5 +302,204 @@ func TestWhyCodexDoesNotStart(t *testing.T) {
 		if err := r.Ends(); !errors.As(err, &failure) || failure.Reason != want.why || !strings.Contains(err.Error(), want.says) {
 			t.Errorf("%s: %v", flag, err)
 		}
+	}
+}
+
+func personalPolicy(model, effort string) *protocol.Policy {
+	c := protocol.RoleChoice{Model: &protocol.ModelChoice{ID: model}, Effort: effort}
+	return &protocol.Policy{Revision: 1, Roles: protocol.RoleChoices{Chat: c, Planning: c, Execution: c}, Providers: map[string]map[protocol.Role]protocol.RoleChoice{}, Blocks: []protocol.ModelBlock{}}
+}
+func TestCodexPolicyBeforeFirstPrompt(t *testing.T) {
+	for _, tc := range []struct{ name, model, effort, flag, state string }{
+		{"verified", "test-model", "low", "", "verified"},
+		{"mismatch", "test-model", "low", "--mismatch", "mismatched"},
+		{"missing effort", "test-model", "low", "--missing-effort", "mismatched"},
+		{"native children", "test-model", "low", "--native", "unsupported"},
+		{"unavailable model", "unavailable-model", "low", "", "unsupported"},
+		{"unavailable effort", "test-model", "high", "", "unsupported"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			flags := []string{"--policy"}
+			if tc.flag != "" {
+				flags = append(flags, tc.flag)
+			}
+			r := codexHere(t, false, flags...)
+			r.Job().Policy = personalPolicy(tc.model, tc.effort)
+			r.Job().Role = protocol.ChatRole
+			reports := make(chan protocol.Runtime, 8)
+			r.Job().NewRun = func() (string, int64) { return "run_test", 1 }
+			r.Job().Report = func(m protocol.Runtime) { reports <- m }
+			r.Start()
+			var report protocol.Runtime
+			select {
+			case report = <-reports:
+			case <-time.After(5 * time.Second):
+				t.Fatal("no runtime report", r.Logged())
+			}
+			if report.State != tc.state || report.RequestedModel != tc.model || report.RequestedEffort != tc.effort {
+				t.Fatalf("unexpected report: %+v", report)
+			}
+			if tc.state == "verified" {
+				r.Say("quill say POLICY_OK")
+				r.Answers("POLICY_OK")
+			} else {
+				if err := r.Ends(); err == nil {
+					t.Fatal("refused policy continued")
+				}
+				if len(r.Sessions()) > 0 {
+					t.Fatal("unverified session became ready")
+				}
+			}
+		})
+	}
+}
+func TestCodexBlocksBeforeThreadStart(t *testing.T) {
+	r := codexHere(t, false, "--policy")
+	r.Job().Policy = personalPolicy("test-model", "low")
+	r.Job().Policy.Blocks = []protocol.ModelBlock{{Kind: "family", ID: "test"}}
+	reports := make(chan protocol.Runtime, 1)
+	r.Job().NewRun = func() (string, int64) { return "run_test", 1 }
+	r.Job().Report = func(m protocol.Runtime) { reports <- m }
+	r.Start()
+	if err := r.Ends(); err == nil {
+		t.Fatal("blocked model started")
+	}
+	if _, err := os.Stat(r.Home() + "/.codex/thread-start.json"); err == nil {
+		t.Fatal("blocked model reached thread/start")
+	}
+	if m := <-reports; m.State != "unsupported" {
+		t.Fatal(m)
+	}
+}
+
+func TestRealCodexPersonalPreflight(t *testing.T) {
+	if os.Getenv("OUTPOST_TEST_CODEX_PREFERENCES") != "1" {
+		t.Skip("isolated installed-client check is opt-in")
+	}
+	actualHome, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, err := exec.LookPath("codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		model, effort string
+		role          protocol.Role
+	}{{"gpt-6.3-astra", "low", protocol.ChatRole}, {"gpt-6.3-astra", "high", protocol.PlanningRole}, {"gpt-6.1-sol", "medium", protocol.ExecutionRole}} {
+		t.Run(string(tc.role), func(t *testing.T) {
+			r := acp.Computer(t, false)
+			r.Codex(settings.Kind{ID: "codex", Name: "Codex", Way: settings.WayCodex, Command: []string{program, "app-server"}, On: true}, []string{"CODEX_HOME=" + filepath.Join(actualHome, ".codex")}, codex.Speaks)
+			r.Job().Policy = personalPolicy(tc.model, tc.effort)
+			r.Job().Role = tc.role
+			r.Job().NewRun = func() (string, int64) { return "run_real_preflight", 1 }
+			reports := make(chan protocol.Runtime, 2)
+			r.Job().Report = func(m protocol.Runtime) {
+				select {
+				case reports <- m:
+				default:
+					t.Error("unexpected additional runtime evidence")
+				}
+			}
+			if err := r.Verify(); err != nil {
+				t.Fatal(err, r.Logged())
+			}
+			m := <-reports
+			if m.State != "verified" || m.Model != tc.model || m.Effort != tc.effort {
+				t.Fatalf("unexpected installed-client runtime: %+v", m)
+			}
+			t.Logf("Outpost verified %s %s through its real launch and current-runtime preflight without a turn", m.Model, m.Effort)
+		})
+	}
+}
+
+func TestCodexRechecksRuntimeBeforeEachPrompt(t *testing.T) {
+	for _, flag := range []string{"--drift", "--feature-drift"} {
+		t.Run(flag, func(t *testing.T) {
+			r := codexHere(t, false, "--policy", flag)
+			r.Job().Policy = personalPolicy("test-model", "low")
+			r.Job().NewRun = func() (string, int64) { return "run_drift", 1 }
+			reports := make(chan protocol.Runtime, 4)
+			r.Job().Report = func(m protocol.Runtime) { reports <- m }
+			r.Start()
+			select {
+			case m := <-reports:
+				if m.State != "verified" {
+					t.Fatal(m)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("no initial verification")
+			}
+			r.Say("quill say SHOULD_NOT_RUN")
+			select {
+			case m := <-reports:
+				if m.State != "mismatched" && m.State != "unsupported" {
+					t.Fatal(m)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("drift was not reported")
+			}
+			if err := r.Ends(); err == nil {
+				t.Fatal("drift did not stop work")
+			}
+			if _, err := os.Stat(r.Home() + "/.codex/turn-start.json"); err == nil {
+				t.Fatal("prompt reached a drifting client")
+			}
+		})
+	}
+}
+
+func TestCodexRejectsInvalidRuntimeEvidenceWithoutBreakingLegacy(t *testing.T) {
+	r := codexHere(t, false, "--runtime", "--invalid-runtime")
+	r.Job().NewRun = func() (string, int64) { return "run_invalid", 1 }
+	reports := make(chan protocol.Runtime, 2)
+	r.Job().Report = func(m protocol.Runtime) { reports <- m }
+	r.Start()
+	r.Say("quill say LEGACY_OK")
+	r.Answers("LEGACY_OK")
+	m := <-reports
+	if m.State == "verified" || m.Model != "" || m.Effort != "" {
+		t.Fatal(m)
+	}
+}
+func TestCodexRejectsUnexpectedNativeChild(t *testing.T) {
+	r := codexHere(t, false, "--policy", "--unexpected-child")
+	r.Job().Policy = personalPolicy("test-model", "low")
+	r.Job().NewRun = func() (string, int64) { return "run_parent", 1 }
+	reports := make(chan protocol.Runtime, 4)
+	r.Job().Report = func(m protocol.Runtime) { reports <- m }
+	r.Start()
+	<-reports
+	r.Say("quill say NOT_RUN")
+	if err := r.Ends(); err == nil {
+		t.Fatal("unexpected descendant kept running")
+	}
+	m := <-reports
+	if m.State != "unsupported" {
+		t.Fatal(m)
+	}
+}
+func TestCodexChecksRuntimeBeforeSteering(t *testing.T) {
+	r := codexHere(t, false, "--policy", "--steer-drift")
+	r.Job().Policy = personalPolicy("test-model", "low")
+	r.Job().NewRun = func() (string, int64) { return "run_steer", 1 }
+	reports := make(chan protocol.Runtime, 4)
+	r.Job().Report = func(m protocol.Runtime) { reports <- m }
+	r.Start()
+	<-reports
+	r.Say("quill until")
+	fake.Eventually(t, "first turn is active", r.Busy)
+	time.Sleep(100 * time.Millisecond)
+	r.Tells("quill say NOT_STEERED")
+	if err := r.Ends(); err == nil {
+		t.Fatal("steering drift kept running")
+	}
+	m := <-reports
+	if m.State != "mismatched" {
+		t.Fatal(m)
+	}
+	if _, err := os.Stat(r.Home() + "/.codex/turn-steer.json"); err == nil {
+		t.Fatal("unverified steering reached client")
 	}
 }

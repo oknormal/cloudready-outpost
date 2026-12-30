@@ -245,3 +245,48 @@ func TestAHelperEnds(t *testing.T) {
 		t.Error(r.Look().Agents)
 	}
 }
+
+func TestControlledHelpersInheritPolicyRolesAndParentCancellation(t *testing.T) {
+	r := set(t, func(s *settings.Settings) { allows(s); s.Sandbox = protocol.SandboxOff; s.AgentLimit = 4 })
+	came := r.helps()
+	r.server.Connected(1)
+	choice := protocol.RoleChoice{Model: &protocol.ModelChoice{ID: "test-model"}, Effort: "low"}
+	policy := &protocol.Policy{Revision: 7, Roles: protocol.RoleChoices{Chat: choice, Planning: choice, Execution: choice}, Providers: map[string]map[protocol.Role]protocol.RoleChoice{}, Blocks: []protocol.ModelBlock{{Kind: "family", ID: "blocked-model"}}}
+	start := startOf(1, "")
+	start.Policy = policy
+	start.By = fake.Runs
+	start.Own = true
+	start.Role = protocol.ChatRole
+	r.Received(start)
+	root := r.runner.Agent(t, 1)
+	answers := make(chan answered, 1)
+	go func() {
+		text, err := root.Host.(agents.RoleHelping).HelpWith(t.Context(), agents.HelpRequest{Agent: root.Job.Kind.ID, Role: protocol.PlanningRole, Prompt: "Review the implementation", Folder: root.Job.Folder, Parent: "run_root"})
+		answers <- answered{text, err}
+	}()
+	child := <-came
+	if child.job.Policy != policy || child.job.Role != protocol.PlanningRole || child.job.Parent != "run_root" || child.job.Address != "" || child.job.Settings.Permissions != root.Job.Settings.Permissions {
+		t.Fatalf("child lost scope: %+v", child.job)
+	}
+	nested := make(chan answered, 1)
+	go func() {
+		text, err := child.host.(agents.RoleHelping).HelpWith(t.Context(), agents.HelpRequest{Agent: root.Job.Kind.ID, Role: protocol.ExecutionRole, Prompt: "Make the mechanical change", Folder: root.Job.Folder, Parent: "run_child"})
+		nested <- answered{text, err}
+	}()
+	worker := <-came
+	if worker.job.Policy != policy || worker.job.Role != protocol.ExecutionRole || worker.job.Parent != "run_child" {
+		t.Fatalf("nested child lost scope: %+v", worker.job)
+	}
+	child.end <- "Review done"
+	if got := <-answers; got.err != nil {
+		t.Fatal(got.err)
+	}
+	if got := <-nested; got.err == nil {
+		t.Fatal("nested helper outlived its parent")
+	}
+	select {
+	case <-worker.ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("worker was not canceled")
+	}
+}

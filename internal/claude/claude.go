@@ -47,6 +47,9 @@ type Runner struct {
 }
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
+	if job.Policy != nil {
+		return agents.PolicyUnsupported(job, "Claude Code cannot yet verify this personal model policy")
+	}
 	defer r.Uses()()
 	program, err := find()
 	if err != nil {
@@ -81,6 +84,9 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 	resume, restarted := job.Resume, job.Resume != ""
 	for again := false; ; {
+		if err := job.CheckLegacy(ctx); err != nil {
+			return err
+		}
 		s := &session{Agent: place.Agent(address), runner: r, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
 			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
 		if turns != nil {

@@ -646,7 +646,7 @@ func TestScopedPairingUsesSameClaimAndNeedsLocalApproval(t *testing.T) {
 	ready <- store
 	id := reviewPairing(t, c, "ab3cdef5gh", folder)
 	hello := scopedHello(t, p)
-	if hello.Protocol != protocol.ProductScoped || hello.Prompt != "" || len(hello.Terminals) != 0 || len(hello.Products) != 1 ||
+	if hello.Protocol != protocol.Preferences || hello.Prompt != "" || len(hello.Terminals) != 0 || len(hello.Products) != 1 ||
 		hello.Products[0].Product != id || hello.Products[0].Others != protocol.No {
 		t.Errorf("scoped hello leaked other inventory or implied local consent: %+v", hello)
 	}

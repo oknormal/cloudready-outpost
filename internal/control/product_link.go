@@ -22,6 +22,7 @@ type productLink struct {
 	line        *link.Link
 	out         *link.Outbox
 	starts      *memory
+	version     int
 	status      link.Status
 	back        chan struct{}
 	runner      string
@@ -276,7 +277,7 @@ func (t *productTransport) Opened(hello protocol.Hello, as protocol.Connected) {
 		}
 		t.staged = nil
 	}
-	p.runner, p.called = as.Runner, as.Name
+	p.runner, p.called, p.version = as.Runner, as.Name, hello.Protocol
 	if p.upgrade != nil {
 		if err := p.adoptMigration(hello); err != nil {
 			t.failed = true

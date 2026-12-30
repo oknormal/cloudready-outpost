@@ -28,6 +28,8 @@ import (
 var typing = "unified_exec_tty"
 
 type codex struct {
+	model, effort string
+	readChecks    int
 	*quill
 	mu       sync.Mutex
 	turn     string
@@ -57,12 +59,14 @@ func appServer() {
 
 func (c *codex) got(l line) {
 	var p struct {
+		Model    string `json:"model"`
 		Thread   string `json:"threadId"`
 		Turn     string `json:"turnId"`
 		Expected string `json:"expectedTurnId"`
 		Policy   string `json:"approvalPolicy"`
 		Reviewer string `json:"approvalsReviewer"`
 		Config   struct {
+			Effort   string          `json:"model_reasoning_effort"`
 			Features map[string]bool `json:"features"`
 			Servers  map[string]struct {
 				Enabled *bool    `json:"enabled"`
@@ -115,6 +119,8 @@ func (c *codex) got(l line) {
 			list = append(list, map[string]any{"name": name, "enabled": on, "defaultEnabled": name != "tried_out"})
 		}
 		yes(map[string]any{"data": list, "nextCursor": nil})
+	case "model/list":
+		yes(map[string]any{"data": []any{map[string]any{"id": "test-model", "model": "test-model", "supportedReasoningEfforts": []any{map[string]any{"reasoningEffort": "low"}, map[string]any{"reasoningEffort": "medium"}}}}, "nextCursor": nil})
 	case "config/read":
 		yes(map[string]any{"config": map[string]any{"mcp_servers": map[string]any{"mine": map[string]any{}, "cloudready": map[string]any{}}}})
 	case "thread/start", "thread/resume":
@@ -126,6 +132,12 @@ func (c *codex) got(l line) {
 			return
 		}
 		c.keep("")
+		if has("--startup-notifications") {
+			c.send(map[string]any{"method": "thread/started", "params": map[string]any{"thread": map[string]any{"id": c.session}}})
+			for range 3 {
+				c.send(map[string]any{"method": "thread/status/changed", "params": map[string]any{"threadId": c.session}})
+			}
+		}
 		os.WriteFile(filepath.Join(home(), strings.ReplaceAll(l.Method, "/", "-")+".json"), l.Params, 0o600)
 		for name, on := range p.Config.Features {
 			if name != typing || !has("--typed") {
@@ -147,8 +159,46 @@ func (c *codex) got(l line) {
 				result["reasoningEffort"] = "medium"
 			}
 		}
+		if has("--policy") {
+			result["model"], result["reasoningEffort"] = p.Model, p.Config.Effort
+			if has("--mismatch") {
+				result["model"] = "different-model"
+			}
+			if has("--missing-effort") {
+				result["reasoningEffort"] = nil
+			}
+			if has("--native") {
+				c.features["multi_agent"] = true
+			}
+		}
+		if has("--policy") {
+			c.model, c.effort = p.Model, p.Config.Effort
+		}
+		if has("--invalid-runtime") {
+			result["model"] = "!invalid"
+			result["reasoningEffort"] = "max"
+		}
 		yes(result)
+	case "thread/read":
+		if p.Thread != "" && p.Thread != c.session {
+			if _, err := os.Stat(c.file(p.Thread)); err != nil {
+				no("no durable session")
+				return
+			}
+			yes(map[string]any{"thread": map[string]any{"id": p.Thread}})
+			return
+		}
+		c.readChecks++
+		model := c.model
+		if has("--drift") || has("--steer-drift") && c.readChecks > 1 {
+			model = "different-model"
+		}
+		if has("--feature-drift") {
+			c.features["multi_agent"] = true
+		}
+		yes(map[string]any{"thread": map[string]any{"id": c.session, "model": model, "reasoningEffort": c.effort}})
 	case "turn/start":
+		os.WriteFile(filepath.Join(home(), "turn-start.json"), l.Params, 0o600)
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.turn, c.queue, c.more, c.stop = fmt.Sprintf("turn-%d", time.Now().UnixNano()), []string{text}, make(chan struct{}, 10), make(chan struct{})
@@ -156,8 +206,13 @@ func (c *codex) got(l line) {
 		turn := map[string]any{"threadId": c.session, "turn": map[string]any{"id": c.turn, "status": "inProgress"}}
 		yes(map[string]any{"turn": turn["turn"]})
 		c.send(map[string]any{"method": "turn/started", "params": turn})
+		if has("--unexpected-child") {
+			c.send(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "unexpected-child", "turn": map[string]any{"id": "unexpected-turn"}}})
+			return
+		}
 		go c.works(c.turn, c.stop)
 	case "turn/steer":
+		os.WriteFile(filepath.Join(home(), "turn-steer.json"), l.Params, 0o600)
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if c.turn == "" || c.turn != p.Expected {

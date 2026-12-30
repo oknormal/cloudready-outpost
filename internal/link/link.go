@@ -194,7 +194,7 @@ func (l *Link) once(above context.Context, woke <-chan struct{}) (time.Duration,
 	// The newest one each time, because CloudReady can be updated between two connections
 	version := protocol.Naming
 	if strings.HasPrefix(l.client.credential, "gcp_") {
-		version = protocol.ProductScoped
+		version = protocol.Preferences
 	}
 	hello, answer, err := l.greet(ctx, version)
 	if older := olderError(0); errors.As(err, &older) {
@@ -321,6 +321,9 @@ func (l *Link) greeted(answer *http.Response, version int) error {
 		}
 		if slices.Contains(speaks.Speaks, version) {
 			return errors.New("CloudReady refused a version that it speaks")
+		}
+		if version == protocol.Preferences && slices.Contains(speaks.Speaks, protocol.ProductScoped) {
+			return olderError(protocol.ProductScoped)
 		}
 		for older := version - 1; version == protocol.Naming && older >= protocol.Oldest; older-- {
 			if slices.Contains(speaks.Speaks, older) {

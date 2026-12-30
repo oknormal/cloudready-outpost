@@ -18,6 +18,7 @@ const Ends = "You don't have to listen: end your turn when you are done, and the
 // Tools is CloudReady as the agent sees it: an MCP server with the same tools, over the bridge.
 type Tools struct {
 	Chat *Chat
+	Run  func() string
 	// Waits gives what the person sent meanwhile, and hands it over with that. Nothing when there is nothing.
 	Waits func() []Block
 	// Called hears of each tool that worked, before the agent does.
@@ -121,6 +122,22 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 		Name string `json:"name"`
 	}
 	json.Unmarshal(params, &asks)
+	if t.Run != nil && (asks.Name == "plan_workstream" || asks.Name == "take_workstream" || asks.Name == "take_task" || asks.Name == "report_work") {
+		id := t.Run()
+
+		var raw map[string]jsontext.Value
+		var args map[string]jsontext.Value
+		if json.Unmarshal(params, &raw) != nil || json.Unmarshal(raw["arguments"], &args) != nil || args == nil {
+			return nil, &Error{-32602, "Invalid tool arguments"}
+		}
+		if id == "" {
+			delete(args, "run")
+		} else {
+			args["run"], _ = json.Marshal(id)
+		}
+		raw["arguments"], _ = json.Marshal(args)
+		params, _ = json.Marshal(raw)
+	}
 	if asks.Name == "report_turn" || asks.Name == "report_usage" {
 		return nil, &Error{-32602, "this tool is used by Outpost"}
 	}

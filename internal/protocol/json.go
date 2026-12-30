@@ -14,6 +14,9 @@ import (
 // ReadFromServer reads what CloudReady sent on a connection of this version. An error means that it is refused: nothing of it counts.
 func ReadFromServer(data []byte, version int) (FromServer, error) {
 	known := []FromServer{Key{}, Name{}, Stop{}, Interrupt{}, Notify{}, End{}, Choose{}}
+	if version >= Preferences {
+		known = append(known, Inspect{}, Apply{}, Refreshed{})
+	}
 	if version >= ProductScoped {
 		known = append(known, Answer{})
 	} else {
@@ -33,6 +36,17 @@ func ReadFromServer(data []byte, version int) (FromServer, error) {
 	if version < Naming {
 		return read(data, MaxFromServer, append(known, start8{})...)
 	}
+	if version < Preferences {
+		var raw map[string]jsontext.Value
+		if json.Unmarshal(data, &raw) == nil {
+			if _, ok := raw["policy"]; ok {
+				return nil, errors.New("policy requires protocol 11")
+			}
+			if _, ok := raw["role"]; ok {
+				return nil, errors.New("role requires protocol 11")
+			}
+		}
+	}
 	return read(data, MaxFromServer, append(known, Start{})...)
 }
 
@@ -46,6 +60,17 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 		version = hello.Protocol
 	}
 	known := []FromComputer{Withdraw{}, NewKey{}, Wake{}, Terminals{}, Blocked{}, Ended{}, Alive{}}
+	if version >= Preferences {
+		known = append(known, Runtime{}, Impact{}, Refresh{})
+	}
+	if version < Preferences {
+		var raw map[string]jsontext.Value
+		if json.Unmarshal(data, &raw) == nil {
+			if _, ok := raw["preferredBrowser"]; ok {
+				return nil, errors.New("preferredBrowser requires protocol 11")
+			}
+		}
+	}
 	if version < Naming {
 		known = append(known, agent8{}, needs8{})
 	} else {
@@ -215,6 +240,16 @@ func complete(data jsontext.Value, t reflect.Type) error {
 	switch t.Kind() {
 	case reflect.Pointer:
 		return complete(data, t.Elem())
+	case reflect.Map:
+		var fields map[string]jsontext.Value
+		if err := json.Unmarshal(data, &fields); err != nil {
+			return err
+		}
+		for _, value := range fields {
+			if err := complete(value, t.Elem()); err != nil {
+				return err
+			}
+		}
 	case reflect.Slice:
 		var all []jsontext.Value
 		if err := json.Unmarshal(data, &all); err != nil {

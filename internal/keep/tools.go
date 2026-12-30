@@ -252,7 +252,7 @@ func (a *Agent) offered() []tool {
 		list = append(list, openTool, closeTool)
 	}
 	if all := a.helpers(); len(all) > 0 {
-		list = append(list, askTool(all))
+		list = append(list, askTool(all, a.Job.Policy != nil))
 	}
 	return list
 }

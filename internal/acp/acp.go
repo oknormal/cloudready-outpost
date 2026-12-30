@@ -63,6 +63,9 @@ func Look(kind settings.Kind) error {
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
 	defer r.Uses()()
+	if job.Policy != nil && job.Kind.Way != settings.WayCodex {
+		return agents.PolicyUnsupported(job, "This provider cannot verify personal model preferences")
+	}
 	if err := Look(job.Kind); err != nil {
 		return err
 	}
@@ -77,6 +80,9 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	defer place.End()
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
 	for again := false; ; {
+		if err := job.CheckLegacy(ctx); err != nil {
+			return err
+		}
 		s := &Session{Agent: place.Agent(""), place: place, talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
 		s.Agent.HelperStarting = func() {
 			if usage := s.TurnUsage(); usage != nil {
@@ -106,6 +112,12 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 
 // Help is one session with one message. A helper that crashes isn't started once more: the agent that asked hears it, and knows what to do.
 func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error) {
+	if err := job.CheckLegacy(ctx); err != nil {
+		return "", err
+	}
+	if job.Policy != nil && job.Kind.Way != settings.WayCodex {
+		return "", agents.PolicyUnsupported(job, "This provider cannot verify personal model preferences")
+	}
 	defer r.Uses()()
 	if err := Look(job.Kind); err != nil {
 		return "", err
@@ -124,7 +136,7 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 		if err := s.begin(ctx); err != nil {
 			return err
 		}
-		for next := []chat.Block{chat.Text(keep.Asked(job, prompt))}; len(next) > 0; next = s.waits() { // it goes on when it ended because of a refusal
+		for next := []chat.Block{chat.Text(keep.Asked(s.Job, prompt))}; len(next) > 0; next = s.waits() { // it goes on when it ended because of a refusal
 			if err := s.take(ctx, next); err != nil {
 				return err
 			}

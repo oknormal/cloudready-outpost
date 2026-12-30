@@ -753,6 +753,9 @@ func (c *Control) helloFor(scope *productLink, version int) protocol.Hello {
 		}
 	}
 	h.AgentBrowser = c.config.agentBrowser(c.settings)
+	if version >= protocol.Preferences {
+		h.PreferredBrowser = string(c.settings.Browser.Preferred)
+	}
 	h.Kinds = c.toldKinds()
 	if scope == nil {
 		h.Folder = c.legacyFolder()
@@ -772,6 +775,22 @@ func (c *Control) helloFor(scope *productLink, version int) protocol.Hello {
 		for _, n := range a.needs {
 			if version >= protocol.Needing {
 				open = append(open, n.message)
+			}
+		}
+		if version >= protocol.Preferences {
+			for _, r := range a.endedRuns {
+				open = append(open, r)
+			}
+			if a.runtime != nil {
+				open = append(open, *a.runtime)
+			}
+			for _, one := range a.helpers {
+				if one.runtime != nil {
+					open = append(open, *one.runtime)
+				}
+			}
+			for request := range a.refreshes {
+				open = append(open, protocol.Refresh{Start: a.start, Request: request})
 			}
 		}
 		if a.newKey != nil {
@@ -881,6 +900,11 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 		} else {
 			scope.has(m.Products)
 		}
+		for _, a := range c.live {
+			if a.scope == scope && a.apply != nil {
+				c.applyIfSafe(a)
+			}
+		}
 	case protocol.Called:
 		if scope == nil {
 			c.called = m.Name
@@ -892,6 +916,17 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 		if scope == nil && c.config.Show != nil && time.Since(c.shown) > seldom {
 			c.shown = time.Now()
 			c.config.Show(m.What)
+		}
+	case protocol.Inspect:
+		c.inspectPolicy(scope, m)
+	case protocol.Apply:
+		c.applyPolicy(scope, m)
+	case protocol.Refreshed:
+		if a := c.findOn(scope, m.Start); a != nil && a.refreshes[m.Request] != nil {
+			select {
+			case a.refreshes[m.Request] <- m.Policy:
+			default:
+			}
 		}
 	case protocol.Start:
 		c.begin(scope, m)
@@ -943,7 +978,7 @@ func (c *Control) saveFor(a *agent, state protocol.AgentState) {
 
 func (c *Control) speaksFor(a *agent) int {
 	if a.scope != nil {
-		return protocol.ProductScoped
+		return a.scope.version
 	}
 	return c.speaks
 }
@@ -952,6 +987,19 @@ func (c *Control) speaksFor(a *agent) int {
 
 // agent is one that is here. Its fields are under the lock of the Control.
 type agent struct {
+	launchedRun   string
+	endedRuns     map[string]protocol.Runtime
+	policy        *protocol.Policy
+	role          protocol.Role
+	runtime       *protocol.Runtime
+	generation    int64
+	policyRequest string
+	catalog       []agents.ModelInfo
+	policyRead    bool
+	refreshes     map[string]chan *protocol.Policy
+	apply         *policyApply
+	replaces      string
+
 	scope             *productLink
 	start, chat, name string
 	kind              settings.Kind
@@ -1202,9 +1250,12 @@ func (c *Control) begin(scope *productLink, m protocol.Start) {
 	}
 	c.lost = slices.DeleteFunc(c.lost, func(l Lost) bool { return by == "" && l.Chat == m.Chat })
 	a := &agent{
-		scope: scope, start: m.Start, chat: m.Chat, name: m.Name, kind: kind, by: by, whose: whose, product: m.Product, folder: folder, only: only, project: project, takes: takes, settings: c.settingsFor(scope, by, whose),
+		scope: scope, policy: m.Policy, role: m.Role, start: m.Start, chat: m.Chat, name: m.Name, kind: kind, by: by, whose: whose, product: m.Product, folder: folder, only: only, project: project, takes: takes, settings: c.settingsFor(scope, by, whose),
 		state: protocol.Starting, since: time.Now(), decided: make(chan bool, 1), gone: make(chan struct{}),
 		reconnected: make(chan struct{}), interrupted: make(chan struct{}, 1), notified: make(chan struct{}, 1), places: make(chan struct{}, protocol.MaxAsks-needKinds),
+	}
+	if a.role == "" {
+		a.role = protocol.ChatRole
 	}
 	c.prompt(a, m)
 	if a.settings.Permissions.NewChat != protocol.Allow {
@@ -1319,6 +1370,12 @@ func (c *Control) run(a *agent) {
 		case a.scope != nil && a.scope.current() && a.scope.status.State != link.Connected:
 			c.endedBack[a.scope] = append(c.endedBack[a.scope], a.reconnected)
 		}
+	}
+	if c.speaksFor(a) >= protocol.Preferences && a.runtime != nil && (a.runtime.State == "verified" || a.runtime.State == "waiting" || a.runtime.State == "paused") {
+		m := *a.runtime
+		m.State = "ended"
+		m.Detail = "This agent has ended"
+		c.sendFor(a, m)
 	}
 	c.live = slices.DeleteFunc(c.live, func(one *agent) bool { return one == a })
 	for i, r := range c.refused {
@@ -1482,6 +1539,8 @@ func (c *Control) work(a *agent) error {
 	job := agents.Job{
 		Start: a.start, Kind: a.kind, By: a.by, Product: a.product, Name: a.name, Address: address, Folder: a.folder, Only: a.only, Project: project, Settings: a.settings,
 		Sandbox: c.sandbox(a.settings), Resume: a.session, Browser: a.browser, Protect: known.Runs(c.kinds),
+		Policy: a.policy, Role: a.role, Request: a.policyRequest,
+		NewRun: h.nextRun, Report: h.runtime, Refresh: h.refreshPolicy, Models: h.models,
 	}
 	job.Settings.Prompt = a.prompt // the one that it started with, also after a restart
 	c.tell()
@@ -1491,7 +1550,19 @@ func (c *Control) work(a *agent) error {
 	a.logins = job.Logins
 	c.mu.Unlock()
 	c.log("Starting %s", a.about())
-	return c.config.Runner.Run(ctx, job, h)
+	err := c.config.Runner.Run(ctx, job, h)
+	if err != nil && ctx.Err() == nil {
+		c.mu.Lock()
+		if c.speaksFor(a) >= protocol.Preferences && a.runtime != nil && a.runtime.State == "waiting" {
+			r := *a.runtime
+			r.State = "failed"
+			r.Detail = "The client could not verify this launch; update the client or choose another model"
+			a.runtime = &r
+			c.sendFor(a, r)
+		}
+		c.mu.Unlock()
+	}
+	return err
 }
 
 func (c *Control) address(a *agent) string { return a.settings.Server + "/mcp/" + a.key }
@@ -1561,6 +1632,7 @@ func (c *Control) answers(a *agent, i int, answer agents.Answer, where string) {
 	}
 	c.log("The answer for %s to %s (%s)%s: %s", a.who(), q.message.Request, q.message.Permission, where, said)
 	q.answer <- answer
+	c.applyIfSafe(a)
 	c.tell()
 }
 
@@ -1577,6 +1649,7 @@ func (c *Control) choose(scope *productLink, m protocol.Choose) {
 			c.log("The choice for %s to %s: %s", a.who(), m.Request, m.Choice)
 			a.needs = slices.DeleteFunc(a.needs, func(one *need) bool { return one == n })
 			n.choice <- m.Choice
+			c.applyIfSafe(a)
 			c.tell()
 			return
 		}
@@ -1601,6 +1674,7 @@ func (c *Control) drop(a *agent, n *need) {
 		return
 	}
 	a.needs = slices.Delete(a.needs, i, i+1)
+	c.applyIfSafe(a)
 	if c.speaksFor(a) >= protocol.Needing {
 		c.sendFor(a, protocol.Withdraw{Request: n.message.Request})
 	}
@@ -1687,6 +1761,7 @@ func (h host) Working(working bool) {
 		h.a.working = working
 		h.c.tell()
 	}
+	h.c.applyIfSafe(h.a)
 }
 
 func (h host) Left(runs bool) {
@@ -1696,6 +1771,7 @@ func (h host) Left(runs bool) {
 		h.a.left = runs
 		h.c.tell()
 	}
+	h.c.applyIfSafe(h.a)
 }
 
 func (h host) May() settings.Settings {
@@ -1846,6 +1922,7 @@ func (h host) askOnce(ctx context.Context, permission protocol.Asked, names []st
 	defer h.c.mu.Unlock()
 	if i := slices.Index(h.a.asks, q); i >= 0 {
 		h.a.asks = slices.Delete(h.a.asks, i, i+1)
+		h.c.applyIfSafe(h.a)
 		h.c.sendFor(h.a, protocol.Withdraw{Request: q.message.Request})
 		h.c.tell()
 	}

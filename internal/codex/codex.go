@@ -43,10 +43,12 @@ func Home() []string {
 
 // Speaks is for acp.Runner.
 func Speaks(s *acp.Session) acp.Way {
-	return &way{Session: s, turns: map[string]string{}, changes: map[string][]string{}}
+	return &way{Session: s, breach: make(chan struct{}), turns: map[string]string{}, changes: map[string][]string{}}
 }
 
 type way struct {
+	violation error
+	breach    chan struct{}
 	*acp.Session
 
 	mu         sync.Mutex
@@ -59,6 +61,10 @@ type way struct {
 	text       string   // what it wrote last
 	aside      []string // what it wrote for the person while it went on
 	limits     limits   // as it said last
+	selection  *protocol.RoleChoice
+	run        string
+	generation int64
+	models     []string
 	freshUsage bool
 	usage      *runUsage
 }
@@ -96,6 +102,23 @@ type feature struct {
 }
 
 func (w *way) Begin(ctx context.Context) error {
+	if w.Job.Role == "" {
+		w.Job.Role = protocol.ChatRole
+	}
+	if w.Job.Refresh != nil {
+		p, err := w.Job.Refresh(ctx)
+		if err != nil {
+			return err
+		}
+		if p != nil && w.Job.Policy != nil && p.Revision > w.Job.Policy.Revision {
+			w.Job.Request = ""
+		}
+		w.Job.Policy = p
+	}
+	if w.Job.NewRun != nil {
+		w.run, w.generation = w.Job.NewRun()
+	}
+
 	var is struct {
 		Agent string `json:"userAgent"`
 	}
@@ -103,6 +126,9 @@ func (w *way) Begin(ctx context.Context) error {
 		return err
 	}
 	version := versionOf(is.Agent)
+	if w.Job.Policy != nil && version != Tried {
+		return w.refused("unsupported", "This Codex version has not been verified for personal model preferences; update Outpost before starting constrained work", "", nil)
+	}
 	if older(version, Tried) {
 		return &agents.Failure{Reason: protocol.Outdated, Err: fmt.Errorf("Codex is version %q, and has to be %s or newer. Run \"codex update\"", version, Tried)}
 	}
@@ -126,7 +152,23 @@ func (w *way) Begin(ctx context.Context) error {
 	if err != nil {
 		return w.odd(version, err)
 	}
+	if w.Job.Policy != nil {
+		if err := w.selectPolicy(ctx); err != nil {
+			return err
+		}
+		config["model_reasoning_effort"] = w.selection.Effort
+		use := config["features"].(map[string]any)
+		for _, name := range constrainedFeatures {
+			use[name] = false
+		}
+	}
 	thread := map[string]any{"cwd": w.Project.Now(), "approvalPolicy": policy, "approvalsReviewer": reviewer, "sandbox": box, "config": config, "developerInstructions": w.Instructions()}
+	if w.Job.Preflight {
+		thread["ephemeral"] = true
+	}
+	if w.selection != nil {
+		thread["model"] = w.selection.Model.ID
+	}
 	if before := w.Before(); before != "" {
 		thread["threadId"], thread["excludeTurns"] = before, true
 		id, err := w.thread(ctx, "thread/resume", thread, version)
@@ -134,7 +176,7 @@ func (w *way) Begin(ctx context.Context) error {
 			w.Opened(id, false)
 			return nil
 		}
-		if !answered(err) {
+		if w.Job.Policy != nil || !answered(err) {
 			return err
 		}
 		w.Host.Log("Codex can't go on with its session, so it starts anew: %v", err)
@@ -254,11 +296,11 @@ func (w *way) features(ctx context.Context, thread string) (all []feature, err e
 			return nil, err
 		}
 		if all = append(all, some.Data...); some.Next == "" {
-			break
+			return all, nil
 		}
 		ask["cursor"] = some.Next
 	}
-	return all, nil
+	return nil, errors.New("Codex feature discovery was incomplete")
 }
 
 // thread starts one or goes on with it, and looks whether it is as it was asked for. What manages this computer can want it otherwise, and so can a later version.
@@ -276,6 +318,9 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		} `json:"sandbox"`
 	}
 	if err := w.Ask(ctx, how, with, &is); err != nil {
+		if w.selection != nil {
+			return "", w.refused("failed", "Could not start the selected model; check its availability and retry", "", nil)
+		}
 		return "", err
 	}
 	var asks string
@@ -291,10 +336,36 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		if !f.Enabled || !slices.Contains(off, f.Name) {
 			continue
 		}
-		if f.Name == terminal || f.Name == apps {
+		if f.Name == terminal || f.Name == apps || w.Job.Policy != nil {
 			return "", w.odd(version, fmt.Errorf("%w: %q can't be turned off", errOther, f.Name))
 		}
 		w.Host.Log("Codex keeps %q on, which was turned off for this agent", f.Name)
+	}
+	if w.selection != nil {
+		for _, f := range features {
+			if f.Enabled && slices.Contains(constrainedFeatures, f.Name) {
+				return "", w.refused("unsupported", "Codex cannot disable native delegation or model switching", is.Model, is.Effort)
+			}
+		}
+		if is.Model != w.selection.Model.ID || is.Effort == nil || *is.Effort != w.selection.Effort {
+			return "", w.refused("mismatched", "The client reported a different model or effort; work is on hold", is.Model, is.Effort)
+		}
+		w.Job.Run, w.Job.Generation = w.run, w.generation
+		if !w.report("verified", "", is.Model, is.Effort) {
+			return "", &agents.Failure{Reason: protocol.Other, Err: errors.New("The client reported invalid runtime fields")}
+		}
+	} else if w.Job.Report != nil {
+		w.discover(ctx)
+		if is.Model != "" && is.Effort != nil {
+			w.Job.Run, w.Job.Generation = w.run, w.generation
+			if !w.report("verified", "", is.Model, is.Effort) {
+				// An unconfigured client may keep its own defaults. Avoid
+				// passing its malformed fields to the legacy listener.
+				is.Model, is.Effort = "", nil
+			}
+		} else {
+			w.report("unsupported", "The client did not report both model and effort", is.Model, is.Effort)
+		}
 	}
 	runtime := chat.Runtime{Model: is.Model}
 	if is.Effort != nil {

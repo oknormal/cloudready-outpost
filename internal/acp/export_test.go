@@ -72,3 +72,5 @@ func (r *try) Over() error {
 		return nil
 	}
 }
+
+func (r *try) Verify() error { return r.runner.Verify(r.Context(), r.job, r) }

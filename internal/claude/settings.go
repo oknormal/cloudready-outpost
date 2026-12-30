@@ -2,6 +2,7 @@ package claude
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +17,10 @@ import (
 const (
 	hour  = 3_600_000 // milliseconds
 	first = "Listen to my CloudReady"
+
+	// Keep existing unconfigured sessions compatible. These are launch hints only.
+	legacyChatEffort   = "low"
+	legacyHelperEffort = "high"
 )
 
 // The thinking agent, as in the command for a terminal (packages/web/src/agent/launch.ts in CloudReady).
@@ -23,7 +28,7 @@ var thinking = map[string]any{"thinking-agent": map[string]any{
 	"description": "Does the analysis that the chat agent of CloudReady hands over, with a task id.",
 	"prompt": "You are the thinking agent of CloudReady. Look up all you need with the cloudready tools, think it through, then call reply once, and stop. " +
 		"Pass the task id you were given as task in every call, and the chat as chat if you were given one.",
-	"model": "opus", "effort": "high", "background": true,
+	"model": "opus", "effort": legacyHelperEffort, "background": true,
 }}
 
 type settingsFile struct {
@@ -121,13 +126,16 @@ func servers(address string) map[string]any {
 
 // arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key.
 func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string, error) {
-	has, effort, more := servers(job.Address), "low", map[string]any(thinking)
+	if job.Policy != nil {
+		return nil, errors.New("Claude Code cannot verify personal model preferences before work begins")
+	}
+	has, effort, more := servers(job.Address), legacyChatEffort, map[string]any(thinking)
 	if managed {
 		has["cloudready"] = map[string]any{"type": "sdk", "name": "cloudready", "alwaysLoad": true}
 	}
 	if job.Helps != "" { // it does the work itself, and has no chat
 		delete(has, "cloudready")
-		effort, more = "high", map[string]any{}
+		effort, more = legacyHelperEffort, map[string]any{}
 	}
 	agents, err := json.Marshal(more)
 	if err != nil {

@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/acp"
+	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/chat"
 	"github.com/oknormal/cloudready-outpost/internal/commands"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 // turn is one that is over.
@@ -44,6 +46,9 @@ func input(blocks []chat.Block) []any {
 }
 
 func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
+	if err := w.VerifyCurrent(ctx); err != nil {
+		return "", err
+	}
 	over, known := make(chan turn, 10), make(chan struct{})
 	usage := w.TurnUsage()
 	w.mu.Lock()
@@ -61,7 +66,12 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 	var started struct {
 		Turn turn `json:"turn"`
 	}
-	if err := w.Ask(ctx, "turn/start", map[string]any{"threadId": w.Before(), "input": input(blocks)}, &started); err != nil {
+	with := map[string]any{"threadId": w.Before(), "input": input(blocks)}
+	if w.selection != nil {
+		with["model"] = w.selection.Model.ID
+		with["effort"] = w.selection.Effort
+	}
+	if err := w.Ask(ctx, "turn/start", with, &started); err != nil {
 		close(known)
 		return "", err
 	}
@@ -80,6 +90,12 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 	}
 	for {
 		select {
+		case <-w.breach:
+			w.mu.Lock()
+			err := w.violation
+			w.mu.Unlock()
+			w.Cancel(ctx)
+			return "", err
 		case <-ctx.Done():
 			return "", context.Cause(ctx)
 		case t := <-over:
@@ -192,6 +208,10 @@ func (w *way) Limits(ctx context.Context) bool {
 
 // Steer is that of acp.Steers.
 func (w *way) Steer(ctx context.Context, blocks []chat.Block) error {
+	if err := w.VerifyCurrent(ctx); err != nil {
+		w.policyBreach(err)
+		return err
+	}
 	w.mu.Lock()
 	known := w.known
 	w.mu.Unlock()
@@ -250,6 +270,10 @@ type item struct {
 // about is what most of its messages have.
 type about struct {
 	Thread string `json:"threadId"`
+	Child  struct {
+		ID     string `json:"id"`
+		Parent string `json:"parentThreadId"`
+	} `json:"thread"`
 	TurnID string `json:"turnId"`
 	Turn   turn   `json:"turn"`
 	Item   item   `json:"item"`
@@ -275,7 +299,29 @@ func (w *way) Got(ctx context.Context, l acp.Line, working *sync.WaitGroup) {
 		w.Unknown(l)
 		return
 	}
-	own := is.Thread == w.Before()
+	thread := w.Before()
+	own := is.Thread == thread
+	// The provider announces the opening thread and its status before the
+	// start response arrives. A notification by itself is not child activity.
+	childStarted := l.Method == "thread/started" && (is.Child.Parent != "" || (thread != "" && is.Child.ID != "" && is.Child.ID != thread))
+	foreignTurn := l.Method == "turn/started" && is.Thread != "" && !own
+	nativeSpawn := l.Method == "item/started" && is.Item.Type == "collabAgentToolCall"
+	if (childStarted || foreignTurn || nativeSpawn) && w.Job.Policy != nil {
+		select {
+		case <-w.breach:
+			return
+		default:
+		}
+		err := w.refused("unsupported", "Codex started an unexpected native descendant; work is on hold", "", nil)
+		w.policyBreach(err)
+		if l.Method == "turn/started" {
+			w.mu.Lock()
+			w.turns[is.Thread] = is.Turn.ID
+			w.mu.Unlock()
+		}
+		working.Go(func() { w.Cancel(ctx) })
+		return
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	switch l.Method {
@@ -357,3 +403,15 @@ func (w *way) decides(l acp.Line) func(context.Context, bool) {
 }
 
 func empty(v jsontext.Value) bool { return len(v) == 0 || string(v) == "null" }
+
+func (w *way) policyBreach(err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.violation == nil {
+		w.violation = &agents.Failure{Reason: protocol.Other, Err: err}
+		if w.breach == nil {
+			w.breach = make(chan struct{})
+		}
+		close(w.breach)
+	}
+}

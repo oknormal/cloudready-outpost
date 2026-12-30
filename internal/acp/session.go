@@ -347,12 +347,20 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 	}()
 	s.offers()
 	s.sockets = map[string]string{}
+	s.Agent.DelegateTools = s.tools.Delegated
+	if s.Job.DelegateTools != nil {
+		s.Agent.DelegateTools = s.Job.DelegateTools
+	}
+	s.tools.Run = func() string { return s.Job.Run }
 	cloudready := s.tools.Serve
+	if s.Job.Tools != nil {
+		cloudready = s.Job.Tools
+	}
 	if s.serves != nil {
 		cloudready = s.serves
 	}
 	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": cloudready, keep.Own: s.serve} {
-		if s.runner.Each || name != keep.Own && s.Job.Helps != "" {
+		if s.runner.Each || name != keep.Own && (s.Job.Preflight || s.Job.Helps != "" && s.Job.Tools == nil) {
 			continue
 		}
 		socket := filepath.Join(own, name)
