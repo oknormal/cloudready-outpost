@@ -206,16 +206,22 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	case m.Params.Name != "listen":
+		var usage struct {
+			Session string `json:"session"`
+			Final   bool   `json:"final"`
+		}
+		if m.Params.Name == "report_usage" && (!c.usage || json.Unmarshal(m.Params.Arguments, &usage) != nil ||
+			usage.Session == "" || r.Header.Get("X-CloudReady-Turn-Session") != usage.Session) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
 		c.said = append(c.said, m.Params.Name+" "+string(m.Params.Arguments))
 		result := text("Done: " + m.Params.Name)
 		if m.Params.Name == "report_turn" {
 			result["_meta"] = map[string]string{"cloudready.dev/turns": "recorded"}
 		}
 		if m.Params.Name == "report_usage" {
-			var report struct {
-				Final bool `json:"final"`
-			}
-			if c.loseUsage && json.Unmarshal(m.Params.Arguments, &report) == nil && report.Final {
+			if c.loseUsage && usage.Final {
 				c.loseUsage = false
 				w.WriteHeader(http.StatusServiceUnavailable)
 				return
