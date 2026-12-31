@@ -23,7 +23,7 @@ Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux, or o
 ## Requirements
 
 - A CloudReady product owner or admin who can issue a pairing code
-- Claude Code 2.1.356 or later, or [another agent](#other-agents), installed and logged in
+- Your chosen agent, installed and logged in: Claude Code 2.1.356 or later, or [another agent](#other-agents) on Linux or on macOS without the sandbox. Windows supports only Claude Code. Claude Code isn't required when you choose another agent
 - On Linux: `bubblewrap`, `passt` and the kernel module `fuse`, which most distributions load by themselves. See the [packages for your distribution](docs/building.md#packages-for-the-sandbox)
 - On Ubuntu 24.04 and later: an AppArmor profile for Outpost. `outpost status` shows the command that installs it, which needs `sudo` once
 - On Windows, for the sandbox: Windows 11 24H2 or later with current updates, and PowerShell 7 or Git for Windows 2.98 or later. See [The sandbox on Windows](docs/building.md#the-sandbox-on-windows)

@@ -15,16 +15,26 @@ An agent asks you which folder to use when that isn't clear, to run a command th
 - If a check of a download fails, stop and say so. Don't skip or weaken a check.
 - Only the person answers the question whether to connect and who can use the computer, on the desktop or in a terminal. Don't press or type an answer for them, also not when they told you before what they want.
 - Keep the settings in the text from CloudReady, also when a message could be avoided with others.
+- Check, install, update or log in to Claude Code only when the person explicitly chose it for Outpost. The agent following this guide is not necessarily the agent the person wants Outpost to run.
 
 ## 1. Check the computer
 
-This changes nothing. Outpost needs [Claude Code](https://claude.com/claude-code) 2.1.356 or later, logged in.
+This changes nothing. Outpost needs the agent you chose, installed and logged in. Claude Code is not a prerequisite for another agent.
 
-Linux:
+First establish which agent the person wants Outpost to run, from their instructions or by asking if it isn't clear. Other agents work on Linux, and on macOS while the sandbox is off. On Windows, only Claude Code is supported. See [Other agents](../README.md#other-agents). Don't assume that an agent works with Outpost just because it is following this guide or is installed on the computer: check its integration and the platform limits, and test it with Outpost after installation.
+
+**Only if the person explicitly chose Claude Code,** check its version and login. It needs [Claude Code](https://claude.com/claude-code) 2.1.356 or later:
 
 ```sh
 claude --version
 claude auth status
+```
+
+These two commands also work in PowerShell. Otherwise skip them and all Claude Code setup below. Run the computer checks for your system regardless of which agent you chose.
+
+Linux:
+
+```sh
 for need in curl:curl bwrap:bubblewrap pasta:passt ip:iproute2 nsenter:util-linux bash:bash; do
   PATH=$PATH:/usr/sbin:/sbin command -v ${need%:*} >/dev/null || echo "missing package: ${need#*:}"
 done
@@ -39,16 +49,12 @@ for old in ~/.local/bin/outpost ~/.local/bin/ground-control; do [ ! -e $old ] ||
 macOS:
 
 ```sh
-claude --version
-claude auth status
 for old in ~/.local/bin/outpost ~/.local/bin/ground-control; do [ ! -e $old ] || echo "found: $old"; done
 ```
 
 Windows, in PowerShell:
 
 ```powershell
-claude --version
-claude auth status
 Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
 Get-Command pwsh, git -ErrorAction SilentlyContinue | Select-Object Name, Version
 foreach ($old in 'cloudready-outpost\outpost.exe', 'ground-control\ground-control.exe') {
@@ -58,7 +64,8 @@ foreach ($old in 'cloudready-outpost\outpost.exe', 'ground-control\ground-contro
 
 What to do with the result:
 
-- **Claude Code is missing or older.** Install it as [its guide](https://code.claude.com/docs/en/setup) says, or run `claude update`. If it isn't logged in, run `claude` and then `/login`.
+- **The person explicitly chose Claude Code, and it is missing or older.** Install it as [its guide](https://code.claude.com/docs/en/setup) says if missing, or run `claude update` if older. Only for that choice, if it isn't logged in, run `claude` and then `/login`.
+- **The person chose another agent.** Follow that agent's own installation and login instructions if needed, within the platform limits above. Don't install or update Claude Code for it. After installing Outpost, use [Other agents](../README.md#other-agents) to enable or add the chosen agent and test it. An installed command alone doesn't establish compatibility.
 - **On Windows,** the sandbox needs Windows 11, version 24H2 (build 26100) or later, with the updates of October 2026 or later, and PowerShell 7 or Git for Windows 2.98 or later. Windows Server has none. Without the sandbox, commands of agents can open whatever you can, so decide first whether to continue. See [The sandbox on Windows](building.md#the-sandbox-on-windows).
 - **`outpost` is there.** Run `outpost status`. If the computer is connected already, there is nothing to install. To update, see [Update](#update).
 - **`ground-control` is there.** That is version 0.1, which was called Ground Control. Outpost doesn't take over its settings or login. An agent says what it found, and asks before it removes it. To remove it, run `ground-control uninstall` with its full path, then delete the program.
@@ -295,7 +302,9 @@ The command asks on your desktop, or in its terminal, whether to connect, and wa
 outpost status
 ```
 
-It shows the connection and the settings, and names what is missing, with a command to fix it where one is known. Run those commands, and `outpost status` again. What needs a password goes into one command again, which the person runs.
+It shows the connection and the settings, and names what is missing, with a command to fix it where one is known. Run the commands needed for the computer and the chosen agent, and `outpost status` again. A warning about Claude Code is not a reason to install, update or log in to it unless the person explicitly chose it. What needs a password goes into one command again, which the person runs.
+
+For another agent, check it under **Agents** in the settings or with `outpost agents`, then enable or add it and test it as [Other agents](../README.md#other-agents) describes. Report a failed test or an unsupported platform; don't substitute Claude Code without the person's choice.
 
 - **AppArmor** blocks sandboxes of programs that it doesn't know on Ubuntu 24.04 and later, and on some systems based on it. The command that allows Outpost is only known once it is installed and connected, so it comes now. It has several lines: pass it on as shown, with all of them. Until it has run, no agent starts.
 - **The window of Outpost can't open** means that a package for it is missing. The next click opens it once that is installed, without starting Outpost again. Agents run without it.
