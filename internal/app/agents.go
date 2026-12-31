@@ -207,7 +207,9 @@ func (a App) follow(ctx context.Context, said local.Said, err error) error {
 		default:
 			local.Ask(a.Store.Socket(), local.EndTest, id, false)
 			q := view.TestOf(*t, said.State)
-			if t.Step != control.Works || slices.ContainsFunc(q.Checks, func(c window.Check) bool { return c.State == "failed" || c.State == "unknown" }) {
+			if t.Step != control.Works || slices.ContainsFunc(q.Checks, func(c window.Check) bool {
+				return c.State == "asked" || c.State == "blocked" || c.State == "failed" || c.State == "unknown"
+			}) {
 				if t.New && t.Step != control.Works {
 					q.Texts = append(q.Texts, "After fixing setup, repeat the add or turn-on command.")
 				} else {

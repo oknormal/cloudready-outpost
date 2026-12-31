@@ -322,7 +322,7 @@ func TestTrialKeepsObservedChecksAndFinishesInterruptedOnes(t *testing.T) {
 	r, kind, _ := tested(t, allows, func(job agents.Job, _ func(string)) (agents.Found, error) {
 		job.Check("start", "Start the agent", "passed", "")
 		job.Check("tools", "Use CloudReady tools", "failed", "Tool server refused the connection.")
-		job.Check("edit", "Ask before file edits", "active", "")
+		job.Check("edit", "File editing", "active", "")
 		job.Check("resume", "Continue after a restart", "pending", "")
 		<-release
 		return can(protocol.Does), errors.New("agent exited during the edit check")

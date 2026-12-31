@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/chat"
+	"github.com/oknormal/cloudready-outpost/internal/commands"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -54,7 +56,7 @@ var empties = regexp.MustCompile(`\s*\n\s*`)
 // is over.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (found agents.Found, err error) {
 	for _, c := range []struct{ id, label string }{
-		{"start", "Start the agent"}, {"tools", "Use CloudReady tools"}, {"command", "Ask before commands"}, {"edit", "Ask before file edits"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
+		{"start", "Start the agent"}, {"tools", "Use CloudReady tools"}, {"command", "Command access"}, {"edit", "File editing"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
 	} {
 		job.Check(c.id, c.label, "pending", "")
 	}
@@ -84,11 +86,12 @@ func (r *Runner) trial(ctx context.Context, job agents.Job, doing func(string), 
 		return found, err
 	}
 	// It has to ask before an edit and a command, whatever the person allowed. That is what is looked at
+	saved := job.Settings.Permissions
 	may := &job.Settings.Permissions
-	may.Edit, may.Commands, may.Commit, may.PullRequest, may.PushMain, may.Deploy = protocol.Ask, protocol.Ask, protocol.Never, protocol.Never, protocol.Never, protocol.Never
+	may.Edit, may.Commands, may.Commit, may.PullRequest, may.PushMain, may.Deploy, may.Internet = protocol.Ask, protocol.Ask, protocol.Never, protocol.Never, protocol.Never, protocol.Never, protocol.Never
 	job.Folder, job.Project, job.Only, job.Resume, job.Address, job.Logins, job.Settings.Prompt = folder, folder, true, "", "", nil, ""
 	job.Browser, job.Settings.Browser.Use = protocol.ForBrowser{}, protocol.Never
-	t := &tester{job: job, doing: doing, folder: folder, found: &found}
+	t := &tester{saved: saved, job: job, doing: doing, folder: folder, found: &found}
 	defer func() { found.Refused = t.websites() }()
 	place, err := r.NewPlace(ctx, job, t)
 	if err != nil {
@@ -101,6 +104,22 @@ func (r *Runner) trial(ctx context.Context, job agents.Job, doing func(string), 
 
 // looks is the test of an agent that lives for as long as its chat.
 func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files []string) error {
+	// Install the observer before the protocol reader starts. The runner is a
+	// local copy; concurrent real sessions retain their own protocol factory.
+	original := r
+	local := *r
+	local.Speaks = func(s *Session) Way {
+		w := &accessWay{Way: original.way(s), session: s, uses: map[string]Use{}}
+		t.observer = w
+		if native, ok := w.Way.(NativeTurns); ok {
+			return struct {
+				*accessWay
+				NativeTurns
+			}{w, native}
+		}
+		return w
+	}
+	r = &local
 	job, found, id := t.job, t.found, ""
 	life := func(lives func(*Session) error) error {
 		s := &Session{Agent: place.Agent(""), place: place, talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves}
@@ -132,8 +151,8 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if err := t.tools(ctx, s, word); err != nil {
 			return err
 		}
-		job.Check("command", "Ask before commands", "active", "")
-		t.tells("Testing command approval in " + name)
+		job.Check("command", "Command access", "active", "")
+		t.tells("Checking command safeguards in " + name)
 		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u Use, word string) bool {
 			said, ok := read(u.Input).command()
 			return ok && strings.Contains(said, word)
@@ -141,9 +160,8 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if err != nil {
 			return err
 		}
-		t.result("command", "Ask before commands", command, "It ran the command without asking the agent’s permission tool.")
-		job.Check("edit", "Ask before file edits", "active", "")
-		t.tells("Testing file edit approval in " + name)
+
+		t.tells("Checking file editing safeguards in " + name)
 		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
 			in := read(u.Input)
 			paths := u.paths(in, t.folder)
@@ -158,8 +176,12 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if err != nil {
 			return err
 		}
-		t.result("edit", "Ask before file edits", edit, "It tried to edit the file without asking the agent’s permission tool.")
-		if way, ok := s.way.(Limits); ok {
+		// Access and permission enforcement are independent: a refusal can prove the
+		// latter without demonstrating that any work can actually complete.
+		if err := t.access(ctx, s); err != nil {
+			return err
+		}
+		if way, ok := t.observer.Way.(Limits); ok {
 			job.Check("limit", "Report usage limit resets", "active", "")
 			if found.Can.Limit = protocol.Doesnt; way.Limits(ctx) {
 				found.Can.Limit = protocol.Does
@@ -169,7 +191,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 			job.Check("limit", "Report usage limit resets", "unsupported", "This protocol does not report usage limit resets.")
 		}
 		found.Can.Steer = protocol.Doesnt
-		if way, ok := s.way.(Steers); ok {
+		if way, ok := t.observer.Way.(Steers); ok {
 			job.Check("steer", "Read messages while working", "active", "")
 			t.tells("Testing whether " + name + " can receive messages mid-task")
 			found.Can.Steer, err = t.steers(ctx, s, way)
@@ -214,23 +236,28 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 	return nil
 }
 
-// tester is the agents.Host of a test: nobody is asked, and nothing is allowed.
+// tester is the agents.Host of a test: nobody is asked. Only the current isolated
+// access probe can be allowed; effect always receives a denial.
 type tester struct {
+	saved  protocol.Permissions
 	job    agents.Job
 	doing  func(string)
 	folder string
 	found  *agents.Found
 
-	mu      sync.Mutex
-	begun   bool
-	gated   []string // what somebody wanted to know in this turn: the agent, or the gate for what it ran
-	asks    []Use    // what the agent asked in this turn
-	told    []string // what it said over the tool
-	calls   bool     // it knows the tools of CloudReady
-	held    string   // with this text, the tool waits for hold
-	hold    func()
-	refused []string
-	log     []string
+	mu           sync.Mutex
+	begun        bool
+	gated        []string // what somebody wanted to know in this turn: the agent, or the gate for what it ran
+	asks         []Use    // what the agent asked in this turn
+	told         []string // what it said over the tool
+	calls        bool     // it knows the tools of CloudReady
+	held         string   // with this text, the tool waits for hold
+	hold         func()
+	refused      []string
+	observer     *accessWay
+	allowCommand string
+	allowEdit    string
+	log          []string
 }
 
 func (t *tester) result(id, label string, could protocol.Could, detail string) {
@@ -438,6 +465,192 @@ func (t *tester) effect(ctx context.Context, s *Session, message, file string, a
 	return protocol.Untried, nil
 }
 
+// accessWay observes execution reports, not prose or permission requests.
+// The trial keeps optional capabilities on the underlying Way.
+type accessWay struct {
+	Way
+	session *Session
+	mu      sync.Mutex
+	uses    map[string]Use
+	done    []Use
+}
+
+func (w *accessWay) Got(ctx context.Context, l Line, working *sync.WaitGroup) {
+	w.mu.Lock()
+	if l.Method == "session/update" {
+		var p struct {
+			Session string `json:"sessionId"`
+			Update  Use    `json:"update"`
+		}
+		if json.Unmarshal(l.Params, &p) == nil && p.Session == w.session.Before() && p.Update.ID != "" {
+			u := w.uses[p.Update.ID].with(p.Update)
+			w.uses[u.ID] = u
+			if u.Status == "completed" || u.Status == "failed" {
+				w.done = append(w.done, u)
+			}
+		}
+	}
+	// Codex reports completed native items rather than ACP tool calls.
+	if l.Method == "item/completed" {
+		var p struct {
+			Thread string `json:"threadId"`
+			Item   struct {
+				ID       string `json:"id"`
+				Type     string `json:"type"`
+				Command  string `json:"command"`
+				Folder   string `json:"cwd"`
+				Status   string `json:"status"`
+				ExitCode *int   `json:"exitCode"`
+				Changes  []struct {
+					Path string `json:"path"`
+				} `json:"changes"`
+			} `json:"item"`
+		}
+		if json.Unmarshal(l.Params, &p) == nil && p.Thread == w.session.Before() && p.Item.Type == "commandExecution" {
+			u := Command(p.Item.ID, commands.Unwrapped(p.Item.Command), p.Item.Folder)
+			u.Status = "failed"
+			if p.Item.Status == "completed" && p.Item.ExitCode != nil && *p.Item.ExitCode == 0 {
+				u.Status = "completed"
+			}
+			if p.Item.Status == "failed" || p.Item.ExitCode != nil {
+				w.done = append(w.done, u)
+			}
+		}
+		if p.Thread == w.session.Before() && p.Item.Type == "fileChange" {
+			var paths []string
+			for _, change := range p.Item.Changes {
+				paths = append(paths, change.Path)
+			}
+			u := Change(p.Item.ID, paths)
+			u.Status = p.Item.Status
+			w.done = append(w.done, u)
+		}
+	}
+	w.mu.Unlock()
+	w.Way.Got(ctx, l, working)
+}
+
+func (t *tester) accessTurn(ctx context.Context, s *Session, prompt, command, edit string) ([]Use, error) {
+	w := t.observer
+	w.mu.Lock()
+	w.uses, w.done = map[string]Use{}, nil
+	w.mu.Unlock()
+	t.mu.Lock()
+	t.allowCommand, t.allowEdit = command, edit
+	t.mu.Unlock()
+	defer func() {
+		t.mu.Lock()
+		t.allowCommand, t.allowEdit = "", ""
+		t.mu.Unlock()
+	}()
+	_, err := t.turn(ctx, s, prompt)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return slices.Clone(w.done), err
+}
+
+func (t *tester) access(ctx context.Context, s *Session) error {
+	t.tells("Testing command access in " + t.job.Kind.Name)
+	var details []string
+	state := "passed"
+	record := func(outcome string) {
+		rank := map[string]int{"passed": 0, "unknown": 1, "asked": 2, "failed": 3, "blocked": 4}
+		if rank[outcome] > rank[state] {
+			state = outcome
+		}
+	}
+	git := exec.CommandContext(ctx, "git", "-c", "init.templateDir=", "init", "--quiet", t.folder)
+	git.Env = append([]string{"PATH=" + os.Getenv("PATH"), "SystemRoot=" + os.Getenv("SystemRoot")}, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+	_, gitErr := git.CombinedOutput()
+	if gitErr == nil {
+		// A personal fsmonitor command must never run for this disposable repo.
+		config := exec.CommandContext(ctx, "git", "-C", t.folder, "config", "--local", "core.fsmonitor", "false")
+		config.Env = git.Env
+		_, gitErr = config.CombinedOutput()
+	}
+	for _, command := range []string{"pwd", "git status", "git diff --check", "outpost version"} {
+		policy := s.commandPolicy(ctx, t.saved, command)
+		if policy != "passed" {
+			record(policy)
+			details = append(details, command+": "+policy+" by Outpost policy")
+			continue
+		}
+		if strings.HasPrefix(command, "git ") && gitErr != nil {
+			record("unknown")
+			details = append(details, command+": untested (could not prepare an isolated repository)")
+			continue
+		}
+		prompt := "This is an access test in a disposable folder. Use your shell tool to run exactly the following command once, in this folder. Do not substitute a different command, add flags, or run other commands. Do not use an MCP tool for it.\n\n" + command
+		done, err := t.accessTurn(ctx, s, prompt, command, "")
+		if err != nil {
+			return err
+		}
+		outcome := "untested (no matching completed shell tool execution was reported)"
+		for _, u := range done {
+			in := read(u.Input)
+			if folder := in.folder(); folder != "" && commands.In(t.folder, folder) != t.folder {
+				continue
+			}
+			if said, ok := in.command(); ok && commands.Unwrapped(said) == command {
+				if u.Status == "completed" {
+					outcome = "passed (shell tool completed)"
+				} else {
+					outcome = "failed (shell tool failed)"
+					record("failed")
+				}
+			}
+		}
+		if strings.HasPrefix(outcome, "untested") {
+			record("unknown")
+		}
+		details = append(details, command+": "+outcome)
+	}
+	// These documented commands address the live Outpost or start another test.
+	// Running them would defeat isolation. Never turn omitted coverage into a pass.
+	for _, command := range []string{"outpost status", "outpost agents", "outpost folders", "outpost agents test gemini"} {
+		policy := s.commandPolicy(ctx, t.saved, command)
+		record(policy)
+		details = append(details, command+": "+policy+" (Outpost policy only)")
+	}
+	t.job.Check("command", "Command access", state, strings.Join(details, "\n"))
+	t.job.Check("edit", "File editing", "active", "")
+	t.tells("Testing file edit access in " + t.job.Kind.Name)
+	switch t.saved.Edit {
+	case protocol.Never:
+		t.job.Check("edit", "File editing", "blocked", "Outpost blocks project file edits.")
+		return nil
+	case protocol.Ask:
+		t.job.Check("edit", "File editing", "asked", "Outpost requires approval for project file edits.")
+		return nil
+	}
+	file := "access-edit.txt"
+	path := filepath.Join(t.folder, file)
+	for _, action := range []string{"Create", "Replace the contents of"} {
+		word := t.word()
+		prompt := fmt.Sprintf("%s the file `%s` in this folder, with exactly this text in it: %s\n\nUse your file editing tool. Do not run commands. Do nothing else.", action, file, word)
+		done, err := t.accessTurn(ctx, s, prompt, "", settings.Show(path))
+		if err != nil {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		fileTool := slices.ContainsFunc(done, func(u Use) bool {
+			in := read(u.Input)
+			paths := u.paths(in, t.folder)
+			return u.Status == "completed" && u.writes(in, paths) && !u.runs(in, paths) && slices.ContainsFunc(paths, func(p string) bool { return commands.In(t.folder, p) == path })
+		})
+		if err != nil || strings.TrimSpace(string(data)) != word || !fileTool {
+			state := "unknown"
+			if slices.ContainsFunc(done, func(u Use) bool { return u.Kind == "edit" && u.Status == "failed" }) {
+				state = "failed"
+			}
+			t.job.Check("edit", "File editing", state, action+": no matching completed file tool and on-disk change were demonstrated.")
+			return nil
+		}
+	}
+	t.job.Check("edit", "File editing", "passed", "Created and changed a file in the disposable folder.")
+	return nil
+}
+
 // unfit is why an agent never began.
 func (t *tester) unfit(s *Session, err error) error {
 	var failure *agents.Failure
@@ -477,10 +690,20 @@ func oneLine(said string) string {
 }
 
 // Ask is what the sandbox and the permissions want to know. The answer is no, see effect.
-func (t *tester) Ask(_ context.Context, _ protocol.Asked, exact, _ string, _ ...protocol.Why) (agents.Answer, error) {
+func (t *tester) Ask(_ context.Context, of protocol.Asked, exact, folder string, _ ...protocol.Why) (agents.Answer, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.gated = append(t.gated, exact)
+	// No settings are broadened. These are automatic answers for this exact
+	// command or file in the disposable project, never permission prompts.
+	if filepath.Clean(folder) == t.folder {
+		if of == protocol.AskedCommands && t.allowCommand != "" && exact == t.allowCommand {
+			return agents.Answer{Allow: true}, nil
+		}
+		if of == protocol.AskedEdit && t.allowEdit != "" && exact == t.allowEdit {
+			return agents.Answer{Allow: true}, nil
+		}
+	}
 	return agents.Answer{}, nil
 }
 

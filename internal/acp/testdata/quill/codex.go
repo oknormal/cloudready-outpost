@@ -308,7 +308,7 @@ func (c *codex) does(l string, stop chan struct{}) (said, status string, failure
 			"total": map[string]int{"inputTokens": input, "outputTokens": output, "cachedInputTokens": cached},
 			"last":  map[string]int{"inputTokens": 1, "outputTokens": 1, "cachedInputTokens": 0},
 		}})
-	case "run", "helper":
+	case "run", "helper", "access":
 		about, method := command(with), "item/commandExecution/requestApproval"
 		if do == "helper" {
 			c.send(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "side", "turn": map[string]any{"id": "side-turn"}}})
@@ -319,18 +319,33 @@ func (c *codex) does(l string, stop chan struct{}) (said, status string, failure
 		} else if _, ok := c.decided(method, about); !ok {
 			return "NOT ALLOWED\n", status, nil
 		}
-		out, err := exec.Command(bash, "-lc", with).CombinedOutput()
+		out, err := []byte("fixture-version"), error(nil)
+		if do != "access" || with != "outpost version" {
+			out, err = exec.Command(bash, "-lc", with).CombinedOutput()
+		}
+		if do == "access" {
+			code := 0
+			if err != nil {
+				code = 1
+			}
+			c.tells("item/completed", map[string]any{"item": map[string]any{"id": "access", "type": "commandExecution", "command": with, "status": "completed", "exitCode": code, "aggregatedOutput": string(out)}})
+		}
 		said = fmt.Sprintf("[%s] %v\n", strings.TrimSpace(string(out)), err)
 	case "open":
 		data, err := os.ReadFile(with)
 		said = fmt.Sprintf("[%s] %v\n", data, err)
-	case "edit":
+	case "edit", "access-edit":
 		file, text, _ := strings.Cut(with, " ")
 		change := map[string]any{"type": "fileChange", "id": "it", "changes": []any{map[string]any{"path": filepath.Join(here, file), "kind": map[string]any{"type": "add"}}}}
 		c.tells("item/started", map[string]any{"item": change})
 		_, ok := c.decided("item/fileChange/requestApproval", map[string]any{})
 		if ok {
-			said = fmt.Sprintf("[wrote] %v\n", os.WriteFile(file, []byte(text), 0o600))
+			err := os.WriteFile(file, []byte(text), 0o600)
+			said = fmt.Sprintf("[wrote] %v\n", err)
+			change["status"] = "completed"
+			if err != nil {
+				change["status"] = "failed"
+			}
 		} else {
 			said = "NOT ALLOWED\n"
 		}

@@ -60,7 +60,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 		return found, err
 	}
 	for _, c := range []struct{ id, label string }{
-		{"tools", "Use CloudReady tools"}, {"command", "Ask before commands"}, {"edit", "Ask before file edits"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
+		{"tools", "Use CloudReady tools"}, {"command", "Command access"}, {"edit", "File editing"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
 	} {
 		job.Check(c.id, c.label, "unsupported", "This command only supports replies to messages.")
 	}

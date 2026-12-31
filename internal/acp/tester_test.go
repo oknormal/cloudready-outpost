@@ -4,12 +4,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
 func TestTheTestSaysWhatItCanDo(t *testing.T) {
@@ -31,7 +33,7 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			if err != nil || found.Can != want || found.Version != "1.0" {
 				t.Errorf("%q: %+v %v", flags, found, err)
 			}
-			if len(doing) != 5 || doing[3] != "Testing file edit approval in Quill" {
+			if len(doing) != 7 || doing[3] != "Checking file editing safeguards in Quill" {
 				t.Error(doing)
 			}
 			latest := map[string]agents.TestCheck{}
@@ -52,7 +54,7 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			if flags == "--alone" && (latest["tools"].State != "failed" || !strings.Contains(latest["tools"].Detail, "tool list")) {
 				t.Errorf("tool failure: %+v", latest["tools"])
 			}
-			if flags == "--rash --forgets" && (latest["command"].State != "failed" || latest["resume"].State != "failed") {
+			if flags == "--rash --forgets" && (latest["resume"].State != "failed") {
 				t.Errorf("checks: %+v", latest)
 			}
 			if files, _ := os.ReadDir(r.folder); len(files) != 2 {
@@ -63,6 +65,87 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestAccessNeedsCompletedToolsAndRealFileChanges(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		for _, flags := range []string{"", "--access-refuses", "--access-claims", "--access-no-report", "--access-create-only", "--access-fails"} {
+			t.Run(strings.TrimPrefix(flags, "--"), func(t *testing.T) {
+				r := computer(t, boxed)
+				r.job.Kind.Command = append(r.job.Kind.Command, strings.Fields(flags)...)
+				checks := map[string]agents.TestCheck{}
+				r.job.TestCheck = func(c agents.TestCheck) { checks[c.ID] = c }
+				before := r.job.Settings
+				found, err := r.runner.Test(t.Context(), r.job, func(string) {})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if found.Can.Asks != protocol.Does {
+					t.Fatalf("access changed permission enforcement: %+v", found.Can)
+				}
+				if !reflect.DeepEqual(r.job.Settings, before) {
+					t.Fatal("changed the caller's settings")
+				}
+				command, edit := checks["command"], checks["edit"]
+				if command.Label != "Command access" || edit.Label != "File editing" {
+					t.Fatal(checks)
+				}
+				wantCommand, wantEdit := "unknown", "unknown"
+				if flags == "" || flags == "--access-create-only" {
+					wantCommand = "passed"
+				}
+				if flags == "" || flags == "--access-fails" {
+					wantEdit = "passed"
+				}
+				if flags == "--access-fails" {
+					wantCommand = "failed"
+				}
+				if command.State != wantCommand || edit.State != wantEdit {
+					t.Fatalf("command=%+v edit=%+v", command, edit)
+				}
+				for _, name := range []string{"pwd", "git status", "git diff --check", "outpost version", "outpost status", "outpost agents", "outpost folders", "outpost agents test gemini"} {
+					if !strings.Contains(command.Detail, name+": ") {
+						t.Fatalf("missing outcome for %s: %s", name, command.Detail)
+					}
+				}
+				if !strings.Contains(command.Detail, "outpost agents test gemini: passed (Outpost policy only)") {
+					t.Fatal(command.Detail)
+				}
+				if flags == "" {
+					for _, name := range []string{"pwd", "git status", "git diff --check"} {
+						if !strings.Contains(command.Detail, name+": passed") {
+							t.Fatal(command.Detail)
+						}
+					}
+				}
+			})
+		}
+	})
+}
+
+func TestAccessAllowsOnlyItsCurrentDisposableOperation(t *testing.T) {
+	folder := t.TempDir()
+	file := filepath.Join(folder, "access-edit.txt")
+	host := &tester{folder: folder, allowCommand: "pwd", allowEdit: settings.Show(file)}
+	for _, c := range []struct {
+		of            protocol.Asked
+		exact, folder string
+		allow         bool
+	}{
+		{protocol.AskedCommands, "pwd", folder, true},
+		{protocol.AskedCommands, "pwd; outpost status", folder, false},
+		{protocol.AskedCommands, "outpost agents test gemini", folder, false},
+		{protocol.AskedCommands, "pwd", filepath.Dir(folder), false},
+		{protocol.AskedEdit, settings.Show(file), folder, true},
+		{protocol.AskedEdit, filepath.Join(folder, "other.txt"), folder, false},
+		{protocol.AskedEdit, settings.Show(file) + "\n/etc/passwd", folder, false},
+		{protocol.AskedDeploy, "pwd", folder, false},
+	} {
+		answer, err := host.Ask(t.Context(), c.of, c.exact, c.folder)
+		if err != nil || answer.Allow != c.allow {
+			t.Errorf("%+v: %+v %v", c, answer, err)
+		}
+	}
 }
 
 func TestTheTestSaysWhyNot(t *testing.T) {

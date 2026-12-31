@@ -153,9 +153,16 @@ nav small { font-weight: 700; }
   .test-check { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; }
   .check-mark { display: inline-flex; width: 18px; height: 18px; margin-top: 2px; align-items: center; justify-content: center; flex-shrink: 0; }
   .test-check.active .check-mark { border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; width: 14px; height: 14px; animation: test-spin .8s linear infinite; }
-  .check-outcome { display: inline; margin-left: 10px; }
-  .check-outcome + small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
-  .test-check.failed .check-mark { color: var(--red, #bf3434); }
+  .check-outcome { float: right; margin-left: 10px; }
+  .test-check .grow { display: flow-root; }
+  .test-check small { white-space: pre-line; overflow-wrap: anywhere; }
+  .test-check.pending { color: var(--mute); }
+  .test-check.passed .check-mark { color: var(--good); font-weight: 800; }
+  .test-check.asked .check-mark { border-radius: 50%; background: #ffda54; color: #492d00; font-size: 13px; font-weight: 800; }
+  .test-check.asked .check-outcome { color: var(--held); }
+  .test-check.active .check-mark { color: var(--brand); }
+  .check-outcome + small { display: block; clear: both; white-space: pre-line; margin-top: 4px; overflow-wrap: anywhere; }
+  .test-check:is(.blocked,.failed) :is(.check-mark,.check-outcome) { color: var(--bad); font-weight: 700; }
   @keyframes test-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .test-check.active .check-mark { animation: none; } }
 </style>
@@ -366,8 +373,8 @@ nav small { font-weight: 700; }
   const asks = (q) => el('section', { class: 'question', key: q.id, 'aria-label': q.title }, el('h1', {}, q.title), q.exact && exact(q.exact), wrong(q.wrong), q.texts?.map((text) => el('p', {}, text)),
         q.said && el('b', { class: 'small', key: 'what it said' }, 'What it said'), q.said && exact(q.said),
         q.checks && el('ul', { class: 'test-checks', key: 'checks', 'aria-label': 'Test checks' }, q.checks.map((c) => el('li', { class: 'test-check ' + c.state, key: c.id },
-          el('span', { class: 'check-mark', 'aria-hidden': 'true' }, c.state === 'passed' ? '✓' : c.state === 'failed' ? '×' : c.state === 'active' ? '' : '–'),
-          el('div', { class: 'grow' }, el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', passed: 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified'), c.detail && el('small', {}, c.detail))))),
+          el('span', { class: 'check-mark', 'aria-hidden': 'true' }, c.state === 'passed' ? '✓' : c.state === 'asked' ? '!' : ['blocked','failed'].includes(c.state) ? '×' : c.state === 'active' ? '' : '–'),
+          el('div', { class: 'grow' }, el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', asked: 'Asked', blocked: 'Blocked', passed: 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified'), c.detail && el('small', {}, c.detail))))),
         q.facts && el('div', { class: 'box', key: 'facts' }, q.facts.map((f) => el('div', { class: 'in', key: f.what }, el('span', { class: 'grow' }, f.what), el('b', {}, f.is)))),
         q.pick && el('div', { class: 'box on', key: 'pick' }, el('div', { class: 'in' }, el('div', { class: 'grow' }, el('b', {}, q.pick.path), el('small', {}, q.pick.about)))),
         q.pick && button('link pick', 'Choose another folder', () => act('choose-folder', q.id)),

@@ -8,7 +8,7 @@ import (
 
 // Keep remediation in the presentation layer so SSH and the window agree.
 func checkHelp(c agents.TestCheck, step control.Step) string {
-	if c.State != "failed" && c.State != "unknown" || c.Detail == "Not tested." {
+	if c.State != "blocked" && c.State != "asked" && c.State != "failed" && c.State != "unknown" || c.Detail == "Not tested." {
 		return c.Detail
 	}
 	if step == control.LoggedOut && c.State == "failed" {
@@ -21,9 +21,11 @@ func checkHelp(c agents.TestCheck, step control.Step) string {
 	case "reply":
 		fix = "Try the command in the server terminal. It must read a message and print an answer without prompting."
 	case "tools":
-		fix = "Check that the agent allows the cloudready MCP server and its reply tool. Use an agent command that supports MCP over ACP, then test again."
-	case "edit", "command":
-		fix = "Enable approval prompts in the agent and turn off automatic approval. Test again before allowing it to work."
+		fix = "Allow the cloudready MCP server and its reply tool, then test again."
+	case "edit":
+		fix = "For unattended editing, allow project file edits in Outpost and in the agent’s approval settings."
+	case "command":
+		fix = "Check Run commands in Outpost. Add only the commands you trust to the agent’s approval allowlist."
 	case "resume":
 		fix = "Check that the agent can save and load sessions. If it cannot, use an agent with session recovery or start a fresh chat after a restart."
 	case "steer":

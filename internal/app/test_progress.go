@@ -45,10 +45,26 @@ func (p *testProgress) show(checks []window.Check) {
 		if c == old || c.State == "pending" {
 			continue
 		}
-		mark := map[string]string{"passed": "✓", "failed": "✗", "unknown": "?", "unsupported": "–", "active": "…"}[c.State]
-		fmt.Fprintln(p.out, mark, c.Label)
+		mark := map[string]string{"passed": "✓", "failed": "✗", "blocked": "✗", "asked": "!", "unknown": "?", "unsupported": "–", "active": "…"}[c.State]
+		line := mark + " " + c.Label
+		switch c.State {
+		case "asked":
+			line += " — Asked"
+		case "blocked":
+			line += " — Blocked"
+		case "unsupported":
+			line += " — Unsupported"
+		case "unknown":
+			line += " — Not verified"
+		}
+		if p.live && os.Getenv("NO_COLOR") == "" {
+			if color := map[string]string{"blocked": "31", "failed": "31", "asked": "33", "passed": "32"}[c.State]; color != "" {
+				line = "\033[" + color + "m" + line + "\033[0m"
+			}
+		}
+		fmt.Fprintln(p.out, line)
 		if c.Detail != "" {
-			fmt.Fprintln(p.out, "  "+strings.Join(strings.Fields(c.Detail), " "))
+			fmt.Fprintln(p.out, "  "+strings.ReplaceAll(c.Detail, "\n", "\n  "))
 		}
 	}
 	if active != "" {

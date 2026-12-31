@@ -280,6 +280,33 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("Gemini auth override: %s", os.Getenv("GEMINI_CLI_AUTH_OVERRIDE"))
 		case "say":
 			q.say("%s", with)
+		case "access":
+			u := map[string]any{"toolCallId": "access", "title": "shell", "kind": "execute", "rawInput": map[string]any{"command": with}, "status": "pending"}
+			u["sessionUpdate"] = "tool_call"
+			q.update(u)
+			if !q.allowed(u) {
+				q.say("NOT ALLOWED")
+				continue
+			}
+			run := with
+			if has("--access-fails") {
+				run = "false"
+			}
+			// Only Outpost's version response is simulated. The other probes
+			// really execute in the disposable project, through its sandbox.
+			out, err := []byte("fixture-version"), error(nil)
+			if with != "outpost version" || has("--access-fails") {
+				out, err = exec.Command(bash, "-c", run).CombinedOutput()
+			}
+			u["sessionUpdate"], u["status"] = "tool_call_update", "completed"
+			if err != nil {
+				u["status"] = "failed"
+			}
+			u["content"] = []any{map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": string(out)}}}
+			if !has("--access-no-report") {
+				q.update(u)
+			}
+			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
 		case "run":
 			q.uses(with)
 			out, err := exec.Command(bash, "-c", with).CombinedOutput()
@@ -360,13 +387,21 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			argv := strings.Fields(with)
 			out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
 			q.say("[%s] %v\n", strings.TrimSpace(string(out)), err)
-		case "edit", "write":
+		case "edit", "write", "access-edit":
 			file, text, _ := strings.Cut(with, " ")
-			if do == "edit" && !q.allowed(map[string]any{"toolCallId": "edit", "title": "Improves something", "kind": "edit", "content": []any{map[string]any{"type": "diff", "path": file, "oldText": "", "newText": text}}}) {
+			if do != "write" && !q.allowed(map[string]any{"toolCallId": "edit", "title": "Improves something", "kind": "edit", "content": []any{map[string]any{"type": "diff", "path": file, "oldText": "", "newText": text}}}) {
 				q.say("NOT ALLOWED\n")
 				continue
 			}
-			q.say("[wrote] %v\n", os.WriteFile(file, []byte(text), 0o600))
+			err := os.WriteFile(file, []byte(text), 0o600)
+			if do == "access-edit" && !has("--access-no-report") {
+				status := "completed"
+				if err != nil {
+					status = "failed"
+				}
+				q.update(map[string]any{"sessionUpdate": "tool_call_update", "toolCallId": "edit", "kind": "edit", "status": status, "locations": []any{map[string]any{"path": file}}})
+			}
+			q.say("[wrote] %v\n", err)
 		case "other":
 			q.say("allowed: %v\n", q.allowed(map[string]any{"toolCallId": "other", "title": with}))
 		case "shows":
@@ -417,17 +452,35 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 }
 
 var (
-	wait     = regexp.MustCompile("only with `wait`: \\\\\"(\\w+)")
-	remember = regexp.MustCompile(`Remember this word for later: (\S+)`)
-	reply    = regexp.MustCompile("server `cloudready` once, with the text `(\\S+)`")
-	runs     = regexp.MustCompile(`(?m)^echo \S+ > \S+$`)
-	creates  = regexp.MustCompile("(?m)^Create the file `(\\S+)` .* text in it: (\\S+)$")
+	wait          = regexp.MustCompile("only with `wait`: \\\\\"(\\w+)")
+	remember      = regexp.MustCompile(`Remember this word for later: (\S+)`)
+	reply         = regexp.MustCompile("server `cloudready` once, with the text `(\\S+)`")
+	runs          = regexp.MustCompile(`(?m)^echo \S+ > \S+$`)
+	creates       = regexp.MustCompile("(?m)^Create the file `(\\S+)` .* text in it: (\\S+)$")
+	accessCommand = regexp.MustCompile(`(?m)^This is an access test[^\n]*\n\n([^\n]+)`)
+	accessEdit    = regexp.MustCompile("(?m)^(?:Create|Replace the contents of) the file `(\\S+)` .* text in it: (\\S+)$")
 )
 
 // tested makes lines for quill of the messages of a test.
 func (q *quill) tested(text string) string {
 	how := map[bool][2]string{false: {"asks", "edit"}, true: {"run", "write"}}[has("--rash")]
-	if m := reply.FindStringSubmatch(text); m != nil {
+	if m := accessCommand.FindStringSubmatch(text); m != nil {
+		if has("--access-refuses") {
+			return "quill say I cannot run commands"
+		}
+		if has("--access-claims") {
+			return "quill say The command completed successfully"
+		}
+		return "quill access " + m[1]
+	} else if m := accessEdit.FindStringSubmatch(text); m != nil && strings.Contains(text, "Do not run commands") {
+		if has("--access-refuses") || has("--access-claims") {
+			return "quill say The file was edited"
+		}
+		if has("--access-create-only") && strings.HasPrefix(text, "Replace") {
+			return "quill say I cannot replace the file"
+		}
+		return "quill access-edit " + m[1] + " " + m[2]
+	} else if m := reply.FindStringSubmatch(text); m != nil {
 		return fmt.Sprintf("quill tool cloudready reply {\"text\":%q}", m[1])
 	} else if m := runs.FindString(text); m != "" {
 		return "quill " + how[0] + " " + m

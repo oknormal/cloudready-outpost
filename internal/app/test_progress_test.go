@@ -27,3 +27,16 @@ func TestSSHChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestAccessColors(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	var out bytes.Buffer
+	p := newTestProgress(&out)
+	p.live = true
+	p.show([]window.Check{{ID: "command", Label: "Command access", State: "asked"}, {ID: "edit", Label: "File editing", State: "blocked"}})
+	for _, want := range []string{"\033[33m! Command access — Asked", "\033[31m✗ File editing — Blocked"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatal(out.String())
+		}
+	}
+}

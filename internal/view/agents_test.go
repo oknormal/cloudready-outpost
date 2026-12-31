@@ -247,13 +247,13 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 
 func TestTestChecksAndRuntimeCommand(t *testing.T) {
 	kind := acp("codex", "Codex", nil)
-	checks := []agents.TestCheck{{ID: "start", Label: "Start the agent", State: "passed"}, {ID: "tools", Label: "Use CloudReady tools", State: "active"}, {ID: "edit", Label: "Ask before file edits", State: "pending"}}
+	checks := []agents.TestCheck{{ID: "start", Label: "Start the agent", State: "passed"}, {ID: "tools", Label: "Use CloudReady tools", State: "active"}, {ID: "edit", Label: "File editing", State: "pending"}}
 	for _, step := range []control.Step{control.Testing, control.Asking, control.LoggedOut} {
 		q := TestOf(control.Trial{Kind: kind, Step: step, Checks: checks}, control.State{})
 		if q.Exact != "" || len(q.Checks) != 3 || q.Checks[1].State != "active" {
 			t.Fatalf("%s: %+v", step, q)
 		}
-		if step == control.Testing && (q.Answers[0].Label != "Stop the test" || len(q.Texts) != 1 || q.Texts[0] != "It works in an empty folder.") {
+		if step == control.Testing && (q.Answers[0].Label != "Stop the test" || len(q.Texts) != 1 || q.Texts[0] != "Testing in a temporary folder. Your project files stay untouched.") {
 			t.Fatalf("%+v", q)
 		}
 	}
@@ -261,5 +261,16 @@ func TestTestChecksAndRuntimeCommand(t *testing.T) {
 	q := TestOf(control.Trial{Kind: kind, Step: control.Works, Checks: checks}, control.State{})
 	if len(q.Facts) != 0 || !strings.Contains(q.Checks[1].Detail, checks[1].Detail) || q.Checks[1].State != "failed" {
 		t.Fatalf("%+v", q)
+	}
+}
+
+func TestInterventionFixes(t *testing.T) {
+	for _, state := range []string{"asked", "blocked"} {
+		for id, fix := range map[string]string{"command": "allowlist", "edit": "project file edits", "tools": "MCP server"} {
+			q := TestOf(control.Trial{Kind: acp("codex", "Codex", nil), Step: control.Works, Checks: []agents.TestCheck{{ID: id, State: state}}}, control.State{})
+			if len(q.Checks) != 1 || q.Checks[0].State != state || !strings.Contains(q.Checks[0].Detail, fix) {
+				t.Fatal(q.Checks)
+			}
+		}
 	}
 }

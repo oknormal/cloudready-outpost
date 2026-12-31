@@ -23,7 +23,7 @@ type Tester interface {
 	Test(ctx context.Context, job Job, doing func(string)) (Found, error)
 }
 
-// TestCheck is one observed check. State is pending, active, passed, failed,
+// TestCheck is one observed check. State is pending, active, passed, asked, blocked, failed,
 // unsupported (the protocol has no way to try it), or unknown (not demonstrated).
 // Detail explains an outcome; merely moving on never counts as passing.
 type TestCheck struct {

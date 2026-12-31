@@ -166,7 +166,7 @@ func TestOf(t control.Trial, s control.State) window.Question {
 	case control.Testing:
 		q.Title = "Testing " + name + " …"
 		q.Exact = ""
-		q.Texts = []string{"It works in an empty folder."}
+		q.Texts = []string{"Testing in a temporary folder. Your project files stay untouched."}
 		if len(q.Checks) == 0 {
 			q.Checks = []window.Check{{ID: "start", Label: "Start the agent", State: "active"}}
 		}
@@ -222,7 +222,9 @@ func TestOf(t control.Trial, s control.State) window.Question {
 			q.Answers = []window.Choice{{Value: endIt, Label: no, Link: true}, {Value: keepIt, Label: "Turn it on", Main: true}}
 		}
 	}
-	if t.Step == control.Works && slices.ContainsFunc(q.Checks, func(c window.Check) bool { return c.State == "failed" || c.State == "unknown" }) {
+	if t.Step == control.Works && slices.ContainsFunc(q.Checks, func(c window.Check) bool {
+		return c.State == "asked" || c.State == "blocked" || c.State == "failed" || c.State == "unknown"
+	}) {
 		q.Answers = slices.Insert(q.Answers, 1, window.Choice{Value: again, Label: "Test again"})
 	}
 	if t.New && (t.Step == control.Unfit || t.Step == control.Broken) {
@@ -239,7 +241,7 @@ func factsOf(k settings.Kind) []window.Fact {
 	}
 	return []window.Fact{
 		{What: "Works with CloudReady", Is: is(k.Can.Tools, "No, it only replies")},
-		{What: "Asks before edits and commands", Is: is(k.Can.Asks, "No")},
+		{What: "Supports approval requests", Is: is(k.Can.Asks, "No")},
 		{What: "Continues after a restart", Is: is(k.Can.Resume, "No, it starts anew")},
 		{What: "Reads new messages while it works", Is: is(k.Can.Steer, "Not at once")},
 		{What: "Says when its usage limit resets", Is: is(k.Can.Limit, "No")},

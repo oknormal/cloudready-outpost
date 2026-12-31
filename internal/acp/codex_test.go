@@ -282,6 +282,31 @@ func TestTheTestOfCodex(t *testing.T) {
 	})
 }
 
+func TestNativeAccessUsesCompletedToolReports(t *testing.T) {
+	acp.Both(t, func(t *testing.T, boxed bool) {
+		r := codexHere(t, boxed)
+		r.Job().Settings.Permissions.Commands = protocol.Allow
+		r.Job().Settings.Permissions.Edit = protocol.Allow
+		checks := map[string]agents.TestCheck{}
+		r.Job().TestCheck = func(c agents.TestCheck) { checks[c.ID] = c }
+		found, err := r.Test(func(string) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found.Can.Asks != protocol.Does || found.Can.Steer != protocol.Does {
+			t.Fatal(found.Can)
+		}
+		for _, command := range []string{"pwd", "git status", "git diff --check", "outpost version"} {
+			if !strings.Contains(checks["command"].Detail, command+": passed (shell tool completed)") {
+				t.Fatal(checks["command"])
+			}
+		}
+		if checks["edit"].State != "passed" {
+			t.Fatal(checks["edit"])
+		}
+	})
+}
+
 func TestWhyCodexDoesNotStart(t *testing.T) {
 	for flag, want := range map[string]struct {
 		why  protocol.Reason
