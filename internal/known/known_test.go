@@ -139,13 +139,14 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 
-func TestGeminiSetup(t *testing.T) {
-	k := settings.Kind{Way: settings.WayACP, Command: []string{"/opt/bin/gemini", "--acp"}}
-	if got := HowToLogIn(k); !strings.Contains(got, "Run `NO_BROWSER=true gemini` in a terminal") || !strings.Contains(got, "Login with Google") || strings.Contains(got, "--acp") {
+func TestGoogleSetup(t *testing.T) {
+	k := settings.Kind{Way: settings.WayACP, Command: []string{"/opt/bin/agy", "acp"}}
+	if got := HowToLogIn(k); !strings.Contains(got, "agy acp --login") || !strings.Contains(got, "personal Google Account") || !Speaks(k) {
 		t.Fatal(got)
 	}
-	if !Speaks(k) {
-		t.Fatal("Gemini runtime must still use ACP")
+	gemini := settings.Kind{Way: settings.WayACP, Command: []string{"gemini", "--acp"}}
+	if got := HowToLogIn(gemini); got != headlessSetup || !Speaks(gemini) {
+		t.Fatal(got)
 	}
 }
 

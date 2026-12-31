@@ -277,7 +277,7 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 		do, with, _ := strings.Cut(l, " ")
 		switch do {
 		case "gemini-auth":
-			q.say("Gemini auth override: %s", os.Getenv("GEMINI_CLI_AUTH_OVERRIDE"))
+			q.say("Gemini auth override: <%s>; trial trust: <%s>", os.Getenv("GEMINI_CLI_AUTH_OVERRIDE"), os.Getenv("GEMINI_CLI_TRUSTED_FOLDERS_PATH"))
 		case "say":
 			q.say("%s", with)
 		case "access":

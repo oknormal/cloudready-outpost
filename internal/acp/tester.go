@@ -119,7 +119,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 	r = &local
 	job, found, id := t.job, t.found, ""
 	life := func(lives func(*Session) error) error {
-		s := &Session{Agent: place.Agent(""), place: place, talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves, trialFolder: t.folder}
+		s := &Session{Agent: place.Agent(""), place: place, talks: &talks{session: id}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}, asked: t.asked, serves: t.serves}
 		s.lives = func(ctx context.Context) error {
 			if err := s.begin(ctx); err != nil {
 				return err

@@ -74,6 +74,10 @@ var Agents = []Agent{
 		Runs: codexRuns, Unasked: codexRules, Websites: []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}},
 	{ID: "codex-acp", Name: "Codex over ACP", Programs: []string{"codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"},
 		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth", Runs: codexRuns, Unasked: codexRules},
+	// Antigravity shares Google's local login directory; all executable customizations stay read-only.
+	{ID: "antigravity", Name: "Antigravity CLI", Programs: []string{"agy"}, Way: settings.WayACP, Args: []string{"acp"},
+		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/config", ".gemini/AGENTS.md", ".gemini/GEMINI.md", ".gemini/extensions", ".gemini/commands", ".gemini/skills", ".gemini/policies", ".gemini/antigravity-cli/settings.json", ".gemini/antigravity-cli/keybindings.json", ".gemini/antigravity-cli/skills", ".agents/skills"}, LogIn: "agy acp --login",
+		Runs: []string{".agents", ".agent", "_agents", "_agent", ".gemini/settings.json", ".gemini/extensions"}},
 	{ID: "gemini", Name: "Gemini CLI", Programs: []string{"gemini"}, Packages: []string{"@google/gemini-cli"}, Args: []string{"--acp"},
 		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "NO_BROWSER=true gemini",
 		Runs: []string{".gemini/settings.json", ".gemini/extensions"}},
@@ -104,6 +108,10 @@ var Agents = []Agent{
 	{ID: "stakpak", Name: "Stakpak", Programs: []string{"stakpak"}, Args: []string{"acp"}},
 	{ID: "vtcode", Name: "VT Code", Programs: []string{"vtcode"}, Args: []string{"acp"}, Env: []string{"VT_ACP_ENABLED=1", "VT_ACP_ZED_ENABLED=1"}},
 }
+
+// Discovery notices are only for a recognized Gemini CLI command.
+const GeminiDesktopNotice = "Gemini CLI (gemini) is legacy. We recommend using Antigravity CLI (agy) for a better experience"
+const GeminiTerminalNotice = "Upgrade to Antigravity CLI - Gemini CLI is deprecated and not well supported"
 
 // Of gives what is known about an agent of this computer, or nil. It goes by the command, because the person can call it whatever they want.
 func Of(k settings.Kind) *Agent {

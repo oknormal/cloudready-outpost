@@ -339,3 +339,46 @@ func TestTrialKeepsObservedChecksAndFinishesInterruptedOnes(t *testing.T) {
 		t.Fatalf("%+v", result)
 	}
 }
+
+func TestRefreshAgentsCoalescesAndReconciles(t *testing.T) {
+	fake.Holds(t)
+	var scans atomic.Int32
+	there := atomic.Pointer[[]settings.Kind]{}
+	there.Store(&[]settings.Kind{})
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	r := &trial{find: func(has []settings.Kind) []settings.Kind {
+		n := scans.Add(1)
+		if n == 2 {
+			entered <- struct{}{}
+			<-release
+		}
+		return slices.Concat(slices.Clone(*there.Load()), has)
+	}}
+	r.set(t, allows)
+	r.server.Connected(1)
+	fake.Eventually(t, "startup scan completes", func() bool { return scans.Load() == 1 && !r.Look().Finding })
+	before := r.Look().Have
+	r.RefreshAgents()
+	<-entered
+	if !r.Look().Finding {
+		t.Fatal("scan progress is missing")
+	}
+	for range 10 {
+		r.RefreshAgents()
+	}
+	close(release)
+	fake.Eventually(t, "unchanged scan completes", func() bool { return !r.Look().Finding && r.Look().FoundStatus == "Refresh complete. No changes." })
+	if scans.Load() != 2 {
+		t.Fatal("busy refresh queued duplicate scans", scans.Load())
+	}
+	agy := settings.Kind{ID: "antigravity", Name: "Antigravity CLI", Way: settings.WayACP, Command: []string{"agy", "acp"}, Can: settings.Untried()}
+	there.Store(&[]settings.Kind{agy})
+	r.RefreshAgents()
+	fake.Eventually(t, "new installation found", func() bool { return len(r.Look().Found) == 1 && !r.Look().Finding })
+	if !slices.EqualFunc(before, r.Look().Have, func(a, b settings.Kind) bool { return a.ID == b.ID && a.On == b.On && a.First == b.First }) || r.Look().Trial != nil {
+		t.Fatal("discovery changed selections or started a trial")
+	}
+	there.Store(&[]settings.Kind{})
+	r.RefreshAgents()
+	fake.Eventually(t, "removed installation reconciled", func() bool { return len(r.Look().Found) == 0 && !r.Look().Finding })
+}

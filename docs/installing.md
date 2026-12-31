@@ -80,7 +80,8 @@ Run setup in a terminal on the Outpost machine as the user who runs Outpost. A b
 | Chosen agent | Setup on the Outpost machine |
 | --- | --- |
 | Claude Code | `claude auth login`; open the printed login URL on another device and paste the returned code into the waiting terminal. [SSH login guide](https://code.claude.com/docs/en/troubleshoot-install#oauth-login-fails-in-wsl2-ssh-or-containers) |
-| Gemini CLI | `NO_BROWSER=true gemini`; choose Google login for your subscription and complete its printed authorization steps using another device. Outpost defaults to this login. To use the API instead, select API-key authentication in Gemini's setup (`security.auth.selectedType` is `gemini-api-key`) or explicitly set `GEMINI_CLI_AUTH_OVERRIDE=gemini-api-key` for the Outpost service. |
+| Antigravity CLI | Run interactive `agy`, or `agy acp --login` for a personal Google Account. Over SSH, open the printed link on another device and paste the returned code into the terminal yourself. Outpost reuses the cached login. Other accounts can use Google's documented authentication or API key setup. [ACP setup and authentication](https://antigravity.google/docs/ide/extensions/acp/) |
+| Gemini CLI | Follow the installed CLI's documented authentication in its own terminal setup. Outpost leaves its authentication and workspace trust unchanged, like other third-party ACP agents. |
 | Codex, including Codex over ACP | `codex login --device-auth`; open the printed URL on another device and enter its code there. Device code login must be enabled in the account or workspace. If unavailable, use a documented headless fallback. [Authentication](https://learn.chatgpt.com/docs/auth?surface=cli) |
 | GitHub Copilot | `copilot login`; remote and headless environments use device login. Open its verification URL on another device and enter the displayed code there. [Authentication](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) |
 | Kiro CLI | `kiro-cli login --use-device-flow`; open its URL on another device and enter the displayed code there. [CLI reference](https://kiro.dev/docs/cli/reference/cli-commands/#kiro-cli-login) |
@@ -96,63 +97,22 @@ The person enters secrets only into the agent's own terminal prompt or documente
 
 ### Agent commands and PATH
 
-Outpost uses names such as `gemini`, `codex`, and `claude` when they are on its PATH. If a built-in agent is missing from PATH, discovery checks the usual installation folders and uses a full path as a fallback. This applies to desktop and SSH installations; the Outpost process needs the PATH, which may differ from an interactive terminal's PATH. Restart Outpost after changing its environment.
+Outpost uses names such as `agy`, `codex`, and `claude` when they are on its PATH. If a built-in agent is missing from PATH, discovery checks the usual installation folders and uses a full path as a fallback. This applies to desktop and SSH installations; the Outpost process needs the PATH, which may differ from an interactive terminal's PATH. Use Refresh on Settings → Agents to rescan immediately, including `~/.local/bin`; regular scans also find later installations. Restart Outpost after changing its process environment. Refresh never installs, signs in or enables an agent.
 
-Command names stay names when saved and resolve again for tests and launches. Explicit paths stay explicit, including previously saved full paths; remove and add an agent again to switch it to a command name. Custom command arguments are preserved. Outpost executes commands directly and does not expand shell aliases or functions. For extra default flags, use an executable wrapper on Outpost's PATH that forwards arguments. For example, place a script named `gemini` in a directory earlier on PATH:
+Command names stay names when saved and resolve again for tests and launches. Explicit paths stay explicit, including previously saved full paths; remove and add an agent again to switch it to a command name. Custom command arguments are preserved. Outpost executes commands directly and does not expand shell aliases or functions. For extra default flags, use an executable wrapper on Outpost's PATH that forwards arguments. For example, place a script named `agy` in a directory earlier on PATH:
 
 ```sh
 #!/bin/sh
-exec /opt/gemini/bin/gemini --your-supported-flag "$@"
+exec /opt/antigravity/bin/agy --your-supported-flag "$@"
 ```
 
 Replace the wrapped executable and flag with those of your installation. Use a different path for the real executable to avoid recursively calling the wrapper. Outpost still supplies its required ACP or app-server arguments. A wrapper does not change Outpost's permissions; configure those separately as usual. The shell-script example requires the sandbox to be off: the sandbox rejects shell wrappers under its existing rules. With the sandbox on, use an executable wrapper supported by the sandbox instead.
 
-### Recommended Gemini permissions for unattended work
+### Agent permissions and opt-in
 
-For a trusted project, allow file edits, the shell commands your workflow uses, and the MCP calls Gemini needs to talk to CloudReady and Outpost. Keep other prompts on. The person decides what to allow. Installation never changes permissions, adds aliases or enables YOLO mode.
+Review the agent's documented approval rules for your own trusted workflow. Outpost's add flag, `outpost agents on antigravity -y` (or `--yes`), skips only the confirmation to add a detected known agent. It never changes the agent's approvals, trust, authentication or website permissions. Keep the ordinary command `outpost agents on antigravity` when you want interactive confirmation. Running Outpost tests before enabling; a stopped Outpost saves an unverified choice and tests before first use.
 
-**Over SSH**, sign in first, then run `outpost agents on gemini` once Outpost is connected. If Gemini is already enabled, run `outpost agents test gemini`. If the test says **only replies**, check that the agent can discover the CloudReady MCP server and call `reply`. Allowing shell commands alone cannot connect a missing MCP server.
-
-Review this [Gemini policy](https://geminicli.com/docs/reference/policy-engine/) example before using it. User policies in `~/.gemini/policies/*.toml` apply across projects for that server account. Use a dedicated account if you want to limit the scope. Keep only the rules you need.
-
-```toml
-[[rule]]
-toolName = ["write_file", "replace"]
-decision = "allow"
-priority = 100
-
-[[rule]]
-toolName = "run_shell_command"
-commandRegex = '(pwd|git status|git diff --check|outpost version|outpost status|outpost agents|outpost folders|outpost agents test gemini)"'
-decision = "allow"
-priority = 100
-
-[[rule]]
-mcpName = "cloudready"
-toolName = ["reply", "thinking", "listen", "ask"]
-decision = "allow"
-priority = 100
-
-[[rule]]
-mcpName = "outpost"
-toolName = ["project", "browser", "close_browser"]
-decision = "allow"
-priority = 100
-```
-
-The final double quote matches the end of the command in Gemini’s JSON arguments. Add each project’s exact build, test and start commands after reviewing what its scripts execute. Include the actual executable path if it differs. Keep approvals for unrelated commands, publishing, and destructive changes. Outpost enforces its own permissions independently.
-
-**Chrome on a server.** Prefer Outpost’s Chrome Headless option with the browser tools above. If your workflow starts Chrome directly, allow its exact startup command too. For example, this optional rule opens a blank page with a separate profile on Linux. Use the binary installed on your server. Keep the Chrome sandbox enabled.
-
-```toml
-[[rule]]
-toolName = "run_shell_command"
-commandRegex = '(google-chrome|chromium) --headless --user-data-dir=/home/dev/cloudready-chrome --remote-debugging-port=0 about:blank"'
-decision = "allow"
-priority = 100
-```
-
-Use a private, user-owned profile directory and adjust the rule to match it. Never point it at a personal Chrome profile. Start a fresh Gemini session after changes and repeat the agent test. Gemini’s `auto_edit` covers edits. The `-y` flag grants blanket tool approval and is unnecessary for this setup.
+Antigravity CLI and Gemini CLI remain separate agents. Discovery does not migrate a selection, transfer policies or change the default. Gemini CLI uses ordinary ACP checks and keeps its existing saved choices. In `outpost agents`, recognized Gemini detection shows “Upgrade to Antigravity CLI - Gemini CLI is deprecated and not well supported”. Settings → Agents shows “Gemini CLI (gemini) is legacy. We recommend using Antigravity CLI (agy) for a better experience”.
 
 ## 2. Add what is missing
 
@@ -425,8 +385,8 @@ An older version, one that you compiled and one whose program your user can't wr
 
 `outpost uninstall` disconnects the computer and removes the settings, the images of agents, the autostart and the entry among your apps. Then delete the program, and on Linux also `outpost-window` beside it.
 
-### Queued messages in Gemini CLI
+### Queued messages in ACP agents
 
 **Queued** means the agent answered a follow-up delivered with a CloudReady tool result during the same turn. If it makes no more CloudReady calls, the message waits for the next turn. No permission change is needed.
 
-Track [Gemini CLI #30048](https://github.com/google-gemini/gemini-cli/issues/30048) for native steering. Before enabling it, verify that the installed CLI supports the extension, the current turn continues, and each message is delivered once. A second prompt can cancel active work.
+Immediate steering requires evidence from the installed transport: the active turn must continue and each follow-up must arrive once. A second prompt can cancel active work in transports without steering. An agent name or a successful tools check alone cannot establish support.

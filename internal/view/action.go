@@ -16,41 +16,42 @@ import (
 type Do string
 
 const (
-	OpenSite     Do = "open-site"     // CloudReady, in the browser of the person. With the ID of a product, it is the page of that with its Outposts
-	OpenAsks     Do = "open-asks"     // ID is a question. Opens where CloudReady shows it, for one that is too long for here
-	OpenChat     Do = "open-chat"     // ID is the agent
-	OpenPage     Do = "open-page"     // ID is the agent
-	Stop         Do = "stop"          // ID is the agent
-	StopAll      Do = "stop-all"      //
-	Restarts     Do = "restart"       // agents that have earlier settings start again with those of now
-	Seen         Do = "seen"          // ID is an agent that didn't come back. It isn't shown any more
-	Answer       Do = "answer"        // ID is the question, and Value is Yes or No
-	Migrate      Do = "migrate"       // ID is the terminal
-	TryAgain     Do = "try-again"     // connects now
-	LogIn        Do = "log-in"        //
-	LogOut       Do = "log-out"       //
-	Quit         Do = "quit"          //
-	ChooseFolder Do = "choose-folder" // ID is the product. Asks for its folder on the desktop
-	AskProducts  Do = "ask-products"  // brings the questions about products back to the desktop
-	UndoMove     Do = "undo-move"     // ID is one of the moves. Asks first
-	FinishMove   Do = "finish-move"   // for projects that are only partly moved
-	Set          Do = "set"           // ID is the setting, and Value what it is from now on
-	SetFor       Do = "set-for"       // the same for the agents of the person Who
-	AsOthers     Do = "as-others"     // takes away what was chosen for the person Who
-	Limit        Do = "limit"         // Value is the number
-	AddSite      Do = "add-site"      // ID is one of the refused websites
-	Rename       Do = "rename"        // opens where CloudReady has the name of this computer, and its starting prompt
-	UpdateIt     Do = "update"        // asks whether to install the newer version now
-	CheckNow     Do = "check-now"     // looks for a newer version, and installs nothing
-	KeepFolders  Do = "keep-folders"  // products go on sharing a folder, and nobody is asked about that again
-	LookAgain    Do = "look-again"    // looks now which agents are installed and ready
-	MakeDefault  Do = "make-default"  // ID is the enabled agent to make the default
-	TurnOn       Do = "turn-on"       // ID is such an agent, also one that was only found. It is tested first
-	TurnOff      Do = "turn-off"      // ID is such an agent
-	TestAgent    Do = "test-agent"    //
-	RemoveAgent  Do = "remove-agent"  //
-	AddAgent     Do = "add-agent"     // Typed is a new one. It is tested first
-	OfTest       Do = "of-test"       // ID is the test as it was shown, and Value one of its answers
+	OpenSite      Do = "open-site"      // CloudReady, in the browser of the person. With the ID of a product, it is the page of that with its Outposts
+	OpenAsks      Do = "open-asks"      // ID is a question. Opens where CloudReady shows it, for one that is too long for here
+	OpenChat      Do = "open-chat"      // ID is the agent
+	OpenPage      Do = "open-page"      // ID is the agent
+	Stop          Do = "stop"           // ID is the agent
+	StopAll       Do = "stop-all"       //
+	Restarts      Do = "restart"        // agents that have earlier settings start again with those of now
+	Seen          Do = "seen"           // ID is an agent that didn't come back. It isn't shown any more
+	Answer        Do = "answer"         // ID is the question, and Value is Yes or No
+	Migrate       Do = "migrate"        // ID is the terminal
+	TryAgain      Do = "try-again"      // connects now
+	LogIn         Do = "log-in"         //
+	LogOut        Do = "log-out"        //
+	Quit          Do = "quit"           //
+	ChooseFolder  Do = "choose-folder"  // ID is the product. Asks for its folder on the desktop
+	AskProducts   Do = "ask-products"   // brings the questions about products back to the desktop
+	UndoMove      Do = "undo-move"      // ID is one of the moves. Asks first
+	FinishMove    Do = "finish-move"    // for projects that are only partly moved
+	Set           Do = "set"            // ID is the setting, and Value what it is from now on
+	SetFor        Do = "set-for"        // the same for the agents of the person Who
+	AsOthers      Do = "as-others"      // takes away what was chosen for the person Who
+	Limit         Do = "limit"          // Value is the number
+	AddSite       Do = "add-site"       // ID is one of the refused websites
+	Rename        Do = "rename"         // opens where CloudReady has the name of this computer, and its starting prompt
+	UpdateIt      Do = "update"         // asks whether to install the newer version now
+	CheckNow      Do = "check-now"      // looks for a newer version, and installs nothing
+	KeepFolders   Do = "keep-folders"   // products go on sharing a folder, and nobody is asked about that again
+	RefreshAgents Do = "refresh-agents" // explicitly rescan installed agents
+	LookAgain     Do = "look-again"     // looks now which agents are installed and ready
+	MakeDefault   Do = "make-default"   // ID is the enabled agent to make the default
+	TurnOn        Do = "turn-on"        // ID is such an agent, also one that was only found. It is tested first
+	TurnOff       Do = "turn-off"       // ID is such an agent
+	TestAgent     Do = "test-agent"     //
+	RemoveAgent   Do = "remove-agent"   //
+	AddAgent      Do = "add-agent"      // Typed is a new one. It is tested first
+	OfTest        Do = "of-test"        // ID is the test as it was shown, and Value one of its answers
 )
 
 // The two answers to a Question.
@@ -263,6 +264,8 @@ func (h Hands) do(a Action) error {
 		go c.CheckUpdate()
 	case LookAgain:
 		c.LookAgain()
+	case RefreshAgents:
+		c.RefreshAgents()
 	case MakeDefault:
 		return c.ChangeKind(a.ID, settings.MakeFirst, h.Where)
 	case TurnOn:
