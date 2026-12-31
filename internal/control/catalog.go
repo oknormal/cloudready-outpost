@@ -21,6 +21,15 @@ import (
 
 // A label change is not a replacement. Command lines and login paths stay local.
 func kindIdentity(k settings.Kind) string {
+	// A detected fallback path has the same identity as its PATH form.
+	// Keep explicit commands and custom login paths installation-local.
+	if k.Way == settings.WayACP && (k.ID == "antigravity" || k.ID == "gemini") && len(k.Login) == 0 && known.Speaks(k) {
+		if a := known.Of(k); a != nil && a.ID == k.ID && filepath.IsAbs(k.Command[0]) {
+			if program, err := known.Program(a.Programs[0]); err == nil && filepath.Clean(k.Command[0]) == filepath.Clean(program) {
+				k.Command = append([]string{a.Programs[0]}, a.Args...)
+			}
+		}
+	}
 	raw, _ := json.Marshal([]any{k.ID, k.Way, k.Command, k.Login})
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
@@ -30,6 +39,11 @@ func kindIdentity(k settings.Kind) string {
 func kindStamp(k settings.Kind) string {
 	h := sha256.New()
 	fmt.Fprint(h, kindIdentity(k))
+	if len(k.Command) > 0 {
+		if printed, err := agents.Print(k, ""); err == nil {
+			fmt.Fprint(h, "/", printed.Program, "/", printed.Print)
+		}
+	}
 	home, _ := os.UserHomeDir()
 	files := k.Login
 	switch k.Way {
@@ -38,7 +52,9 @@ func kindStamp(k settings.Kind) string {
 	case settings.WayCodex:
 		files = []string{filepath.Join(home, ".codex", "auth.json")}
 	case settings.WayACP:
-		if a := known.Of(k); a != nil && a.ID == "gemini" {
+		if a := known.Of(k); a != nil && a.ID == "antigravity" && len(k.Login) == 0 {
+			fmt.Fprint(h, "/", known.Stamp(k))
+		} else if a != nil && a.ID == "gemini" && len(k.Login) == 0 {
 			files = []string{filepath.Join(home, ".gemini", "oauth_creds.json")}
 		}
 	}
@@ -65,11 +81,9 @@ func (c *Control) catalogKinds(now []protocol.Kind, version int) []protocol.Kind
 		if local.Way == settings.WayOwn {
 			result[i].Adapter = protocol.ClaudeCode
 		}
-		if local.Way == settings.WayACP {
-			if a := known.Of(*local); a != nil && a.ID == "gemini" {
-				result[i].Adapter = "gemini"
-			}
-		}
+		// ACP remains the transport, including for first-class providers.
+		// The existing identity digest distinguishes standard commands without
+		// adding a new enum that older servers reject.
 	}
 	return result
 }

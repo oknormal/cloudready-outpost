@@ -298,3 +298,26 @@ func TestAccountCallbacksRecheckConnectionAndProductGrant(t *testing.T) {
 		})
 	}
 }
+
+// These are also fixtures for CloudReady's shared agent-identity reader.
+func TestKnownACPWireIdentity(t *testing.T) {
+	for _, tc := range []struct{ id, program, flag, hash string }{
+		{"antigravity", "agy", "acp", "402e463e1912be98bef04225de6dcabeb8f87317ba3dd0b9d520e5908dfd0100"},
+		{"gemini", "gemini", "--acp", "b16ba3bd3e3f3e03aee9125f597cb3ff43f1fb58670098b460199b1bf6ec9c88"},
+	} {
+		k := settings.Kind{ID: tc.id, Way: settings.WayACP, Command: []string{tc.program, tc.flag}, Login: []string{}}
+		c := Control{kinds: []settings.Kind{k}}
+		old := []protocol.Kind{{ID: tc.id}}
+		if got := c.catalogKinds(old, protocol.Catalogs-1); got[0].Identity != "" || got[0].Adapter != "" {
+			t.Fatal(got)
+		}
+		got := c.catalogKinds(old, protocol.Catalogs)[0]
+		if got.Identity != tc.hash || got.Adapter != "acp" {
+			t.Fatal(got)
+		}
+		k.Command = append(k.Command, "--custom")
+		if kindIdentity(k) == tc.hash {
+			t.Fatal("custom command promoted")
+		}
+	}
+}
