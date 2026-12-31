@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -207,8 +208,10 @@ var ErrLoginsClosed = errors.New("answers in the chat don't open logins on this 
 
 // Failure is why there is no agent. Err only goes in the log on this computer.
 type Failure struct {
-	Reason protocol.Reason
-	Err    error
+	// PolicyConflict marks a locally generated explanation safe to return to the caller.
+	PolicyConflict bool
+	Reason         protocol.Reason
+	Err            error
 	// Permission is the one that can't be kept, with protocol.CantKeep.
 	Permission protocol.Asked
 }
@@ -239,7 +242,18 @@ func (job Job) PolicyRequired() bool {
 	if role == "" {
 		role = protocol.ChatRole
 	}
-	return job.Refine != nil || job.Policy != nil && job.Policy.Required(job.Kind.ID, role)
+	if job.Refine != nil {
+		return true
+	}
+	if job.Policy == nil {
+		return false
+	}
+	// A familiar ID on an arbitrary command cannot establish a closed model
+	// namespace. Its explicit role choices still apply under that same ID.
+	if job.Kind.ID == "claude-code" && job.Kind.Way != settings.WayOwn && len(job.Policy.Blocks) > 0 {
+		return true
+	}
+	return job.Policy.Required(job.Kind.ID, role)
 }
 
 // PolicyUnsupported refuses clients whose effective model and descendants cannot be verified.
@@ -247,8 +261,29 @@ func PolicyUnsupported(job Job, detail string) error {
 	if !job.PolicyRequired() {
 		return nil
 	}
+	if job.Policy != nil {
+		constraints := []string{}
+		blocks := job.Policy.ApplicableBlocks(job.Kind.ID)
+		if job.Kind.ID == "claude-code" && job.Kind.Way != settings.WayOwn {
+			blocks = job.Policy.Blocks
+		}
+		for _, block := range blocks {
+			constraints = append(constraints, "blocked "+block.Kind+" "+block.ID)
+		}
+		for _, role := range []protocol.Role{protocol.ChatRole, protocol.PlanningRole, protocol.ExecutionRole} {
+			if job.Policy.HasChoice(job.Kind.ID, role) {
+				constraints = append(constraints, string(role)+" model or effort")
+			}
+		}
+		if len(constraints) > 0 {
+			detail += " Conflicts: " + strings.Join(constraints, "; ") + "."
+		}
+		if len([]rune(detail)) > 500 {
+			detail = string([]rune(detail)[:497]) + "..."
+		}
+	}
 	if job.Policy == nil {
-		return &Failure{Reason: protocol.Other, Err: errors.New(detail)}
+		return &Failure{Reason: protocol.Other, Err: errors.New(detail), PolicyConflict: true}
 	}
 	run, generation := "", int64(1)
 	if job.NewRun != nil {
@@ -270,7 +305,7 @@ func PolicyUnsupported(job Job, detail string) error {
 		}
 		job.Report(protocol.Runtime{Start: job.Start, Run: run, Generation: generation, Provider: job.Kind.ID, Role: role, Revision: job.Policy.Revision, RequestedModel: model, RequestedEffort: c.Effort, State: "unsupported", Detail: detail, Parent: job.Parent, Request: job.Request})
 	}
-	return &Failure{Reason: protocol.Other, Err: errors.New(detail)}
+	return &Failure{Reason: protocol.Other, Err: errors.New(detail), PolicyConflict: true}
 }
 
 // HelpRequest carries refinements and an optional locally scoped planning bridge.
