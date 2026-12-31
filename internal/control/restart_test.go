@@ -222,6 +222,7 @@ func TestOutpostEndsWhileItRestarts(t *testing.T) {
 	r.server.GiveKeys()
 	running(t, r)
 	r.deploys(protocol.Never)
+	r.server.Connected(2) // Wait for the permission change to reconnect before testing shutdown.
 	began := make(chan struct{})
 	r.runner.Before(func(ctx context.Context, _ agents.Job) error { close(began); <-ctx.Done(); return ctx.Err() })
 	r.restarts(1)
