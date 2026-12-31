@@ -39,3 +39,21 @@ func TestAmbiguousReleaseBlocksLatest(t *testing.T) {
 		t.Fatal("unknown suffix must require a pin")
 	}
 }
+
+func TestAstraAndSolMetadata(t *testing.T) {
+	for _, family := range []string{"astra", "sol"} {
+		major := "gpt-6-" + family
+		version := "gpt-6.3-" + family
+		newer := "gpt-6.10-" + family
+		preview := newer + "-preview"
+		entries := catalogOf([]availableModel{{ID: major, Model: major}, {ID: version, Model: version}, {ID: newer, Model: newer}, {ID: preview, Model: preview}, {ID: version, Model: newer}})
+		for _, entry := range entries[:4] {
+			if entry.Family != "gpt-"+family || entry.Provider != "openai" {
+				t.Fatal(entry)
+			}
+		}
+		if entries[0].ReleaseOrder != 0 || entries[1].ReleaseOrder == 0 || entries[2].ReleaseOrder <= entries[1].ReleaseOrder || entries[3].Stability != agents.Preview || entries[4].ReleaseOrder != 0 {
+			t.Fatal(entries)
+		}
+	}
+}

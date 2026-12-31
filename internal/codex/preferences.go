@@ -319,7 +319,7 @@ func (w *way) modelList(ctx context.Context) ([]availableModel, error) {
 }
 
 // Only complete, versioned IDs in the documented GPT and Codex forms establish ordering.
-var codexVersion = regexp.MustCompile(`^gpt-([0-9]{1,6})\.([0-9]{1,6})(-codex)?$`)
+var codexVersion = regexp.MustCompile(`^gpt-([0-9]{1,6})\.([0-9]{1,6})(-codex|-astra|-sol)?$`)
 
 func codexRelease(id string) (string, int64) {
 	parts := codexVersion.FindStringSubmatch(id)
@@ -333,22 +333,28 @@ func codexRelease(id string) (string, int64) {
 		return "", 0
 	}
 	if parts[3] != "" {
-		return "gpt-codex", order
+		return "gpt" + parts[3], order
 	}
 	return "gpt", order
 }
 
 // An unrecognized suffix within a known versioned family prevents ordering.
-var codexSuffix = regexp.MustCompile(`^gpt-[0-9]{1,6}\.[0-9]{1,6}(-codex)?-(.+)$`)
+var codexMajor = regexp.MustCompile(`^gpt-[0-9]{1,6}(-astra|-sol)$`)
+var codexSuffix = regexp.MustCompile(`^gpt-[0-9]{1,6}\.[0-9]{1,6}(-codex|-astra|-sol)?-(.+)$`)
 
 func ambiguousCodexFamily(id string) (string, bool) {
 	parts := codexSuffix.FindStringSubmatch(id)
 	if parts == nil {
+		// A major-only name may be a rolling alias. It belongs in the
+		// family picker but supplies no evidence for release ordering.
+		if m := codexMajor.FindStringSubmatch(id); m != nil {
+			return "gpt" + m[1], false
+		}
 		return "", false
 	}
 	family := "gpt"
 	if parts[1] != "" {
-		family = "gpt-codex"
+		family += parts[1]
 	}
 	suffix := strings.ToLower(parts[2])
 	preview := suffix == "preview" || strings.HasPrefix(suffix, "preview-") || suffix == "beta" || strings.HasPrefix(suffix, "beta-") || suffix == "alpha" || strings.HasPrefix(suffix, "alpha-")
