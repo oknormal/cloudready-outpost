@@ -307,7 +307,11 @@ func (s *Session) run(ctx context.Context, work string) error {
 // start makes its place and starts it. `end` ends it with all that it started.
 func (s *Session) start(ctx context.Context, work string, argv []string, with keep.Streams) (_ *exec.Cmd, end func(), err error) {
 	kind := s.Job.Kind
-	argv, its := slices.Clone(argv), keep.Program{Path: kind.Command[0], Files: s.files, Hidden: known.Hidden(kind), Websites: known.Websites(kind), Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
+	argv = slices.Clone(argv)
+	if argv[0], err = known.Program(argv[0]); err != nil {
+		return nil, nil, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
+	}
+	its := keep.Program{Path: argv[0], Files: s.files, Hidden: known.Hidden(kind), Websites: known.Websites(kind), Refused: s.refused, Gate: s.gate, Instead: "Add the program that it starts in place of it"}
 	_, its.ReadOnly = known.Files(kind)
 	boxed, script := s.Job.Sandbox == protocol.SandboxOn, false
 	s.program = argv[0]

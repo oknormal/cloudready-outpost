@@ -79,9 +79,10 @@ func TestFind(t *testing.T) {
 		}
 		return file
 	}
-	gemini, opencode := put(0o700, second, "gemini"), put(0o700, home, ".opencode/bin/opencode")
+	put(0o700, second, "gemini")
+	opencode := put(0o700, home, ".opencode/bin/opencode")
 	put(0o600, home, ".local/bin/goose") // no program
-	codex := put(0o700, first, "codex")
+	put(0o700, first, "codex")
 	put(0o700, first, "quill")
 	commands := func(has ...settings.Kind) (list []string) {
 		for _, k := range Find(has) {
@@ -92,7 +93,7 @@ func TestFind(t *testing.T) {
 		}
 		return list
 	}
-	all := []string{"opencode: " + opencode + " acp", "codex: " + codex + " app-server", "gemini: " + gemini + " --acp"}
+	all := []string{"opencode: " + opencode + " acp", "codex: codex app-server", "gemini: gemini --acp"}
 	if got := commands(); !slices.Equal(got, all) {
 		t.Error(got)
 	}
@@ -151,7 +152,8 @@ func TestGeminiSetup(t *testing.T) {
 func TestTyped(t *testing.T) {
 	for typed, want := range map[string]string{
 		"/x/codex":                       "codex /x/codex app-server",
-		"/x/codex exec --full-auto":      "codex /x/codex app-server",
+		"/x/codex exec --full-auto":      "acp /x/codex exec --full-auto",
+		"/x/codex app-server --flag":     "codex /x/codex app-server --flag",
 		"/x/codex-acp":                   "acp /x/codex-acp",
 		"/x/quill acp":                   "acp /x/quill acp",
 		"/x/npx @openai/codex something": "acp /x/npx @openai/codex something", // nobody knows how that starts it
@@ -203,5 +205,40 @@ func TestUnasked(t *testing.T) {
 	}
 	if got := Unasked(settings.Kind{Command: []string{"/x/quill"}}); got != nil {
 		t.Error(got)
+	}
+}
+
+func TestProgramPrefersPATHAndPreservesExplicitPaths(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix executable fixture")
+	}
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", bin)
+	fallback := filepath.Join(home, ".local", "bin", "gemini")
+	if err := os.MkdirAll(filepath.Dir(fallback), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fallback, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Program("gemini"); err != nil || got != fallback {
+		t.Fatalf("fallback: %q, %v", got, err)
+	}
+	wrapper := filepath.Join(bin, "gemini")
+	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Program("gemini"); err != nil || got != wrapper {
+		t.Fatalf("PATH wrapper: %q, %v", got, err)
+	}
+	if got := where("gemini"); got != "gemini" {
+		t.Fatalf("discovery pinned %q", got)
+	}
+	if got, err := Program(fallback); err != nil || got != fallback {
+		t.Fatalf("explicit path: %q, %v", got, err)
+	}
+	if _, err := Program(filepath.Join(home, "missing", "gemini")); err == nil {
+		t.Fatal("missing explicit path silently used PATH")
 	}
 }

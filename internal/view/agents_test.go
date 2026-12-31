@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -134,11 +135,28 @@ func TestATestInWords(t *testing.T) {
 
 // What the person does on the page, from the form to an agent that is on the list.
 func TestAddingAnAgentInTheWindow(t *testing.T) {
+	for _, command := range []string{"~/quill", "quill"} {
+		t.Run(command, func(t *testing.T) { testAddingAnAgentInTheWindow(t, command) })
+	}
+}
+
+func testAddingAnAgentInTheWindow(t *testing.T, command string) {
 	fake.Holds(t)
 	home, _ := filepath.EvalSymlinks(t.TempDir())
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	quill := filepath.Join(home, "quill")
+	if runtime.GOOS == "windows" {
+		quill += ".exe"
+		if command != "quill" {
+			command += ".exe"
+		}
+	}
+	t.Setenv("PATH", home+string(os.PathListSeparator)+os.Getenv("PATH"))
+	shown := settings.Line([]string{quill})
+	if command == "quill" {
+		shown = command
+	}
 	os.WriteFile(quill, []byte("1"), 0o700)
 	os.WriteFile(filepath.Join(home, "script"), []byte("#!/usr/bin/env bash\n"), 0o700)
 	os.Mkdir(filepath.Join(home, ".quill"), 0o700)
@@ -190,7 +208,7 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 			t.Errorf("%+v worked", bad.Typed)
 		}
 	}
-	add := types("~/quill serve --acp", "Quill", "~/.quill")
+	add := types(command+" serve --acp", "Quill", "~/.quill")
 	must(add)
 	testing := comes("Testing Quill …")
 	if press(add) == nil {
@@ -198,7 +216,7 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	}
 	answer <- &agents.Unfit{Terminal: true, Said: "stdin is not a terminal"}
 	q := comes("Quill can’t be used with this command")
-	if form := page().Form; form.Command != quill+" serve --acp" || form.Name != "Quill" || form.Login != filepath.Join("~", ".quill") {
+	if form := page().Form; form.Command != shown+" serve --acp" || form.Name != "Quill" || form.Login != filepath.Join("~", ".quill") {
 		t.Errorf("%+v", form)
 	}
 	if press(window.Action{Do: window.Answer, ID: testing.ID, Value: endIt}) == nil {
@@ -213,7 +231,7 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	must(window.Action{Do: window.Answer, ID: comes("Quill isn’t logged in").ID, Value: again})
 	answer <- nil
 	q = comes("Quill works. Turn it on?")
-	if len(q.Checks) != 1 || q.Checks[0].State != "passed" || q.Exact != quill+" serve --acp" {
+	if len(q.Checks) != 1 || q.Checks[0].State != "passed" || q.Exact != shown+" serve --acp" {
 		t.Errorf("%+v", q)
 	}
 	must(window.Action{Do: window.Answer, ID: q.ID, Value: keepIt})

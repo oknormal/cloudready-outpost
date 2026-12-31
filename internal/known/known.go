@@ -175,12 +175,22 @@ func Find(has []settings.Kind) (found []settings.Kind) {
 	return found
 }
 
-// where gives the full path of a program. A service can have a shorter PATH than a terminal, so it also looks where installers put theirs.
-func where(name string) string {
-	if path, err := exec.LookPath(name); err == nil {
-		if path, err = filepath.Abs(path); err == nil {
-			return path
+// Program resolves a command for a check or launch. Built-in names also get the
+// installation-folder fallback when Outpost's PATH is shorter than a terminal's.
+// Explicit paths and custom program names retain their usual meaning.
+func Program(name string) (string, error) {
+	if settings.ProgramName(name) && slices.ContainsFunc(Agents, func(a Agent) bool { return slices.Contains(a.Programs, bare(name)) }) {
+		if found := where(name); found != "" {
+			name = found
 		}
+	}
+	return settings.Program(name, "")
+}
+
+// where prefers the command name on PATH, and otherwise gives its full path. A service can have a shorter PATH than a terminal, so it also looks where installers put theirs.
+func where(name string) string {
+	if _, err := exec.LookPath(name); err == nil {
+		return name
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -298,7 +308,11 @@ func Typed(k settings.Kind) (settings.Kind, error) {
 		}
 	}
 	if a := is; a != nil && k.Way != settings.WayReplies && a.Way != "" && slices.Contains(a.Programs, bare(k.Command[0])) {
-		k.Way, k.Command = a.Way, append(k.Command[:1:1], a.Args...)
+		if len(k.Command) == 1 {
+			k.Way, k.Command = a.Way, append(k.Command[:1:1], a.Args...)
+		} else if len(k.Command) > len(a.Args) && slices.Equal(k.Command[1:1+len(a.Args)], a.Args) {
+			k.Way = a.Way
+		}
 	}
 	return k, nil
 }

@@ -102,7 +102,11 @@ func (k Kinds) Test(ctx context.Context, job Job, doing func(string)) (Found, er
 
 // Print is what a test of this agent is kept with: where its program is, and which one that is. It starts nothing.
 func Print(kind settings.Kind, sandbox protocol.Sandbox) (settings.Tested, error) {
-	program, err := filepath.EvalSymlinks(kind.Command[0])
+	program, err := known.Program(kind.Command[0])
+	if err != nil {
+		return settings.Tested{}, err
+	}
+	program, err = filepath.EvalSymlinks(program)
 	if err != nil {
 		return settings.Tested{}, err
 	}

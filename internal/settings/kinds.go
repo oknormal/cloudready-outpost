@@ -53,7 +53,7 @@ type Kind struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Way  Way    `json:"way"`
-	// Command starts it: the full path of a program, and its arguments. It is never a line for a shell. Empty for WayOwn.
+	// Command starts it: a program name on PATH or an explicit full path, and its arguments. It is never a line for a shell. Empty for WayOwn.
 	Command []string `json:"command"`
 	// Login are the files and folders below the home folder that it needs, as full paths. In the sandbox it can open these, and no others there.
 	Login []string `json:"login"`
@@ -245,8 +245,8 @@ func checkKinds(all []Kind) error {
 		case k.Way == WayOwn:
 		case !slices.Contains([]Way{WayACP, WayCodex, WayReplies}, k.Way):
 			return fmt.Errorf("%s has the way %q, which isn't known", k.Name, k.Way)
-		case len(k.Command) == 0 || !filepath.IsAbs(k.Command[0]):
-			return fmt.Errorf("%s has no program with a full path", k.Name)
+		case len(k.Command) == 0 || k.Command[0] == "" || !filepath.IsAbs(k.Command[0]) && !ProgramName(k.Command[0]):
+			return fmt.Errorf("%s has no program name or full path", k.Name)
 		}
 		if slices.ContainsFunc(k.Login, func(path string) bool { return !filepath.IsAbs(path) }) {
 			return fmt.Errorf("%s has a login without a full path", k.Name)
@@ -321,6 +321,9 @@ func (s Store) NewKind(name string, way Way, command []string, login, folder str
 	if err != nil {
 		return k, err
 	}
+	if ProgramName(command[0]) {
+		program = command[0]
+	}
 	k.Command = append([]string{program}, command[1:]...)
 	if at := slices.Index(command, AnInput); at >= 0 && at < len(command)-1 || at == 0 {
 		return k, fmt.Errorf("%s has to be the last word of the command", AnInput)
@@ -355,6 +358,11 @@ func idFor(name string) string {
 	}, strings.ToLower(name))
 	id = strings.Join(strings.FieldsFunc(id, func(r rune) bool { return r == '-' }), "-")
 	return strings.Trim(id[:min(len(id), 40)], "-")
+}
+
+// ProgramName says that a command names a program on PATH, rather than a path.
+func ProgramName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) && !strings.HasPrefix(name, "~") && filepath.VolumeName(name) == ""
 }
 
 // Program gives the full path of a program that the person named. A link stays one: an update of the program often only changes where that leads.

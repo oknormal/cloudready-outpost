@@ -73,7 +73,7 @@ What to do with the result:
 
 ### Agent login without a desktop
 
-Run setup in a terminal on the Outpost machine as the user who runs Outpost. A browser on your laptop or phone completes device authorization; the Outpost machine needs no desktop. Use only options supported by the installed version. The full paths and ACP or app-server commands shown by Outpost are runtime commands, not commands to log in. Keep those runtime commands unchanged.
+Run setup in a terminal on the Outpost machine as the user who runs Outpost. A browser on your laptop or phone completes device authorization; the Outpost machine needs no desktop. Use only options supported by the installed version. The command names and ACP or app-server arguments shown by Outpost are runtime commands, not commands to log in. Keep those runtime commands unchanged.
 
 | Chosen agent | Setup on the Outpost machine |
 | --- | --- |
@@ -91,6 +91,19 @@ Run setup in a terminal on the Outpost machine as the user who runs Outpost. A b
 | Every other listed agent, and custom agents | Check the installed agent's documentation for device login or another supported headless method, such as a provider API key. Do not assume that its normal login command or ACP command can sign in without a local browser. If no supported method is documented, stop and report the setup blocker. |
 
 The person enters secrets only into the agent's own terminal prompt or documented local credential setup. If a method uses environment variables, ensure the Outpost service receives them as that agent documents; setting one only in a temporary setup shell may not reach the service. After setup, run Outpost's test again. A successful login does not establish platform compatibility or that the agent can honor Outpost's permissions.
+
+### Agent commands and PATH
+
+Outpost uses names such as `gemini`, `codex`, and `claude` when they are on its PATH. If a built-in agent is missing from PATH, discovery checks the usual installation folders and uses a full path as a fallback. This applies to desktop and SSH installations; the Outpost process needs the PATH, which may differ from an interactive terminal's PATH. Restart Outpost after changing its environment.
+
+Command names stay names when saved and resolve again for tests and launches. Explicit paths stay explicit, including previously saved full paths; remove and add an agent again to switch it to a command name. Custom command arguments are preserved. Outpost executes commands directly and does not expand shell aliases or functions. For extra default flags, use an executable wrapper on Outpost's PATH that forwards arguments. For example, place a script named `gemini` in a directory earlier on PATH:
+
+```sh
+#!/bin/sh
+exec /opt/gemini/bin/gemini --your-supported-flag "$@"
+```
+
+Replace the wrapped executable and flag with those of your installation. Use a different path for the real executable to avoid recursively calling the wrapper. Outpost still supplies its required ACP or app-server arguments. A wrapper does not change Outpost's permissions; configure those separately as usual. The shell-script example requires the sandbox to be off: the sandbox rejects shell wrappers under its existing rules. With the sandbox on, use an executable wrapper supported by the sandbox instead.
 
 ### Recommended Gemini permissions for unattended work
 

@@ -153,10 +153,23 @@ func TestAnAgentThatOthersCouldChange(t *testing.T) {
 
 // One that was found is only started after a yes, and one that nobody can test yet is added all the same.
 func TestTurnOnWhatWasFound(t *testing.T) {
+	for _, byName := range []bool{false, true} {
+		t.Run(map[bool]string{false: "explicit path", true: "PATH name"}[byName], func(t *testing.T) { testTurnOnWhatWasFound(t, byName) })
+	}
+}
+
+func testTurnOnWhatWasFound(t *testing.T, byName bool) {
 	fake.Holds(t)
 	r := set(t)
 	program := filepath.Join(r.Folder, "quill")
+	if runtime.GOOS == "windows" {
+		program += ".exe"
+	}
 	os.WriteFile(program, []byte("#!/usr/bin/env node\n"), 0o700)
+	if byName {
+		t.Setenv("PATH", r.Folder+string(os.PathListSeparator)+os.Getenv("PATH"))
+		program = "quill"
+	}
 	quill := settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Command: []string{program, "acp"}, Can: settings.Untried()}
 	find := func(has []settings.Kind) []settings.Kind {
 		if settings.KindOf(has, quill.ID) != nil {

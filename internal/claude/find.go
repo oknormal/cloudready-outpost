@@ -19,17 +19,34 @@ import (
 	agentknown "github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/remote"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
 // oldest is the version that this was tried with. An older one could leave out a setting that it doesn't know, without saying so.
 const oldest = "2.1.356"
 
 // Installed gives the full path of the installed Claude Code, without links.
-func Installed() (string, error) { return find() }
+func Installed() (string, error) {
+	program, err := find()
+	if err != nil {
+		return "", err
+	}
+	program, err = settings.Program(program, "")
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(program)
+}
 
-// find gives the full path of the installed Claude Code, without links.
+// find prefers claude on PATH, with a full path only when it is needed.
 func find() (string, error) {
 	program, err := exec.LookPath("claude")
+	if err == nil {
+		if runtime.GOOS == "windows" && behindScript(program) != program {
+			return behindScript(program), nil
+		}
+		return "claude", nil
+	}
 	if err != nil { // A service can have a shorter PATH than a terminal
 		home, _ := os.UserHomeDir()
 		places := []string{filepath.Join(home, ".local/bin/claude"), filepath.Join(home, ".claude/local/claude"), "/usr/local/bin/claude", "/opt/homebrew/bin/claude"}

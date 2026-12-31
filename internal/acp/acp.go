@@ -51,10 +51,7 @@ func Look(kind settings.Kind) error {
 	if len(kind.Command) == 0 {
 		return &agents.Failure{Reason: protocol.NotInstalled, Err: fmt.Errorf("%s has no command", kind.Name)}
 	}
-	info, err := os.Stat(kind.Command[0])
-	if err == nil && info.IsDir() {
-		err = fmt.Errorf("%s is a folder", kind.Command[0])
-	}
+	_, err := known.Program(kind.Command[0])
 	if err != nil {
 		return &agents.Failure{Reason: protocol.NotInstalled, Err: fmt.Errorf("the program of %s isn't there: %w", kind.Name, err)}
 	}

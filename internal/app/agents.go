@@ -284,17 +284,21 @@ func adding(k settings.Kind, now settings.Settings) (string, error) {
 	default:
 		parts = append(parts, "In the sandbox, it can open no login, also not its own. Name the folder of that with --login.")
 	}
-	if now.Sandbox == protocol.SandboxOn && now.InFolders(k.Command[0]) {
+	program, err := known.Program(k.Command[0])
+	if err != nil {
+		return "", err
+	}
+	if now.Sandbox == protocol.SandboxOn && now.InFolders(program) {
 		parts = append(parts, "The program is in a folder where agents work, so one of them could change it.")
 	}
 	if now.Sandbox == protocol.SandboxOn && !noSandbox() {
-		_, _, open, err := sandbox.Program(k.Command[0])
+		_, _, open, err := sandbox.Program(program)
 		if err != nil {
 			return "", err
 		}
 		usual := sandbox.Programs()
 		open = slices.DeleteFunc(open, func(path string) bool {
-			return path == k.Command[0] || slices.ContainsFunc(usual, func(folder string) bool { return keep.Within(path, folder) })
+			return path == program || slices.ContainsFunc(usual, func(folder string) bool { return keep.Within(path, folder) })
 		})
 		if len(open) > 0 {
 			parts = append(parts, fmt.Sprintf("It runs with what is in %s, so its commands can read all of that too.", shown(open)))

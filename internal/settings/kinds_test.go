@@ -200,3 +200,39 @@ func TestWhatIsNoAgent(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandNamesStayOnPATH(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	program := aProgram(t, filepath.Join(first, "quill"))
+	other := aProgram(t, filepath.Join(second, "quill"))
+	t.Setenv("PATH", first)
+	store := Store{Folder: filepath.Join(t.TempDir(), "outpost")}
+	args := []string{"quill", "--flag=a b", "$(literal)"}
+	kind, err := store.NewKind("Quill", WayACP, args, "", t.TempDir())
+	if err != nil || !slices.Equal(kind.Command, args) {
+		t.Fatalf("command changed: %+v, %v", kind, err)
+	}
+	if _, err := store.ChangeKinds(func(all []Kind) ([]Kind, error) { return append(all, kind), nil }); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", second)
+	all, err := store.Kinds()
+	if err != nil || !slices.Equal(all[1].Command, args) {
+		t.Fatalf("saved command changed: %+v, %v", all, err)
+	}
+	if got, err := Program(all[1].Command[0], ""); err != nil || got != other {
+		t.Fatalf("PATH did not resolve again: %q, %v", got, err)
+	}
+	kind, err = store.NewKind("Explicit", WayACP, []string{program, "--custom"}, "", "")
+	if err != nil || !slices.Equal(kind.Command, []string{program, "--custom"}) {
+		t.Fatalf("explicit path changed: %+v, %v", kind, err)
+	}
+	// A saved name may be temporarily unavailable, but relative paths must not
+	// acquire the working directory of a later test or launch.
+	for _, command := range []string{"not-installed", "./quill", "bin/quill", "../quill", ""} {
+		k := Kind{ID: "test", Name: "Test", Way: WayACP, Command: []string{command}, Can: Untried()}
+		if err := checkKinds(tidied([]Kind{k})); (err == nil) != (command == "not-installed") {
+			t.Errorf("saved command %q: %v", command, err)
+		}
+	}
+}

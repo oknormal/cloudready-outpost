@@ -608,3 +608,23 @@ func (r *try) Helpers() []settings.Kind { return r.helpers }
 func (r *try) Help(ctx context.Context, agent, prompt, folder string) (string, error) {
 	return r.help(ctx, agent, prompt, folder)
 }
+
+func TestLaunchCommandFromPATH(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed)
+		program := r.job.Kind.Command[0]
+		t.Setenv("PATH", filepath.Dir(program)+string(os.PathListSeparator)+os.Getenv("PATH"))
+		r.job.Kind.Command[0] = "quill"
+		if err := Look(r.job.Kind); err != nil {
+			t.Fatal(err)
+		}
+		r.start()
+		r.Say("quill say Started from PATH")
+		r.answers(`reply {"text":"Started from PATH"}`)
+		r.stop()
+		r.ends()
+		if r.job.Kind.Command[0] != "quill" {
+			t.Fatal("launch changed saved command")
+		}
+	})
+}

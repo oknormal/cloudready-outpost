@@ -27,6 +27,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
 // ports is how many ports of an agent the person can open.
@@ -139,6 +140,13 @@ func gone(file string) (err error) {
 
 // start makes the box, writes the files and starts Claude Code. `end` ends it with all that it started, and can be called more than once.
 func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(), err error) {
+	program, err := settings.Program(s.program, "")
+	if err != nil {
+		return nil, err
+	}
+	if s.program, err = filepath.EvalSymlinks(program); err != nil {
+		return nil, err
+	}
 	own, over, err := s.Enter(work, keep.Program{
 		Path: s.program, Files: []string{".claude", ".claude.json"},
 		// What the person's own Claude Code runs or takes as instructions. The agent has no business in there
