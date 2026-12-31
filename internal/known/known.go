@@ -74,9 +74,10 @@ var Agents = []Agent{
 		Runs: codexRuns, Unasked: codexRules, Websites: []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}},
 	{ID: "codex-acp", Name: "Codex over ACP", Programs: []string{"codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"},
 		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth", Runs: codexRuns, Unasked: codexRules},
-	// Antigravity shares Google's local login directory; all executable customizations stay read-only.
+	// Only Antigravity's own state is visible. No shared Gemini CLI login
+	// or host keyring is exposed to the agent.
 	{ID: "antigravity", Name: "Antigravity CLI", Programs: []string{"agy"}, Way: settings.WayACP, Args: []string{"acp"},
-		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/config", ".gemini/AGENTS.md", ".gemini/GEMINI.md", ".gemini/extensions", ".gemini/commands", ".gemini/skills", ".gemini/policies", ".gemini/antigravity-cli/settings.json", ".gemini/antigravity-cli/keybindings.json", ".gemini/antigravity-cli/skills", ".agents/skills"}, LogIn: "agy acp --login",
+		Login: []string{".gemini/antigravity-cli"}, ReadOnly: []string{".gemini/antigravity-cli/settings.json", ".gemini/antigravity-cli/keybindings.json", ".gemini/antigravity-cli/skills", ".gemini/antigravity-cli/mcp_config.json", ".gemini/antigravity-cli/hooks", ".gemini/antigravity-cli/extensions"}, LogIn: "agy acp --login",
 		Runs: []string{".agents", ".agent", "_agents", "_agent", ".gemini/settings.json", ".gemini/extensions"}},
 	{ID: "gemini", Name: "Gemini CLI", Programs: []string{"gemini"}, Packages: []string{"@google/gemini-cli"}, Args: []string{"--acp"},
 		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "NO_BROWSER=true gemini",

@@ -73,7 +73,7 @@ func TestAntigravityIdentityAndSandboxFiles(t *testing.T) {
 			t.Fatal(command, a)
 		}
 		login, readOnly := Files(k)
-		if NeedsFolder(k) || !slices.Contains(login, ".gemini") || !slices.Contains(readOnly, ".gemini/config") {
+		if NeedsFolder(k) || !slices.Equal(login, []string{".gemini/antigravity-cli"}) || !slices.Contains(readOnly, ".gemini/antigravity-cli/settings.json") {
 			t.Fatal(login, readOnly)
 		}
 		if len(Environment(k, true)) != 0 {

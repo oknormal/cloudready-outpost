@@ -264,6 +264,8 @@ func (h Hands) do(a Action) error {
 		go c.CheckUpdate()
 	case LookAgain:
 		c.LookAgain()
+	case Do(window.AgentList):
+		return h.Browse("https://github.com/oknormal/cloudready-outpost/blob/main/internal/known/known.go#L64")
 	case RefreshAgents:
 		c.RefreshAgents()
 	case MakeDefault:

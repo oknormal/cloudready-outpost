@@ -74,7 +74,7 @@ button('Or submit a PR to add it.').press();
 assert.equal(actions.at(-1).do, 'agent-list');
 const a = { adds: true, changes: true, refreshing: true, off: [
  { id:'antigravity', icon:'antigravity', name:'Antigravity CLI', doing:{text:'agy acp'} },
- { id:'gemini', icon:'gemini', name:'Gemini CLI', doing:{text:'gemini --acp'} },
+ { id:'gemini', icon:'gemini', warning:'Gemini CLI (gemini) is legacy. We recommend using Antigravity CLI (agy) for a better experience', name:'Gemini CLI', doing:{text:'gemini --acp'} },
  { id:'custom', icon:'custom', name:'Gemini lookalike', doing:{text:''} },
 ] };
 set(a);
@@ -87,9 +87,9 @@ assert.equal(actions.length, before, 'busy refresh is suppressed without losing 
 assert.equal(all(render()).filter(n => n.getAttribute('class') === 'held gemini-notice').length, 1, 'only recognized Gemini receives the notice');
 assert.ok(text(render()).includes('Gemini CLI (gemini) is legacy. We recommend using Antigravity CLI (agy) for a better experience'));
 for (const result of [{text:'No changes found'}, {text:'Found Antigravity CLI',tone:'good'}, {text:'Could not scan installed agents. Refresh to retry.',tone:'bad'}]) {
- set({...a,refreshing:false,refreshStatus:result});
+ set({...a,refreshing:false,refreshNote:result.text});
  assert.ok(text(render()).includes(result.text));
- assert.equal(button('Refresh installed agents').getAttribute('aria-disabled'), 'false');
+ assert.equal(button('Refresh installed agents').getAttribute('aria-disabled'), null);
 }
 const command = { id:'commands', label:'Command access', state:'pending', commands:[{ label:'pwd', state:'pending' },{ label:'git status',state:'asked' },{label:'outpost status',state:'blocked',policyOnly:true}, {label:'git diff --check',state:'passed'}] };
 const details = ui.checks(command);

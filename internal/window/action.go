@@ -12,31 +12,32 @@ import (
 type Do string
 
 const (
-	OpenSite          Do = "open-site"      // CloudReady, in the browser of the person
-	OpenSettings      Do = "open-settings"  // the window of the settings. The small one closes
-	OpenChat          Do = "open-chat"      // ID is the agent
-	OpenPage          Do = "open-page"      // ID is the agent
-	Stop              Do = "stop"           // ID is the agent
-	StopAll           Do = "stop-all"       //
-	Restarts          Do = "restart"        // the agents of Settings.Restart
-	Seen              Do = "seen"           // ID is an agent that is Lost
-	Migrate           Do = "migrate"        // ID is the terminal
-	TryAgain          Do = "try-again"      // connect now
-	LogIn             Do = "log-in"         //
-	Quit              Do = "quit"           //
-	Answer            Do = "answer"         // ID is the question, Value the answer, and Items what was chosen in it
-	ChooseFolder      Do = "choose-folder"  // opens the question of the system for a folder. ID is the product, or the question with a Pick
-	UndoMove          Do = "undo-move"      // ID is one of the moves
-	FinishMove        Do = "finish-move"    // for projects that are only partly moved
-	Set               Do = "set"            // ID is the setting, and Value what it is from now on
-	SetFor            Do = "set-for"        // the same for the agents of the person Who
-	AsOthers          Do = "as-others"      // the person Who has nothing of their own any more
-	Limit             Do = "limit"          // Value is the number
-	Rename            Do = "rename"         // opens where the site has the name and the starting prompt of this computer
-	AskProducts       Do = "ask-products"   // brings the questions of Joining back
-	AddSite           Do = "add-site"       // ID is one of the refused websites
-	UpdateIt          Do = "update"         // the newer version of Settings.Update. The person is asked first
-	CheckNow          Do = "check-now"      // looks for a newer version than that of Settings.Update
+	OpenSite          Do = "open-site"     // CloudReady, in the browser of the person
+	OpenSettings      Do = "open-settings" // the window of the settings. The small one closes
+	OpenChat          Do = "open-chat"     // ID is the agent
+	OpenPage          Do = "open-page"     // ID is the agent
+	Stop              Do = "stop"          // ID is the agent
+	StopAll           Do = "stop-all"      //
+	Restarts          Do = "restart"       // the agents of Settings.Restart
+	Seen              Do = "seen"          // ID is an agent that is Lost
+	Migrate           Do = "migrate"       // ID is the terminal
+	TryAgain          Do = "try-again"     // connect now
+	LogIn             Do = "log-in"        //
+	Quit              Do = "quit"          //
+	Answer            Do = "answer"        // ID is the question, Value the answer, and Items what was chosen in it
+	ChooseFolder      Do = "choose-folder" // opens the question of the system for a folder. ID is the product, or the question with a Pick
+	UndoMove          Do = "undo-move"     // ID is one of the moves
+	FinishMove        Do = "finish-move"   // for projects that are only partly moved
+	Set               Do = "set"           // ID is the setting, and Value what it is from now on
+	SetFor            Do = "set-for"       // the same for the agents of the person Who
+	AsOthers          Do = "as-others"     // the person Who has nothing of their own any more
+	Limit             Do = "limit"         // Value is the number
+	Rename            Do = "rename"        // opens where the site has the name and the starting prompt of this computer
+	AskProducts       Do = "ask-products"  // brings the questions of Joining back
+	AddSite           Do = "add-site"      // ID is one of the refused websites
+	UpdateIt          Do = "update"        // the newer version of Settings.Update. The person is asked first
+	CheckNow          Do = "check-now"     // looks for a newer version than that of Settings.Update
+	AgentList         Do = "agent-list"
 	RefreshAgents     Do = "refresh-agents" // explicitly rescan installed agents
 	LookAgain         Do = "look-again"     // looks now which agents are installed and ready, because somebody opened their page
 	MakeDefault       Do = "make-default"   // ID is the enabled agent to make the default
@@ -72,7 +73,7 @@ var has = map[Do]string{
 	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", Quit: "",
 	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", Rename: "", AskProducts: "", AddSite: "id",
 	UpdateIt: "", CheckNow: "",
-	LookAgain: "", RefreshAgents: "", MakeDefault: "id", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
+	LookAgain: "", AgentList: "", RefreshAgents: "", MakeDefault: "id", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
 	PairLook: "value", PairChoose: "id", PairConnect: "id", PairCancel: "", AllowProduct: "id value", Operator: "id value", RotateLook: "id value", DisconnectProduct: "id", UpgradeList: "", UpgradeReview: "id",
 }
 
@@ -207,7 +208,7 @@ func (s State) Allows(a Action) error {
 		ok = err == nil && n >= 1 && n <= s.Settings.MostAgents && !s.Settings.Locked
 	case AddSite:
 		ok = slices.Contains(s.Settings.Refused, a.ID) && !s.Settings.Locked
-	case LookAgain:
+	case LookAgain, AgentList:
 		ok = true
 	case RefreshAgents:
 		ok = !s.Settings.Agents.Refreshing
