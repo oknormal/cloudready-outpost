@@ -2,8 +2,12 @@ package codex
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -14,6 +18,7 @@ var constrainedFeatures = []string{"multi_agent", "multi_agent_v2", "multi_agent
 
 type availableModel struct {
 	Hidden  bool   `json:"hidden"`
+	Name    string `json:"displayName"`
 	ID      string `json:"id"`
 	Model   string `json:"model"`
 	Efforts []struct {
@@ -22,6 +27,9 @@ type availableModel struct {
 }
 
 func (w *way) selectPolicy(ctx context.Context) error {
+	if w.Job.Policy == nil {
+		return w.refused("unsupported", "A personal policy is required to verify this selection", "", nil)
+	}
 	if w.generation == 0 {
 		w.generation = 1
 	}
@@ -43,7 +51,7 @@ func (w *way) selectPolicy(ctx context.Context) error {
 	if err := w.Job.Policy.Check(); err != nil {
 		return w.refused("failed", "Invalid personal policy", "", nil)
 	}
-	if choice.Model.ID != "" && w.Job.Policy.Blocked(choice.Model.ID) {
+	if choice.Model != nil && choice.Model.ID != "" && w.Job.Policy.Blocked(choice.Model.ID) {
 		return w.refused("unsupported", "The selected model is blocked by your personal preferences", "", nil)
 	}
 	all := []availableModel{}
@@ -73,7 +81,12 @@ func (w *way) selectPolicy(ctx context.Context) error {
 			w.models = append(w.models, m.Model)
 		}
 	}
-	resolved, err := agents.Resolve(w.Job.Policy, w.Job.Kind.ID, role, catalogOf(all), w.Job.Refine)
+	w.catalog = catalogOf(all)
+	if !w.Job.Policy.HasChoice(w.Job.Kind.ID, role) && w.Job.Refine == nil {
+		w.selection = &protocol.RoleChoice{}
+		return nil
+	}
+	resolved, err := agents.Resolve(w.Job.Policy, w.Job.Kind.ID, role, w.catalog, w.Job.Refine)
 	w.selection = &resolved
 	if err != nil {
 		return w.refused("unsupported", protocol.OneLine(err.Error(), 500), "", nil)
@@ -89,7 +102,7 @@ func (w *way) report(state, detail, model string, effort *string) bool {
 		m.Revision = w.Job.Policy.Revision
 	}
 	if effort != nil {
-		if slices.Contains([]string{"low", "medium", "high", "xhigh"}, *effort) {
+		if (protocol.RoleChoice{Effort: *effort}).CheckOverride() == nil {
 			m.Effort = *effort
 		} else {
 			m.Detail = protocol.OneLine(m.Detail+" Client reported unsupported effort: "+*effort, 500)
@@ -102,7 +115,9 @@ func (w *way) report(state, detail, model string, effort *string) bool {
 		}
 	}
 	if w.selection != nil {
-		m.RequestedModel = w.selection.Model.ID
+		if w.selection.Model != nil {
+			m.RequestedModel = w.selection.Model.ID
+		}
 		m.RequestedEffort = w.selection.Effort
 	}
 	if m.State == "verified" && (m.Model == "" || m.Effort == "") {
@@ -143,7 +158,19 @@ func (w *way) capture(all []availableModel) {
 func catalogOf(all []availableModel) []agents.ModelInfo {
 	catalog := []agents.ModelInfo{}
 	for _, m := range all {
-		entry := agents.ModelInfo{ID: m.ID, Canonical: m.Model}
+		entry := agents.ModelInfo{ID: m.ID, Canonical: m.Model, Hidden: m.Hidden}
+		if m.ID == m.Model {
+			entry.Family, entry.ReleaseOrder = codexRelease(m.ID)
+			if entry.Family != "" {
+				entry.Stability = agents.Stable
+				entry.Provider = "openai"
+			} else if family, preview := ambiguousCodexFamily(m.ID); family != "" {
+				entry.Family, entry.Provider = family, "openai"
+				if preview {
+					entry.Stability = agents.Preview
+				}
+			}
+		}
 		for _, e := range m.Efforts {
 			entry.Efforts = append(entry.Efforts, e.Effort)
 		}
@@ -160,7 +187,7 @@ func (w *way) VerifyCurrent(ctx context.Context) error {
 	if violation != nil {
 		return violation
 	}
-	if w.Job.Policy == nil {
+	if !w.policyRequired() {
 		return nil
 	}
 	var is struct {
@@ -175,7 +202,10 @@ func (w *way) VerifyCurrent(ctx context.Context) error {
 	if is.Thread.Model == "" || is.Thread.Effort == nil {
 		return w.refused("unsupported", "Codex did not report both model and reasoning effort; work is on hold", is.Thread.Model, is.Thread.Effort)
 	}
-	if is.Thread.Model != w.selection.Model.ID || *is.Thread.Effort != w.selection.Effort {
+	if agents.BlockedModel(w.Job.Policy, agents.ModelInfo{ID: is.Thread.Model, Canonical: is.Thread.Model}, w.catalog) {
+		return w.refused("unsupported", "The current model is blocked by your personal preferences", is.Thread.Model, is.Thread.Effort)
+	}
+	if w.selection != nil && (w.selection.Model != nil && is.Thread.Model != w.selection.Model.ID || w.selection.Effort != "" && *is.Thread.Effort != w.selection.Effort) {
 		return w.refused("mismatched", "The current thread reported a different model or effort; work is on hold", is.Thread.Model, is.Thread.Effort)
 	}
 	features, err := w.features(ctx, w.Before())
@@ -196,9 +226,131 @@ func (w *way) suggestion(m availableModel, all []availableModel) bool {
 	}
 	supported := false
 	for _, e := range m.Efforts {
-		if slices.Contains([]string{"low", "medium", "high", "xhigh"}, e.Effort) {
+		if (protocol.RoleChoice{Effort: e.Effort}).CheckOverride() == nil && e.Effort != "" {
 			supported = true
 		}
 	}
 	return supported && !agents.BlockedModel(w.Job.Policy, catalogOf([]availableModel{m})[0], catalogOf(all))
+}
+
+// Discover reads the account's complete model list without opening a thread.
+func (w *way) Discover(ctx context.Context) (protocol.Inventory, error) {
+	var init struct {
+		Agent string `json:"userAgent"`
+	}
+	if err := w.Ask(ctx, "initialize", map[string]any{"clientInfo": map[string]any{"name": "outpost", "title": "Outpost", "version": "1"}}, &init); err != nil {
+		return protocol.Inventory{}, errors.New("Codex could not initialize model discovery")
+	}
+	if err := w.Tell("initialized", map[string]any{}); err != nil {
+		return protocol.Inventory{}, errors.New("Codex could not initialize model discovery")
+	}
+	var account struct {
+		Account jsontext.Value `json:"account"`
+		Needs   bool           `json:"requiresOpenaiAuth"`
+	}
+	if err := w.Ask(ctx, "account/read", map[string]any{}, &account); err != nil {
+		return protocol.Inventory{}, errors.New("Codex could not check its account")
+	}
+	if account.Needs && (len(account.Account) == 0 || string(account.Account) == "null") {
+		return protocol.Inventory{}, errors.New("Codex needs a login")
+	}
+	all, err := w.modelList(ctx)
+	if err != nil {
+		return protocol.Inventory{}, err
+	}
+	result := protocol.Inventory{Models: []protocol.ModelEntry{}, ManualModel: true, ManualEffort: true}
+	catalog := catalogOf(all)
+	for i, m := range all {
+		if m.Hidden || m.ID == "" || m.Model == "" {
+			continue
+		}
+		entry := protocol.ModelEntry{ID: m.ID, Canonical: m.Model, Name: m.Name}
+		info := catalog[i]
+		entry.Family, entry.Provider, entry.Order = info.Family, info.Provider, info.ReleaseOrder
+		if info.Stability == agents.Stable {
+			entry.Stability = "stable"
+		}
+		if info.Stability == agents.Preview {
+			entry.Stability = "preview"
+		}
+		for _, other := range all {
+			if other.Model == m.ID && other.ID != m.ID && other.ID != "" {
+				entry.Aliases = append(entry.Aliases, other.ID)
+			}
+		}
+		for _, e := range m.Efforts {
+			entry.Efforts = append(entry.Efforts, e.Effort)
+		}
+		result.Models = append(result.Models, entry)
+	}
+	if len(result.Models) == 0 {
+		result.ModelReason = "Codex reported no available models"
+		result.EffortReason = "Codex reported no available efforts"
+	}
+	return result, nil
+}
+
+func (w *way) modelList(ctx context.Context) ([]availableModel, error) {
+	all := []availableModel{}
+	ask := map[string]any{"limit": 100, "includeHidden": true}
+	seen := map[string]bool{}
+	for range 20 {
+		var page struct {
+			Data []availableModel `json:"data"`
+			Next string           `json:"nextCursor"`
+		}
+		if err := w.Ask(ctx, "model/list", ask, &page); err != nil {
+			return nil, errors.New("Codex could not report available models")
+		}
+		all = append(all, page.Data...)
+		if len(all) > 2000 {
+			return nil, errors.New("Codex model discovery exceeded its limit")
+		}
+		if page.Next == "" {
+			return all, nil
+		}
+		if seen[page.Next] {
+			return nil, errors.New("Codex model discovery was incomplete")
+		}
+		seen[page.Next] = true
+		ask["cursor"] = page.Next
+	}
+	return nil, errors.New("Codex model discovery was incomplete")
+}
+
+// Only complete, versioned IDs in the documented GPT and Codex forms establish ordering.
+var codexVersion = regexp.MustCompile(`^gpt-([0-9]{1,6})\.([0-9]{1,6})(-codex)?$`)
+
+func codexRelease(id string) (string, int64) {
+	parts := codexVersion.FindStringSubmatch(id)
+	if parts == nil {
+		return "", 0
+	}
+	major, _ := strconv.ParseInt(parts[1], 10, 64)
+	minor, _ := strconv.ParseInt(parts[2], 10, 64)
+	order := major*1000000 + minor
+	if order == 0 {
+		return "", 0
+	}
+	if parts[3] != "" {
+		return "gpt-codex", order
+	}
+	return "gpt", order
+}
+
+// An unrecognized suffix within a known versioned family prevents ordering.
+var codexSuffix = regexp.MustCompile(`^gpt-[0-9]{1,6}\.[0-9]{1,6}(-codex)?-(.+)$`)
+
+func ambiguousCodexFamily(id string) (string, bool) {
+	parts := codexSuffix.FindStringSubmatch(id)
+	if parts == nil {
+		return "", false
+	}
+	family := "gpt"
+	if parts[1] != "" {
+		family = "gpt-codex"
+	}
+	suffix := strings.ToLower(parts[2])
+	preview := suffix == "preview" || strings.HasPrefix(suffix, "preview-") || suffix == "beta" || strings.HasPrefix(suffix, "beta-") || suffix == "alpha" || strings.HasPrefix(suffix, "alpha-")
+	return family, preview
 }

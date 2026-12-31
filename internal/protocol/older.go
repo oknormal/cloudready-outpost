@@ -338,7 +338,44 @@ func (m answer9) check() error { return id("request", m.Request) }
 func (m answer9) now() Message { return Answer{Request: m.Request, Allow: m.Allow} }
 
 // in gives a message as a connection of this version has it, and an error for one that it can't have.
+func fitsCatalog(m Message, version int) error {
+	if version >= Catalogs {
+		return nil
+	}
+	var p *Policy
+	var kinds []Kind
+	switch v := m.(type) {
+	case RefreshModels, ValidateChoice, Catalog, Validated:
+		return fmt.Errorf("catalog requires protocol 12")
+	case Start:
+		p = v.Policy
+	case Refreshed:
+		p = v.Policy
+	case Apply:
+		p = v.Policy
+	case Inspect:
+		p = v.Policy
+	case Hello:
+		kinds = v.Kinds
+	case Kinds:
+		kinds = v.Kinds
+	case Runtime:
+		return first(optional(v.Effort, legacyEffort), optional(v.RequestedEffort, legacyEffort))
+	}
+	if p != nil && p.Schema != 0 {
+		return fmt.Errorf("policy requires protocol 12")
+	}
+	for _, k := range kinds {
+		if k.Identity != "" || k.Adapter != "" || k.Stamp != "" {
+			return fmt.Errorf("agent discovery requires protocol 12")
+		}
+	}
+	return nil
+}
 func in(m Message, version int) (Message, error) {
+	if err := fitsCatalog(m, version); err != nil {
+		return nil, err
+	}
 	if version < Preferences {
 		switch v := m.(type) {
 		case Start:

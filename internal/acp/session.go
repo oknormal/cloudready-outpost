@@ -360,7 +360,7 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 		cloudready = s.serves
 	}
 	for name, serve := range map[string]func(context.Context, jsontext.Value) any{"cloudready": cloudready, keep.Own: s.serve} {
-		if s.runner.Each || name != keep.Own && (s.Job.Preflight || s.Job.Helps != "" && s.Job.Tools == nil) {
+		if s.Job.Discovery || s.runner.Each || name != keep.Own && (s.Job.Preflight || s.Job.Helps != "" && s.Job.Tools == nil) {
 			continue
 		}
 		socket := filepath.Join(own, name)

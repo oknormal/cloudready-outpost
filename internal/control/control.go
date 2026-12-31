@@ -77,10 +77,13 @@ type Config struct {
 
 // Control is Outpost while it runs.
 type Control struct {
-	config Config
-	out    *link.Outbox
-	screen chan struct{} // has room for the one question about an agent of someone else that is on it
-	reload chan struct{}
+	probes       chan struct{}
+	validations  chan struct{}
+	observations map[string]*observation
+	config       Config
+	out          *link.Outbox
+	screen       chan struct{} // has room for the one question about an agent of someone else that is on it
+	reload       chan struct{}
 
 	mu       sync.Mutex
 	settings settings.Settings // the last ones that could be read
@@ -199,6 +202,7 @@ func (c *Control) Run(ctx context.Context) {
 	c.log("Outpost %s runs", c.config.Version)
 	c.sweep()
 	c.working.Go(func() { c.look(c.life) })
+	c.working.Go(c.dailyCatalogs)
 	online, leave := context.WithCancel(context.WithoutCancel(ctx))
 	defer leave()
 	measured := c.measure(online)
@@ -756,7 +760,7 @@ func (c *Control) helloFor(scope *productLink, version int) protocol.Hello {
 	if version >= protocol.Preferences {
 		h.PreferredBrowser = string(c.settings.Browser.Preferred)
 	}
-	h.Kinds = c.toldKinds()
+	h.Kinds = c.catalogKinds(c.toldKinds(), version)
 	if scope == nil {
 		h.Folder = c.legacyFolder()
 	}
@@ -899,6 +903,7 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 			c.has(m.Products)
 		} else {
 			scope.has(m.Products)
+			c.discoverDue(scope, time.Now())
 		}
 		for _, a := range c.live {
 			if a.scope == scope && a.apply != nil {
@@ -916,6 +921,16 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 		if scope == nil && c.config.Show != nil && time.Since(c.shown) > seldom {
 			c.shown = time.Now()
 			c.config.Show(m.What)
+		}
+	case protocol.RefreshModels:
+		if c.canProbe(scope) {
+			for _, id := range m.Agents {
+				c.discoverOne(scope, id, m.Request, time.Now())
+			}
+		}
+	case protocol.ValidateChoice:
+		if c.canProbe(scope) {
+			c.validateChoice(scope, m)
 		}
 	case protocol.Inspect:
 		c.inspectPolicy(scope, m)

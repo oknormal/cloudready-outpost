@@ -303,3 +303,80 @@ func (s protocolOf) noted(params jsontext.Value) {
 	}
 	s.uses[u.ID] = s.uses[u.ID].with(u)
 }
+
+// Discover reads ACP's initial configuration without sending a prompt. Available
+// values are useful inventory, but ACP alone does not prove the actual runtime.
+func (s protocolOf) Discover(ctx context.Context) (protocol.Inventory, error) {
+	var init can
+	if err := s.Ask(ctx, "initialize", map[string]any{"protocolVersion": speaks, "clientInfo": map[string]any{"name": keep.Own, "title": "Outpost", "version": s.runner.Version}, "clientCapabilities": map[string]any{"fs": map[string]any{"readTextFile": false, "writeTextFile": false}, "terminal": false}}, &init); err != nil {
+		return protocol.Inventory{}, errors.New("The agent could not initialize discovery")
+	}
+	if init.Version != speaks {
+		return protocol.Inventory{}, errors.New("The agent speaks an unsupported ACP version")
+	}
+	var made struct {
+		ID      string            `json:"sessionId"`
+		Options []discoveryOption `json:"configOptions"`
+		Models  struct {
+			Available []struct {
+				ID   string `json:"modelId"`
+				Name string `json:"name"`
+			} `json:"availableModels"`
+		} `json:"models"`
+	}
+	if err := s.Ask(ctx, "session/new", map[string]any{"cwd": s.Project.Now(), "mcpServers": []any{}}, &made); err != nil || made.ID == "" {
+		return protocol.Inventory{}, errors.New("The agent could not open a discovery session")
+	}
+	inventory := acpInventory(made.Options)
+	if len(inventory.Models) == 0 {
+		for _, m := range made.Models.Available {
+			inventory.Models = append(inventory.Models, protocol.ModelEntry{ID: m.ID, Name: m.Name})
+		}
+	}
+	return inventory, nil
+}
+
+type discoveryItem struct {
+	Value   string          `json:"value"`
+	Name    string          `json:"name"`
+	Options []discoveryItem `json:"options"`
+}
+type discoveryOption struct {
+	Category string          `json:"category"`
+	Current  string          `json:"currentValue"`
+	Options  []discoveryItem `json:"options"`
+}
+
+func acpInventory(options []discoveryOption) protocol.Inventory {
+	result := protocol.Inventory{Models: []protocol.ModelEntry{}, ModelReason: "This agent cannot yet verify the actual model before work", EffortReason: "This agent cannot yet verify the actual effort before work"}
+	var current string
+	var efforts []string
+	var visit func([]discoveryItem, func(discoveryItem))
+	visit = func(items []discoveryItem, add func(discoveryItem)) {
+		for _, item := range items {
+			if len(item.Options) != 0 {
+				visit(item.Options, add)
+			} else if item.Value != "" {
+				add(item)
+			}
+		}
+	}
+	for _, option := range options {
+		switch option.Category {
+		case "model":
+			current = option.Current
+			visit(option.Options, func(item discoveryItem) {
+				result.Models = append(result.Models, protocol.ModelEntry{ID: item.Value, Name: item.Name})
+			})
+		case "thought_level":
+			visit(option.Options, func(item discoveryItem) { efforts = append(efforts, item.Value) })
+		}
+	}
+	// Effort options describe the current session's model; other models may differ.
+	for i := range result.Models {
+		if result.Models[i].ID == current {
+			result.Models[i].Efforts = efforts
+		}
+	}
+	return result
+}

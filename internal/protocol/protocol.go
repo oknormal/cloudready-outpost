@@ -20,7 +20,8 @@ import (
 // Version is the number of the protocol. Every change of a message is a new number. With a CloudReady that doesn't know this one, Outpost still speaks
 // those before it, down to Oldest.
 const (
-	Version       = 11 // older.go has what is different before Naming
+	Catalogs      = 12 // discovery and locally validated personal choices
+	Version       = 12 // older.go has what is different before Naming
 	Preferences   = 11 // personal role policy and verified runtime
 	ProductScoped = 10 // product credentials use the same messages as Naming
 	Naming        = 9  // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
@@ -332,6 +333,9 @@ type Hello struct {
 
 // Kind is one of the agents that this computer has, such as Claude Code, as far as CloudReady hears about it. Its command and where its login is are never sent.
 type Kind struct {
+	Identity string `json:"identity,omitzero"`
+	Stamp    string `json:"stamp,omitzero"`
+	Adapter  string `json:"adapter,omitzero"`
 	// ID is a word of its own on this computer, such as "claude-code". It stays the same.
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -1194,6 +1198,9 @@ func (k Kind) check() error {
 		return errors.New("only a limit resets")
 	}
 	return first(
+		optional(k.Identity, func(v string) error { return hash("identity", v) }),
+		optional(k.Stamp, func(v string) error { return hash("stamp", v) }),
+		optional(k.Adapter, func(v string) error { return oneOf("adapter", v, "codex", "claude-code", "gemini", "acp", "replies") }),
 		kindID(k.ID), line("name", k.Name, 1, MaxKindName), line("version", k.Version, 0, maxVersion),
 		oneOf("state", k.State, Ready, NeedsLogin, AtLimit, CantStart),
 		optional(k.Resets, func(value string) error { return moment("resets", value) }),

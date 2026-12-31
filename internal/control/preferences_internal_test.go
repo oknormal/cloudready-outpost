@@ -230,3 +230,39 @@ func TestPauseDuringWorkHoldsPendingApply(t *testing.T) {
 		t.Fatal("did not apply after authorized resume")
 	}
 }
+
+func TestInheritedRoleImpactAndAliasBlock(t *testing.T) {
+	_, a, _, _ := preferenceControl(t)
+	policy := testPolicy(2, "medium")
+	policy.Schema = 2
+	policy.Providers = map[string]map[protocol.Role]protocol.RoleChoice{}
+	inspect := protocol.Inspect{Start: a.start, Request: "check", Policy: policy}
+	changed := func() bool {
+		t.Helper()
+		impact := policyImpact(a, inspect)
+		if impact.Why != "" || len(impact.Runs) != 1 {
+			t.Fatalf("impact %+v", impact)
+		}
+		return impact.Runs[0].Changed
+	}
+	if !changed() {
+		t.Fatal("removing an override needs a restart")
+	}
+	a.policy = nil
+	if changed() {
+		t.Fatal("untouched default was counted")
+	}
+	a.policy = policy
+	next := *policy
+	next.Providers = map[string]map[protocol.Role]protocol.RoleChoice{a.kind.ID: {protocol.ExecutionRole: {Effort: "high"}}}
+	inspect.Policy = &next
+	if !changed() {
+		t.Fatal("native delegation needs to be disabled for the first managed child")
+	}
+	inspect.Policy = policy
+	a.catalog = append(a.catalog, agents.ModelInfo{ID: "alias", Canonical: a.runtime.Model})
+	policy.Blocks = []protocol.ModelBlock{{Kind: "exact", ID: "alias"}}
+	if !changed() {
+		t.Fatal("blocked alias was ignored")
+	}
+}

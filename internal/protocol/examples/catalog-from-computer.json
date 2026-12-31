@@ -1,0 +1,37 @@
+[
+  {
+    "type": "catalog",
+    "stamp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "agent": "codex",
+    "generation": 1,
+    "status": "ready",
+    "request": "request_models",
+    "observed": 1798695600000,
+    "inventory": {
+      "manualModel": true,
+      "manualEffort": true,
+      "models": [
+        {
+          "id": "Example/fixture-1",
+          "canonical": "Example/fixture-1",
+          "family": "fixture",
+          "version": "1",
+          "provider": "Example",
+          "stability": "stable",
+          "order": 1,
+          "efforts": [
+            "Extended"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "type": "validated",
+    "stamp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "agent": "codex",
+    "role": "chat",
+    "request": "request_check",
+    "valid": true
+  }
+]

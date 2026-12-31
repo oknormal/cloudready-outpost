@@ -47,7 +47,7 @@ type Runner struct {
 }
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
-	if job.Policy != nil {
+	if job.PolicyRequired() {
 		return agents.PolicyUnsupported(job, "Claude Code cannot yet verify this personal model policy")
 	}
 	defer r.Uses()()
@@ -154,6 +154,14 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 			over()
 		}
 	}()
+	if s.Job.Discovery {
+		argv := []string{s.program, "--print", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json", "--tools", "", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`, "--setting-sources=", "--disable-slash-commands", "--safe-mode", "--restricted", "--no-session-persistence"}
+		*cmd, err = s.Start(argv, append([]string{"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"}, s.runner.Env...), keep.Streams{In: s.inR, Out: s.outW, Err: said})
+		if err != nil {
+			return nil, err
+		}
+		return over, nil
+	}
 	if s.managed == nil {
 		s.Job.Address = s.Reachable(s.Job.Address)
 	}
@@ -185,4 +193,33 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 		return nil, err
 	}
 	return over, nil
+}
+
+// Discover asks the native client for its account-scoped model list before work.
+func (r *Runner) Discover(ctx context.Context, job agents.Job, host agents.Host) (protocol.Inventory, error) {
+	defer r.Uses()()
+	program, err := find()
+	if err != nil {
+		return protocol.Inventory{}, err
+	}
+	if _, err = ready(ctx, program, r.Env); err != nil {
+		return protocol.Inventory{}, err
+	}
+	job.Policy = nil
+	job.Preflight = true
+	job.Discovery = true
+	job.Resume = ""
+	job.Tools = nil
+	job.DelegateTools = nil
+	place, err := r.NewPlace(ctx, job, host)
+	if err != nil {
+		return protocol.Inventory{}, err
+	}
+	defer place.End()
+	inv := protocol.Inventory{}
+	s := &session{Agent: place.Agent(""), runner: r, program: program, inventory: &inv, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{}, tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
+	if err = s.run(ctx, place.Work); err != nil {
+		return protocol.Inventory{}, err
+	}
+	return inv, nil
 }

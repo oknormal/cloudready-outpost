@@ -313,7 +313,7 @@ func TestCodexPolicyBeforeFirstPrompt(t *testing.T) {
 	for _, tc := range []struct{ name, model, effort, flag, state string }{
 		{"verified", "test-model", "low", "", "verified"},
 		{"mismatch", "test-model", "low", "--mismatch", "mismatched"},
-		{"missing effort", "test-model", "low", "--missing-effort", "mismatched"},
+		{"missing effort", "test-model", "low", "--missing-effort", "unsupported"},
 		{"native children", "test-model", "low", "--native", "unsupported"},
 		{"unavailable model", "unavailable-model", "low", "", "unsupported"},
 		{"unavailable effort", "test-model", "high", "", "unsupported"},
@@ -459,7 +459,7 @@ func TestCodexRejectsInvalidRuntimeEvidenceWithoutBreakingLegacy(t *testing.T) {
 	r.Say("quill say LEGACY_OK")
 	r.Answers("LEGACY_OK")
 	m := <-reports
-	if m.State == "verified" || m.Model != "" || m.Effort != "" {
+	if m.State == "verified" || m.Model != "" || m.Effort != "max" {
 		t.Fatal(m)
 	}
 }
@@ -501,5 +501,22 @@ func TestCodexChecksRuntimeBeforeSteering(t *testing.T) {
 	}
 	if _, err := os.Stat(r.Home() + "/.codex/turn-steer.json"); err == nil {
 		t.Fatal("unverified steering reached client")
+	}
+}
+
+func TestCodexDiscoverWithoutThread(t *testing.T) {
+	r := codexHere(t, false, "--policy")
+	inventory, err := r.Discover()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !inventory.ManualModel || !inventory.ManualEffort || len(inventory.Models) == 0 || inventory.Models[0].ID == "" {
+		t.Fatalf("missing model list: %+v", inventory)
+	}
+	if _, err := os.Stat(r.Home() + "/.codex/thread-start.json"); !os.IsNotExist(err) {
+		t.Fatal("discovery opened a thread")
+	}
+	if _, err := os.Stat(r.Home() + "/.codex/turn-start.json"); !os.IsNotExist(err) {
+		t.Fatal("discovery sent a prompt")
 	}
 }

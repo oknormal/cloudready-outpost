@@ -23,10 +23,16 @@ func TestTheDocumentHasTheExamples(t *testing.T) {
 	var preferences []any
 	example(t, "preferences-from-server.json", &preferences)
 	sent = append(sent, preferences...)
+	var catalog []any
+	example(t, "catalog-from-server.json", &catalog)
+	sent = append(sent, catalog...)
 	example(t, "from-computer.json", &told)
 	preferences = nil
 	example(t, "preferences-from-computer.json", &preferences)
 	told = append(told, preferences...)
+	catalog = nil
+	example(t, "catalog-from-computer.json", &catalog)
+	told = append(told, catalog...)
 	all := slices.Concat(sent, told)
 	var setup map[string]map[string]any
 	example(t, "setup.json", &setup)
@@ -59,7 +65,7 @@ func TestTheDocumentHasTheExamples(t *testing.T) {
 		}
 	}
 	for _, m := range []Message{Connected{}, Products{}, Called{}, Show{}, Start{}, Key{}, Name{}, Stop{}, Interrupt{}, Notify{}, End{}, Answer{}, Choose{},
-		Inspect{}, Apply{}, Refreshed{}, Runtime{}, Impact{}, Refresh{}, Hello{}, Agent{}, AskPerson{}, Answered{}, ProductsHere{}, Kinds{}, Prompt{}, Usage{}, Update{}, Leave{}, Needs{}, Withdraw{}, NewKey{}, Wake{}, Terminals{}, Migrate{}, Blocked{}, Ended{}, Alive{}} {
+		Inspect{}, Apply{}, Refreshed{}, Runtime{}, Impact{}, Refresh{}, RefreshModels{}, ValidateChoice{}, Catalog{}, Validated{}, Hello{}, Agent{}, AskPerson{}, Answered{}, ProductsHere{}, Kinds{}, Prompt{}, Usage{}, Update{}, Leave{}, Needs{}, Withdraw{}, NewKey{}, Wake{}, Terminals{}, Migrate{}, Blocked{}, Ended{}, Alive{}} {
 		side := "from the computer"
 		if _, ok := m.(FromServer); ok {
 			side = "from CloudReady"

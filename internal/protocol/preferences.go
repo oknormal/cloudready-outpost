@@ -16,8 +16,10 @@ const (
 )
 
 type ModelChoice struct {
-	ID   string `json:"id,omitzero"`
-	Tier string `json:"tier,omitzero"`
+	Family   string `json:"family,omitzero"`
+	Provider string `json:"provider,omitzero"`
+	ID       string `json:"id,omitzero"`
+	Tier     string `json:"tier,omitzero"`
 }
 type RoleChoice struct {
 	Model  *ModelChoice `json:"model,omitzero"`
@@ -33,6 +35,8 @@ type ModelBlock struct {
 	ID   string `json:"id"`
 }
 type Policy struct {
+	Schema    int                            `json:"schema,omitzero"`
+	Legacy    bool                           `json:"legacy,omitzero"`
 	Revision  int64                          `json:"revision"`
 	Roles     RoleChoices                    `json:"roles"`
 	Providers map[string]map[Role]RoleChoice `json:"providers"`
@@ -50,26 +54,36 @@ func checkModel(v string) error {
 	}
 	return nil
 }
-func checkRole(v string) error { return oneOf("role", v, "chat", "planning", "execution") }
-func (c RoleChoice) check(full bool) error {
+func checkRole(v string) error    { return oneOf("role", v, "chat", "planning", "execution") }
+func legacyEffort(v string) error { return oneOf("effort", v, "low", "medium", "high", "xhigh") }
+func (c RoleChoice) check(full, modern bool) error {
+	if !modern && c.Model != nil && (c.Model.Family != "" || c.Model.Provider != "") {
+		return fmt.Errorf("family requires schema 2")
+	}
 	if c.Model == nil {
 		if full {
 			return fmt.Errorf("model is missing")
 		}
 	} else {
-		if (c.Model.ID == "") == (c.Model.Tier == "") {
+		if (c.Model.ID == "" && c.Model.Family == "") == (c.Model.Tier == "") || (c.Model.Provider != "" && c.Model.Family == "") {
 			return fmt.Errorf("model requires exactly one of id or tier")
+		}
+		if err := first(optional(c.Model.Family, checkModel), optional(c.Model.Provider, checkModel)); err != nil {
+			return err
 		}
 		if c.Model.ID != "" {
 			if err := checkModel(c.Model.ID); err != nil {
 				return err
 			}
-		} else if err := oneOf("tier", c.Model.Tier, "flagship", "mid-size", "small"); err != nil {
+		} else if err := oneOf("tier", c.Model.Tier, "flagship", "mid-size", "small"); c.Model.Tier != "" && err != nil {
 			return err
 		}
 	}
 	if full || c.Effort != "" {
-		return oneOf("effort", c.Effort, "low", "medium", "high", "xhigh")
+		if !modern {
+			return legacyEffort(c.Effort)
+		}
+		return checkEffort(c.Effort)
 	}
 	return nil
 }
@@ -77,11 +91,14 @@ func (p *Policy) Check() error {
 	if p == nil {
 		return nil
 	}
+	if p.Schema != 0 && p.Schema != 2 || p.Legacy && p.Schema != 2 {
+		return fmt.Errorf("unknown preference schema")
+	}
 	if p.Revision < 0 || p.Revision > MaxBytes {
 		return fmt.Errorf("invalid revision")
 	}
 	for _, c := range []RoleChoice{p.Roles.Chat, p.Roles.Planning, p.Roles.Execution} {
-		if err := c.check(true); err != nil {
+		if err := c.check(true, p.Schema == 2); err != nil {
 			return err
 		}
 	}
@@ -99,7 +116,7 @@ func (p *Policy) Check() error {
 			if err := checkRole(string(role)); err != nil {
 				return err
 			}
-			if err := c.check(false); err != nil {
+			if err := c.check(false, p.Schema == 2); err != nil {
 				return err
 			}
 		}
@@ -127,6 +144,20 @@ func (p *Policy) Check() error {
 	}
 	return nil
 }
+func (p *Policy) HasChoice(provider string, role Role) bool {
+	if p == nil {
+		return false
+	}
+	v := p.Providers[provider][role]
+	return p.Schema == 0 || p.Legacy || v.Model != nil || v.Effort != ""
+}
+func (p *Policy) Required(provider string, role Role) bool {
+	// Native delegation must also be constrained on ancestors of a managed role.
+	// HasChoice stays local so the ancestor keeps its own model and effort.
+	return p != nil && (len(p.Blocks) > 0 || p.HasChoice(provider, role) ||
+		role == ChatRole && p.HasChoice(provider, PlanningRole) ||
+		(role == ChatRole || role == PlanningRole) && p.HasChoice(provider, ExecutionRole))
+}
 func (p *Policy) Choice(provider string, role Role) RoleChoice {
 	c := p.Roles.Chat
 	switch role {
@@ -134,6 +165,9 @@ func (p *Policy) Choice(provider string, role Role) RoleChoice {
 		c = p.Roles.Planning
 	case ExecutionRole:
 		c = p.Roles.Execution
+	}
+	if p.Schema == 2 && !p.Legacy {
+		c = RoleChoice{Model: &ModelChoice{}}
 	}
 	if over, ok := p.Providers[provider][role]; ok {
 		if over.Model != nil {
@@ -145,6 +179,8 @@ func (p *Policy) Choice(provider string, role Role) RoleChoice {
 	}
 	return c
 }
+
+var gptFamily = regexp.MustCompile(`^(gpt-[0-9]+)[_-]([0-9]+)($|[-._:+])`)
 
 // Blocked compares canonical IDs and namespace-free IDs. Family suffixes require a boundary.
 func (p *Policy) Blocked(candidate string) bool {
@@ -159,6 +195,10 @@ func (p *Policy) Blocked(candidate string) bool {
 			id = id[at+1:]
 		}
 		for _, v := range []string{candidate, short} {
+			if b.Kind == "family" {
+				id = gptFamily.ReplaceAllString(id, "${1}.${2}${3}")
+				v = gptFamily.ReplaceAllString(v, "${1}.${2}${3}")
+			}
 			if v == id {
 				return true
 			}
@@ -195,7 +235,7 @@ func (m Runtime) check() error {
 	if m.Revision < 0 || m.Revision > MaxBytes || m.Generation < 1 || m.Generation > MaxBytes {
 		return fmt.Errorf("invalid runtime revision or generation")
 	}
-	if err := first(id("start", m.Start), matches("run", runID, m.Run), matches("provider", providerID, m.Provider), checkRole(string(m.Role)), optional(m.Model, checkModel), optional(m.Effort, func(v string) error { return oneOf("effort", v, "low", "medium", "high", "xhigh") }), optional(m.RequestedModel, checkModel), optional(m.RequestedEffort, func(v string) error { return oneOf("requestedEffort", v, "low", "medium", "high", "xhigh") }), optional(m.Parent, func(v string) error { return matches("parent", runID, v) }), optional(m.Request, checkRequest), optional(m.Replaces, func(v string) error { return matches("replaces", runID, v) }), line("detail", m.Detail, 0, 500), oneOf("state", m.State, "verified", "unsupported", "failed", "mismatched", "waiting", "paused", "ended"), each("models", m.Models, 0, 64, checkModel)); err != nil {
+	if err := first(id("start", m.Start), matches("run", runID, m.Run), matches("provider", providerID, m.Provider), checkRole(string(m.Role)), optional(m.Model, checkModel), optional(m.Effort, checkEffort), optional(m.RequestedModel, checkModel), optional(m.RequestedEffort, checkEffort), optional(m.Parent, func(v string) error { return matches("parent", runID, v) }), optional(m.Request, checkRequest), optional(m.Replaces, func(v string) error { return matches("replaces", runID, v) }), line("detail", m.Detail, 0, 500), oneOf("state", m.State, "verified", "unsupported", "failed", "mismatched", "waiting", "paused", "ended"), each("models", m.Models, 0, 64, checkModel)); err != nil {
 		return err
 	}
 	if m.State == "verified" && (m.Model == "" || m.Effort == "") {
@@ -281,4 +321,4 @@ func (m Refreshed) check() error {
 }
 
 // CheckOverride validates a partial per-launch refinement.
-func (c RoleChoice) CheckOverride() error { return c.check(false) }
+func (c RoleChoice) CheckOverride() error { return c.check(false, true) }

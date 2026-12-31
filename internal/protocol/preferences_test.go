@@ -118,3 +118,59 @@ func TestNamespacedBlocksMatchCanonicalIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogFixtures(t *testing.T) {
+	reads(t, "catalog-from-server.json", Catalogs, ReadFromServer, "refresh-models", "validate-choice")
+	reads(t, "catalog-from-computer.json", Catalogs, ReadFromComputer, "catalog", "validated")
+	var raw []jsontext.Value
+	example(t, "catalog-from-server.json", &raw)
+	for _, one := range raw {
+		if _, err := ReadFromServer(one, Preferences); err == nil {
+			t.Fatal("accepted discovery on 11")
+		}
+	}
+}
+
+func TestModernPolicyRequiresNegotiation(t *testing.T) {
+	var raw []jsontext.Value
+	example(t, "catalog-from-server.json", &raw)
+	message, err := ReadFromServer(raw[1], Catalogs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := message.(ValidateChoice).Policy
+	check := Inspect{Start: "chat", Request: "check", Policy: policy}
+	encoded, err := Write(check, Catalogs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadFromServer(encoded, Preferences); err == nil {
+		t.Fatal("accepted modern policy on 11")
+	}
+	if _, err := Write(check, Preferences); err == nil {
+		t.Fatal("sent modern policy on 11")
+	}
+	policy.Schema = 0
+	if policy.Check() == nil {
+		t.Fatal("downgraded modern controls")
+	}
+}
+
+func TestFamilySpellingBoundaries(t *testing.T) {
+	p := &Policy{Blocks: []ModelBlock{{Kind: "family", ID: "gpt-10.2"}}}
+	if !p.Blocked("org/GPT-10-2-fast") || !p.Blocked("gpt-10_2") || p.Blocked("org/gpt-10.20") {
+		t.Fatal("wrong version boundary")
+	}
+}
+
+func TestDelegatingRolesConstrainOnlyTheirOwnAgent(t *testing.T) {
+	roles := []Role{ChatRole, PlanningRole, ExecutionRole}
+	for i, managed := range roles {
+		p := &Policy{Schema: 2, Providers: map[string]map[Role]RoleChoice{"codex": {managed: {Effort: "high"}}}}
+		for j, role := range roles {
+			if p.Required("codex", role) != (j <= i) || p.HasChoice("codex", role) != (j == i) || p.Required("other", role) {
+				t.Errorf("managed %s, run %s", managed, role)
+			}
+		}
+	}
+}

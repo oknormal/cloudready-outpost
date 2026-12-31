@@ -14,6 +14,9 @@ import (
 // ReadFromServer reads what CloudReady sent on a connection of this version. An error means that it is refused: nothing of it counts.
 func ReadFromServer(data []byte, version int) (FromServer, error) {
 	known := []FromServer{Key{}, Name{}, Stop{}, Interrupt{}, Notify{}, End{}, Choose{}}
+	if version >= Catalogs {
+		known = append(known, RefreshModels{}, ValidateChoice{})
+	}
 	if version >= Preferences {
 		known = append(known, Inspect{}, Apply{}, Refreshed{})
 	}
@@ -47,7 +50,14 @@ func ReadFromServer(data []byte, version int) (FromServer, error) {
 			}
 		}
 	}
-	return read(data, MaxFromServer, append(known, Start{})...)
+	m, err := read(data, MaxFromServer, append(known, Start{})...)
+	if err != nil {
+		return nil, err
+	}
+	if err = fitsCatalog(m, version); err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
 // ReadFromComputer is the other side, for tests with a server of their own. A Hello says its version by itself.
@@ -60,6 +70,9 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 		version = hello.Protocol
 	}
 	known := []FromComputer{Withdraw{}, NewKey{}, Wake{}, Terminals{}, Blocked{}, Ended{}, Alive{}}
+	if version >= Catalogs {
+		known = append(known, Catalog{}, Validated{})
+	}
 	if version >= Preferences {
 		known = append(known, Runtime{}, Impact{}, Refresh{})
 	}
@@ -98,7 +111,14 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 	if version < Naming {
 		return read(data, MaxFromComputer, append(known, hello8{})...)
 	}
-	return read(data, MaxFromComputer, append(known, Hello{})...)
+	m, err := read(data, MaxFromComputer, append(known, Hello{})...)
+	if err != nil {
+		return nil, err
+	}
+	if err = fitsCatalog(m, version); err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
 // Write gives a message as JSON on one line, for a connection of this version. An error means that the other side would refuse it.

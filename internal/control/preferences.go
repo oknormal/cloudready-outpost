@@ -160,7 +160,7 @@ func policyImpact(a *agent, m protocol.Inspect) protocol.Impact {
 		impact.Why = "This agent has ended"
 		return impact
 	}
-	appendRun := func(runtime *protocol.Runtime, provider string, role protocol.Role, catalog []agents.ModelInfo, refine *protocol.RoleChoice, unconfigured bool) {
+	appendRun := func(runtime *protocol.Runtime, provider string, role protocol.Role, catalog []agents.ModelInfo, refine *protocol.RoleChoice) {
 		if runtime == nil {
 			impact.Why = "Some clients have not reported a live run"
 			return
@@ -170,12 +170,23 @@ func policyImpact(a *agent, m protocol.Inspect) protocol.Impact {
 			impact.Why = protocol.OneLine(err.Error(), 500)
 			return
 		}
-		changed := runtime.Model != choice.Model.ID || runtime.Effort != choice.Effort || m.Policy.Blocked(runtime.Model) || unconfigured
+		// Removing an override restores the provider default on restart.
+		previous := protocol.RoleChoice{}
+		if a.policy != nil {
+			previous = a.policy.Choice(provider, role)
+		}
+		hadModel := previous.Model != nil && *previous.Model != (protocol.ModelChoice{})
+		changed := choice.Model != nil && runtime.Model != choice.Model.ID ||
+			choice.Model == nil && hadModel ||
+			choice.Effort != "" && runtime.Effort != choice.Effort ||
+			choice.Effort == "" && previous.Effort != "" ||
+			!a.policy.Required(provider, role) && m.Policy.Required(provider, role) ||
+			agents.BlockedModel(m.Policy, agents.ModelInfo{ID: runtime.Model, Canonical: runtime.Model}, catalog)
 		impact.Runs = append(impact.Runs, protocol.RunImpact{Run: runtime.Run, Role: role, Changed: changed})
 	}
-	appendRun(a.runtime, a.kind.ID, a.role, a.catalog, nil, a.policy == nil)
+	appendRun(a.runtime, a.kind.ID, a.role, a.catalog, nil)
 	for _, one := range a.helpers {
-		appendRun(one.runtime, one.kind.ID, one.role, one.catalog, one.refine, false)
+		appendRun(one.runtime, one.kind.ID, one.role, one.catalog, one.refine)
 	}
 	if a.runtime != nil {
 		impact.Models = a.runtime.Models

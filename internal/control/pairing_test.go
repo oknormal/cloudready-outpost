@@ -522,7 +522,7 @@ func mockScopedAndLegacy(t *testing.T, ready <-chan settings.Store, migration *m
 			return
 		}
 		body := scopedBody(t, r)
-		m, err := protocol.ReadFromComputer(body, protocol.ProductScoped)
+		m, err := protocol.ReadFromComputer(body, protocol.Catalogs)
 		if err != nil {
 			t.Error(err)
 			w.WriteHeader(http.StatusBadRequest)
@@ -563,7 +563,7 @@ func mockScopedAndLegacy(t *testing.T, ready <-chan settings.Store, migration *m
 				protocol.Connected{Connection: "conn_" + p.product.ID, Name: p.product.Name, Runner: "outpost_" + p.product.ID},
 				protocol.Products{Products: []protocol.ForProduct{{ID: p.product.ID, Name: p.product.Name, Others: protocol.Some, People: 1, Work: protocol.Open, Users: []protocol.Person{p.actor}}}},
 			} {
-				data, err := protocol.Write(m, protocol.ProductScoped)
+				data, err := protocol.Write(m, hello.Protocol)
 				if err != nil {
 					t.Error(err)
 					return
@@ -646,7 +646,7 @@ func TestScopedPairingUsesSameClaimAndNeedsLocalApproval(t *testing.T) {
 	ready <- store
 	id := reviewPairing(t, c, "ab3cdef5gh", folder)
 	hello := scopedHello(t, p)
-	if hello.Protocol != protocol.Preferences || hello.Prompt != "" || len(hello.Terminals) != 0 || len(hello.Products) != 1 ||
+	if hello.Protocol != protocol.Catalogs || hello.Prompt != "" || len(hello.Terminals) != 0 || len(hello.Products) != 1 ||
 		hello.Products[0].Product != id || hello.Products[0].Others != protocol.No {
 		t.Errorf("scoped hello leaked other inventory or implied local consent: %+v", hello)
 	}

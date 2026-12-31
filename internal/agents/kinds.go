@@ -20,10 +20,6 @@ type Kinds struct {
 }
 
 func (k Kinds) of(job Job) (Runner, error) {
-	if job.Policy != nil && job.Kind.Way != settings.WayCodex {
-		return nil, PolicyUnsupported(job, "This provider cannot verify personal model preferences; choose Codex or update its adapter")
-	}
-
 	runner := k.Ways[job.Kind.Way]
 	if job.Kind.ID == "" {
 		runner = k.Own[protocol.ClaudeCode]
@@ -32,6 +28,11 @@ func (k Kinds) of(job Job) (Runner, error) {
 	}
 	if runner == nil {
 		return nil, &Failure{Reason: protocol.Other, Err: fmt.Errorf("this Outpost can't run %s, which has the way %q", job.Kind.Name, job.Kind.Way)}
+	}
+	// A catalog alone cannot attest session settings or descendants.
+	// A runner that can preflight a policy owns its runtime checks too.
+	if _, ok := runner.(Verifier); !ok && job.PolicyRequired() {
+		return nil, PolicyUnsupported(job, "This agent cannot confirm its effective settings and prevent unmanaged delegation. Choose a verifiable client or reset the affected role.")
 	}
 	return runner, nil
 }
@@ -130,4 +131,18 @@ func (k Kinds) Verify(ctx context.Context, job Job, host Host) error {
 		return PolicyUnsupported(job, "This provider cannot preflight a safe replacement")
 	}
 	return v.Verify(ctx, job, host)
+}
+
+// Discover routes to the locally configured agent without starting a chat.
+func (k Kinds) Discover(ctx context.Context, job Job, host Host) (protocol.Inventory, error) {
+	job.Policy = nil
+	runner, err := k.of(job)
+	if err != nil {
+		return protocol.Inventory{}, err
+	}
+	d, ok := runner.(Discoverer)
+	if !ok {
+		return protocol.Inventory{Models: []protocol.ModelEntry{}, ModelReason: "This agent does not report model controls", EffortReason: "This agent does not report effort controls"}, nil
+	}
+	return d.Discover(ctx, job, host)
 }

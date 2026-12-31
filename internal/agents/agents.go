@@ -41,6 +41,7 @@ func (s *Said) Error() string { return s.Text }
 // Job is one agent for one chat. Nothing in it can change while the agent runs.
 type Job struct {
 	Preflight     bool
+	Discovery     bool
 	Run           string
 	Generation    int64
 	Tools         func(context.Context, jsontext.Value) any
@@ -229,10 +230,22 @@ func (None) Told(context.Context, Job) (string, error) { return "", errNone }
 
 var errNone = &Failure{Reason: protocol.Other, Err: errors.New("this version of Outpost can't run agents yet")}
 
+// PolicyRequired says whether this run must enforce a choice or block.
+func (job Job) PolicyRequired() bool {
+	role := job.Role
+	if role == "" {
+		role = protocol.ChatRole
+	}
+	return job.Refine != nil || job.Policy != nil && job.Policy.Required(job.Kind.ID, role)
+}
+
 // PolicyUnsupported refuses clients whose effective model and descendants cannot be verified.
 func PolicyUnsupported(job Job, detail string) error {
-	if job.Policy == nil {
+	if !job.PolicyRequired() {
 		return nil
+	}
+	if job.Policy == nil {
+		return &Failure{Reason: protocol.Other, Err: errors.New(detail)}
 	}
 	run, generation := "", int64(1)
 	if job.NewRun != nil {
@@ -248,7 +261,11 @@ func PolicyUnsupported(job Job, detail string) error {
 	}
 	c := job.Policy.Choice(job.Kind.ID, role)
 	if job.Report != nil {
-		job.Report(protocol.Runtime{Start: job.Start, Run: run, Generation: generation, Provider: job.Kind.ID, Role: role, Revision: job.Policy.Revision, RequestedModel: c.Model.ID, RequestedEffort: c.Effort, State: "unsupported", Detail: detail, Parent: job.Parent, Request: job.Request})
+		model := ""
+		if c.Model != nil {
+			model = c.Model.ID
+		}
+		job.Report(protocol.Runtime{Start: job.Start, Run: run, Generation: generation, Provider: job.Kind.ID, Role: role, Revision: job.Policy.Revision, RequestedModel: model, RequestedEffort: c.Effort, State: "unsupported", Detail: detail, Parent: job.Parent, Request: job.Request})
 	}
 	return &Failure{Reason: protocol.Other, Err: errors.New(detail)}
 }
@@ -277,7 +294,7 @@ func (job Job) CheckLegacy(ctx context.Context) error {
 	if job.Kind.Way == settings.WayCodex {
 		return nil
 	}
-	if job.Policy == nil && job.Refresh != nil {
+	if job.Refresh != nil {
 		p, err := job.Refresh(ctx)
 		if err != nil {
 			return &Failure{Reason: protocol.Other, Err: err}
@@ -285,4 +302,9 @@ func (job Job) CheckLegacy(ctx context.Context) error {
 		job.Policy = p
 	}
 	return PolicyUnsupported(job, "This provider cannot verify your personal preferences. Choose a supported client before retrying.")
+}
+
+// Discoverer obtains a bounded local inventory without sending a work prompt.
+type Discoverer interface {
+	Discover(context.Context, Job, Host) (protocol.Inventory, error)
 }

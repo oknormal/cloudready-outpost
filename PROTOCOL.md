@@ -17,7 +17,7 @@ This document describes all messages between CloudReady and Outpost. CloudReady 
 | [`called`](#called) | Call the computer something else in Outpost |
 | [`show`](#show) | Only from a CloudReady before protocol 6: open the setting for the number of agents, for the person to change it there |
 
-**No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, which of the agents that the computer named itself, whether a product is paused, who can use it, what an agent may use the browser for, and text for the agent. The folder of a product, the command of an agent and the permissions are looked up on the computer, and only change there. Outpost reports basic agent states itself. Protocol 11 also accepts a request for the impact of a specific personal policy on already identified managed runs.
+**No message to an Outpost has a command, a path or a permission, and none changes a setting.** What CloudReady sends is ids, a key for the chat, yes or no, one of two choices, names to show, which of the agents that the computer named itself, whether a product is paused, who can use it, what an agent may use the browser for, and text for the agent. The folder of a product, the command of an agent and the permissions are looked up on the computer, and only change there. Outpost reports basic agent states itself. Protocol 11 also accepts a request for the impact of a specific personal policy on already identified managed runs. Protocol 12 adds requests for local model inventories and validation of personal choices.
 
 **Which agent starts is a word that the computer made.** A computer can have Claude Code and others. It says in [`kinds`](#kinds) which ones the person there turned on, each with an `id`, and a [`start`](#start) names one of those. The command behind it, and where the login of the agent is, never leave the computer. CloudReady can't add an agent or turn one on.
 
@@ -1044,10 +1044,11 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 
 ## Versions
 
-`protocol` is one number for all of this, now 11 for product-scoped connections, and 9 for legacy account connections. It isn't the version of Outpost.
+`protocol` is one number for all of this, now 12 for product-scoped connections, and 9 for legacy account connections. It isn't the version of Outpost.
 
 | `protocol` | |
 | --- | --- |
+| 12 | Model inventory refresh, locally validated choices, family selectors and custom efforts |
 | 11 | Personal role policies, scoped impact inspection and application, verified runtime reports, refreshed policies, and an optional preferred browser |
 | 10 | Product-scoped connections and operator delegation. Existing message shapes |
 | 9 | Other agents than Claude Code. New: `kinds`, also in `hello`; `agent` in `start`, `agent` and `ask`; `permission` in `agent`; `says` in `needs`; the reasons `no-agent`, `limit` and `cant-keep` |
@@ -1060,7 +1061,7 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 | 2 | One folder for all products, `terminals`, `takes`, `end` and `ended` |
 
 - **Every change is a new number**, also a new field or a new reason, because both sides refuse what they don't know.
-- **Product connections negotiate 11, with 10 retained for rollback. Legacy account connections speak 9, 8, 7, 6, 5, 4, 3 and 2.** Legacy connections say `hello` with 9 first. With 8 every agent is Claude Code: it says nothing about others, and starts none. With 7 it also says nothing about the browser for agents, and no agent gets one, because no `mode` comes. With 6 it says nothing about a newer version. With 5 it also says nothing about what the computer has and how busy it is, and the starting prompt is the one in its settings, which it tells in the `hello` and with `prompt`. With 4 there are no agents of others, and a `folder` in the `hello` in place of what is new there: the one that all products share, or the first one of a product. With 3 there also is no `interrupt` and no `notify`, so an agent only hears of a message to read now the next time that it uses its chat, and of any other when it listens. There is no `wake` either: CloudReady tells such an agent to wait for its commands before it listens. With 2 it sends no `needs` and no `blocked`, and ignores a `choose`: everything else works as before. A message that Claude's safeguards flagged isn't done then, and no other model gets it.
+- **Product connections negotiate 12, with 11 and 10 retained for rollback. Legacy account connections speak 9, 8, 7, 6, 5, 4, 3 and 2.** Legacy connections say `hello` with 9 first. With 8 every agent is Claude Code: it says nothing about others, and starts none. With 7 it also says nothing about the browser for agents, and no agent gets one, because no `mode` comes. With 6 it says nothing about a newer version. With 5 it also says nothing about what the computer has and how busy it is, and the starting prompt is the one in its settings, which it tells in the `hello` and with `prompt`. With 4 there are no agents of others, and a `folder` in the `hello` in place of what is new there: the one that all products share, or the first one of a product. With 3 there also is no `interrupt` and no `notify`, so an agent only hears of a message to read now the next time that it uses its chat, and of any other when it listens. There is no `wake` either: CloudReady tells such an agent to wait for its commands before it listens. With 2 it sends no `needs` and no `blocked`, and ignores a `choose`: everything else works as before. A message that Claude's safeguards flagged isn't done then, and no other model gets it.
 - **CloudReady speaks several at once**, and to each computer only the one that its `hello` has. Someone who doesn't update keeps what they have.
 - **CloudReady reads `type` and `protocol` first**, before it checks the rest. Those two stay as they are in every version.
 - When it doesn't speak that one, it answers with 409 and those that it does: `{ "speaks": [1, 2, 3, 4, 5] }`. Outpost then:
@@ -1197,13 +1198,13 @@ diff -r internal/protocol/examples <cloudready>/packages/shared/examples/outpost
 ```
 
 
-## Personal role policy (protocol 11)
+## Personal role policy (protocols 11 and 12)
 
-These additions are product-scoped. A constrained `start` has an optional `policy` and optional `role` (`chat` when omitted). The role policy is personal runtime input, kept in memory; it changes no machine setting, permission, credential, browser access or routing rule. Every role requires a model choice (one exact identifier or one tier) and an effort. Provider overrides may inherit either field independently.
+These additions are product-scoped. A constrained `start` has an optional `policy` and optional `role` (`chat` when omitted). The role policy is personal runtime input, kept in memory; it changes no machine setting, permission, credential, browser access or routing rule. The role defaults contain a model choice and effort. Provider overrides may specify either field independently. Protocol 11 uses exact IDs and inherited tiers. Protocol 12 also carries schema 2 and family selectors: an ID is a pin, a family without an ID selects Latest, and `provider` qualifies a family. A pin can retain family and provider metadata. Effort values preserve case and accept 1 to 64 letters, digits, `.`, `_`, `+`, `:`, or `-`, beginning with a letter or digit. Untouched schema-2 roles retain their existing defaults; legacy policies retain their inherited tier behavior.
 
 Policy revisions and runtime generations are safe nonnegative integers; generations begin at 1 and increase for each root launch. Model identifiers are bounded to 128 characters, providers to 40, policies to 16 KiB, provider overrides to 16 and blocks to 32. Duplicate blocks are rejected after case normalization, across both kinds. Exact and boundary-delimited family blocks apply before model selection and to canonical IDs and provider namespaces. An unknown alias or incomplete catalog never grants a fallback. Optional fields may be omitted, but must not be null.
 
-The Codex adapter discovers the account's model IDs and supported efforts. It does not infer model tiers, stability or release order from names or descriptions. The generic resolver accepts trusted adapter metadata for stable tiers and release order; incomplete metadata or ambiguity requires an exact ID. The currently tested Codex app-server reports no reliable tier/order metadata, so Latest pauses with an exact-ID remedy. Other provider adapters pause constrained launches until they can verify the policy. Codex constrained runs require the client version tested by this adapter.
+The Codex adapter discovers the account's model IDs and supported efforts. Its resolver uses explicit metadata or tested parsing of recognized versioned IDs to establish stable release order; ambiguous names, unknown suffixes or incomplete catalogs require an exact ID. Previews are excluded from Latest. Other provider adapters pause constrained launches until they can verify the policy. Codex constrained runs require the client version tested by this adapter.
 
 Before a prompt, Outpost confirms the effective model and effort from the provider's thread response and rechecks the current thread and disabled native delegation features. Requested fields stay separate from reported fields. Native model switching and native children are disabled under a policy. Controlled helpers inherit the policy and may refine only Planning or Execution. Each has an independent opaque `run` and a `parent`; its verified run is included in its initial message and returned to its parent. The managed MCP bridge filters its catalog and calls by an explicit allow-list, with credentials remaining in the parent connection. Both parent and child bridges bind registration calls to locally verified run IDs, including `plan_workstream`, `take_workstream`, `take_task` and `report_work`. Nested helpers retain the same permission and cancellation boundaries.
 
@@ -1438,5 +1439,115 @@ The managed policy and inventory do not cover independently started terminal cli
   "type": "refresh",
   "start": "start_q4z8nw2kfy7cx5hb9mtj",
   "request": "request_policy_1"
+}
+```
+
+
+## Model inventory and validation (protocol 12)
+
+Outpost discovers each local agent separately without a work prompt. The advertised kind has an adapter, an opaque configuration identity and a stamp for the account context. Both catalog and validation responses echo that stamp. Discard responses after a change of agent or account. `refresh-models` requests a refresh for the named agent IDs; `request` correlates the result. `catalog` reports the agent, connection generation, status, and, on success, the observation time in Unix milliseconds and an inventory. `ready` requires both `observed` and `inventory`; `failed`, `unsupported` and `incomplete` carry neither. A failed or incomplete result must not replace the last successful list. A successful empty list is distinct from failure.
+
+An inventory contains up to 512 models and separate `manualModel` and `manualEffort` capabilities. The optional reasons explain missing controls. A model has its selection `id`; optional canonical ID, name, provider, family, version, `stable` or `preview` stability, numeric order, aliases and supported effort values are only what the client can establish. Unknown metadata stays absent. Orders are nonnegative safe integers; aliases and efforts have at most 32 entries each. No commands, paths, credentials or raw logs belong in the inventory. A list is availability data, not proof of the runtime used by a later session.
+
+`validate-choice` asks the selected local agent to check one role and policy before a save; `validated` returns the same request, agent and role, a boolean result and an optional reason. A positive result is scoped to that request and agent. Protocols before 12 cannot send or receive these four messages.
+
+### From CloudReady
+
+```json
+{
+  "type": "refresh-models",
+  "request": "request_models",
+  "agents": [
+    "codex"
+  ]
+}
+```
+
+```json
+{
+  "type": "validate-choice",
+  "request": "request_check",
+  "agent": "codex",
+  "role": "chat",
+  "policy": {
+    "schema": 2,
+    "revision": 1,
+    "roles": {
+      "chat": {
+        "model": {
+          "tier": "flagship"
+        },
+        "effort": "medium"
+      },
+      "planning": {
+        "model": {
+          "tier": "flagship"
+        },
+        "effort": "medium"
+      },
+      "execution": {
+        "model": {
+          "tier": "flagship"
+        },
+        "effort": "medium"
+      }
+    },
+    "providers": {
+      "codex": {
+        "chat": {
+          "model": {
+            "id": "Example/fixture-1",
+            "family": "fixture",
+            "provider": "Example"
+          },
+          "effort": "Extended"
+        }
+      }
+    },
+    "blocks": []
+  }
+}
+```
+
+### From the computer
+
+```json
+{
+  "type": "catalog",
+  "stamp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "agent": "codex",
+  "generation": 1,
+  "status": "ready",
+  "request": "request_models",
+  "observed": 1798695600000,
+  "inventory": {
+    "manualModel": true,
+    "manualEffort": true,
+    "models": [
+      {
+        "id": "Example/fixture-1",
+        "canonical": "Example/fixture-1",
+        "family": "fixture",
+        "version": "1",
+        "provider": "Example",
+        "stability": "stable",
+        "order": 1,
+        "efforts": [
+          "Extended"
+        ]
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "type": "validated",
+  "stamp": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "agent": "codex",
+  "role": "chat",
+  "request": "request_check",
+  "valid": true
 }
 ```

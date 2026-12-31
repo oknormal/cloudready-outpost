@@ -62,6 +62,7 @@ type way struct {
 	aside      []string // what it wrote for the person while it went on
 	limits     limits   // as it said last
 	selection  *protocol.RoleChoice
+	catalog    []agents.ModelInfo
 	run        string
 	generation int64
 	models     []string
@@ -126,7 +127,7 @@ func (w *way) Begin(ctx context.Context) error {
 		return err
 	}
 	version := versionOf(is.Agent)
-	if w.Job.Policy != nil && version != Tried {
+	if w.policyRequired() && version != Tried {
 		return w.refused("unsupported", "This Codex version has not been verified for personal model preferences; update Outpost before starting constrained work", "", nil)
 	}
 	if older(version, Tried) {
@@ -152,11 +153,13 @@ func (w *way) Begin(ctx context.Context) error {
 	if err != nil {
 		return w.odd(version, err)
 	}
-	if w.Job.Policy != nil {
+	if w.policyRequired() {
 		if err := w.selectPolicy(ctx); err != nil {
 			return err
 		}
-		config["model_reasoning_effort"] = w.selection.Effort
+		if w.selection.Effort != "" {
+			config["model_reasoning_effort"] = w.selection.Effort
+		}
 		use := config["features"].(map[string]any)
 		for _, name := range constrainedFeatures {
 			use[name] = false
@@ -166,7 +169,7 @@ func (w *way) Begin(ctx context.Context) error {
 	if w.Job.Preflight {
 		thread["ephemeral"] = true
 	}
-	if w.selection != nil {
+	if w.selection != nil && w.selection.Model != nil {
 		thread["model"] = w.selection.Model.ID
 	}
 	if before := w.Before(); before != "" {
@@ -176,7 +179,7 @@ func (w *way) Begin(ctx context.Context) error {
 			w.Opened(id, false)
 			return nil
 		}
-		if w.Job.Policy != nil || !answered(err) {
+		if w.policyRequired() || !answered(err) {
 			return err
 		}
 		w.Host.Log("Codex can't go on with its session, so it starts anew: %v", err)
@@ -336,7 +339,7 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		if !f.Enabled || !slices.Contains(off, f.Name) {
 			continue
 		}
-		if f.Name == terminal || f.Name == apps || w.Job.Policy != nil {
+		if f.Name == terminal || f.Name == apps || w.policyRequired() {
 			return "", w.odd(version, fmt.Errorf("%w: %q can't be turned off", errOther, f.Name))
 		}
 		w.Host.Log("Codex keeps %q on, which was turned off for this agent", f.Name)
@@ -347,7 +350,10 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 				return "", w.refused("unsupported", "Codex cannot disable native delegation or model switching", is.Model, is.Effort)
 			}
 		}
-		if is.Model != w.selection.Model.ID || is.Effort == nil || *is.Effort != w.selection.Effort {
+		if is.Model == "" || is.Effort == nil || agents.BlockedModel(w.Job.Policy, agents.ModelInfo{ID: is.Model, Canonical: is.Model}, w.catalog) {
+			return "", w.refused("unsupported", "Codex could not confirm an allowed model and effort", is.Model, is.Effort)
+		}
+		if w.selection.Model != nil && is.Model != w.selection.Model.ID || w.selection.Effort != "" && *is.Effort != w.selection.Effort {
 			return "", w.refused("mismatched", "The client reported a different model or effort; work is on hold", is.Model, is.Effort)
 		}
 		w.Job.Run, w.Job.Generation = w.run, w.generation
@@ -396,4 +402,12 @@ func older(version, than string) bool {
 	}
 	a, b := numbers(version), numbers(than)
 	return slices.Compare(a[:], b[:]) < 0
+}
+
+func (w *way) policyRequired() bool {
+	role := w.Job.Role
+	if role == "" {
+		role = protocol.ChatRole
+	}
+	return w.Job.Policy != nil && w.Job.Policy.Required(w.Job.Kind.ID, role) || w.Job.Refine != nil
 }

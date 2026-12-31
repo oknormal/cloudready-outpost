@@ -73,4 +73,5 @@ func (r *try) Over() error {
 	}
 }
 
-func (r *try) Verify() error { return r.runner.Verify(r.Context(), r.job, r) }
+func (r *try) Verify() error                         { return r.runner.Verify(r.Context(), r.job, r) }
+func (r *try) Discover() (protocol.Inventory, error) { return r.runner.Discover(r.Context(), r.job, r) }

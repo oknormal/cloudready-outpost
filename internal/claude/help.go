@@ -19,7 +19,7 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 	if err := job.CheckLegacy(ctx); err != nil {
 		return "", err
 	}
-	if job.Policy != nil {
+	if job.PolicyRequired() {
 		return "", agents.PolicyUnsupported(job, "Claude Code cannot yet verify this personal model policy")
 	}
 	defer r.Uses()()

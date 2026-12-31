@@ -55,11 +55,12 @@ type session struct {
 	after    string   // what it hears after this turn
 
 	// Only follow has these
-	needs   map[protocol.Need]func() // what the person knows about, and how to take it back
-	limit   limit
-	resets  time.Time // what they know about the usage limit
-	news    news
-	managed *managedChat
+	needs     map[protocol.Need]func() // what the person knows about, and how to take it back
+	limit     limit
+	resets    time.Time // what they know about the usage limit
+	news      news
+	managed   *managedChat
+	inventory *protocol.Inventory
 }
 
 // use is a tool that runs now.
@@ -215,7 +216,9 @@ func (s *session) run(ctx context.Context, work string) error {
 		defer close(lines)
 		s.read(ctx, outR, lines)
 	})
-	if s.Job.Helps != "" {
+	if s.Job.Discovery {
+		err = s.probe(ctx, lines, ended)
+	} else if s.Job.Helps != "" {
 		err = s.help(ctx, lines, ended, said, &working)
 	} else {
 		err = s.follow(ctx, lines, ended, said, &working)
@@ -924,6 +927,52 @@ func (s *session) appeared() {
 		s.mu.Unlock()
 		if !is {
 			s.Host.Log("%s was made or replaced while the agent ran. Look at it before you use Claude Code or git there yourself: it can start programs outside of the sandbox", file)
+		}
+	}
+}
+
+// probe performs the SDK initialization exchange with no prompt or MCP servers.
+func (s *session) probe(ctx context.Context, lines <-chan message, ended chan error) error {
+	if err := s.send(map[string]any{"type": "control_request", "request_id": "outpost-discovery", "request": map[string]any{"subtype": "initialize", "sdkMcpServers": []string{}}}); err != nil {
+		return errors.New("Claude Code could not initialize discovery")
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case err := <-ended:
+			ended <- err
+			return errors.New("Claude Code ended during discovery")
+		case m, ok := <-lines:
+			if !ok {
+				return errors.New("Claude Code ended during discovery")
+			}
+			if m.Type != "control_response" || m.Response.RequestID != "outpost-discovery" {
+				continue
+			}
+			if m.Response.Subtype != "success" {
+				return errors.New("Claude Code refused discovery")
+			}
+			var data struct {
+				Models []struct {
+					Value    string   `json:"value"`
+					Resolved string   `json:"resolvedModel"`
+					Name     string   `json:"displayName"`
+					Efforts  []string `json:"supportedEffortLevels"`
+				} `json:"models"`
+			}
+			if err := json.Unmarshal(m.Response.Response, &data); err != nil {
+				return errors.New("Claude Code returned invalid discovery data")
+			}
+			inv := protocol.Inventory{Models: []protocol.ModelEntry{}, ModelReason: "Claude Code cannot yet confirm the effective model before work", EffortReason: "Claude Code cannot yet confirm the effective effort before work"}
+			for _, m := range data.Models {
+				if m.Value == "" {
+					continue
+				}
+				inv.Models = append(inv.Models, protocol.ModelEntry{ID: m.Value, Canonical: m.Resolved, Name: m.Name, Efforts: m.Efforts})
+			}
+			*s.inventory = inv
+			return nil
 		}
 	}
 }
