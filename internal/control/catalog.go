@@ -1,0 +1,323 @@
+package control
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/known"
+	"github.com/oknormal/cloudready-outpost/internal/link"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+// A label change is not a replacement. Command lines and login paths stay local.
+func kindIdentity(k settings.Kind) string {
+	raw, _ := json.Marshal([]any{k.ID, k.Way, k.Command, k.Login})
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
+}
+
+// Account changes invalidate the cached list without changing saved choices.
+// Only file metadata is used. Neither paths nor login contents are transmitted.
+func kindStamp(k settings.Kind) string {
+	h := sha256.New()
+	fmt.Fprint(h, kindIdentity(k))
+	home, _ := os.UserHomeDir()
+	files := k.Login
+	switch k.Way {
+	case settings.WayOwn:
+		files = []string{filepath.Join(home, ".claude", ".credentials.json")}
+	case settings.WayCodex:
+		files = []string{filepath.Join(home, ".codex", "auth.json")}
+	case settings.WayACP:
+		if a := known.Of(k); a != nil && a.ID == "gemini" {
+			files = []string{filepath.Join(home, ".gemini", "oauth_creds.json")}
+		}
+	}
+	for _, f := range files {
+		if info, err := os.Stat(f); err == nil {
+			fmt.Fprintf(h, "/%d/%d", info.ModTime().UnixNano(), info.Size())
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+func (c *Control) catalogKinds(now []protocol.Kind, version int) []protocol.Kind {
+	if version < protocol.Catalogs {
+		return now
+	}
+	result := slices.Clone(now)
+	for i, k := range result {
+		local := settings.KindOf(c.kinds, k.ID)
+		if local == nil {
+			continue
+		}
+		result[i].Stamp = kindStamp(*local)
+		result[i].Identity = kindIdentity(*local)
+		result[i].Adapter = string(local.Way)
+		if local.Way == settings.WayOwn {
+			result[i].Adapter = protocol.ClaudeCode
+		}
+		if local.Way == settings.WayACP {
+			if a := known.Of(*local); a != nil && a.ID == "gemini" {
+				result[i].Adapter = "gemini"
+			}
+		}
+	}
+	return result
+}
+
+// Only one read per local agent, even with several product connections.
+type observation struct {
+	at      time.Time
+	stamp   string
+	state   protocol.KindState
+	result  protocol.Catalog
+	waiting map[*productLink]string
+}
+
+func (c *Control) canProbe(p *productLink) bool {
+	return p != nil && p.current() && p.version >= protocol.Catalogs && p.status.State == link.Connected && p.record.Approved && !p.record.Disconnecting && p.wanted != nil && p.wanted.Work == protocol.Open && c.broken == nil && !c.ending
+}
+func (c *Control) dailyCatalogs() {
+	tick := time.NewTicker(time.Minute)
+	defer tick.Stop()
+	for {
+		select {
+		case <-c.life.Done():
+			return
+		case now := <-tick.C:
+			c.mu.Lock()
+			for _, p := range c.productLinks {
+				c.discoverDue(p, now)
+			}
+			c.mu.Unlock()
+		}
+	}
+}
+func (c *Control) discoverDue(p *productLink, now time.Time) {
+	if !c.canProbe(p) {
+		return
+	}
+	for _, k := range c.kinds {
+		if k.On && k.Way != settings.WayReplies {
+			c.discoverOne(p, k.ID, "", now)
+		}
+	}
+}
+func (c *Control) discoverOne(p *productLink, id, request string, now time.Time) {
+	k := settings.KindOf(c.kinds, id)
+	if k == nil || !k.On || k.Way == settings.WayReplies {
+		return
+	}
+	if p.catalogs == nil {
+		p.catalogs = map[string]*observation{}
+	}
+	if c.observations == nil {
+		c.observations = map[string]*observation{}
+	}
+	stamp, state := kindStamp(*k), c.stateOf(id)
+	old := c.observations[id]
+	if old != nil && old.stamp == stamp && old.state == state {
+		if old.waiting != nil {
+			if old.waiting[p] == "" {
+				old.waiting[p] = request
+			}
+			return
+		}
+		if request != "" && p.lastRequest[id] == request {
+			// Replay a lost response on reconnect without another local read.
+			report := old.result
+			report.Request = request
+			p.out.Put(report)
+			p.catalogs[id] = old
+			return
+		}
+		interval := 24 * time.Hour
+		if old.result.Status == "failed" || old.result.Status == "incomplete" {
+			interval = 5 * time.Minute
+		}
+		if request == "" && now.Sub(old.at) < interval {
+			if p.catalogs[id] != old {
+				p.out.Put(old.result)
+				p.catalogs[id] = old
+			}
+			return
+		}
+	}
+	generation := int64(1)
+	if old != nil {
+		generation = old.result.Generation + 1
+	}
+	o := &observation{stamp: stamp, state: state, at: now, result: protocol.Catalog{Stamp: stamp, Agent: id, Generation: generation}, waiting: map[*productLink]string{p: request}}
+	c.observations[id] = o
+	c.probe(*k, false, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
+		result := o.result
+		result.Status, result.Why = "failed", "The agent could not report its models. Check its installation and sign-in."
+		if d, ok := c.config.Runner.(agents.Discoverer); ok && ctx.Err() == nil {
+			inventory, err := d.Discover(ctx, job, h)
+			if err == nil && ctx.Err() == nil {
+				result.Status, result.Why, result.Inventory, result.Observed = "ready", "", &inventory, time.Now().UnixMilli()
+				// Leave room for a full request id. A partial list is never a successful observation.
+				result.Request = "0123456789012345678901234567890123456789012345678901234567890123"
+				if _, err := protocol.Write(result, protocol.Catalogs); err != nil {
+					result.Status, result.Why, result.Inventory, result.Observed = "incomplete", "The agent returned an incomplete or invalid list.", nil, 0
+				}
+				result.Request = ""
+			}
+		}
+		return func(current bool) {
+			if c.observations[id] != o {
+				return
+			}
+			if !current {
+				delete(c.observations, id)
+				return
+			}
+			o.result = result
+			for scope, req := range o.waiting {
+				if !c.canProbe(scope) {
+					continue
+				}
+				report := result
+				report.Request = req
+				scope.out.Put(report)
+				if scope.catalogs == nil {
+					scope.catalogs = map[string]*observation{}
+				}
+				if scope.lastRequest == nil {
+					scope.lastRequest = map[string]string{}
+				}
+				scope.lastRequest[id] = req
+				scope.catalogs[id] = o
+			}
+			o.waiting = nil
+		}
+	})
+}
+
+// A draft has no chat or parent and cannot ask for a permission. Verify uses
+// the ordinary isolated preflight, including a read of the effective settings.
+func (c *Control) validateChoice(p *productLink, m protocol.ValidateChoice) {
+	k := settings.KindOf(c.kinds, m.Agent)
+	if k == nil || !k.On || k.Way == settings.WayReplies {
+		return
+	}
+	if p.checks == nil {
+		p.checks = map[string]bool{}
+	}
+	if p.checks[m.Request] || len(p.checks) >= 64 {
+		return
+	}
+	p.checks[m.Request] = true
+	back := p.back
+	c.probe(*k, true, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
+		result := protocol.Validated{Stamp: kindStamp(job.Kind), Request: m.Request, Agent: m.Agent, Role: m.Role, Why: "The agent could not confirm this model and effort. Check the selected release and your sign-in."}
+		if v, ok := c.config.Runner.(agents.Verifier); ok && ctx.Err() == nil {
+			job.Policy, job.Role, job.Preflight = m.Policy, m.Role, true
+			job.NewRun = func() (string, int64) { return newRun(), 1 }
+			confirmed := false
+			job.Report = func(r protocol.Runtime) {
+				confirmed = r.State == "verified" && r.Provider == m.Agent && r.Role == m.Role && r.Revision == m.Policy.Revision && r.Model != "" && r.Effort != "" && !m.Policy.Blocked(r.Model)
+			}
+			if err := v.Verify(ctx, job, h); err == nil && ctx.Err() == nil && confirmed {
+				result.Valid, result.Why = true, ""
+			}
+		}
+		return func(current bool) {
+			if back != p.back {
+				return
+			}
+			delete(p.checks, m.Request)
+			if current && c.canProbe(p) {
+				p.out.Put(result)
+			}
+		}
+	})
+}
+
+func (c *Control) probe(kind settings.Kind, validation bool, run func(context.Context, agents.Job, probeHost) func(bool)) {
+	if c.probes == nil {
+		c.probes = make(chan struct{}, 2)
+	}
+	slots := c.probes
+	if validation {
+		// One complete draft (three roles) can run alongside a daily refresh.
+		if c.validations == nil {
+			c.validations = make(chan struct{}, 3)
+		}
+		slots = c.validations
+	}
+	s := c.settings
+	box := c.sandbox(s)
+	state := c.stateOf(kind.ID)
+	stamp := kindStamp(kind)
+	c.working.Go(func() {
+		ctx, cancel := context.WithTimeout(c.life, 15*time.Second)
+		defer cancel()
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-ctx.Done():
+		}
+		if state == protocol.NeedsLogin || state == protocol.CantStart || agents.Keeps(kind, s, box, "") != nil {
+			cancel()
+		}
+		if kind.Way != settings.WayOwn {
+			if _, ok := c.config.Runner.(agents.Tester); ok {
+				current, err := agents.Print(kind, box)
+				if err != nil || kind.Tested == nil || *kind.Tested != current {
+					cancel()
+				}
+			}
+		}
+		folder, err := os.MkdirTemp("", "outpost-models-")
+		if err != nil {
+			cancel()
+		} else {
+			defer os.RemoveAll(folder)
+		}
+		s.Prompt = ""
+		s.Browser.Use = protocol.Never
+		job := agents.Job{Start: "models", Kind: kind, Settings: s, Sandbox: box, Product: protocol.Product{ID: "models", Name: "Model discovery"}, Folder: folder, Project: folder, Only: true, Preflight: true}
+		finish := run(ctx, job, probeHost{s})
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		current := settings.KindOf(c.kinds, kind.ID)
+		finish(current != nil && current.On && kindStamp(*current) == stamp && c.stateOf(kind.ID) == state)
+	})
+}
+
+type probeHost struct{ s settings.Settings }
+
+func (probeHost) Ask(context.Context, protocol.Asked, string, string, ...protocol.Why) (agents.Answer, error) {
+	return agents.Answer{}, agents.ErrNotAllowed
+}
+func (probeHost) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
+	return agents.Answer{}, agents.ErrNotAllowed
+}
+func (probeHost) Choose(context.Context) (protocol.Choice, error)  { return "", agents.ErrCantAsk }
+func (probeHost) NewKey(context.Context) (string, error)           { return "", errors.New("no chat") }
+func (probeHost) Needs(protocol.Need, time.Time, ...string) func() { return func() {} }
+func (h probeHost) May() settings.Settings                         { return h.s }
+func (probeHost) Project(string) error                             { return errors.New("no project") }
+func (probeHost) Running(string)                                   {}
+func (probeHost) Working(bool)                                     {}
+func (probeHost) Left(bool)                                        {}
+func (probeHost) Page(func() error)                                {}
+func (probeHost) Helpers() []settings.Kind                         { return nil }
+func (probeHost) Help(context.Context, string, string, string) (string, error) {
+	return "", errors.New("no delegation")
+}
+func (probeHost) Wake()                        {}
+func (probeHost) Reconnected() <-chan struct{} { return nil }
+func (probeHost) Interrupted() <-chan struct{} { return nil }
+func (probeHost) Notified() <-chan struct{}    { return nil }
+func (probeHost) Log(string, ...any)           {}
+func (probeHost) Refused(string)               {}

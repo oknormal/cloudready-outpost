@@ -1,0 +1,1147 @@
+[
+  {
+    "type": "hello",
+    "protocol": 8,
+    "version": "0.8.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      },
+      {
+        "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+        "folder": "~/dev",
+        "alone": false,
+        "others": "asked"
+      },
+      {
+        "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+        "folder": "",
+        "alone": false,
+        "others": "no"
+      }
+    ],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "on",
+    "agentLimit": 6,
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "agents": [
+      {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running"
+      },
+      {
+        "start": "start_k5bx8hw3zt6nq2mv9rdc",
+        "state": "failed",
+        "reason": "crashed"
+      }
+    ],
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ],
+    "computer": {
+      "system": "Ubuntu 24.04",
+      "cpu": "Ryzen 9 7950X",
+      "cores": 16,
+      "memory": 67108864000,
+      "storage": 1967317549056,
+      "graphics": [
+        {
+          "name": "NVIDIA RTX 4090",
+          "memory": 25757220864
+        }
+      ],
+      "docker": true,
+      "browser": true
+    },
+    "websites": 42,
+    "graphicsForAgents": false,
+    "people": [
+      {
+        "id": "person_n4hq8zk2vw7xb5tm9rdc",
+        "newChat": "ask",
+        "edit": "allow",
+        "commands": "allow",
+        "commit": "allow",
+        "pullRequest": "allow",
+        "pushMain": "never",
+        "deploy": "never"
+      }
+    ],
+    "agentBrowser": "debugger"
+  },
+  {
+    "type": "hello",
+    "protocol": 4,
+    "version": "0.3.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "folder": "~/dev",
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "sandbox": "on",
+    "agents": [
+      {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running"
+      },
+      {
+        "start": "start_k5bx8hw3zt6nq2mv9rdc",
+        "state": "failed",
+        "reason": "crashed"
+      }
+    ],
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ]
+  },
+  {
+    "type": "hello",
+    "protocol": 2,
+    "version": "0.2.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "folder": "",
+    "permissions": {
+      "newChat": "ask",
+      "edit": "ask",
+      "commands": "never",
+      "internet": "listed",
+      "commit": "ask",
+      "pullRequest": "ask",
+      "pushMain": "ask",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agents": [],
+    "terminals": []
+  },
+  {
+    "type": "hello",
+    "protocol": 5,
+    "version": "0.4.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      },
+      {
+        "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+        "folder": "~/dev",
+        "alone": false,
+        "others": "asked"
+      },
+      {
+        "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+        "folder": "",
+        "alone": false,
+        "others": "no"
+      }
+    ],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "on",
+    "agentLimit": 6,
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "agents": [
+      {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running"
+      },
+      {
+        "start": "start_k5bx8hw3zt6nq2mv9rdc",
+        "state": "failed",
+        "reason": "crashed"
+      }
+    ],
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ]
+  },
+  {
+    "type": "hello",
+    "protocol": 8,
+    "version": "0.8.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "missing"
+  },
+  {
+    "type": "hello",
+    "protocol": 8,
+    "version": "0.8.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "off",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "other"
+  },
+  {
+    "type": "hello",
+    "protocol": 8,
+    "version": "0.8.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "headless"
+  },
+  {
+    "type": "hello",
+    "protocol": 8,
+    "version": "0.8.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "off"
+  },
+  {
+    "type": "hello",
+    "protocol": 7,
+    "version": "0.6.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      },
+      {
+        "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+        "folder": "~/dev",
+        "alone": false,
+        "others": "asked"
+      },
+      {
+        "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+        "folder": "",
+        "alone": false,
+        "others": "no"
+      }
+    ],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "on",
+    "agentLimit": 6,
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "agents": [
+      {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running"
+      },
+      {
+        "start": "start_k5bx8hw3zt6nq2mv9rdc",
+        "state": "failed",
+        "reason": "crashed"
+      }
+    ],
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ],
+    "computer": {
+      "system": "Ubuntu 24.04",
+      "cpu": "Ryzen 9 7950X",
+      "cores": 16,
+      "memory": 67108864000,
+      "storage": 1967317549056,
+      "graphics": [
+        {
+          "name": "NVIDIA RTX 4090",
+          "memory": 25757220864
+        }
+      ],
+      "docker": true,
+      "browser": true
+    },
+    "websites": 42,
+    "graphicsForAgents": false,
+    "people": [
+      {
+        "id": "person_n4hq8zk2vw7xb5tm9rdc",
+        "newChat": "ask",
+        "edit": "allow",
+        "commands": "allow",
+        "commit": "allow",
+        "pullRequest": "allow",
+        "pushMain": "never",
+        "deploy": "never"
+      }
+    ]
+  },
+  {
+    "type": "hello",
+    "protocol": 6,
+    "version": "0.6.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": []
+  },
+  {
+    "type": "hello",
+    "protocol": 9,
+    "version": "0.9.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      },
+      {
+        "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+        "folder": "~/dev",
+        "alone": false,
+        "others": "asked"
+      },
+      {
+        "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+        "folder": "",
+        "alone": false,
+        "others": "no"
+      }
+    ],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "on",
+    "agentLimit": 6,
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "agents": [
+      {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running",
+        "agent": "claude-code"
+      },
+      {
+        "start": "start_k5bx8hw3zt6nq2mv9rdc",
+        "state": "failed",
+        "reason": "crashed",
+        "agent": "codex"
+      },
+      {
+        "start": "start_n6tk3hx9vq2wz8bm4rdf",
+        "state": "failed",
+        "reason": "cant-keep",
+        "agent": "quill",
+        "permission": "edit"
+      }
+    ],
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ],
+    "computer": {
+      "system": "Ubuntu 24.04",
+      "cpu": "Ryzen 9 7950X",
+      "cores": 16,
+      "memory": 67108864000,
+      "storage": 1967317549056,
+      "graphics": [
+        {
+          "name": "NVIDIA RTX 4090",
+          "memory": 25757220864
+        }
+      ],
+      "docker": true,
+      "browser": true
+    },
+    "websites": 42,
+    "graphicsForAgents": false,
+    "people": [
+      {
+        "id": "person_n4hq8zk2vw7xb5tm9rdc",
+        "newChat": "ask",
+        "edit": "allow",
+        "commands": "allow",
+        "commit": "allow",
+        "pullRequest": "allow",
+        "pushMain": "never",
+        "deploy": "never"
+      }
+    ],
+    "agentBrowser": "debugger",
+    "kinds": [
+      {
+        "id": "claude-code",
+        "name": "Claude Code",
+        "version": "2.1.402",
+        "state": "ready",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "resets": "2026-12-23T18:00:00Z",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "no",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": false
+      },
+      {
+        "id": "quill",
+        "name": "Quill",
+        "version": "",
+        "state": "login",
+        "can": {
+          "tools": "no",
+          "asks": "no",
+          "resume": "unknown",
+          "steer": "no",
+          "limit": "unknown"
+        },
+        "others": true,
+        "first": false
+      }
+    ]
+  },
+  {
+    "type": "hello",
+    "protocol": 9,
+    "version": "0.9.0",
+    "name": "Büro 💻",
+    "system": "windows",
+    "products": [],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "none",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "",
+      "cpu": "",
+      "cores": 0,
+      "memory": 0,
+      "storage": 0,
+      "graphics": [],
+      "docker": false,
+      "browser": false
+    },
+    "websites": 0,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "missing",
+    "kinds": []
+  },
+  {
+    "type": "agent",
+    "start": "start_x7r2dv5mbq9tk3wz8nhc",
+    "state": "waiting"
+  },
+  {
+    "type": "agent",
+    "start": "start_x7r2dv5mbq9tk3wz8nhc",
+    "state": "declined"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "starting"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "running"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "stopped"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "cut-off"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "not-logged-in"
+  },
+  {
+    "type": "agent",
+    "start": "start_b2wd9hk4xz7qm5tv8nrc",
+    "state": "failed",
+    "reason": "not-shared"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "running",
+    "agent": "codex"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "no-agent",
+    "agent": "quill"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "limit",
+    "agent": "codex"
+  },
+  {
+    "type": "agent",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "state": "failed",
+    "reason": "cant-keep",
+    "agent": "quill",
+    "permission": "commands"
+  },
+  {
+    "type": "ask",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+    "folder": "~/dev/cloudready",
+    "to": "person",
+    "logins": [
+      "AWS"
+    ],
+    "why": [
+      {
+        "permission": "deploy",
+        "found": [
+          "npm run deploy"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "ask",
+    "request": "request_h8dn5wq2xk7tb3mz9vrc",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "browser-internet",
+    "exact": "fonts.example.com",
+    "folder": "~/dev/cloudready",
+    "to": "person",
+    "logins": [],
+    "why": [
+      {
+        "permission": "browser-internet",
+        "found": []
+      }
+    ]
+  },
+  {
+    "type": "ask",
+    "request": "request_v3kz8nt5wq2xb7hm4rdc",
+    "start": "start_b2wd9hk4xz7qm5tv8nrc",
+    "permission": "pushMain",
+    "exact": "git push origin main",
+    "folder": "~/products/cloudready",
+    "to": "runner",
+    "logins": [],
+    "why": [
+      {
+        "permission": "pushMain",
+        "found": []
+      }
+    ],
+    "agent": ""
+  },
+  {
+    "type": "ask",
+    "request": "request_p5wn8kq3xt7bz2mh9vdc",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "git commit -am \"New prices\" && ./deploy-prod.sh",
+    "folder": "~/dev/shop",
+    "to": "person",
+    "logins": [],
+    "why": [
+      {
+        "permission": "deploy",
+        "found": [
+          "./deploy-prod.sh"
+        ]
+      },
+      {
+        "permission": "commit",
+        "found": [
+          "git commit"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "ask",
+    "request": "request_c2xm7vq9kb4wt5nz8hdr",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "aws s3 ls",
+    "folder": "~/dev/shop",
+    "to": "person",
+    "logins": [
+      "AWS"
+    ],
+    "why": []
+  },
+  {
+    "type": "ask",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+    "folder": "~/dev/cloudready",
+    "to": "person",
+    "logins": [
+      "AWS"
+    ],
+    "why": [
+      {
+        "permission": "deploy",
+        "found": [
+          "npm run deploy"
+        ]
+      }
+    ],
+    "agent": ""
+  },
+  {
+    "type": "ask",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "permission": "deploy",
+    "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+    "folder": "~/dev/cloudready",
+    "to": "person",
+    "logins": [
+      "AWS"
+    ],
+    "why": [
+      {
+        "permission": "deploy",
+        "found": [
+          "npm run deploy"
+        ]
+      }
+    ],
+    "agent": "codex"
+  },
+  {
+    "type": "answered",
+    "request": "request_v3kz8nt5wq2xb7hm4rdc",
+    "allow": true
+  },
+  {
+    "type": "answered",
+    "request": "request_v3kz8nt5wq2xb7hm4rdc",
+    "allow": false
+  },
+  {
+    "type": "needs",
+    "request": "request_r5tz8mk2wq7xb4nc9hvd",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "safeguard"
+  },
+  {
+    "type": "needs",
+    "request": "request_c3hx7vn9kt2mw5zq8bdr",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "usage-limit",
+    "resets": "2026-12-23T18:00:00Z"
+  },
+  {
+    "type": "needs",
+    "request": "request_w6bq2zk8rx4tn7mh5vdc",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "usage-limit"
+  },
+  {
+    "type": "needs",
+    "request": "request_n8dm4tw6hz9kb3xq7rvc",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "turn-failed"
+  },
+  {
+    "type": "needs",
+    "request": "request_k2vr9xb5mq3hw8tz6ndc",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "unknown"
+  },
+  {
+    "type": "needs",
+    "request": "request_m4tz8nk2wq7xb5hc9rvd",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "usage-limit",
+    "says": "You have used all of your messages for this week."
+  },
+  {
+    "type": "needs",
+    "request": "request_m4tz8nk2wq7xb5hc9rvd",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "kind": "turn-failed",
+    "says": "The model is overloaded. Try again later."
+  },
+  {
+    "type": "kinds",
+    "kinds": [
+      {
+        "id": "claude-code",
+        "name": "Claude Code",
+        "version": "2.1.402",
+        "state": "ready",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "resets": "2026-12-23T18:00:00Z",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "no",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": false
+      },
+      {
+        "id": "quill",
+        "name": "Quill",
+        "version": "",
+        "state": "login",
+        "can": {
+          "tools": "no",
+          "asks": "no",
+          "resume": "unknown",
+          "steer": "no",
+          "limit": "unknown"
+        },
+        "others": true,
+        "first": false
+      }
+    ]
+  },
+  {
+    "type": "kinds",
+    "kinds": []
+  },
+  {
+    "type": "kinds",
+    "kinds": [
+      {
+        "id": "quill-2",
+        "name": "An agent with a name of forty letters 💻",
+        "version": "",
+        "state": "failed",
+        "can": {
+          "tools": "unknown",
+          "asks": "unknown",
+          "resume": "unknown",
+          "steer": "unknown",
+          "limit": "unknown"
+        },
+        "others": false,
+        "first": false
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      }
+    ]
+  },
+  {
+    "type": "withdraw",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf"
+  },
+  {
+    "type": "new-key",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj"
+  },
+  {
+    "type": "wake",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj"
+  },
+  {
+    "type": "terminals",
+    "terminals": [
+      "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+    ]
+  },
+  {
+    "type": "terminals",
+    "terminals": []
+  },
+  {
+    "type": "migrate",
+    "terminal": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+  },
+  {
+    "type": "blocked",
+    "terminals": [
+      {
+        "terminal": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
+        "waits": "permission"
+      },
+      {
+        "terminal": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+        "waits": "input"
+      },
+      {
+        "terminal": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "waits": "dialog"
+      },
+      {
+        "terminal": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+        "waits": "other"
+      }
+    ]
+  },
+  {
+    "type": "blocked",
+    "terminals": []
+  },
+  {
+    "type": "ended",
+    "start": "start_n6tk3hx9vq2wz8bm4rdf",
+    "how": "ended"
+  },
+  {
+    "type": "ended",
+    "start": "start_n6tk3hx9vq2wz8bm4rdf",
+    "how": "gone"
+  },
+  {
+    "type": "ended",
+    "start": "start_n6tk3hx9vq2wz8bm4rdf",
+    "how": "failed"
+  },
+  {
+    "type": "products",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      }
+    ]
+  },
+  {
+    "type": "products",
+    "products": []
+  },
+  {
+    "type": "prompt",
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos."
+  },
+  {
+    "type": "prompt",
+    "prompt": ""
+  },
+  {
+    "type": "usage",
+    "cpu": 37,
+    "memory": 25769803776,
+    "storage": 801234567168
+  },
+  {
+    "type": "usage",
+    "cpu": 0,
+    "memory": 0,
+    "storage": 0
+  },
+  {
+    "type": "update",
+    "state": "waiting",
+    "latest": "0.7.0",
+    "since": "2027-01-04T09:30:00Z"
+  },
+  {
+    "type": "update",
+    "state": "current",
+    "latest": "",
+    "since": ""
+  },
+  {
+    "type": "update",
+    "state": "cannot",
+    "latest": "",
+    "since": ""
+  },
+  {
+    "type": "leave",
+    "product": "prod_k2m7tq9xw4hvb3n8rzcd"
+  },
+  {
+    "type": "alive"
+  }
+]

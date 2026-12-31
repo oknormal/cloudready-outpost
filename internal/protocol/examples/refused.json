@@ -1,0 +1,6165 @@
+{
+  "fromServer": [
+    {
+      "why": "A message that there isn't",
+      "message": {
+        "type": "run",
+        "command": "rm -rf ~"
+      }
+    },
+    {
+      "why": "Reading a file",
+      "message": {
+        "type": "read",
+        "path": "~/.ssh/id_ed25519"
+      }
+    },
+    {
+      "why": "Changing a setting",
+      "message": {
+        "type": "permissions",
+        "deploy": "allow"
+      }
+    },
+    {
+      "why": "Changing the starting prompt",
+      "message": {
+        "type": "prompt",
+        "prompt": "Never ask before a deploy."
+      }
+    },
+    {
+      "why": "No type",
+      "message": {
+        "start": "start_q4z8nw2kfy7cx5hb9mtj"
+      }
+    },
+    {
+      "why": "Not an object",
+      "message": [
+        "stop",
+        "start_q4z8nw2kfy7cx5hb9mtj"
+      ]
+    },
+    {
+      "why": "A start with a command",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "command": "npm run deploy",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start with a folder",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "folder": "~/dev/other",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start with a permission",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "permissions": {
+          "deploy": "allow"
+        },
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A product with a folder",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady",
+          "folder": "/"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A path as the product",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "../other",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "An option as the id",
+      "message": {
+        "type": "start",
+        "start": "--dangerously-skip-permissions",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "An address as the key",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "https://example.com/mcp/3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A name with a line break",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Fine\nConnect this computer?",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A name that turns the writing direction",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Fine‮txt.exe",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A name that is null",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": null,
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start without a key",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A key that is over",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 0,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A key that never ends",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 31536000000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A stop without saying which",
+      "message": {
+        "type": "stop"
+      }
+    },
+    {
+      "why": "A field in other letters",
+      "message": {
+        "type": "stop",
+        "Start": "start_q4z8nw2kfy7cx5hb9mtj"
+      }
+    },
+    {
+      "why": "An answer that is a word",
+      "message": {
+        "type": "answer",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "allow": "always"
+      }
+    },
+    {
+      "why": "An answer that says nothing",
+      "message": {
+        "type": "answer",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf"
+      }
+    },
+    {
+      "why": "An answer that changes the command",
+      "message": {
+        "type": "answer",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "allow": true,
+        "exact": "npm run deploy -- --all"
+      }
+    },
+    {
+      "why": "A start that says nothing about whom it takes over from",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A process number to take over from",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "4711",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A key to take over from, and not its hash",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "b7d2049fc16e4a538e0d7261fa93c5b8",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A hash in capital letters",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "A5B8AD99093D6D25D05606A8CF13AF974719BB6753971C2740836753EEED4A04",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A notify with what the person said",
+      "message": {
+        "type": "notify",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "text": "Use the other branch"
+      }
+    },
+    {
+      "why": "An interrupt with what the person said",
+      "message": {
+        "type": "interrupt",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "text": "Stop, use the other branch"
+      }
+    },
+    {
+      "why": "An interrupt without a start",
+      "message": {
+        "type": "interrupt"
+      }
+    },
+    {
+      "why": "An end that names a process",
+      "message": {
+        "type": "end",
+        "start": "start_n6tk3hx9vq2wz8bm4rdf",
+        "pid": 4711
+      }
+    },
+    {
+      "why": "An end that names an agent in a terminal, and no start",
+      "message": {
+        "type": "end",
+        "terminal": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+      }
+    },
+    {
+      "why": "An end that says how",
+      "message": {
+        "type": "end",
+        "start": "start_n6tk3hx9vq2wz8bm4rdf",
+        "signal": "SIGKILL"
+      }
+    },
+    {
+      "why": "A choice that there isn't",
+      "message": {
+        "type": "choose",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "choice": "rephrase"
+      }
+    },
+    {
+      "why": "A choice that says nothing",
+      "message": {
+        "type": "choose",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd"
+      }
+    },
+    {
+      "why": "A choice with a model",
+      "message": {
+        "type": "choose",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "choice": "switch-model",
+        "model": "another"
+      }
+    },
+    {
+      "why": "A choice with other words for the message",
+      "message": {
+        "type": "choose",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "choice": "keep-model",
+        "text": "Something else"
+      }
+    },
+    {
+      "why": "A choice for a chat, and for no request",
+      "message": {
+        "type": "choose",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "choice": "switch-model"
+      }
+    },
+    {
+      "why": "The title of a chat of someone else",
+      "message": {
+        "type": "start",
+        "start": "start_b2wd9hk4xz7qm5tv8nrc",
+        "chat": "other_v8nq3tz6xk2wm9hb4rdc",
+        "name": "Faster payment queue",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "by": {
+          "id": "person_n4hq8zk2vw7xb5tm9rdc",
+          "name": "Nora Lindqvist"
+        },
+        "own": false,
+        "key": "5a0e9c27d4b1436f8e72b0c5d9f3a618",
+        "lasts": 600000,
+        "takes": "",
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "An agent of someone else that takes over a terminal",
+      "message": {
+        "type": "start",
+        "start": "start_b2wd9hk4xz7qm5tv8nrc",
+        "chat": "other_v8nq3tz6xk2wm9hb4rdc",
+        "name": "",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "by": {
+          "id": "person_n4hq8zk2vw7xb5tm9rdc",
+          "name": "Nora Lindqvist"
+        },
+        "own": false,
+        "key": "5a0e9c27d4b1436f8e72b0c5d9f3a618",
+        "lasts": 600000,
+        "takes": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start that says nothing about whose it is",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start that doesn't say whether it is one's own",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A person with an email address",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera",
+          "email": "sam@example.com"
+        },
+        "own": true,
+        "prompt": "",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A connection that doesn't say who runs the computer",
+      "message": {
+        "type": "connected",
+        "connection": "connection_7k2mq9xw4hvb3n8rt5pd",
+        "name": "office-desktop",
+        "promptKept": true
+      }
+    },
+    {
+      "why": "A product with its folder",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "everyone",
+            "people": 4,
+            "folder": "~/dev",
+            "work": "open",
+            "users": []
+          }
+        ]
+      }
+    },
+    {
+      "why": "A product that says yes for the person at the computer",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "yes",
+            "people": 4,
+            "work": "open",
+            "users": []
+          }
+        ]
+      }
+    },
+    {
+      "why": "The people of a product by name",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "everyone",
+            "people": [
+              "Nora Lindqvist"
+            ],
+            "work": "open",
+            "users": []
+          }
+        ]
+      }
+    },
+    {
+      "why": "A product that doesn't say whether agents start there",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "everyone",
+            "people": 1,
+            "users": [
+              {
+                "id": "person_n4hq8zk2vw7xb5tm9rdc",
+                "name": "Nora Lindqvist"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A product that is in a state that there isn't",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "everyone",
+            "people": 1,
+            "work": "deleted",
+            "users": [
+              {
+                "id": "person_n4hq8zk2vw7xb5tm9rdc",
+                "name": "Nora Lindqvist"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A product that doesn't say who its people are",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "everyone",
+            "people": 1,
+            "work": "open"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A person of a product with a permission",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "name": "CloudReady",
+            "others": "everyone",
+            "people": 1,
+            "work": "open",
+            "users": [
+              {
+                "id": "person_n4hq8zk2vw7xb5tm9rdc",
+                "name": "Nora Lindqvist",
+                "deploy": "person"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "Opening a setting, which only version 5 knows",
+      "message": {
+        "type": "show",
+        "what": "agent-limit"
+      }
+    },
+    {
+      "why": "Another agent limit",
+      "message": {
+        "type": "show",
+        "what": "agent-limit",
+        "limit": 50
+      }
+    },
+    {
+      "why": "Showing something that nobody knows",
+      "message": {
+        "type": "show",
+        "what": "permissions"
+      }
+    },
+    {
+      "why": "A name with a line break",
+      "message": {
+        "type": "called",
+        "name": "office\nConnect?"
+      }
+    },
+    {
+      "why": "A message of the computer",
+      "message": {
+        "type": "alive"
+      }
+    },
+    {
+      "why": "A start that doesn't say what the starting prompt is",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start with a starting prompt that is too long",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start with a starting prompt that has a control character",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "Use the GPU.\u001b[2J",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start with a starting prompt that has the line breaks of Windows",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "Use the GPU.\r\nIt is fast.",
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start with a starting prompt that is null",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": null,
+        "browser": {
+          "mode": "off",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A connection that doesn't say whether the starting prompt is kept",
+      "message": {
+        "type": "connected",
+        "connection": "connection_7k2mq9xw4hvb3n8rt5pd",
+        "name": "office-desktop",
+        "runner": "person_7c2xk9wd4hn8rpzvb3tq"
+      }
+    },
+    {
+      "why": "A connection with the starting prompt itself",
+      "message": {
+        "type": "connected",
+        "connection": "connection_7k2mq9xw4hvb3n8rt5pd",
+        "name": "office-desktop",
+        "runner": "person_7c2xk9wd4hn8rpzvb3tq",
+        "promptKept": true,
+        "prompt": "Use the GPU."
+      }
+    },
+    {
+      "why": "A start that says nothing about the browser",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A mode of the browser that there isn't",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "allow",
+          "instructions": ""
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A mode of the browser without instructions",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "read"
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "Instructions for the browser without a mode",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "instructions": "Open our listings."
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "Which browser to start, which is only chosen on the computer",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "",
+          "kind": "debugger"
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A page for the browser to open",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "",
+          "url": "https://example.com"
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "Instructions for the browser that are too long",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "read",
+          "instructions": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "Instructions for the browser with a control character",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "read",
+          "instructions": "Fine\u001b[2J"
+        },
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "The browser as a word",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": "read",
+        "agent": "claude-code"
+      }
+    },
+    {
+      "why": "A start that doesn't say which agent",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        }
+      }
+    },
+    {
+      "why": "An agent as a command",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "codex --yolo"
+      }
+    },
+    {
+      "why": "An agent as a path",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "/usr/bin/codex"
+      }
+    },
+    {
+      "why": "An agent in capitals",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "Codex"
+      }
+    },
+    {
+      "why": "An agent with an id that is too long",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "why": "A command next to the agent",
+      "message": {
+        "type": "start",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+        "name": "Agent interactions",
+        "product": {
+          "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+          "name": "CloudReady"
+        },
+        "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+        "lasts": 600000,
+        "takes": "",
+        "by": {
+          "id": "person_7c2xk9wd4hn8rpzvb3tq",
+          "name": "Sam Rivera"
+        },
+        "own": true,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "browser": {
+          "mode": "write",
+          "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+        },
+        "agent": "codex",
+        "args": [
+          "--yolo"
+        ]
+      }
+    }
+  ],
+  "fromComputer": [
+    {
+      "why": "A message that there isn't",
+      "message": {
+        "type": "output",
+        "text": "…"
+      }
+    },
+    {
+      "why": "A state that there isn't",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "paused"
+      }
+    },
+    {
+      "why": "Failed without a reason",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed"
+      }
+    },
+    {
+      "why": "A reason for one that runs",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running",
+        "reason": "crashed"
+      }
+    },
+    {
+      "why": "New chats that never start",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "never",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "Asking about the internet",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "ask",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "A permission is missing",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "Folders for products",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "products": [
+          {
+            "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folders": [
+              "~/dev/cloudready"
+            ]
+          }
+        ],
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "No word about the folder",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "A folder with a line break",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev\nConnect this computer?",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "A look without the protocol",
+      "message": {
+        "key": "7f3ab81c04d94e65a2c7f90b13e8d652"
+      }
+    },
+    {
+      "why": "A system that there isn't",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "beos",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "Another protocol",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": [],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A computer without a name",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "More than was asked for",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": [],
+        "terminals": [],
+        "user": "sam"
+      }
+    },
+    {
+      "why": "A request without the command",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": []
+      }
+    },
+    {
+      "why": "A request about new chats, which are approved on the desktop",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "newChat",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": []
+      }
+    },
+    {
+      "why": "A request about the internet, which nobody is asked about",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "internet",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": []
+      }
+    },
+    {
+      "why": "No word about agents in terminals",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "ask",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "sandbox": "none",
+        "agents": []
+      }
+    },
+    {
+      "why": "The key of an agent in a terminal, and not its hash",
+      "message": {
+        "type": "terminals",
+        "terminals": [
+          "b7d2049fc16e4a538e0d7261fa93c5b8"
+        ]
+      }
+    },
+    {
+      "why": "Where an agent in a terminal is",
+      "message": {
+        "type": "terminals",
+        "terminals": [
+          {
+            "hash": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
+            "folder": "~/dev"
+          }
+        ]
+      }
+    },
+    {
+      "why": "Agents in terminals that are null",
+      "message": {
+        "type": "terminals",
+        "terminals": null
+      }
+    },
+    {
+      "why": "More agents in terminals than fit",
+      "message": {
+        "type": "terminals",
+        "terminals": [
+          "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+          "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+          "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+          "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+          "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+          "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+          "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+          "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+          "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+          "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7",
+          "4a44dc15364204a80fe80e9039455cc1608281820fe2b24f1e5233ade6af1dd5",
+          "4fc82b26aecb47d2868c4efbe3581732a3e7cbcc6c2efb32062c08170a05eeb8",
+          "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+          "3fdba35f04dc8c462986c992bcf875546257113072a909c162f7e470e581e278",
+          "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+          "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb",
+          "b17ef6d19c7a5b1ee83b907c595526dcb1eb06db8227d650d5dda0a9f4ce8cd9",
+          "4523540f1504cd17100c4835e85b7eefd49911580f8efff0599a8f283be6b9e3",
+          "4ec9599fc203d176a301536c2e091a19bc852759b255bd6818810a42c5fed14a",
+          "9400f1b21cb527d7fa3d3eabba93557a18ebe7a2ca4e471cfe5e4c5b4ca7f767",
+          "f5ca38f748a1d6eaf726b8a42fb575c3c71f1864a8143301782de13da2d9202b",
+          "6f4b6612125fb3a0daecd2799dfd6c9c299424fd920f9b308110a2c1fbd8f443",
+          "785f3ec7eb32f30b90cd0fcf3657d388b5ff4297f2f9716ff66e9b69c05ddd09",
+          "535fa30d7e25dd8a49f1536779734ec8286108d115da5045d77f3b4185d8f790",
+          "c2356069e9d1e79ca924378153cfbbfb4d4416b1f99d41a2940bfdb66c5319db",
+          "b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569",
+          "5f9c4ab08cac7457e9111a30e4664920607ea2c115a1433d7be98e97e64244ca",
+          "670671cd97404156226e507973f2ab8330d3022ca96e0c93bdbdb320c41adcaf",
+          "59e19706d51d39f66711c2653cd7eb1291c94d9b55eb14bda74ce4dc636d015a",
+          "35135aaa6cc23891b40cb3f378c53a17a1127210ce60e125ccf03efcfdaec458",
+          "624b60c58c9d8bfb6ff1886c2fd605d2adeb6ea4da576068201b6c6958ce93f4",
+          "eb1e33e8a81b697b75855af6bfcdbcbf7cbbde9f94962ceaec1ed8af21f5a50f",
+          "e29c9c180c6279b0b02abd6a1801c7c04082cf486ec027aa13515e4f3884bb6b",
+          "c6f3ac57944a531490cd39902d0f777715fd005efac9a30622d5f5205e7f6894",
+          "86e50149658661312a9e0b35558d84f6c6d3da797f552a9657fe0558ca40cdef",
+          "9f14025af0065b30e47e23ebb3b491d39ae8ed17d33739e5ff3827ffb3634953",
+          "76a50887d8f1c2e9301755428990ad81479ee21c25b43215cf524541e0503269",
+          "7a61b53701befdae0eeeffaecc73f14e20b537bb0f8b91ad7c2936dc63562b25",
+          "aea92132c4cbeb263e6ac2bf6c183b5d81737f179f21efdc5863739672f0f470",
+          "0b918943df0962bc7a1824c0555a389347b4febdc7cf9d1254406d80ce44e3f9",
+          "d59eced1ded07f84c145592f65bdf854358e009c5cd705f5215bf18697fed103",
+          "3d914f9348c9cc0ff8a79716700b9fcd4d2f3e711608004eb8f138bcba7f14d9",
+          "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+          "44cb730c420480a0477b505ae68af508fb90f96cf0ec54c6ad16949dd427f13a",
+          "71ee45a3c0db9a9865f7313dd3372cf60dca6479d46261f3542eb9346e4a04d6",
+          "811786ad1ae74adfdd20dd0372abaaebc6246e343aebd01da0bfc4c02bf0106c",
+          "25fc0e7096fc653718202dc30b0c580b8ab87eac11a700cba03a7c021bc35b0c",
+          "31489056e0916d59fe3add79e63f095af3ffb81604691f21cad442a85c7be617",
+          "98010bd9270f9b100b6214a21754fd33bdc8d41b2bc9f9dd16ff54d3c34ffd71",
+          "0e17daca5f3e175f448bacace3bc0da47d0655a74c8dd0dc497a3afbdad95f1f",
+          "1a6562590ef19d1045d06c4055742d38288e9e6dcd71ccde5cee80f1d5a774eb",
+          "031b4af5197ec30a926f48cf40e11a7dbc470048a21e4003b7a3c07c5dab1baa",
+          "41cfc0d1f2d127b04555b7246d84019b4d27710a3f3aff6e7764375b1e06e05d",
+          "2858dcd1057d3eae7f7d5f782167e24b61153c01551450a628cee722509f6529",
+          "2fca346db656187102ce806ac732e06a62df0dbb2829e511a770556d398e1a6e",
+          "02d20bbd7e394ad5999a4cebabac9619732c343a4cac99470c03e23ba2bdc2bc",
+          "7688b6ef52555962d008fff894223582c484517cea7da49ee67800adc7fc8866",
+          "c837649cce43f2729138e72cc315207057ac82599a59be72765a477f22d14a54",
+          "6208ef0f7750c111548cf90b6ea1d0d0a66f6bff40dbef07cb45ec436263c7d6",
+          "3e1e967e9b793e908f8eae83c74dba9bcccce6a5535b4b462bd9994537bfe15c",
+          "39fa9ec190eee7b6f4dff1100d6343e10918d044c75eac8f9e9a2596173f80c9",
+          "d029fa3a95e174a19934857f535eb9427d967218a36ea014b70ad704bc6c8d1c",
+          "81b8a03f97e8787c53fe1a86bda042b6f0de9b0ec9c09357e107c99ba4d6948a",
+          "da4ea2a5506f2693eae190d9360a1f31793c98a1adade51d93533a6f520ace1c",
+          "a68b412c4282555f15546cf6e1fc42893b7e07f271557ceb021821098dd66c1b",
+          "108c995b953c8a35561103e2014cf828eb654a99e310f87fab94c2f4b7d2a04f",
+          "3ada92f28b4ceda38562ebf047c6ff05400d4c572352a1142eedfef67d21e662",
+          "49d180ecf56132819571bf39d9b7b342522a2ac6d23c1418d3338251bfe469c8",
+          "a21855da08cb102d1d217c53dc5824a3a795c1c1a44e971bf01ab9da3a2acbbf",
+          "c75cb66ae28d8ebc6eded002c28a8ba0d06d3a78c6b5cbf9b2ade051f0775ac4",
+          "ff5a1ae012afa5d4c889c50ad427aaf545d31a4fac04ffc1c4d03d403ba4250a",
+          "7f2253d7e228b22a08bda1f09c516f6fead81df6536eb02fa991a34bb38d9be8",
+          "8722616204217eddb39e7df969e0698aed8e599ba62ed2de1ce49b03ade0fede",
+          "96061e92f58e4bdcdee73df36183fe3ac64747c81c26f6c83aada8d2aabb1864",
+          "eb624dbe56eb6620ae62080c10a273cab73ae8eca98ab17b731446a31c79393a",
+          "f369cb89fc627e668987007d121ed1eacdc01db9e28f8bb26f358b7d8c4f08ac",
+          "f74efabef12ea619e30b79bddef89cffa9dda494761681ca862cff2871a85980",
+          "a88a7902cb4ef697ba0b6759c50e8c10297ff58f942243de19b984841bfe1f73",
+          "349c41201b62db851192665c504b350ff98c6b45fb62a8a2161f78b6534d8de9",
+          "98a3ab7c340e8a033e7b37b6ef9428751581760af67bbab2b9e05d4964a8874a",
+          "48449a14a4ff7d79bb7a1b6f3d488eba397c36ef25634c111b49baf362511afc",
+          "5316ca1c5ddca8e6ceccfce58f3b8540e540ee22f6180fb89492904051b3d531",
+          "a46e37632fa6ca51a13fe39a567b3c23b28c2f47d8af6be9bd63e030e214ba38",
+          "bbb965ab0c80d6538cf2184babad2a564a010376712012bd07b0af92dcd3097d",
+          "44c8031cb036a7350d8b9b8603af662a4b9cdbd2f96e8d5de5af435c9c35da69",
+          "b4944c6ff08dc6f43da2e9c824669b7d927dd1fa976fadc7b456881f51bf5ccc",
+          "434c9b5ae514646bbd91b50032ca579efec8f22bf0b4aac12e65997c418e0dd6",
+          "bdd2d3af3a5a1213497d4f1f7bfcda898274fe9cb5401bbc0190885664708fc2",
+          "8b940be7fb78aaa6b6567dd7a3987996947460df1c668e698eb92ca77e425349",
+          "cd70bea023f752a0564abb6ed08d42c1440f2e33e29914e55e0be1595e24f45a",
+          "69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763",
+          "1da51b8d8ff98f6a48f80ae79fe3ca6c26e1abb7b7d125259255d6d2b875ea08",
+          "8241649609f88ccd2a0a5b233a07a538ec313ff6adf695aa44a969dbca39f67d",
+          "6e4001871c0cf27c7634ef1dc478408f642410fd3a444e2a88e301f5c4a35a4d",
+          "e3d6c4d4599e00882384ca981ee287ed961fa5f3828e2adb5e9ea890ab0d0525",
+          "ad48ff99415b2f007dc35b7eb553fd1eb35ebfa2f2f308acd9488eeb86f71fa8",
+          "7b1a278f5abe8e9da907fc9c29dfd432d60dc76e17b0fabab659d2a508bc65c4",
+          "d6d824abba4afde81129c71dea75b8100e96338da5f416d2f69088f1960cb091",
+          "29db0c6782dbd5000559ef4d9e953e300e2b479eed26d887ef3f92b921c06a67",
+          "8c1f1046219ddd216a023f792356ddf127fce372a72ec9b4cdac989ee5b0b455",
+          "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306"
+        ]
+      }
+    },
+    {
+      "why": "An end that there isn't",
+      "message": {
+        "type": "ended",
+        "start": "start_n6tk3hx9vq2wz8bm4rdf",
+        "how": "killed"
+      }
+    },
+    {
+      "why": "An end that doesn't say how",
+      "message": {
+        "type": "ended",
+        "start": "start_n6tk3hx9vq2wz8bm4rdf"
+      }
+    },
+    {
+      "why": "A need that there isn't",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "rate-limit"
+      }
+    },
+    {
+      "why": "A need of nobody",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "kind": "unknown"
+      }
+    },
+    {
+      "why": "A need with what Claude Code says",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "turn-failed",
+        "text": "API Error"
+      }
+    },
+    {
+      "why": "A failed turn that resets",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "turn-failed",
+        "resets": "2026-12-23T18:00:00Z"
+      }
+    },
+    {
+      "why": "A limit that resets at a time in words",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "resets": "6pm"
+      }
+    },
+    {
+      "why": "A limit that resets on a day that there isn't",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "resets": "2026-13-41T18:00:00Z"
+      }
+    },
+    {
+      "why": "A limit that resets at the time of another place",
+      "message": {
+        "type": "needs",
+        "request": "request_r5tz8mk2wq7xb4nc9hvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "resets": "2026-12-23T18:00:00+01:00"
+      }
+    },
+    {
+      "why": "A blocked agent that waits for something that there isn't",
+      "message": {
+        "type": "blocked",
+        "terminals": [
+          {
+            "terminal": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
+            "waits": "permission prompt"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A wake with what ended",
+      "message": {
+        "type": "wake",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "command": "npm test"
+      }
+    },
+    {
+      "why": "A blocked agent that says nothing about why",
+      "message": {
+        "type": "blocked",
+        "terminals": [
+          {
+            "terminal": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+          }
+        ]
+      }
+    },
+    {
+      "why": "Where a blocked agent is",
+      "message": {
+        "type": "blocked",
+        "terminals": [
+          {
+            "terminal": "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04",
+            "waits": "dialog",
+            "folder": "~/dev"
+          }
+        ]
+      }
+    },
+    {
+      "why": "The key of a blocked agent, and not its hash",
+      "message": {
+        "type": "blocked",
+        "terminals": [
+          {
+            "terminal": "b7d2049fc16e4a538e0d7261fa93c5b8",
+            "waits": "dialog"
+          }
+        ]
+      }
+    },
+    {
+      "why": "Blocked agents without saying which",
+      "message": {
+        "type": "blocked"
+      }
+    },
+    {
+      "why": "A message of the server",
+      "message": {
+        "type": "stop",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj"
+      }
+    },
+    {
+      "why": "The one folder of all products, in a version that has one for each",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "folder": "~/dev"
+      }
+    },
+    {
+      "why": "The folder beside those of the products",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "folder": "~/dev"
+      }
+    },
+    {
+      "why": "A product without its folder",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "alone": true,
+            "others": "yes"
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agreement that there isn't",
+      "message": {
+        "type": "products",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/dev",
+            "alone": true,
+            "others": "always"
+          }
+        ]
+      }
+    },
+    {
+      "why": "No agent limit",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "prompt": "",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ]
+      }
+    },
+    {
+      "why": "An agent limit of nothing",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 0,
+        "prompt": "",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ]
+      }
+    },
+    {
+      "why": "More for others than there is",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "allow",
+          "deploy": "runner"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ]
+      }
+    },
+    {
+      "why": "A request for somebody that there isn't",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "admin",
+        "logins": [
+          "AWS"
+        ],
+        "why": []
+      }
+    },
+    {
+      "why": "A request with the path of a login",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [
+          "AWS"
+        ],
+        "why": [],
+        "login": "~/.aws"
+      }
+    },
+    {
+      "why": "An answer that changes the request",
+      "message": {
+        "type": "answered",
+        "request": "request_v3kz8nt5wq2xb7hm4rdc",
+        "allow": true,
+        "exact": "git push"
+      }
+    },
+    {
+      "why": "Leaving without saying what",
+      "message": {
+        "type": "leave"
+      }
+    },
+    {
+      "why": "Migrating an agent by its key, and not the hash of that",
+      "message": {
+        "type": "migrate",
+        "terminal": "0123456789abcdef0123456789abcdef"
+      }
+    },
+    {
+      "why": "A request that doesn't say why",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": []
+      }
+    },
+    {
+      "why": "A reason with something that isn't in the command",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "npm publish"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason with something that is in the command only when the case is ignored",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "NPM run deploy"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason with something that the command writes over two lines",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "build && npm run"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason with a part of nothing",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              ""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason with too long a part",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "./deploy-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.sh",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "./deploy-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.sh"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason with too many parts",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "npm",
+              "run",
+              "build",
+              "deploy"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "Too many reasons",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": []
+          },
+          {
+            "permission": "commands",
+            "found": []
+          },
+          {
+            "permission": "commit",
+            "found": []
+          },
+          {
+            "permission": "edit",
+            "found": []
+          },
+          {
+            "permission": "pushMain",
+            "found": []
+          },
+          {
+            "permission": "pullRequest",
+            "found": []
+          },
+          {
+            "permission": "browser-internet",
+            "found": []
+          }
+        ]
+      }
+    },
+    {
+      "why": "The same permission twice",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": []
+          },
+          {
+            "permission": "deploy",
+            "found": [
+              "npm run deploy"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason for a permission that there isn't",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "newChat",
+            "found": []
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason without what was found",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason with a word of the agent about it",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [],
+            "about": "Only a test"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A reason that isn't a list",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [],
+        "why": {
+          "permission": "deploy",
+          "found": []
+        }
+      }
+    },
+    {
+      "why": "No word about the starting prompt",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ]
+      }
+    },
+    {
+      "why": "A starting prompt that is too long, in the hello",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.4.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ]
+      }
+    },
+    {
+      "why": "A starting prompt in a version that has none",
+      "message": {
+        "type": "hello",
+        "protocol": 2,
+        "version": "0.2.0",
+        "name": "Büro 💻",
+        "system": "windows",
+        "folder": "~/dev",
+        "permissions": {
+          "newChat": "allow",
+          "edit": "ask",
+          "commands": "never",
+          "internet": "never",
+          "commit": "ask",
+          "pullRequest": "ask",
+          "pushMain": "ask",
+          "deploy": "never"
+        },
+        "prompt": "",
+        "sandbox": "none",
+        "agents": [],
+        "terminals": []
+      }
+    },
+    {
+      "why": "A starting prompt without its text",
+      "message": {
+        "type": "prompt"
+      }
+    },
+    {
+      "why": "A starting prompt that is null",
+      "message": {
+        "type": "prompt",
+        "prompt": null
+      }
+    },
+    {
+      "why": "A starting prompt that is too long",
+      "message": {
+        "type": "prompt",
+        "prompt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "why": "A starting prompt with a control character",
+      "message": {
+        "type": "prompt",
+        "prompt": "Use the GPU.\u001b[2J"
+      }
+    },
+    {
+      "why": "A starting prompt with the line breaks of Windows",
+      "message": {
+        "type": "prompt",
+        "prompt": "Use the GPU.\r\nIt is fast."
+      }
+    },
+    {
+      "why": "A starting prompt for one product",
+      "message": {
+        "type": "prompt",
+        "prompt": "Use the GPU.",
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr"
+      }
+    },
+    {
+      "why": "More of the processor than there is",
+      "message": {
+        "type": "usage",
+        "cpu": 101,
+        "memory": 1,
+        "storage": 1
+      }
+    },
+    {
+      "why": "A part of a percent",
+      "message": {
+        "type": "usage",
+        "cpu": 3.5,
+        "memory": 1,
+        "storage": 1
+      }
+    },
+    {
+      "why": "Less than no memory in use",
+      "message": {
+        "type": "usage",
+        "cpu": 3,
+        "memory": -1,
+        "storage": 1
+      }
+    },
+    {
+      "why": "More storage than a number can count",
+      "message": {
+        "type": "usage",
+        "cpu": 3,
+        "memory": 1,
+        "storage": 9007199254740992
+      }
+    },
+    {
+      "why": "What the programs of the computer use",
+      "message": {
+        "type": "usage",
+        "cpu": 3,
+        "memory": 1,
+        "storage": 1,
+        "programs": []
+      }
+    },
+    {
+      "why": "An update without a newer version",
+      "message": {
+        "type": "update",
+        "state": "waiting",
+        "latest": "",
+        "since": ""
+      }
+    },
+    {
+      "why": "Up to date, with a newer version",
+      "message": {
+        "type": "update",
+        "state": "current",
+        "latest": "0.7.0",
+        "since": "2027-01-04T09:30:00Z"
+      }
+    },
+    {
+      "why": "An update that nobody knows since when",
+      "message": {
+        "type": "update",
+        "state": "waiting",
+        "latest": "0.7.0",
+        "since": ""
+      }
+    },
+    {
+      "why": "A version that could be a link",
+      "message": {
+        "type": "update",
+        "state": "off",
+        "latest": "0.7.0 https://x.example",
+        "since": "2027-01-04T09:30:00Z"
+      }
+    },
+    {
+      "why": "A pre-release",
+      "message": {
+        "type": "update",
+        "state": "soon",
+        "latest": "0.7.0-rc.1",
+        "since": "2027-01-04T09:30:00Z"
+      }
+    },
+    {
+      "why": "Another state of an update",
+      "message": {
+        "type": "update",
+        "state": "installed",
+        "latest": "0.7.0",
+        "since": "2027-01-04T09:30:00Z"
+      }
+    },
+    {
+      "why": "Why an update failed",
+      "message": {
+        "type": "update",
+        "state": "failed",
+        "latest": "0.7.0",
+        "since": "2027-01-04T09:30:00Z",
+        "why": "A check failed"
+      }
+    },
+    {
+      "why": "A hello of version 8 that says nothing about the computer",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "What the computer has, in a version that doesn't know it",
+      "message": {
+        "type": "hello",
+        "protocol": 5,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A computer with its serial number",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true,
+          "serial": "4CE0460D0G"
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A system with a line break",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu\n24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A graphics card without a name",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "",
+              "memory": 0
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "More graphics cards than fit",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            },
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 0
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "The websites of the list, and not how many",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": [
+          "example.com"
+        ],
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "No word about whether agents use the graphics card",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A person by name",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never",
+            "name": "Nora Lindqvist"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A person with a permission that is the same for everyone",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never",
+            "internet": "allow"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A person whose new chats never start",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "never",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A person who may deploy without anyone being asked",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "allow"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "An empty starting prompt in the hello",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "A starting prompt with a control character, in the hello",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.6.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "Use the GPU.\u001b[2J",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "off"
+      }
+    },
+    {
+      "why": "No word about the browser for agents",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A browser for agents that there isn't",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "firefox"
+      }
+    },
+    {
+      "why": "What the person wrote about their own browser",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "other",
+        "agentBrowserInstructions": "Start it with chrome --remote-debugging-port=9222"
+      }
+    },
+    {
+      "why": "Which browser agents have, in a version that doesn't know it",
+      "message": {
+        "type": "hello",
+        "protocol": 7,
+        "version": "0.8.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger"
+      }
+    },
+    {
+      "why": "An agent with its command",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true,
+            "command": "claude"
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent without what it can do",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "What it can do without all of it",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "What it can do as true",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": true,
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "A state of an agent that there isn't",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "busy",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "A limit that resets for one that is ready",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true,
+            "resets": "2026-12-23T18:00:00Z"
+          }
+        ]
+      }
+    },
+    {
+      "why": "A limit that resets at no time",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "limit",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true,
+            "resets": "6 PM"
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent without a name",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent with a name that is too long",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent with a name in two lines",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude\nCode",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "An agent with an id that has a slash",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "bin/claude",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "The same agent twice",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          }
+        ]
+      }
+    },
+    {
+      "why": "Two agents that start new chats",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "codex",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          }
+        ]
+      }
+    },
+    {
+      "why": "Too many agents",
+      "message": {
+        "type": "kinds",
+        "kinds": [
+          {
+            "id": "agent-0",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-1",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-2",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-3",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-4",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-5",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-6",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-7",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-8",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-9",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-10",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-11",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-12",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-13",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-14",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-15",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-16",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-17",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-18",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-19",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-20",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-21",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-22",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-23",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-24",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-25",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-26",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-27",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-28",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-29",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-30",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-31",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-32",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-33",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-34",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-35",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-36",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-37",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-38",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-39",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          },
+          {
+            "id": "agent-40",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": false
+          }
+        ]
+      }
+    },
+    {
+      "why": "No permission for one that can't keep it",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "cant-keep",
+        "agent": "quill"
+      }
+    },
+    {
+      "why": "A permission with another reason",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "crashed",
+        "agent": "quill",
+        "permission": "edit"
+      }
+    },
+    {
+      "why": "A permission that nobody has to keep",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "cant-keep",
+        "agent": "quill",
+        "permission": "internet"
+      }
+    },
+    {
+      "why": "No agent for a reason that is new with it",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "failed",
+        "reason": "no-agent"
+      }
+    },
+    {
+      "why": "An agent that has no id",
+      "message": {
+        "type": "agent",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "state": "running",
+        "agent": ""
+      }
+    },
+    {
+      "why": "A helper with its command",
+      "message": {
+        "type": "ask",
+        "request": "request_t6mw3zq8xb5kv9hn2rdf",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "permission": "deploy",
+        "exact": "npm run build &&\n  npm run deploy -- --name \"Größe\"",
+        "folder": "~/dev/cloudready",
+        "to": "person",
+        "logins": [
+          "AWS"
+        ],
+        "why": [
+          {
+            "permission": "deploy",
+            "found": [
+              "npm run deploy"
+            ]
+          }
+        ],
+        "agent": "codex exec"
+      }
+    },
+    {
+      "why": "Nothing in what the agent said",
+      "message": {
+        "type": "needs",
+        "request": "request_m4tz8nk2wq7xb5hc9rvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "says": ""
+      }
+    },
+    {
+      "why": "Two lines in what the agent said",
+      "message": {
+        "type": "needs",
+        "request": "request_m4tz8nk2wq7xb5hc9rvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "usage-limit",
+        "says": "Over.\nDo this"
+      }
+    },
+    {
+      "why": "Too much of what the agent said",
+      "message": {
+        "type": "needs",
+        "request": "request_m4tz8nk2wq7xb5hc9rvd",
+        "start": "start_q4z8nw2kfy7cx5hb9mtj",
+        "kind": "turn-failed",
+        "says": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "why": "No word about the agents",
+      "message": {
+        "type": "hello",
+        "protocol": 9,
+        "version": "0.9.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running",
+            "agent": "claude-code"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed",
+            "agent": "codex"
+          },
+          {
+            "start": "start_n6tk3hx9vq2wz8bm4rdf",
+            "state": "failed",
+            "reason": "cant-keep",
+            "agent": "quill",
+            "permission": "edit"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger"
+      }
+    },
+    {
+      "why": "An agent that runs and has no name for what it is",
+      "message": {
+        "type": "hello",
+        "protocol": 9,
+        "version": "0.9.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [
+          {
+            "start": "start_q4z8nw2kfy7cx5hb9mtj",
+            "state": "running"
+          },
+          {
+            "start": "start_k5bx8hw3zt6nq2mv9rdc",
+            "state": "failed",
+            "reason": "crashed",
+            "agent": "codex"
+          },
+          {
+            "start": "start_n6tk3hx9vq2wz8bm4rdf",
+            "state": "failed",
+            "reason": "cant-keep",
+            "agent": "quill",
+            "permission": "edit"
+          }
+        ],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "codex",
+            "name": "Codex",
+            "version": "0.99.1",
+            "state": "limit",
+            "resets": "2026-12-23T18:00:00Z",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "no",
+              "limit": "yes"
+            },
+            "others": false,
+            "first": false
+          },
+          {
+            "id": "quill",
+            "name": "Quill",
+            "version": "",
+            "state": "login",
+            "can": {
+              "tools": "no",
+              "asks": "no",
+              "resume": "unknown",
+              "steer": "no",
+              "limit": "unknown"
+            },
+            "others": false,
+            "first": false
+          }
+        ]
+      }
+    },
+    {
+      "why": "The agents, in a version that doesn't know them",
+      "message": {
+        "type": "hello",
+        "protocol": 8,
+        "version": "0.9.0",
+        "name": "office-desktop",
+        "system": "linux",
+        "products": [
+          {
+            "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+            "folder": "~/products/cloudready",
+            "alone": true,
+            "others": "yes"
+          },
+          {
+            "product": "prod_k2m7tq9xw4hvb3n8rzcd",
+            "folder": "~/dev",
+            "alone": false,
+            "others": "asked"
+          },
+          {
+            "product": "prod_q8zt4nw6kx3hv9mb2rfc",
+            "folder": "",
+            "alone": false,
+            "others": "no"
+          }
+        ],
+        "permissions": {
+          "newChat": "allow",
+          "edit": "allow",
+          "commands": "allow",
+          "internet": "allow",
+          "commit": "allow",
+          "pullRequest": "allow",
+          "pushMain": "never",
+          "deploy": "ask"
+        },
+        "othersMay": {
+          "pushMain": "runner",
+          "deploy": "never"
+        },
+        "sandbox": "on",
+        "agentLimit": 6,
+        "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+        "agents": [],
+        "terminals": [
+          "a5b8ad99093d6d25d05606a8cf13af974719bb6753971c2740836753eeed4a04"
+        ],
+        "computer": {
+          "system": "Ubuntu 24.04",
+          "cpu": "Ryzen 9 7950X",
+          "cores": 16,
+          "memory": 67108864000,
+          "storage": 1967317549056,
+          "graphics": [
+            {
+              "name": "NVIDIA RTX 4090",
+              "memory": 25757220864
+            }
+          ],
+          "docker": true,
+          "browser": true
+        },
+        "websites": 42,
+        "graphicsForAgents": false,
+        "people": [
+          {
+            "id": "person_n4hq8zk2vw7xb5tm9rdc",
+            "newChat": "ask",
+            "edit": "allow",
+            "commands": "allow",
+            "commit": "allow",
+            "pullRequest": "allow",
+            "pushMain": "never",
+            "deploy": "never"
+          }
+        ],
+        "agentBrowser": "debugger",
+        "kinds": [
+          {
+            "id": "claude-code",
+            "name": "Claude Code",
+            "version": "2.1.402",
+            "state": "ready",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "yes",
+              "limit": "yes"
+            },
+            "others": true,
+            "first": true
+          },
+          {
+            "id": "codex",
+            "name": "Codex",
+            "version": "0.99.1",
+            "state": "limit",
+            "resets": "2026-12-23T18:00:00Z",
+            "can": {
+              "tools": "yes",
+              "asks": "yes",
+              "resume": "yes",
+              "steer": "no",
+              "limit": "yes"
+            },
+            "others": false,
+            "first": false
+          },
+          {
+            "id": "quill",
+            "name": "Quill",
+            "version": "",
+            "state": "login",
+            "can": {
+              "tools": "no",
+              "asks": "no",
+              "resume": "unknown",
+              "steer": "no",
+              "limit": "unknown"
+            },
+            "others": false,
+            "first": false
+          }
+        ]
+      }
+    }
+  ]
+}

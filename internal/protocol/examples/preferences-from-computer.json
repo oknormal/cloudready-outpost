@@ -1,0 +1,40 @@
+[
+  {
+    "type": "runtime",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "run": "run_example",
+    "provider": "codex",
+    "role": "chat",
+    "revision": 1,
+    "generation": 1,
+    "model": "example-model",
+    "effort": "low",
+    "requestedModel": "example-model",
+    "requestedEffort": "low",
+    "state": "verified",
+    "models": [
+      "example-model",
+      "example-worker"
+    ]
+  },
+  {
+    "type": "impact",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "request": "request_policy_1",
+    "runs": [
+      {
+        "run": "run_example",
+        "role": "chat",
+        "changed": true
+      }
+    ],
+    "models": [
+      "example-model"
+    ]
+  },
+  {
+    "type": "refresh",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "request": "request_policy_1"
+  }
+]

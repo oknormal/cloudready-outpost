@@ -1,0 +1,52 @@
+[
+  {
+    "type": "refresh-models",
+    "request": "request_models",
+    "agents": [
+      "codex"
+    ]
+  },
+  {
+    "type": "validate-choice",
+    "request": "request_check",
+    "agent": "codex",
+    "role": "chat",
+    "policy": {
+      "schema": 2,
+      "revision": 1,
+      "roles": {
+        "chat": {
+          "model": {
+            "tier": "flagship"
+          },
+          "effort": "medium"
+        },
+        "planning": {
+          "model": {
+            "tier": "flagship"
+          },
+          "effort": "medium"
+        },
+        "execution": {
+          "model": {
+            "tier": "flagship"
+          },
+          "effort": "medium"
+        }
+      },
+      "providers": {
+        "codex": {
+          "chat": {
+            "model": {
+              "id": "Example/fixture-1",
+              "family": "fixture",
+              "provider": "Example"
+            },
+            "effort": "Extended"
+          }
+        }
+      },
+      "blocks": []
+    }
+  }
+]

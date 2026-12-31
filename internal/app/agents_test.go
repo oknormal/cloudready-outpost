@@ -1,0 +1,223 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/ask"
+	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
+)
+
+func init() { fake.Everywhere() }
+
+func TestAddAnAgent(t *testing.T) {
+	r := set(t)
+	fail := error(nil)
+	r.tests(func(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
+		doing("Whether it answers")
+		time.Sleep(time.Second / 2) // so that a command sees it
+		if fail != nil {
+			return agents.Found{}, fail
+		}
+		return agents.Found{Version: "1.2", Can: protocol.Can{Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Doesnt, Steer: protocol.Doesnt, Limit: protocol.Untried}}, nil
+	})
+	r.person.Answers <- ask.Yes
+	if _, err := r.install(); err != nil {
+		t.Fatal(err)
+	}
+	home, _ := os.UserHomeDir()
+	program := filepath.Join(home, "quill")
+	if runtime.GOOS == "windows" {
+		program += ".exe"
+	}
+	if err := os.WriteFile(program, []byte("#!/usr/bin/env node\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(home, ".quill"), 0o700)
+	r.secret(".aws/credentials")
+	has(t, r.must("agents"), "Claude Code: Ready, default agent", "agents add NAME")
+
+	add := []string{"agents", "add", "Quill", "--login", "~/.quill", "--", program, "serve", "--acp", "two words", "; rm -rf ~", "a\u202eb"}
+	for _, answer := range []ask.Answer{ask.No, ask.None} {
+		r.person.Answers <- answer
+		if _, err := r.do(add...); err == nil {
+			t.Errorf("added after %v", answer)
+		}
+	}
+	desktop := r.Desktop
+	r.Desktop = ask.Nobody{}
+	if _, err := r.do(add...); err == nil {
+		t.Error("added with nobody there")
+	}
+	r.Desktop = desktop
+	if said := r.must("agents"); strings.Contains(said, "Quill") {
+		t.Error(said)
+	}
+
+	if runtime.GOOS == "darwin" { // where the sandbox has no place for it
+		return
+	}
+	fail = &agents.Unfit{Terminal: true, Said: "Welcome to Quill"}
+	r.person.Answers <- ask.Yes
+	said, err := r.do(add...)
+	if err == nil {
+		t.Error("one that can't be used was added")
+	}
+	has(t, said, "Whether it answers", "can’t be used with this command", "It wants a terminal", "Welcome to Quill")
+	fail = &agents.Failure{Reason: protocol.NotLoggedIn, Err: errors.New("no login")}
+	r.person.Answers <- ask.Yes
+	if said, err = r.do(add...); err == nil {
+		t.Error("one without a login was added")
+	}
+	has(t, said, "Quill isn’t logged in")
+	if said := r.must("agents"); strings.Contains(said, "Quill") {
+		t.Error(said)
+	}
+
+	fail = nil
+	r.person.Answers <- ask.Yes
+	has(t, r.must(add...), "Whether it answers", "Asks before edits and commands: Yes", "Quill is turned on")
+	asked := r.person.Asked()
+	q := asked[len(asked)-1]
+	if !q.Exact || !strings.HasPrefix(q.Text, settings.Line([]string{program})+" serve --acp 'two words' '; rm -rf ~' ") || strings.Contains(q.Text, "\u202e") {
+		t.Errorf("%+v", q)
+	}
+	if noSandbox() {
+		has(t, q.Text, "The Outpost sandbox is unavailable", "can read or change files outside your project folder")
+	} else {
+		has(t, q.Text, filepath.Join("~", ".quill"), "no other login")
+	}
+	has(t, r.must("agents"), "Quill: ", "serve --acp 'two words'", filepath.Join("~", ".quill"))
+
+	before := len(r.person.Asked())
+	for _, bad := range [][]string{
+		add, {"agents", "add", "quill", "--", program}, {"agents", "add", "Claude Code", "--", program}, {"agents", "add", "Other"}, {"agents", "add", "Other", "--"}, {"agents", "add", "--", program},
+		{"agents", "add", "Other", "--login", "~/.aws", "--", program}, {"agents", "add", "Other", "--login", "~", "--", program}, {"agents", "add", "Other", "--", "there-is-no-such-program"},
+		{"agents", "add", "Other", program}, {"agents", "add", "Other", "--", program, strings.Repeat("x", 100_000)}, {"agents", "remove", "Claude Code"}, {"agents", "remove", "nobody"}, {"agents", "off"}, {"agents", "nothing"},
+	} {
+		if _, err := r.do(bad...); err == nil {
+			t.Errorf("%q worked", bad)
+		}
+	}
+	if n := len(r.person.Asked()); n != before {
+		t.Errorf("it asked %d times about what can't be", n-before)
+	}
+
+	has(t, r.must("agents", "test", "quill"), "Quill works", "Continues after a restart: No")
+	for _, not := range []string{"nobody", "Claude Code"} {
+		if _, err := r.do("agents", "test", not); err == nil {
+			t.Errorf("%s was tested", not)
+		}
+	}
+
+	has(t, r.must("agents", "off", "claude-code"), "Claude Code is off")
+	has(t, r.must("agents"), "Claude Code: Off", "Quill: Ready, default agent")
+	r.must("agents", "on", "Claude Code")
+	r.must("agents", "remove", "quill")
+	all, err := r.Store.Kinds()
+	if err != nil || len(all) != 1 || !settings.KindOf(all, "claude-code").First {
+		t.Errorf("%+v %v", all, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".quill")); err != nil {
+		t.Error("its folder is gone")
+	}
+}
+
+func TestAnAgentThatOthersCouldChange(t *testing.T) {
+	r := set(t)
+	r.person.Answers <- ask.Yes
+	if _, err := r.install(); err != nil {
+		t.Fatal(err)
+	}
+	now, _ := r.Store.Load()
+	now.CommonFolder, now.Sandbox = filepath.Join(r.Folder, "dev"), "on"
+	quill := filepath.Join(r.Folder, "dev", "quill", "bin", "quill.js")
+	os.MkdirAll(filepath.Dir(quill), 0o700)
+	os.WriteFile(quill, []byte("#!/usr/bin/env node\n"), 0o700)
+	os.WriteFile(filepath.Join(r.Folder, "dev", "quill", "package.json"), []byte("{}"), 0o600)
+	text, err := adding(settings.Kind{Name: "Quill", Command: []string{quill}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	has(t, text, "one of them could change it")
+}
+
+// One that was found is only started after a yes, and one that nobody can test yet is added all the same.
+func TestTurnOnWhatWasFound(t *testing.T) {
+	fake.Holds(t)
+	r := set(t)
+	program := filepath.Join(r.Folder, "quill")
+	os.WriteFile(program, []byte("#!/usr/bin/env node\n"), 0o700)
+	quill := settings.Kind{ID: "quill", Name: "Quill", Way: settings.WayACP, Command: []string{program, "acp"}, Can: settings.Untried()}
+	find := func(has []settings.Kind) []settings.Kind {
+		if settings.KindOf(has, quill.ID) != nil {
+			return nil
+		}
+		return []settings.Kind{quill}
+	}
+	r.Find, r.service.app.Find = find, find
+	r.service.app.Desktop = fake.NewPerson() // whom it tells what it found
+	tests := 0
+	r.tests(func(context.Context, agents.Job, func(string)) (agents.Found, error) {
+		tests++
+		return agents.Found{Can: protocol.Can{Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Untried, Limit: protocol.Untried}}, nil
+	})
+	r.person.Answers <- ask.Yes
+	if _, err := r.install("--sandbox", "off"); err != nil {
+		t.Fatal(err)
+	}
+	has(t, r.must("agents"), "Found here, not turned on:\n  Quill: outpost agents on quill\n    "+settings.Line([]string{program, "acp"}))
+	if _, err := r.do("agents", "test", "quill"); err == nil || !strings.Contains(err.Error(), "agents on quill") {
+		t.Error(err)
+	}
+	r.person.Answers <- ask.No
+	if _, err := r.do("agents", "on", "quill"); err == nil || tests != 0 {
+		t.Errorf("after a no: %v, %d tests", err, tests)
+	}
+	r.person.Answers <- ask.Yes
+	has(t, r.must("agents", "on", "quill"), "Quill is turned on")
+	if said := r.must("agents"); strings.Contains(said, "Found here") || tests != 1 {
+		t.Errorf("%d tests, and:\n%s", tests, said)
+	}
+	asked := r.person.Asked()
+	prompt := asked[len(asked)-1]
+	if prompt.Yes != "Test it" || prompt.No != "No" {
+		t.Errorf("%+v", prompt)
+	}
+	has(t, prompt.Text, "The command runs with your user account’s permissions", "can read or change files outside your project folder", "Choose “Test it” to run the command shown above now", "If it passes, Outpost enables Quill for CloudReady chats", "Choose “No” to cancel")
+	if !noSandbox() {
+		has(t, prompt.Text, "The Outpost sandbox is off")
+	}
+
+	r.must("agents", "remove", "quill")
+	r.must("stop")
+	r.service.over.Wait()
+	r.person.Answers <- ask.Yes
+	has(t, r.must("agents", "on", "quill"), "tested before its first chat")
+	asked = r.person.Asked()
+	prompt = asked[len(asked)-1]
+	if prompt.Yes != "Add it" || prompt.No != "No" {
+		t.Errorf("%+v", prompt)
+	}
+	has(t, prompt.Text, "Outpost is not running", "Choose “Add it” to save the command shown above for Quill", "Outpost will test it before its first CloudReady chat", "Choose “No” to cancel")
+	if _, err := r.do("agents", "test", "quill"); err == nil || !strings.Contains(err.Error(), "outpost start") {
+		t.Error(err)
+	}
+	if tests != 1 {
+		t.Errorf("%d tests without Outpost", tests)
+	}
+}
+
+// tests is what comes of a test of the Outpost that runs.
+func (r *trial) tests(f func(context.Context, agents.Job, func(string)) (agents.Found, error)) {
+	r.service.app.Runner = fake.Tester{Runner: &fake.Runner{}, Tests: f}
+}

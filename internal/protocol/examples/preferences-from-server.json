@@ -1,0 +1,165 @@
+[
+  {
+    "type": "start",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+    "name": "Agent interactions",
+    "product": {
+      "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+      "name": "CloudReady"
+    },
+    "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+    "lasts": 600000,
+    "takes": "",
+    "by": {
+      "id": "person_7c2xk9wd4hn8rpzvb3tq",
+      "name": "Sam Rivera"
+    },
+    "own": true,
+    "prompt": "This computer has an RTX 4090.\nUse it for training and for rendering videos.",
+    "browser": {
+      "mode": "write",
+      "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+    },
+    "agent": "codex",
+    "policy": {
+      "revision": 1,
+      "roles": {
+        "chat": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "low"
+        },
+        "planning": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "high"
+        },
+        "execution": {
+          "model": {
+            "id": "example-worker"
+          },
+          "effort": "medium"
+        }
+      },
+      "providers": {},
+      "blocks": [
+        {
+          "kind": "family",
+          "id": "blocked-family"
+        }
+      ]
+    },
+    "role": "chat"
+  },
+  {
+    "type": "inspect",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "request": "request_policy_1",
+    "policy": {
+      "revision": 1,
+      "roles": {
+        "chat": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "low"
+        },
+        "planning": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "high"
+        },
+        "execution": {
+          "model": {
+            "id": "example-worker"
+          },
+          "effort": "medium"
+        }
+      },
+      "providers": {},
+      "blocks": [
+        {
+          "kind": "family",
+          "id": "blocked-family"
+        }
+      ]
+    }
+  },
+  {
+    "type": "apply",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "request": "request_policy_1",
+    "policy": {
+      "revision": 1,
+      "roles": {
+        "chat": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "low"
+        },
+        "planning": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "high"
+        },
+        "execution": {
+          "model": {
+            "id": "example-worker"
+          },
+          "effort": "medium"
+        }
+      },
+      "providers": {},
+      "blocks": [
+        {
+          "kind": "family",
+          "id": "blocked-family"
+        }
+      ]
+    },
+    "runs": [
+      "run_example"
+    ]
+  },
+  {
+    "type": "refreshed",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "request": "request_policy_1",
+    "policy": {
+      "revision": 1,
+      "roles": {
+        "chat": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "low"
+        },
+        "planning": {
+          "model": {
+            "id": "example-model"
+          },
+          "effort": "high"
+        },
+        "execution": {
+          "model": {
+            "id": "example-worker"
+          },
+          "effort": "medium"
+        }
+      },
+      "providers": {},
+      "blocks": [
+        {
+          "kind": "family",
+          "id": "blocked-family"
+        }
+      ]
+    }
+  }
+]
