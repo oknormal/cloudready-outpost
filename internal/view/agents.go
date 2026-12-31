@@ -25,7 +25,7 @@ const (
 // agentsOf is the page about the agents of this computer.
 func agentsOf(s control.State) window.Agents {
 	locked := s.Broken != "" || s.Ending
-	w := window.Agents{Login: s.Sandbox == protocol.SandboxOn, Changes: !locked && (s.Trial == nil || s.Trial.Step != control.Testing && s.Trial.Step != control.Asking)}
+	w := window.Agents{Refreshing: s.Finding, RefreshNote: s.FoundStatus, Login: s.Sandbox == protocol.SandboxOn, Changes: !locked && (s.Trial == nil || s.Trial.Step != control.Testing && s.Trial.Step != control.Asking)}
 	cant := agents.Keeps(settings.Kind{ID: "any", Name: "Any", Way: settings.WayACP, Can: protocol.Can{Asks: protocol.Does}}, s.Settings, s.Sandbox, "")
 	switch {
 	case cant == nil:
@@ -71,6 +71,9 @@ func offered(k settings.Kind, sandboxed, listed bool) window.Kind {
 		one.Command = "claude" // Resolved on PATH at launch. Keep the stored command empty.
 	} else if agent := known.Of(k); agent != nil {
 		one.Icon = agent.ID
+		if agent.ID == "gemini" && known.Speaks(k) {
+			one.Warning = known.GeminiDesktopNotice
+		}
 	}
 	if sandboxed && !listed && k.Way != settings.WayOwn && known.NeedsFolder(k) {
 		one.Needs, one.Form = true, formOf(k)
@@ -257,9 +260,6 @@ func factsOf(k settings.Kind) []window.Fact {
 		return map[protocol.Could]string{protocol.Does: "Yes", protocol.Doesnt: not, protocol.Untried: "Not known"}[cmp.Or(could, protocol.Untried)]
 	}
 	reset := is(k.Can.Limit, "No")
-	if a := known.Of(k); a != nil && a.ID == "gemini" && (k.Can.Limit == "" || k.Can.Limit == protocol.Untried) {
-		reset = "Not reported over ACP"
-	}
 	return []window.Fact{
 		{What: "Works with CloudReady", Is: is(k.Can.Tools, "No, it only replies")},
 		{What: "Supports approval requests", Is: is(k.Can.Asks, "No")},

@@ -267,6 +267,8 @@ type Settings struct {
 
 // Agents is what the page about the agents of this computer has.
 type Agents struct {
+	Refreshing  bool   `json:"refreshing,omitempty"`
+	RefreshNote string `json:"refreshNote,omitempty"`
 	// On are those that are turned on, and Off the others: those that the person turned off, and those that were only found.
 	On  []Kind `json:"on"`
 	Off []Kind `json:"off,omitempty"`
@@ -289,6 +291,7 @@ const ChangeIt = "change"
 
 // Kind is an agent that the computer has.
 type Kind struct {
+	Warning string `json:"warning,omitempty"`
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Doing   Status `json:"doing"`

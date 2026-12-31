@@ -510,14 +510,22 @@ func (c *Control) finding() {
 		return
 	}
 	c.mu.Lock()
+	c.findingNow = true
+	c.tell()
 	has := slices.Clone(c.kinds)
 	c.mu.Unlock()
 	found := c.config.Find(has)
 	c.mu.Lock()
+	// A test may have saved a choice while discovery was outside the lock.
+	found = unlisted(found, c.kinds)
+	c.findingNow = false
+	c.foundStatus = "Refresh complete. No changes."
+
 	if !slices.EqualFunc(found, c.finds, func(a, b settings.Kind) bool { return a.ID == b.ID && slices.Equal(a.Command, b.Command) }) {
 		c.finds = found
-		c.tell()
+		c.foundStatus = fmt.Sprintf("Refresh complete. %d found agents.", len(found))
 	}
+	c.tell()
 	quiet := c.broken != nil || c.ending
 	c.mu.Unlock()
 	if quiet || len(found) == 0 {
@@ -530,6 +538,10 @@ func (c *Control) finding() {
 	fresh, err := c.config.Store.Offer(ids)
 	if err != nil {
 		c.log("It can't be remembered which agents were found: %v", err)
+		c.mu.Lock()
+		c.foundStatus = "Agents were scanned, but discovery notifications could not be saved. Try Refresh again."
+		c.tell()
+		c.mu.Unlock()
 		return
 	}
 	names := []string{}
@@ -550,6 +562,16 @@ func (c *Control) finding() {
 	})
 }
 
+// unlisted reconciles a discovery snapshot with choices saved since the scan began.
+func unlisted(found, saved []settings.Kind) []settings.Kind {
+	return slices.DeleteFunc(slices.Clone(found), func(k settings.Kind) bool {
+		return slices.ContainsFunc(saved, func(existing settings.Kind) bool {
+			a, b := known.Of(k), known.Of(existing)
+			return existing.ID == k.ID || a != nil && b != nil && a.ID == b.ID
+		})
+	})
+}
+
 // FoundQuestion says that agents were found. The answer is in the settings, so nothing follows from a yes but that they open.
 func FoundQuestion(names []string) ask.Question {
 	q := ask.Question{Title: names[0] + " is on this computer", Text: "Outpost can run it for your chats. It is only used once you turn it on.", Yes: "Look at it", No: "Not now", Listed: true, Page: "agents"}
@@ -561,4 +583,28 @@ func FoundQuestion(names []string) ask.Question {
 }
 
 // LookAgain looks now which agents are installed and ready, because somebody wants to see them.
-func (c *Control) LookAgain() { signal(c.relook) }
+func (c *Control) LookAgain() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.findingNow && !c.ending {
+		signal(c.relook)
+	}
+}
+
+// RefreshAgents explicitly rescans, coalescing requests while discovery runs.
+func (c *Control) RefreshAgents() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.findingNow || c.ending {
+		return
+	}
+	if c.config.Find == nil {
+		c.foundStatus = "Discovery is unavailable. Try again after restarting Outpost."
+		c.tell()
+		return
+	}
+	c.findingNow = true
+	c.foundStatus = "Looking for installed agents…"
+	c.tell()
+	signal(c.relook)
+}

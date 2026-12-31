@@ -96,18 +96,20 @@ type Control struct {
 	prompted string // the starting prompt that a CloudReady before Telling was told
 	starts   *memory
 	// The agents that this computer has, and what is known about each, by its id.
-	kinds     []settings.Kind
-	doing     map[string]doing
-	versions  map[string]string
-	saidKinds []protocol.Kind // as CloudReady knows them
-	relook    chan struct{}   // has room for one
-	finds     []settings.Kind // installed, and not on the list
-	trial     *trying         // the test that the person sees
-	testing   chan struct{}   // has room for the one that runs
-	projects  *projects
-	choosing  bool // a folder is being asked for, in the window
-	limiting  bool // and so is the agent limit
-	undoing   bool // and so is whether projects move back
+	kinds       []settings.Kind
+	doing       map[string]doing
+	versions    map[string]string
+	saidKinds   []protocol.Kind // as CloudReady knows them
+	relook      chan struct{}   // has room for one
+	findingNow  bool
+	foundStatus string
+	finds       []settings.Kind // installed, and not on the list
+	trial       *trying         // the test that the person sees
+	testing     chan struct{}   // has room for the one that runs
+	projects    *projects
+	choosing    bool // a folder is being asked for, in the window
+	limiting    bool // and so is the agent limit
+	undoing     bool // and so is whether projects move back
 	// Projects that move into the folder of their product.
 	plan    *planned
 	moving  chan struct{}  // not nil while they move, and closes when that is over
@@ -469,8 +471,10 @@ type State struct {
 	// Kinds are the agents that are turned on here, as CloudReady hears about them.
 	Kinds []protocol.Kind `json:"kinds"`
 	// Have are all that this computer has, also those that are off, and Found those that are installed and that nobody turned on yet.
-	Have  []settings.Kind `json:"have"`
-	Found []settings.Kind `json:"found"`
+	Have        []settings.Kind `json:"have"`
+	Found       []settings.Kind `json:"found"`
+	Finding     bool            `json:"finding,omitempty"`
+	FoundStatus string          `json:"foundStatus,omitempty"`
 	// Trial is the test of one of them, if there is one.
 	Trial *Trial `json:"trial"`
 	// Lost are agents that didn't come back when they were started again with other settings.
@@ -566,7 +570,8 @@ func (c *Control) Look() State {
 			s.Link = p.Link
 		}
 	}
-	s.Have, s.Found = append([]settings.Kind{}, c.kinds...), append([]settings.Kind{}, c.finds...)
+	s.Finding, s.FoundStatus = c.findingNow, c.foundStatus
+	s.Have, s.Found = append([]settings.Kind{}, c.kinds...), append([]settings.Kind{}, unlisted(c.finds, c.kinds)...)
 	if c.trial != nil {
 		one := c.trial.Trial
 		s.Trial = &one

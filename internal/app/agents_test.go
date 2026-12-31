@@ -312,12 +312,16 @@ func TestFreshStartupDiscoveryDoesNotChooseAnAgent(t *testing.T) {
 }
 
 func TestTurnOnDetectedKnownAgentWithYes(t *testing.T) {
-	for _, args := range [][]string{{"gemini", "-y"}, {"gemini", "--yes"}, {"-y", "gemini"}, {"--yes", "Gemini CLI"}} {
+	for _, args := range [][]string{{"gemini", "-y"}, {"gemini", "--yes"}, {"-y", "gemini"}, {"--yes", "Gemini CLI"}, {"antigravity", "-y"}, {"antigravity", "--yes"}, {"-y", "antigravity"}, {"--yes", "Antigravity CLI"}} {
+		id, name, executable := "gemini", "Gemini CLI", "gemini"
+		if strings.Contains(strings.Join(args, " "), "ntigravity") {
+			id, name, executable = "antigravity", "Antigravity CLI", "agy"
+		}
 		for _, state := range []string{"running", "stopped", "failed", "website allowed", "website denied"} {
 			t.Run(strings.Join(args, " ")+"/"+state, func(t *testing.T) {
 				fake.Holds(t)
 				r := set(t)
-				program := filepath.Join(filepath.Dir(r.Folder), "gemini")
+				program := filepath.Join(filepath.Dir(r.Folder), executable)
 				if runtime.GOOS == "windows" {
 					program += ".exe"
 				}
@@ -351,7 +355,7 @@ func TestTurnOnDetectedKnownAgentWithYes(t *testing.T) {
 				before, _ := r.Store.Load()
 				asked := len(r.person.Asked())
 				r.Desktop = ask.Nobody{}
-				if _, err := r.do("agents", "on", "gemini"); err == nil || tests.Load() != 0 {
+				if _, err := r.do("agents", "on", id); err == nil || tests.Load() != 0 {
 					t.Fatal("agent ran without confirmation or an explicit yes flag")
 				}
 				if website {
@@ -368,7 +372,7 @@ func TestTurnOnDetectedKnownAgentWithYes(t *testing.T) {
 						t.Fatal("failed test enabled Gemini")
 					}
 					if state == "failed" {
-						has(t, said, "Gemini CLI isn’t logged in")
+						has(t, said, name+" isn’t logged in")
 					}
 				} else if err != nil {
 					t.Fatalf("%v\n%s", err, said)
@@ -377,7 +381,7 @@ func TestTurnOnDetectedKnownAgentWithYes(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				gemini := settings.KindOf(all, "gemini")
+				gemini := settings.KindOf(all, id)
 				if fails {
 					if gemini != nil {
 						t.Fatalf("failed agent was saved: %+v", gemini)
@@ -426,6 +430,8 @@ func TestAgentYesRejectsCustomCommandsAndOtherActions(t *testing.T) {
 			{ID: "quill", Name: "Quill", Command: []string{"quill", "acp"}},
 			{ID: "gemini", Name: "Gemini CLI", Command: []string{"gemini", "--acp", "--custom"}},
 			{ID: "spoof", Name: "Spoof", Command: []string{"gemini", "--acp"}},
+			{ID: "antigravity", Name: "Antigravity CLI", Command: []string{"agy", "acp", "--custom"}},
+			{ID: "agy-lookalike", Name: "Antigravity CLI", Command: []string{"agy", "acp"}},
 		}
 	}
 	if _, err := r.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
@@ -433,7 +439,7 @@ func TestAgentYesRejectsCustomCommandsAndOtherActions(t *testing.T) {
 	}
 	before, _ := r.Store.Kinds()
 	for _, args := range [][]string{
-		{"on", "quill", "-y"}, {"on", "gemini", "--yes"}, {"on", "spoof", "-y"}, {"on", "missing", "--yes"},
+		{"on", "antigravity", "-y"}, {"on", "agy-lookalike", "--yes"}, {"on", "quill", "-y"}, {"on", "gemini", "--yes"}, {"on", "spoof", "-y"}, {"on", "missing", "--yes"},
 		{"on", "claude-code", "-y"}, {"on", "--yes"}, {"on", "gemini", "extra", "-y"},
 		{"on", "gemini", "--unknown"}, {"on", "gemini", "--yes=invalid"},
 		{"add", "Gemini", "--yes", "--", "gemini", "--acp"}, {"add", "Quill", "-y", "--", "quill", "acp"},
@@ -448,4 +454,27 @@ func TestAgentYesRejectsCustomCommandsAndOtherActions(t *testing.T) {
 		t.Fatal("invalid command changed agents or asked for approval")
 	}
 	has(t, r.must("agents", "help"), "[-y | --yes]", "skips only the add confirmation", "permission questions still apply")
+}
+
+func TestGeminiDiscoveryNoticeRequiresRecognizedCommand(t *testing.T) {
+	for _, test := range []struct {
+		kind   settings.Kind
+		notice bool
+	}{
+		{settings.Kind{ID: "gemini", Name: "Gemini CLI", Command: []string{"gemini", "--acp"}}, true},
+		{settings.Kind{ID: "antigravity", Name: "Antigravity CLI", Command: []string{"agy", "acp"}}, false},
+		{settings.Kind{ID: "gemini", Name: "Gemini CLI", Command: []string{"quill", "acp"}}, false},
+		{settings.Kind{ID: "custom", Name: "Gemini CLI", Command: []string{"quill", "acp"}}, false},
+		{settings.Kind{ID: "custom", Name: "Gemini model", Command: []string{"agy", "acp"}}, false},
+	} {
+		t.Run(test.kind.ID+"/"+test.kind.Command[0], func(t *testing.T) {
+			r := set(t)
+			r.Find = func([]settings.Kind) []settings.Kind { return []settings.Kind{test.kind} }
+			said := r.must("agents")
+			if strings.Contains(said, known.GeminiTerminalNotice) != test.notice {
+				t.Fatal(said)
+			}
+			has(t, said, "outpost agents on "+test.kind.ID, settings.Line(test.kind.Command), "Ask your agent to add "+test.kind.Name)
+		})
+	}
 }

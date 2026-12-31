@@ -11,9 +11,6 @@ import (
 
 func TestHeadlessLogin(t *testing.T) {
 	for _, a := range Agents {
-		if a.ID == "gemini" { // covered by its own login tests
-			continue
-		}
 		t.Run(a.ID, func(t *testing.T) {
 			command := append([]string{"/some/full/path/" + a.Programs[0]}, a.Args...)
 			before := slices.Clone(command)

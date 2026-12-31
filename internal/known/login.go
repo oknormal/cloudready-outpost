@@ -21,8 +21,8 @@ func HowToLogIn(k settings.Kind) string {
 		return headlessSetup
 	}
 	switch a.ID {
-	case "gemini":
-		return "Run `" + a.LogIn + "` in a terminal on the Outpost machine. Choose Login with Google for your subscription and open the link on another device. For API access, select that method manually in Gemini with `/auth`"
+	case "antigravity":
+		return "Run `agy acp --login` in a terminal on the Outpost machine for a personal Google Account; open the printed link on another device and paste the returned code into that terminal yourself. An interactive `agy` session can also set up the login. For other accounts, follow Google's documented authentication or API key setup. Outpost reuses the cached login and never signs in automatically"
 	// https://learn.chatgpt.com/docs/auth?surface=cli
 	case "codex", "codex-acp":
 		return "Run `" + a.LogIn + "` in a terminal on the Outpost machine. Open the printed URL in a browser on another device and enter the one-time code there. Device code login must be enabled in your ChatGPT account or workspace; if unavailable, follow Codex's documented headless alternatives"

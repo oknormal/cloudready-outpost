@@ -73,6 +73,10 @@ func TestWhatIsPressed(t *testing.T) {
 		}
 	}
 	server.Connected(1)
+	must(Action{Do: RefreshAgents})
+	if got := c.Look().FoundStatus; !strings.Contains(got, "Discovery is unavailable") {
+		t.Fatal(got)
+	}
 
 	server.Send(start("start_1"))
 	runner.Agent(t, 1)

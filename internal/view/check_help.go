@@ -60,18 +60,6 @@ func agentHelp(c agents.TestCheck, step control.Step, k settings.Kind) string {
 	if k.Way == settings.WayReplies && c.State == "unsupported" {
 		return "This command only replies. Use the agent’s ACP command if available, then test again."
 	}
-	if a := known.Of(k); a != nil && a.ID == "gemini" {
-		switch c.ID {
-		case "limit":
-			return "Gemini CLI didn’t report a reset time over ACP. Check /stats in an interactive Gemini session. Changing permissions won’t add this information."
-		case "edit":
-			return checkHelp(c, step) + " In Gemini, allow write_file and replace for trusted work."
-		case "command":
-			return checkHelp(c, step) + " In Gemini, restrict run_shell_command rules to the exact commands you reviewed."
-		case "tools":
-			return "Gemini didn’t complete the CloudReady MCP check. Check whether Gemini allows the MCP server in the temporary test folder."
-		}
-	}
 	if c.State == "unsupported" {
 		return strings.TrimSpace(c.Detail + " Check whether an updated connector supports this feature.")
 	}
@@ -82,9 +70,6 @@ func agentHelp(c agents.TestCheck, step control.Step, k settings.Kind) string {
 // and credentials never go into the suggested prompt.
 func improvementPrompt(c agents.TestCheck, k settings.Kind) string {
 	if !limitation(c) {
-		return ""
-	}
-	if a := known.Of(k); a != nil && a.ID == "gemini" && k.Way != settings.WayReplies && (c.ID == "limit" || c.ID == "command" || c.ID == "edit" || c.ID == "tools") {
 		return ""
 	}
 	goal := map[string]string{"start": "start without a monitor or browser", "reply": "accept a message and reply without an interactive terminal", "command": "run trusted project commands without repeated prompts, keeping dangerous commands gated", "edit": "create and edit project files without repeated prompts", "tools": "discover the cloudready MCP server and call its reply tool", "limit": "report the quota reset time to Outpost", "steer": "accept a follow-up during an active turn without cancelling it", "resume": "resume an existing session after a restart"}[c.ID]

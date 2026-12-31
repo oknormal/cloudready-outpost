@@ -36,7 +36,7 @@ func TestAgentSpecificHelp(t *testing.T) {
 	}
 	gemini := acp("gemini", "Gemini CLI", nil)
 	c := agents.TestCheck{ID: "limit", State: "unsupported"}
-	if !strings.Contains(agentHelp(c, control.Works, gemini), "/stats") || improvementPrompt(c, gemini) != "" {
+	if strings.Contains(agentHelp(c, control.Works, gemini), "/stats") || improvementPrompt(c, gemini) == "" {
 		t.Fatal(agentHelp(c, control.Works, gemini))
 	}
 }
@@ -84,7 +84,7 @@ func TestCopyProblemsOmitsHealthyAndUntestedChecks(t *testing.T) {
 	}
 	trial := control.Trial{Kind: acp("gemini", "secret-name", nil), Checks: []agents.TestCheck{{ID: "limit", State: "unsupported", Detail: "secret-detail"}}}
 	got := testProblems(trial)
-	if !strings.Contains(got, "Gemini CLI") || !strings.Contains(got, "/stats") || strings.Contains(got, "secret-") {
+	if !strings.Contains(got, "Gemini CLI") || strings.Contains(got, "/stats") || strings.Contains(got, "secret-") {
 		t.Fatal(got)
 	}
 }
