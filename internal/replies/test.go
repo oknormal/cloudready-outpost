@@ -21,6 +21,7 @@ const asks = "# A short test\n\nThis checks that you can receive and answer a me
 
 // Test is that of agents.Tester. It finds out how the program takes a message: as its last word, or on its input. When the person said it, only that is tried.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
+	job.Check("reply", "Reply to a message", "active", "")
 	kind := job.Kind
 	ways := []settings.Message{settings.AsWord, settings.OnInput}
 	if is := kind.Takes(); is != "" {
@@ -39,6 +40,8 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 				return ctx.Err()
 			case err == nil && said == "":
 				takes = one
+				job.Check("start", "Start the agent", "passed", "")
+				job.Check("reply", "Reply to a message", "passed", "")
 				return nil
 			case errors.As(err, &no) && acp.WantsLogin(no.Message):
 				return no
@@ -55,6 +58,11 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 	})
 	if err != nil {
 		return found, err
+	}
+	for _, c := range []struct{ id, label string }{
+		{"tools", "Use CloudReady tools"}, {"command", "Ask before commands"}, {"edit", "Ask before file edits"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
+	} {
+		job.Check(c.id, c.label, "unsupported", "This command only supports replies to messages.")
 	}
 	found.Way, found.Message, found.Can = settings.WayReplies, takes, Can()
 	return found, nil

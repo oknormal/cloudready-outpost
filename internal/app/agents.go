@@ -35,7 +35,10 @@ const agentsUsage = `Run it as one of these:
 
 COMMAND is one that speaks the Agent Client Protocol (ACP), or one that takes a message and prints the answer. An agent
 of the second kind can only reply. Write {message} where the message goes, or {input} at the end when the program reads
-it. Without that, the test finds it out.`
+it. Without that, the test finds it out.
+
+Set up the agent first in a terminal on the Outpost machine, assuming it has no browser or desktop. Use its documented
+device login or another supported headless method. COMMAND starts the agent after setup; it is not a login command.`
 
 // agents shows which agents this computer has, and changes that.
 func (a App) agents(ctx context.Context, arguments []string) error {
@@ -166,6 +169,8 @@ func (a App) follow(ctx context.Context, said local.Said, err error) error {
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	progress := newTestProgress(a.Out)
+	defer progress.clear()
 	id, doing := "", ""
 	for {
 		t := said.State.Trial
@@ -173,9 +178,14 @@ func (a App) follow(ctx context.Context, said local.Said, err error) error {
 			return errors.New("the test was ended in the window of Outpost")
 		}
 		id = t.ID
+		if t.Step == control.Asking {
+			progress.clear()
+		} else {
+			progress.show(view.TestOf(*t, said.State).Checks)
+		}
 		switch t.Step {
 		case control.Testing:
-			if t.Doing != doing {
+			if len(t.Checks) == 0 && t.Doing != doing {
 				doing = t.Doing
 				fmt.Fprintln(a.Out, doing)
 			}
@@ -196,7 +206,15 @@ func (a App) follow(ctx context.Context, said local.Said, err error) error {
 			fallthrough
 		default:
 			local.Ask(a.Store.Socket(), local.EndTest, id, false)
-			return a.result(view.TestOf(*t, said.State), t.Step == control.Works)
+			q := view.TestOf(*t, said.State)
+			if t.Step != control.Works || slices.ContainsFunc(q.Checks, func(c window.Check) bool { return c.State == "failed" || c.State == "unknown" }) {
+				if t.New && t.Step != control.Works {
+					q.Texts = append(q.Texts, "After fixing setup, repeat the add or turn-on command.")
+				} else {
+					q.Texts = append(q.Texts, "To retry, run: outpost agents test "+t.Kind.ID)
+				}
+			}
+			return a.result(q, t.Step == control.Works)
 		}
 		select {
 		case <-ctx.Done():
@@ -349,5 +367,6 @@ func (a App) showAgents() error {
 		}
 	}
 	fmt.Fprintln(a.Out, "\nAdd any other one with: outpost agents add NAME --login FOLDER -- COMMAND")
+	fmt.Fprintln(a.Out, "Set up its login in a terminal on the Outpost machine, which may have no browser or desktop. Use its documented device login or another supported headless method. The commands above start agents after setup; they are not login commands.")
 	return nil
 }

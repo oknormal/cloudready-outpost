@@ -149,6 +149,15 @@ nav small { font-weight: 700; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (forced-colors: active) { header .status i, .wrong i, .kind i { forced-color-adjust: none; } input[type='checkbox'] { appearance: auto; } }
+  .test-checks { list-style: none; padding: 0; margin: 20px 0; }
+  .test-check { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; }
+  .check-mark { display: inline-flex; width: 18px; height: 18px; margin-top: 2px; align-items: center; justify-content: center; flex-shrink: 0; }
+  .test-check.active .check-mark { border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; width: 14px; height: 14px; animation: test-spin .8s linear infinite; }
+  .check-outcome { display: inline; margin-left: 10px; }
+  .check-outcome + small { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+  .test-check.failed .check-mark { color: var(--red, #bf3434); }
+  @keyframes test-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .test-check.active .check-mark { animation: none; } }
 </style>
 </head>
 <body>
@@ -356,6 +365,9 @@ nav small { font-weight: 700; }
   const wrong = (text) => text && el('div', { class: 'wrong', role: 'alert', key: 'wrong' }, el('i', {}), el('span', {}, text));
   const asks = (q) => el('section', { class: 'question', key: q.id, 'aria-label': q.title }, el('h1', {}, q.title), q.exact && exact(q.exact), wrong(q.wrong), q.texts?.map((text) => el('p', {}, text)),
         q.said && el('b', { class: 'small', key: 'what it said' }, 'What it said'), q.said && exact(q.said),
+        q.checks && el('ul', { class: 'test-checks', key: 'checks', 'aria-label': 'Test checks' }, q.checks.map((c) => el('li', { class: 'test-check ' + c.state, key: c.id },
+          el('span', { class: 'check-mark', 'aria-hidden': 'true' }, c.state === 'passed' ? '✓' : c.state === 'failed' ? '×' : c.state === 'active' ? '' : '–'),
+          el('div', { class: 'grow' }, el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', passed: 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified'), c.detail && el('small', {}, c.detail))))),
         q.facts && el('div', { class: 'box', key: 'facts' }, q.facts.map((f) => el('div', { class: 'in', key: f.what }, el('span', { class: 'grow' }, f.what), el('b', {}, f.is)))),
         q.pick && el('div', { class: 'box on', key: 'pick' }, el('div', { class: 'in' }, el('div', { class: 'grow' }, el('b', {}, q.pick.path), el('small', {}, q.pick.about)))),
         q.pick && button('link pick', 'Choose another folder', () => act('choose-folder', q.id)),
@@ -697,7 +709,7 @@ nav small { font-weight: 700; }
     };
     const said = { command: form.command?.trim(), name: form.name?.trim(), login: (a.login && form.login?.trim()) || undefined };
     return el('section', { class: 'question', key: 'form', 'aria-label': 'Add another agent' }, el('h1', {}, 'Which command starts the agent?'), el('p', {}, 'Outpost runs it on this computer. Only add a program that you trust.'),
-      field('command', 'Command', 'Use the one that speaks ACP, if it has one. Its documentation says which that is. Otherwise use one that takes a message and prints the answer, and write {message} where that goes. It can only reply then.', 'quill serve --acp'), field('name', 'Name', '', 'Quill'),
+      field('command', 'Command', 'Set up its login first in a terminal on the Outpost machine, assuming it has no browser or desktop. Use its documented device login or another supported headless method. This command starts the agent after setup; it is not a login command. Use the one that speaks ACP, if it has one. Its documentation says which that is. Otherwise use one that takes a message and prints the answer, and write {message} where that goes. It can only reply then.', 'quill serve --acp'), field('name', 'Name', '', 'Quill'),
       a.login && field('login', 'Folder with its login and settings', 'In the sandbox, it can open this and no other login. It can change all that is in it.', '~/.quill'),
       tried && wrong(a.wrong), el('small', { key: 'plan' }, 'The test sends it a few short messages. That uses a little of its plan.'),
       el('div', { class: 'answers' }, button('link', 'Cancel', () => { form = undefined; draw(); }),

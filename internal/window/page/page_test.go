@@ -15,6 +15,14 @@ import (
 //go:embed page.html
 var source string
 
+func TestAgentSetupWithoutDesktop(t *testing.T) {
+	for _, want := range []string{"Outpost machine", "no browser or desktop", "supported headless method", "not a login command"} {
+		if !strings.Contains(page.HTML(false), want) {
+			t.Errorf("agent setup is missing %q", want)
+		}
+	}
+}
+
 // The names in the page are of other people. Nothing in it could make more than text of them, and nothing in it loads or keeps anything.
 func TestPageOnlyShowsText(t *testing.T) {
 	for _, never := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "DOMParser", "createContextualFragment", "srcdoc", "eval(", "Function(",

@@ -372,7 +372,8 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 		closing = append(closing, close)
 		s.sockets[name] = socket
 	}
-	cmd, err := s.Start(argv, slices.Concat(known.Environment(kind, known.Asks(s.Job.Settings.Permissions)), s.runner.Env), with)
+	env := geminiEnvironment(kind, slices.Concat(known.Environment(kind, known.Asks(s.Job.Settings.Permissions)), s.runner.Env), s.Project.Now())
+	cmd, err := s.Start(argv, env, with)
 	return cmd, end, err
 }
 

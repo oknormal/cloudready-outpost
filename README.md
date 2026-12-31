@@ -197,10 +197,12 @@ outpost agents test quill                           # once more
 outpost agents off quill                            # or on, or remove
 ```
 
-- **Nothing runs before you said yes.** A question on your desktop shows the whole command, also when an agent typed it in a terminal.
+Over SSH, run these commands in an interactive terminal as the user who runs Outpost. For Gemini, sign in with `NO_BROWSER=true gemini`, then run `outpost agents on gemini`. If already enabled, use `outpost agents test gemini`. A spinner marks the current check and ✓ marks a pass. Failed checks include a suggested fix. Press Ctrl+C to stop. Redirected output records changes without animation.
+
+- **Nothing runs before you said yes.** Outpost shows the command for approval on the desktop or in your terminal when there is no desktop.
 - **It is tested first.** Outpost sends it a few short messages in an empty folder, which uses a little of its plan. You see whether it can use the tools of CloudReady, asks before edits and commands, and continues after a restart. It is tested again when its version or the sandbox changes. What it says about itself doesn't count.
 - **When it can't be used,** the test says why, such as that it wants a terminal, and shows what the program wrote.
-- **It uses the login that is on your computer already.** Outpost keeps none. If it isn't logged in, you do that in a terminal, and the test says with which command if Outpost knows it. In the sandbox the agent finds only its own login: for one that isn't on the list of Outpost, you name the folder with `--login`. It can change everything in that folder, also settings that your own copy of that agent goes by.
+- **It uses the login that is on your computer already.** Outpost keeps none. Set up the agent in a terminal on the Outpost machine, assuming it has no browser or desktop. Use its supported device login or another documented headless method; [agent login setup](docs/installing.md#agent-login-without-a-desktop) lists known methods. The command shown in Agents, including its full path and ACP arguments, is what Outpost runs after setup, not a login command. In the sandbox the agent finds only its own login: for one that isn't on the list of Outpost, you name the folder with `--login`. It can change everything in that folder, also settings that your own copy of that agent goes by.
 - **Websites:** with "Only these websites" and the sandbox, the test asks about each one that the agent can't work without. Your yes is only for this agent.
 - **Remove** takes it off the list. Its program, its login and its settings stay as they are.
 - **CloudReady hears** its name, its version, whether it is ready and what it can do, and never the command.

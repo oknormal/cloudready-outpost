@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	agentknown "github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/remote"
 )
@@ -95,7 +96,7 @@ func ready(ctx context.Context, program string, env []string) (version string, e
 }
 
 func notLoggedIn() error {
-	return &agents.Failure{Reason: protocol.NotLoggedIn, Err: errors.New("Claude Code isn't logged in. Run \"claude\" in a terminal, and then /login")}
+	return &agents.Failure{Reason: protocol.NotLoggedIn, Err: errors.New("Claude Code isn't logged in. " + agentknown.ClaudeLogIn)}
 }
 
 func ask(ctx context.Context, program string, env []string, args ...string) (string, error) {

@@ -4,6 +4,8 @@ package example
 import (
 	"strings"
 
+	"github.com/oknormal/cloudready-outpost/internal/known"
+	"github.com/oknormal/cloudready-outpost/internal/settings"
 	"github.com/oknormal/cloudready-outpost/internal/window"
 )
 
@@ -77,7 +79,8 @@ func All() []Example {
 			a.Note = "Other agents can’t run here while the sandbox is on. On a Mac it only holds the commands of an agent, not the agent itself. The sandbox is one setting for all agents, under Permissions."
 		})},
 		{"testing", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 testing", Title: "Testing Quill …",
-			Texts:   []string{"Testing file edit approval in Quill in a temporary folder."},
+			Texts:   []string{"It works in an empty folder."},
+			Checks:  []window.Check{{ID: "start", Label: "Start the agent", State: "passed"}, {ID: "tools", Label: "Use CloudReady tools", State: "passed"}, {ID: "command", Label: "Ask before commands", State: "passed"}, {ID: "edit", Label: "Ask before file edits", State: "active"}, {ID: "limit", Label: "Report usage limit resets", State: "pending"}, {ID: "steer", Label: "Read messages while working", State: "pending"}, {ID: "resume", Label: "Continue after a restart", State: "pending"}},
 			Answers: []window.Choice{{Value: "end", Label: "Stop the test", Link: true}}})},
 		{"tested", window.Open{Page: "agents"}, tests(window.Question{ID: "trial_1 works", Title: "Quill works. Turn it on?", Facts: []window.Fact{{What: "Works with CloudReady", Is: "Yes"},
 			{What: "Asks before edits and commands", Is: "Yes"}, {What: "Continues after a restart", Is: "No, it starts anew"}, {What: "Reads new messages while it works", Is: "Not at once"},
@@ -125,9 +128,12 @@ func with(s window.State, change func(*window.State)) window.State { change(&s);
 // tests is the page about agents while one is tested.
 func tests(q window.Question) window.State {
 	return with(Well(), func(s *window.State) {
-		q.Exact = "/home/sam/.local/bin/quill serve --acp"
+		command := "/home/sam/.local/bin/quill serve --acp"
+		if !strings.Contains(q.ID, " testing") && !strings.Contains(q.ID, " logged-out") && !strings.Contains(q.ID, " asking") {
+			q.Exact = command
+		}
 		s.Settings.Agents.Test, s.Settings.Agents.Changes = &q, q.ID != "trial_1 testing"
-		s.Settings.Agents.Form = &window.Typed{Command: q.Exact, Name: "Quill", Login: "~/.quill"}
+		s.Settings.Agents.Form = &window.Typed{Command: command, Name: "Quill", Login: "~/.quill"}
 	})
 }
 
@@ -236,7 +242,7 @@ func Agents() window.Agents {
 	return window.Agents{
 		On: []window.Kind{
 			{ID: "claude-code", Name: "Claude Code", Doing: window.Status{Text: "Ready, default agent"}, First: true, Icon: "claude-code"},
-			{ID: "opencode", Name: "OpenCode", Doing: window.Status{Text: "Not logged in", Tone: window.Bad}, Note: "Run “opencode auth login” in a terminal.", Icon: "opencode", Command: "/home/sam/.local/bin/opencode acp", Added: true},
+			{ID: "opencode", Name: "OpenCode", Doing: window.Status{Text: "Not logged in", Tone: window.Bad}, Note: strings.ReplaceAll(known.HowToLogIn(settings.Kind{Command: []string{"opencode", "acp"}}), "`", "") + ".", Icon: "opencode", Command: "/home/sam/.local/bin/opencode acp", Added: true},
 			{ID: "gemini", Name: "Gemini CLI", Doing: window.Status{Text: "At its usage limit until 6:00 PM", Tone: window.Held}, Icon: "gemini", Command: "/home/sam/.local/bin/gemini --acp", Added: true},
 			{ID: "quill", Name: "Quill", Doing: window.Status{Text: "Ready"}, Command: "/home/sam/.local/bin/quill serve --acp", Added: true},
 		},

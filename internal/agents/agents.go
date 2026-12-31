@@ -40,6 +40,9 @@ func (s *Said) Error() string { return s.Text }
 
 // Job is one agent for one chat. Nothing in it can change while the agent runs.
 type Job struct {
+	// TestCheck reports observed test progress, when this job is a capability test.
+	TestCheck func(TestCheck)
+
 	Preflight     bool
 	Discovery     bool
 	Run           string

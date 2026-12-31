@@ -148,7 +148,11 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	}
 	answer := make(chan error)
 	runner := &fake.Tester{Runner: &fake.Runner{}, Tests: func(_ context.Context, job agents.Job, _ func(string)) (agents.Found, error) {
-		return agents.Found{Version: "1.0", Can: acp("", "", nil).Can}, <-answer
+		err := <-answer
+		if err == nil {
+			job.Check("start", "Start the agent", "passed", "")
+		}
+		return agents.Found{Version: "1.0", Can: acp("", "", nil).Can}, err
 	}}
 	c, err := control.New(control.Config{Version: "0.4.0", Computer: "desk", System: protocol.Linux, Store: store, Journal: journal.Open(store.Log()), Runner: runner, Desktop: fake.NewPerson(), Times: fake.Quick})
 	if err != nil {
@@ -209,7 +213,7 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	must(window.Action{Do: window.Answer, ID: comes("Quill isn’t logged in").ID, Value: again})
 	answer <- nil
 	q = comes("Quill works. Turn it on?")
-	if len(q.Facts) != 5 || q.Facts[2].Is != "No, it starts anew" || q.Exact != quill+" serve --acp" {
+	if len(q.Checks) != 1 || q.Checks[0].State != "passed" || q.Exact != quill+" serve --acp" {
 		t.Errorf("%+v", q)
 	}
 	must(window.Action{Do: window.Answer, ID: q.ID, Value: keepIt})
@@ -238,5 +242,24 @@ func TestAddingAnAgentInTheWindow(t *testing.T) {
 	must(window.Action{Do: window.RemoveAgent, ID: "quill"})
 	if _, err := os.Stat(filepath.Join(home, ".quill")); len(page().On) != 1 || err != nil {
 		t.Errorf("%+v %v", page(), err)
+	}
+}
+
+func TestTestChecksAndRuntimeCommand(t *testing.T) {
+	kind := acp("codex", "Codex", nil)
+	checks := []agents.TestCheck{{ID: "start", Label: "Start the agent", State: "passed"}, {ID: "tools", Label: "Use CloudReady tools", State: "active"}, {ID: "edit", Label: "Ask before file edits", State: "pending"}}
+	for _, step := range []control.Step{control.Testing, control.Asking, control.LoggedOut} {
+		q := TestOf(control.Trial{Kind: kind, Step: step, Checks: checks}, control.State{})
+		if q.Exact != "" || len(q.Checks) != 3 || q.Checks[1].State != "active" {
+			t.Fatalf("%s: %+v", step, q)
+		}
+		if step == control.Testing && (q.Answers[0].Label != "Stop the test" || len(q.Texts) != 1 || q.Texts[0] != "It works in an empty folder.") {
+			t.Fatalf("%+v", q)
+		}
+	}
+	checks[1].State, checks[1].Detail = "failed", "The agent could not connect to the tool server."
+	q := TestOf(control.Trial{Kind: kind, Step: control.Works, Checks: checks}, control.State{})
+	if len(q.Facts) != 0 || !strings.Contains(q.Checks[1].Detail, checks[1].Detail) || q.Checks[1].State != "failed" {
+		t.Fatalf("%+v", q)
 	}
 }

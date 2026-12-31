@@ -138,6 +138,16 @@ func TestEnvironment(t *testing.T) {
 	}
 }
 
+func TestGeminiSetup(t *testing.T) {
+	k := settings.Kind{Way: settings.WayACP, Command: []string{"/opt/bin/gemini", "--acp"}}
+	if got := HowToLogIn(k); !strings.Contains(got, "Run `NO_BROWSER=true gemini` in a terminal") || !strings.Contains(got, "Login with Google") || strings.Contains(got, "--acp") {
+		t.Fatal(got)
+	}
+	if !Speaks(k) {
+		t.Fatal("Gemini runtime must still use ACP")
+	}
+}
+
 func TestTyped(t *testing.T) {
 	for typed, want := range map[string]string{
 		"/x/codex":                       "codex /x/codex app-server",

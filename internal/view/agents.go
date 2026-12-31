@@ -156,17 +156,26 @@ func cantKeep(of protocol.Asked, s control.State) string {
 func TestOf(t control.Trial, s control.State) window.Question {
 	name := t.Kind.Name
 	q := window.Question{ID: strings.TrimSuffix(fmt.Sprintf("%s %s %s", t.ID, t.Step, t.Website), " "), Exact: settings.Line(t.Kind.Command)}
+	for _, c := range t.Checks {
+		q.Checks = append(q.Checks, window.Check{ID: c.ID, Label: c.Label, State: c.State, Detail: checkHelp(c, t.Step)})
+	}
 	cancel := window.Choice{Value: endIt, Label: "Cancel", Link: true}
 	change := window.Choice{Value: window.ChangeIt, Label: "Change the command"}
 	switch t.Step {
 	case control.Testing:
 		q.Title = "Testing " + name + " …"
-		q.Texts = []string{strings.TrimSpace("It works in an empty folder. " + t.Doing)}
+		q.Exact = ""
+		q.Texts = []string{"It works in an empty folder."}
+		if len(q.Checks) == 0 {
+			q.Checks = []window.Check{{ID: "start", Label: "Start the agent", State: "active"}}
+		}
 		q.Answers = []window.Choice{{Value: endIt, Label: "Stop the test", Link: true}}
 	case control.Asking:
+		q.Exact = ""
 		q.Title = fmt.Sprintf("%s needs %s. Allow it for %s?", name, t.Website, name)
 		q.Answers = []window.Choice{{Value: No, Label: "Don’t allow"}, {Value: Yes, Label: "Allow", Main: true}}
 	case control.LoggedOut:
+		q.Exact = ""
 		q.Title = name + " isn’t logged in"
 		q.Texts = []string{plain(t.HowToLogIn) + ". Outpost uses that login, and keeps none.", "Then test it again."}
 		q.Answers = []window.Choice{cancel, {Value: again, Label: "Test again", Main: true}}
@@ -190,7 +199,10 @@ func TestOf(t control.Trial, s control.State) window.Question {
 		q.Title, q.Said = name+" couldn’t be tested", t.Said
 		q.Answers = []window.Choice{cancel, {Value: again, Label: "Test again", Main: true}}
 	case control.Works:
-		q.Title, q.Facts, q.Note = name+" works", factsOf(t.Kind), boxed(s)
+		q.Title, q.Note = name+" works", boxed(s)
+		if len(q.Checks) == 0 {
+			q.Facts = factsOf(t.Kind)
+		}
 		if t.Kind.Can.Tools == protocol.Doesnt {
 			q.Title = name + " can reply in a chat, and no more"
 		}
@@ -208,6 +220,9 @@ func TestOf(t control.Trial, s control.State) window.Question {
 			}
 			q.Answers = []window.Choice{{Value: endIt, Label: no, Link: true}, {Value: keepIt, Label: "Turn it on", Main: true}}
 		}
+	}
+	if t.Step == control.Works && slices.ContainsFunc(q.Checks, func(c window.Check) bool { return c.State == "failed" || c.State == "unknown" }) {
+		q.Answers = slices.Insert(q.Answers, 1, window.Choice{Value: again, Label: "Test again"})
 	}
 	if t.New && (t.Step == control.Unfit || t.Step == control.Broken) {
 		change.Main = t.Step == control.Unfit

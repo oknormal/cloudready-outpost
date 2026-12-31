@@ -217,11 +217,16 @@ func TestTheTestOfOneThatOnlyReplies(t *testing.T) {
 			if job.Kind.Takes() != "" { // see settings.NewKind
 				job.Kind.Way = settings.WayReplies
 			}
+			checks := map[string]agents.TestCheck{}
+			job.TestCheck = func(c agents.TestCheck) { checks[c.ID] = c }
 			var doing []string
 			found, err := all.Test(t.Context(), job, func(s string) { doing = append(doing, s) })
 			if one.said == "" {
 				if err != nil || found.Way != settings.WayReplies || found.Message != one.takes || found.Can != replies.Can() {
 					t.Errorf("%v: %+v %v", one.command, found, err)
+				}
+				if checks["start"].State != "passed" || checks["reply"].State != "passed" || checks["tools"].State != "unsupported" || checks["resume"].State != "unsupported" {
+					t.Errorf("reply-only results: %+v", checks)
 				}
 				if told := slices.Contains(doing, "Quill doesn't speak ACP with this command."); told != (job.Kind.Way == settings.WayACP) {
 					t.Error(doing)

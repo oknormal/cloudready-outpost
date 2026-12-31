@@ -70,12 +70,12 @@ var Agents = []Agent{
 			`},"plan":{"permission":` + openCodeAsks + `}}}`},
 		Runs: []string{"opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc", ".opencode/plugin", ".opencode/plugins", ".opencode/tool", ".opencode/tools"}},
 	{ID: "codex", Name: "Codex", Programs: []string{"codex"}, Packages: []string{"@openai/codex"}, Way: settings.WayCodex, Args: []string{"app-server"},
-		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login",
+		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth",
 		Runs: codexRuns, Unasked: codexRules, Websites: []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}},
 	{ID: "codex-acp", Name: "Codex over ACP", Programs: []string{"codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"},
-		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login", Runs: codexRuns, Unasked: codexRules},
+		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth", Runs: codexRuns, Unasked: codexRules},
 	{ID: "gemini", Name: "Gemini CLI", Programs: []string{"gemini"}, Packages: []string{"@google/gemini-cli"}, Args: []string{"--acp"},
-		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "gemini",
+		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "NO_BROWSER=true gemini",
 		Runs: []string{".gemini/settings.json", ".gemini/extensions"}},
 	{ID: "qwen-code", Name: "Qwen Code", Programs: []string{"qwen"}, Packages: []string{"@qwen-code/qwen-code"}, Args: []string{"--acp"},
 		Login: []string{".qwen"}, ReadOnly: []string{".qwen/settings.json", ".qwen/extensions", ".qwen/QWEN.md", ".qwen/commands", ".qwen/skills"}, LogIn: "qwen",
@@ -85,9 +85,9 @@ var Agents = []Agent{
 	{ID: "cursor", Name: "Cursor", Programs: []string{"cursor-agent"}, Args: []string{"acp"}, LogIn: "cursor-agent login",
 		Runs: []string{".cursor/mcp.json", ".cursor/hooks.json", ".cursor/cli.json"}},
 	{ID: "github-copilot-cli", Name: "GitHub Copilot", Programs: []string{"copilot"}, Packages: []string{"@github/copilot"}, Args: []string{"--acp"}, LogIn: "copilot login"},
-	{ID: "auggie", Name: "Auggie", Programs: []string{"auggie"}, Packages: []string{"@augmentcode/auggie"}, Args: []string{"--acp"}, LogIn: "auggie login", Env: []string{"AUGMENT_DISABLE_AUTO_UPDATE=1"}},
+	{ID: "auggie", Name: "Auggie", Programs: []string{"auggie"}, Packages: []string{"@augmentcode/auggie"}, Args: []string{"--acp"}, LogIn: "auggie auth login --headless", Env: []string{"AUGMENT_DISABLE_AUTO_UPDATE=1"}},
 	{ID: "cline", Name: "Cline", Programs: []string{"cline"}, Packages: []string{"cline"}, Args: []string{"--acp"}, LogIn: "cline auth"},
-	{ID: "kiro", Name: "Kiro CLI", Programs: []string{"kiro-cli"}, Args: []string{"acp"}, LogIn: "kiro-cli login"},
+	{ID: "kiro", Name: "Kiro CLI", Programs: []string{"kiro-cli"}, Args: []string{"acp"}, LogIn: "kiro-cli login --use-device-flow"},
 	{ID: "factory-droid", Name: "Factory Droid", Programs: []string{"droid"}, Packages: []string{"droid"}, Args: []string{"exec", "--output-format", "acp-daemon"},
 		Env: []string{"DROID_DISABLE_AUTO_UPDATE=true", "FACTORY_DROID_AUTO_UPDATE_ENABLED=false"}},
 	{ID: "amp-acp", Name: "Amp", Programs: []string{"amp-acp"}},
@@ -341,14 +341,6 @@ func Stamp(k settings.Kind) string {
 func NeedsFolder(k settings.Kind) bool {
 	a := Of(k)
 	return len(k.Login) == 0 && (a == nil || len(a.Login) == 0)
-}
-
-// HowToLogIn is for the person.
-func HowToLogIn(k settings.Kind) string {
-	if a := Of(k); a != nil && a.LogIn != "" {
-		return "Run `" + a.LogIn + "` in a terminal"
-	}
-	return "Log in to it in a terminal, as you do when you use it yourself"
 }
 
 // Asks says whether not everything is allowed, so an agent has to ask.

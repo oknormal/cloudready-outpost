@@ -128,7 +128,7 @@ func main() {
 		prints()
 		return
 	}
-	if len(os.Args) < 2 || os.Args[1] != "acp" {
+	if len(os.Args) < 2 || os.Args[1] != "acp" && os.Args[1] != "--acp" {
 		fmt.Fprintln(os.Stderr, "Quill talks to people in here. Start it with acp for a program")
 		os.Exit(2)
 	}
@@ -276,6 +276,8 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 		}
 		do, with, _ := strings.Cut(l, " ")
 		switch do {
+		case "gemini-auth":
+			q.say("Gemini auth override: %s", os.Getenv("GEMINI_CLI_AUTH_OVERRIDE"))
 		case "say":
 			q.say("%s", with)
 		case "run":

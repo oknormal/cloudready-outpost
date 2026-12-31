@@ -43,7 +43,8 @@ type Trial struct {
 	Kind settings.Kind `json:"kind"` // with what the test found
 	Step Step          `json:"step"`
 	// Doing is what it looks at now.
-	Doing string `json:"doing"`
+	Doing  string             `json:"doing"`
+	Checks []agents.TestCheck `json:"checks,omitempty"`
 	// New says that it isn't on the list yet, and Off that it isn't turned on.
 	New bool `json:"new"`
 	Off bool `json:"off"`
@@ -173,8 +174,20 @@ func (c *Control) tests(ctx context.Context, t *trying) {
 		c.tell()
 	}
 	kind, closed := t.Kind, []string{}
+	check := func(check agents.TestCheck) {
+		change(func() {
+			// Copy on update: a State handed to another goroutine keeps its snapshot.
+			t.Checks = slices.Clone(t.Checks)
+			if i := slices.IndexFunc(t.Checks, func(c agents.TestCheck) bool { return c.ID == check.ID }); i >= 0 {
+				t.Checks[i] = check
+			} else {
+				t.Checks = append(t.Checks, check)
+			}
+		})
+	}
 	for {
-		found, print, err := c.test(ctx, kind, func(doing string) { change(func() { t.Doing = doing }) })
+		change(func() { t.Checks = nil; t.Doing = "" })
+		found, print, err := c.test(ctx, kind, func(doing string) { change(func() { t.Doing = doing }) }, check)
 		opened := false
 		for _, site := range found.Refused {
 			// Those that it can do without aren't worth a question
@@ -209,6 +222,19 @@ func (c *Control) tests(ctx context.Context, t *trying) {
 func (c *Control) tried(t *trying, kind settings.Kind, err error) {
 	c.mu.Lock()
 	t.Kind = kind
+	t.Checks = slices.Clone(t.Checks)
+	for i := range t.Checks {
+		check := &t.Checks[i]
+		if check.State == "active" {
+			if err != nil {
+				check.State, check.Detail = "failed", err.Error()
+			} else {
+				check.State, check.Detail = "unknown", "The test did not report a result."
+			}
+		} else if check.State == "pending" {
+			check.State, check.Detail = "unknown", "Not tested."
+		}
+	}
 	var failure *agents.Failure
 	var unfit *agents.Unfit
 	switch {
@@ -352,17 +378,17 @@ func (c *Control) ChangeKinds(what string, change func([]settings.Kind) ([]setti
 }
 
 // test is one test, when no other one runs.
-func (c *Control) test(ctx context.Context, kind settings.Kind, doing func(string)) (found agents.Found, print settings.Tested, err error) {
+func (c *Control) test(ctx context.Context, kind settings.Kind, doing func(string), checks ...func(agents.TestCheck)) (found agents.Found, print settings.Tested, err error) {
 	select {
 	case c.testing <- struct{}{}:
 		defer func() { <-c.testing }()
 	case <-ctx.Done():
 		return found, print, ctx.Err()
 	}
-	return c.testNow(ctx, kind, doing)
+	return c.testNow(ctx, kind, doing, checks...)
 }
 
-func (c *Control) testNow(ctx context.Context, kind settings.Kind, doing func(string)) (found agents.Found, print settings.Tested, err error) {
+func (c *Control) testNow(ctx context.Context, kind settings.Kind, doing func(string), checks ...func(agents.TestCheck)) (found agents.Found, print settings.Tested, err error) {
 	found.Can = settings.Untried()
 	tester, ok := c.config.Runner.(agents.Tester)
 	if !ok {
@@ -376,6 +402,9 @@ func (c *Control) testNow(ctx context.Context, kind settings.Kind, doing func(st
 		return found, print, &agents.Failure{Reason: protocol.NotInstalled, Err: err}
 	}
 	job := agents.Job{Start: "test", Kind: kind, Product: protocol.Product{ID: "test", Name: "Test"}, Settings: s, Sandbox: c.sandbox(s)}
+	if len(checks) > 0 {
+		job.TestCheck = checks[0]
+	}
 	found, err = tester.Test(ctx, job, doing)
 	return found, print, err
 }

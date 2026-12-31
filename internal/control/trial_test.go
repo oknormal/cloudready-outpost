@@ -316,3 +316,26 @@ func TestATestThatWorksEndsALimit(t *testing.T) {
 	r.must(r.Try(quill, false, "in the test"))
 	r.knowsKinds("claude-code ready first, quill ready")
 }
+
+func TestTrialKeepsObservedChecksAndFinishesInterruptedOnes(t *testing.T) {
+	release := make(chan struct{})
+	r, kind, _ := tested(t, allows, func(job agents.Job, _ func(string)) (agents.Found, error) {
+		job.Check("start", "Start the agent", "passed", "")
+		job.Check("tools", "Use CloudReady tools", "failed", "Tool server refused the connection.")
+		job.Check("edit", "Ask before file edits", "active", "")
+		job.Check("resume", "Continue after a restart", "pending", "")
+		<-release
+		return can(protocol.Does), errors.New("agent exited during the edit check")
+	})
+	r.must(r.Try(kind, false, "test"))
+	fake.Eventually(t, "check observations", func() bool { return len(r.Look().Trial.Checks) == 4 })
+	snapshot := r.Look().Trial
+	close(release)
+	result := r.step(control.Broken)
+	if snapshot.Checks[2].State != "active" {
+		t.Fatal("an earlier snapshot changed", snapshot.Checks)
+	}
+	if result.Checks[0].State != "passed" || result.Checks[1].Detail != "Tool server refused the connection." || result.Checks[2].State != "failed" || result.Checks[2].Detail != result.Said || result.Checks[3].State != "unknown" {
+		t.Fatalf("%+v", result)
+	}
+}

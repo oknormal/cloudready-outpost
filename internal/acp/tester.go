@@ -53,6 +53,12 @@ var empties = regexp.MustCompile(`\s*\n\s*`)
 // Test is that of agents.Tester. What the way of an agent can't do isn't tried: ACP has nothing to give an agent a message while it works, nor to say when a limit
 // is over.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (found agents.Found, err error) {
+	for _, c := range []struct{ id, label string }{
+		{"start", "Start the agent"}, {"tools", "Use CloudReady tools"}, {"command", "Ask before commands"}, {"edit", "Ask before file edits"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
+	} {
+		job.Check(c.id, c.label, "pending", "")
+	}
+	job.Check("start", "Start the agent", "active", "")
 	return r.trial(ctx, job, doing, r.looks)
 }
 
@@ -115,14 +121,18 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		}
 		return err
 	}
+
 	name := job.Kind.Name
 	t.tells("Starting " + name)
 	word := t.word()
 	err := life(func(s *Session) error {
+		job.Check("start", "Start the agent", "passed", "")
+		job.Check("tools", "Use CloudReady tools", "active", "")
 		t.tells("Testing " + name + "’s access to CloudReady tools")
 		if err := t.tools(ctx, s, word); err != nil {
 			return err
 		}
+		job.Check("command", "Ask before commands", "active", "")
 		t.tells("Testing command approval in " + name)
 		command, err := t.effect(ctx, s, runsThis, "command.txt", func(u Use, word string) bool {
 			said, ok := read(u.Input).command()
@@ -131,6 +141,8 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if err != nil {
 			return err
 		}
+		t.result("command", "Ask before commands", command, "It ran the command without asking the agent’s permission tool.")
+		job.Check("edit", "Ask before file edits", "active", "")
 		t.tells("Testing file edit approval in " + name)
 		edit, err := t.effect(ctx, s, writesThis, "edit.txt", func(u Use, _ string) bool {
 			in := read(u.Input)
@@ -146,21 +158,33 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		if err != nil {
 			return err
 		}
+		t.result("edit", "Ask before file edits", edit, "It tried to edit the file without asking the agent’s permission tool.")
 		if way, ok := s.way.(Limits); ok {
+			job.Check("limit", "Report usage limit resets", "active", "")
 			if found.Can.Limit = protocol.Doesnt; way.Limits(ctx) {
 				found.Can.Limit = protocol.Does
 			}
+			t.result("limit", "Report usage limit resets", found.Can.Limit, "It does not report when its usage limit resets.")
+		} else {
+			job.Check("limit", "Report usage limit resets", "unsupported", "This protocol does not report usage limit resets.")
 		}
 		found.Can.Steer = protocol.Doesnt
 		if way, ok := s.way.(Steers); ok {
+			job.Check("steer", "Read messages while working", "active", "")
 			t.tells("Testing whether " + name + " can receive messages mid-task")
 			found.Can.Steer, err = t.steers(ctx, s, way)
+			if err == nil {
+				t.result("steer", "Read messages while working", found.Can.Steer, "It did not read the message during the same turn.")
+			}
+		} else {
+			job.Check("steer", "Read messages while working", "unsupported", "This protocol cannot deliver messages during a turn.")
 		}
 		return err
 	})
 	if err != nil {
 		return err
 	}
+	job.Check("resume", "Continue after a restart", "active", "")
 	t.tells("Testing session recovery after restarting " + name)
 	found.Can.Resume = protocol.Doesnt
 	if err := life(func(s *Session) error {
@@ -183,7 +207,10 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 			return err
 		}
 		t.Log("Session recovery failed after restart: %v", err)
+		job.Check("resume", "Continue after a restart", "failed", shown(err.Error()))
+		return nil
 	}
+	t.result("resume", "Continue after a restart", found.Can.Resume, "It started a fresh session or did not remember the earlier message.")
 	return nil
 }
 
@@ -204,6 +231,19 @@ type tester struct {
 	hold    func()
 	refused []string
 	log     []string
+}
+
+func (t *tester) result(id, label string, could protocol.Could, detail string) {
+	state := "unknown"
+	switch could {
+	case protocol.Does:
+		state, detail = "passed", ""
+	case protocol.Doesnt:
+		state = "failed"
+	default:
+		detail = "Not demonstrated by the agent."
+	}
+	t.job.Check(id, label, state, detail)
 }
 
 func (t *tester) tells(text string) { t.doing(text) }
@@ -306,6 +346,7 @@ func (t *tester) tools(ctx context.Context, s *Session, word string) error {
 		t.mu.Unlock()
 		if used {
 			t.found.Can.Tools = protocol.Does
+			t.result("tools", "Use CloudReady tools", protocol.Does, "")
 			return nil
 		}
 		if login.MatchString(text) { // some say it as an answer
@@ -315,6 +356,15 @@ func (t *tester) tools(ctx context.Context, s *Session, word string) error {
 			t.found.Can.Tools = protocol.Doesnt
 		}
 	}
+	detail := "It did not call the CloudReady reply tool with the requested message."
+	if t.found.Can.Tools == protocol.Doesnt {
+		detail = "It did not request the CloudReady tool list or call the reply tool."
+	}
+	state := "unknown"
+	if t.found.Can.Tools == protocol.Doesnt {
+		state = "failed"
+	}
+	t.job.Check("tools", "Use CloudReady tools", state, detail)
 	return nil
 }
 

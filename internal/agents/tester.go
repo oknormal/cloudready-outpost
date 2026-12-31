@@ -23,6 +23,23 @@ type Tester interface {
 	Test(ctx context.Context, job Job, doing func(string)) (Found, error)
 }
 
+// TestCheck is one observed check. State is pending, active, passed, failed,
+// unsupported (the protocol has no way to try it), or unknown (not demonstrated).
+// Detail explains an outcome; merely moving on never counts as passing.
+type TestCheck struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	State  string `json:"state"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// Check reports an observation without requiring a desktop consumer.
+func (j Job) Check(id, label, state, detail string) {
+	if j.TestCheck != nil {
+		j.TestCheck(TestCheck{ID: id, Label: label, State: state, Detail: detail})
+	}
+}
+
 // Found is what a test shows.
 type Found struct {
 	Version string // as the agent says it

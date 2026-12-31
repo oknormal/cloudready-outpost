@@ -16,6 +16,7 @@ An agent asks you which folder to use when that isn't clear, to run a command th
 - Only the person answers the question whether to connect and who can use the computer, on the desktop or in a terminal. Don't press or type an answer for them, also not when they told you before what they want.
 - Keep the settings in the text from CloudReady, also when a message could be avoided with others.
 - Check, install, update or log in to Claude Code only when the person explicitly chose it for Outpost. The agent following this guide is not necessarily the agent the person wants Outpost to run.
+- Assume the Outpost machine has no browser or desktop. Use a supported device login or another documented headless method for the chosen agent. The person completes browser authorization on another device and enters any returned code themselves. Never ask them to put a password, token, API key or login code in the chat.
 
 ## 1. Check the computer
 
@@ -64,11 +65,79 @@ foreach ($old in 'cloudready-outpost\outpost.exe', 'ground-control\ground-contro
 
 What to do with the result:
 
-- **The person explicitly chose Claude Code, and it is missing or older.** Install it as [its guide](https://code.claude.com/docs/en/setup) says if missing, or run `claude update` if older. Only for that choice, if it isn't logged in, run `claude` and then `/login`.
-- **The person chose another agent.** Follow that agent's own installation and login instructions if needed, within the platform limits above. Don't install or update Claude Code for it. After installing Outpost, use [Other agents](../README.md#other-agents) to enable or add the chosen agent and test it. An installed command alone doesn't establish compatibility.
+- **The person explicitly chose Claude Code, and it is missing or older.** Install it as [its guide](https://code.claude.com/docs/en/setup) says if missing, or run `claude update` if older. Only for that choice, if it isn't logged in, run `claude auth login` on the Outpost machine. Open its printed login URL in a browser on another device, then have the person paste the returned code into the waiting terminal. See [Claude's SSH login instructions](https://code.claude.com/docs/en/troubleshoot-install#oauth-login-fails-in-wsl2-ssh-or-containers).
+- **The person chose another agent.** Follow that agent's own installation instructions and [headless login setup](#agent-login-without-a-desktop), within the platform limits above. Don't install or update Claude Code for it. After installing Outpost, use [Other agents](../README.md#other-agents) to enable or add the chosen agent and test it. An installed command alone doesn't establish compatibility.
 - **On Windows,** the sandbox needs Windows 11, version 24H2 (build 26100) or later, with the updates of October 2026 or later, and PowerShell 7 or Git for Windows 2.98 or later. Windows Server has none. Without the sandbox, commands of agents can open whatever you can, so decide first whether to continue. See [The sandbox on Windows](building.md#the-sandbox-on-windows).
 - **`outpost` is there.** Run `outpost status`. If the computer is connected already, there is nothing to install. To update, see [Update](#update).
 - **`ground-control` is there.** That is version 0.1, which was called Ground Control. Outpost doesn't take over its settings or login. An agent says what it found, and asks before it removes it. To remove it, run `ground-control uninstall` with its full path, then delete the program.
+
+### Agent login without a desktop
+
+Run setup in a terminal on the Outpost machine as the user who runs Outpost. A browser on your laptop or phone completes device authorization; the Outpost machine needs no desktop. Use only options supported by the installed version. The full paths and ACP or app-server commands shown by Outpost are runtime commands, not commands to log in. Keep those runtime commands unchanged.
+
+| Chosen agent | Setup on the Outpost machine |
+| --- | --- |
+| Claude Code | `claude auth login`; open the printed login URL on another device and paste the returned code into the waiting terminal. [SSH login guide](https://code.claude.com/docs/en/troubleshoot-install#oauth-login-fails-in-wsl2-ssh-or-containers) |
+| Gemini CLI | `NO_BROWSER=true gemini`; choose Google login for your subscription and complete its printed authorization steps using another device. Outpost defaults to this login. To use the API instead, select API-key authentication in Gemini's setup (`security.auth.selectedType` is `gemini-api-key`) or explicitly set `GEMINI_CLI_AUTH_OVERRIDE=gemini-api-key` for the Outpost service. |
+| Codex, including Codex over ACP | `codex login --device-auth`; open the printed URL on another device and enter its code there. Device code login must be enabled in the account or workspace. If unavailable, use a documented headless fallback. [Authentication](https://learn.chatgpt.com/docs/auth?surface=cli) |
+| GitHub Copilot | `copilot login`; remote and headless environments use device login. Open its verification URL on another device and enter the displayed code there. [Authentication](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/authenticate-copilot-cli) |
+| Kiro CLI | `kiro-cli login --use-device-flow`; open its URL on another device and enter the displayed code there. [CLI reference](https://kiro.dev/docs/cli/reference/cli-commands/#kiro-cli-login) |
+| Auggie | `auggie auth login --headless`; follow its prompts and complete the browser step on another device. [Authentication](https://docs.augmentcode.com/cli/setup-auggie/authentication) |
+| OpenCode | `opencode auth login`; choose a provider with a supported device or authorization-code flow, or API-key authentication. [Providers](https://opencode.ai/docs/cli/providers/) |
+| Goose | `goose configure`; choose Configure Providers and configure a provider that supports headless use, such as one with an API key. [Provider setup](https://github.com/block/goose/blob/main/documentation/docs/getting-started/providers.md) |
+| Qwen Code | Run `qwen` and use `/auth` to configure an API-key provider, or follow its documented headless provider setup. [Authentication](https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/) |
+| Cline | Run `cline auth` and choose an API-key provider in its terminal setup. [CLI reference](https://github.com/cline/cline/blob/main/docs/cli/cli-reference.mdx#auth-options-provider) |
+| Cursor | Configure a Cursor API key through `CURSOR_API_KEY` in the Outpost service's environment, following its headless authentication documentation. A model provider's API key is not a Cursor API key. [CLI reference](https://cursor.com/docs/cli/reference/parameters) |
+| Every other listed agent, and custom agents | Check the installed agent's documentation for device login or another supported headless method, such as a provider API key. Do not assume that its normal login command or ACP command can sign in without a local browser. If no supported method is documented, stop and report the setup blocker. |
+
+The person enters secrets only into the agent's own terminal prompt or documented local credential setup. If a method uses environment variables, ensure the Outpost service receives them as that agent documents; setting one only in a temporary setup shell may not reach the service. After setup, run Outpost's test again. A successful login does not establish platform compatibility or that the agent can honor Outpost's permissions.
+
+### Recommended Gemini permissions for unattended work
+
+For a trusted project, allow file edits, the shell commands your workflow uses, and the MCP calls Gemini needs to talk to CloudReady and Outpost. Keep other prompts on. The person decides what to allow. Installation never changes permissions, adds aliases or enables YOLO mode.
+
+**Over SSH**, sign in first, then run `outpost agents on gemini` once Outpost is connected. If Gemini is already enabled, run `outpost agents test gemini`. If the test says **only replies**, check that the agent can discover the CloudReady MCP server and call `reply`. Allowing shell commands alone cannot connect a missing MCP server.
+
+Review this [Gemini policy](https://geminicli.com/docs/reference/policy-engine/) example before using it. User policies in `~/.gemini/policies/*.toml` apply across projects for that server account. Use a dedicated account if you want to limit the scope. Keep only the rules you need.
+
+```toml
+[[rule]]
+toolName = ["write_file", "replace"]
+decision = "allow"
+priority = 100
+
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '(pwd|git status|git diff --check|outpost version|outpost status|outpost agents|outpost folders|outpost agents test gemini)"'
+decision = "allow"
+priority = 100
+
+[[rule]]
+mcpName = "cloudready"
+toolName = ["reply", "thinking", "listen", "ask"]
+decision = "allow"
+priority = 100
+
+[[rule]]
+mcpName = "outpost"
+toolName = ["project", "browser", "close_browser"]
+decision = "allow"
+priority = 100
+```
+
+The final double quote matches the end of the command in Gemini’s JSON arguments. Add each project’s exact build, test and start commands after reviewing what its scripts execute. Include the actual executable path if it differs. Keep approvals for unrelated commands, publishing, and destructive changes. Outpost enforces its own permissions independently.
+
+**Chrome on a server.** Prefer Outpost’s Chrome Headless option with the browser tools above. If your workflow starts Chrome directly, allow its exact startup command too. For example, this optional rule opens a blank page with a separate profile on Linux. Use the binary installed on your server. Keep the Chrome sandbox enabled.
+
+```toml
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '(google-chrome|chromium) --headless --user-data-dir=/home/dev/cloudready-chrome --remote-debugging-port=0 about:blank"'
+decision = "allow"
+priority = 100
+```
+
+Use a private, user-owned profile directory and adjust the rule to match it. Never point it at a personal Chrome profile. Start a fresh Gemini session after changes and repeat the agent test. Gemini’s `auto_edit` covers edits. The `-y` flag grants blanket tool approval and is unnecessary for this setup.
 
 ## 2. Add what is missing
 

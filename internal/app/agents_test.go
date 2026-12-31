@@ -44,7 +44,7 @@ func TestAddAnAgent(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(home, ".quill"), 0o700)
 	r.secret(".aws/credentials")
-	has(t, r.must("agents"), "Claude Code: Ready, default agent", "agents add NAME")
+	has(t, r.must("agents"), "Claude Code: Ready, default agent", "agents add NAME", "Outpost machine", "headless method", "not login commands")
 
 	add := []string{"agents", "add", "Quill", "--login", "~/.quill", "--", program, "serve", "--acp", "two words", "; rm -rf ~", "a\u202eb"}
 	for _, answer := range []ask.Answer{ask.No, ask.None} {
@@ -78,7 +78,7 @@ func TestAddAnAgent(t *testing.T) {
 	if said, err = r.do(add...); err == nil {
 		t.Error("one without a login was added")
 	}
-	has(t, said, "Quill isn’t logged in")
+	has(t, said, "Quill isn’t logged in", "Outpost machine", "headless", "not a login command", "stop and report")
 	if said := r.must("agents"); strings.Contains(said, "Quill") {
 		t.Error(said)
 	}

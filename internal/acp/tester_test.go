@@ -24,6 +24,8 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 		} {
 			r := computer(t, boxed)
 			r.job.Kind.Command = append(r.job.Kind.Command, strings.Fields(flags)...)
+			var checks []agents.TestCheck
+			r.job.TestCheck = func(c agents.TestCheck) { checks = append(checks, c) }
 			var doing []string
 			found, err := r.runner.Test(t.Context(), r.job, func(s string) { doing = append(doing, s) })
 			if err != nil || found.Can != want || found.Version != "1.0" {
@@ -31,6 +33,27 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			}
 			if len(doing) != 5 || doing[3] != "Testing file edit approval in Quill" {
 				t.Error(doing)
+			}
+			latest := map[string]agents.TestCheck{}
+			for _, c := range checks {
+				latest[c.ID] = c
+			}
+			if len(latest) != 7 {
+				t.Errorf("checks: %+v", checks)
+			}
+			for _, c := range latest {
+				if c.State == "active" || c.State == "pending" {
+					t.Errorf("unfinished check: %+v", c)
+				}
+			}
+			if latest["start"].State != "passed" || latest["steer"].State != "unsupported" || latest["limit"].State != "unsupported" {
+				t.Errorf("checks: %+v", latest)
+			}
+			if flags == "--alone" && (latest["tools"].State != "failed" || !strings.Contains(latest["tools"].Detail, "tool list")) {
+				t.Errorf("tool failure: %+v", latest["tools"])
+			}
+			if flags == "--rash --forgets" && (latest["command"].State != "failed" || latest["resume"].State != "failed") {
+				t.Errorf("checks: %+v", latest)
 			}
 			if files, _ := os.ReadDir(r.folder); len(files) != 2 {
 				t.Error("it left something:", files)

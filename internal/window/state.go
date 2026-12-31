@@ -116,6 +116,8 @@ type Question struct {
 	// Wrong is what went wrong, and Said what a program wrote about that.
 	Wrong string `json:"wrong,omitempty"`
 	Said  string `json:"said,omitempty"`
+	// Checks show observed progress and results without any selectable controls.
+	Checks []Check `json:"checks,omitempty"`
 	// Facts are what a test found.
 	Facts []Fact `json:"facts,omitempty"`
 	// Note is below all of that, in small.
@@ -131,6 +133,14 @@ type Choice struct {
 	Link  bool   `json:"link,omitempty"` // it looks like a link, such as "Later"
 	// Counts says that the number of chosen items is part of the label, as in "Move 2 projects". It can't be pressed without any.
 	Counts bool `json:"counts,omitempty"`
+}
+
+// Check is a capability test observation, with its outcome and explanation.
+type Check struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	State  string `json:"state"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // Fact is one line of what a test found, such as "Asks before edits and commands" and "Yes".

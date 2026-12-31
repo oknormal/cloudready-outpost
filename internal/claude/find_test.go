@@ -3,8 +3,18 @@ package claude
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestHeadlessLoginFailure(t *testing.T) {
+	got := notLoggedIn().Error()
+	for _, want := range []string{"claude auth login", "Outpost machine", "another device", "paste the returned code"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q: %s", want, got)
+		}
+	}
+}
 
 func TestBehindTheScriptOfNpm(t *testing.T) {
 	npm := t.TempDir()
