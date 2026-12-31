@@ -51,6 +51,10 @@ func TestFindPrefersCommandName(t *testing.T) {
 	if err := os.WriteFile(fallback, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	fallback, err := filepath.EvalSymlinks(fallback)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, err := find(); err != nil || got != fallback {
 		t.Fatalf("fallback: %q, %v", got, err)
 	}
