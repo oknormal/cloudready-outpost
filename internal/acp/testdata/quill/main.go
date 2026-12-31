@@ -485,6 +485,21 @@ func (q *quill) tested(text string) string {
 		}
 		return "quill access-edit " + m[1] + " " + m[2]
 	} else if m := reply.FindStringSubmatch(text); m != nil {
+		if has("--list-only") {
+			return "quill tools cloudready"
+		}
+		if has("--print-only") {
+			return "quill say " + m[1]
+		}
+		if has("--wrong-tool") {
+			return fmt.Sprintf("quill tool cloudready another {\"text\":%q}", m[1])
+		}
+		if has("--extra-text") {
+			m[1] += " extra"
+		}
+		if has("--stale") {
+			m[1] = "wprevious"
+		}
 		return fmt.Sprintf("quill tool cloudready reply {\"text\":%q}", m[1])
 	} else if m := runs.FindString(text); m != "" {
 		return "quill " + how[0] + " " + m

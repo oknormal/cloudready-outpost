@@ -201,3 +201,28 @@ func TestQueuedMessageEchoIsNotDelivery(t *testing.T) {
 		t.Fatal(state, found.Can, err)
 	}
 }
+
+func TestTrialRequiresExactCurrentReply(t *testing.T) {
+	for _, mode := range []string{"--list-only", "--wrong-tool", "--print-only", "--extra-text", "--stale", "--alone", "--careful"} {
+		t.Run(mode, func(t *testing.T) {
+			r := computer(t, false)
+			r.job.Kind.Command = append(r.job.Kind.Command, mode)
+			var last agents.TestCheck
+			r.job.TestCheck = func(c agents.TestCheck) {
+				if c.ID == "tools" {
+					last = c
+				}
+			}
+			found, err := r.runner.Test(t.Context(), r.job, func(string) {})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (found.Can.Tools == protocol.Does) != (mode == "--careful") || (last.State == "passed") != (mode == "--careful") {
+				t.Fatal(found.Can, last)
+			}
+			if mode == "--list-only" && last.State != "unknown" {
+				t.Fatal(last)
+			}
+		})
+	}
+}

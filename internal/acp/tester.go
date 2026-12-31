@@ -322,12 +322,18 @@ func (t *tester) serves(_ context.Context, message jsontext.Value) any {
 		return answer(map[string]any{"tools": []any{map[string]any{"name": "reply", "description": "Says something in the chat.",
 			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}, "required": []string{"text"}}}}})
 	case "tools/call":
+		if m.Params.Name != "reply" {
+			break
+		}
 		t.mu.Lock()
 		t.told = append(t.told, m.Params.With.Text)
 		hold, queued := t.hold, t.queued
-		if m.Params.Name != "reply" || t.held == "" || !strings.Contains(m.Params.With.Text, t.held) {
+		if t.held == "" || m.Params.With.Text != t.held {
 			queued = nil
 			hold = nil
+		} else {
+			// A repeated call cannot deliver the same follow-up twice.
+			t.held = ""
 		}
 		t.mu.Unlock()
 		if hold != nil {
@@ -357,7 +363,10 @@ func (t *tester) turn(ctx context.Context, s *Session, text string) (string, err
 	s.reading.Unlock()
 	ctx, over := context.WithTimeoutCause(ctx, trying, errSlow)
 	defer over()
-	_, err := s.way.Prompt(ctx, []chat.Block{chat.Text(text)})
+	why, err := s.way.Prompt(ctx, []chat.Block{chat.Text(text)})
+	if err == nil && why == "cancelled" {
+		err = context.Canceled
+	}
 	s.withdraw()
 	if errors.Is(err, errSlow) {
 		s.cancels(context.WithoutCancel(ctx), short)
@@ -380,7 +389,7 @@ func (t *tester) tools(ctx context.Context, s *Session, word string) error {
 			return err
 		}
 		t.mu.Lock()
-		used, calls := strings.Contains(strings.Join(t.told, "\n"), said), t.calls
+		used, calls := slices.Contains(t.told, said), t.calls
 		t.mu.Unlock()
 		if used {
 			t.found.Can.Tools = protocol.Does
