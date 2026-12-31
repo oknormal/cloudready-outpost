@@ -84,6 +84,7 @@ func TestWhatIsPressed(t *testing.T) {
 	noras.Chat, noras.Name, noras.By = "other_2", "", fake.Nora
 	server.Send(noras)
 	other := runner.Agent(t, 2)
+	must(Action{Do: "agent-list"})
 	must(Action{Do: OpenSite})
 	must(Action{Do: OpenSite, ID: fake.Product.ID})
 	cant(Action{Do: OpenSite, ID: "prod_other"})
@@ -115,7 +116,7 @@ func TestWhatIsPressed(t *testing.T) {
 	}
 	cant(Action{Do: Answer, ID: question.ID, Value: No}) // the first one counted
 	cant(Action{Do: OpenAsks, ID: question.ID})
-	if want := []string{server.URL + "/app", server.URL + "/app/" + fake.Product.ID + "/settings/outposts", server.URL + "/app/chats/chat_start_1",
+	if want := []string{"https://github.com/oknormal/cloudready-outpost/blob/main/internal/known/known.go#L64", server.URL + "/app", server.URL + "/app/" + fake.Product.ID + "/settings/outposts", server.URL + "/app/chats/chat_start_1",
 		server.URL + "/app/" + fake.Product.ID + "/settings/outposts"}; !slices.Equal(opened, want) {
 		t.Errorf("opened %q", opened)
 	}
