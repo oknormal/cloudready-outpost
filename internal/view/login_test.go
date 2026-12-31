@@ -24,7 +24,14 @@ func TestHeadlessLoginSurfaces(t *testing.T) {
 				t.Fatalf("status: %+v, note: %s", status, note)
 			}
 			page := agentsOf(s)
-			if len(page.On) != 1 || page.On[0].Note != note || page.On[0].Command != settings.Line(k.Command) {
+			command := settings.Line(k.Command)
+			if k.ID == protocol.ClaudeCode {
+				command = "claude"
+				if len(k.Command) != 0 {
+					t.Fatal("display must not change Claude discovery")
+				}
+			}
+			if len(page.On) != 1 || page.On[0].Note != note || page.On[0].Command != command {
 				t.Errorf("agent settings lost setup or changed command: %+v", page.On)
 			}
 			q := TestOf(control.Trial{Kind: k, Step: control.LoggedOut, HowToLogIn: known.HowToLogIn(k)}, s)

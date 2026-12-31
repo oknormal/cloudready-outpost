@@ -65,6 +65,7 @@ func offered(k settings.Kind, sandboxed, listed bool) window.Kind {
 	one := window.Kind{ID: k.ID, Name: k.Name, Added: listed, Command: settings.Line(k.Command)}
 	if k.Way == settings.WayOwn {
 		one.Icon = protocol.ClaudeCode
+		one.Command = "claude" // Resolved on PATH at launch. Keep the stored command empty.
 	} else if agent := known.Of(k); agent != nil {
 		one.Icon = agent.ID
 	}
