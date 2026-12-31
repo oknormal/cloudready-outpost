@@ -84,6 +84,7 @@ func (p panel) run(script string) {
 }
 
 func (p panel) place(o Open, size Size, first bool) {
+	content := size
 	at := Point{}
 	if o.At != nil {
 		at = *o.At
@@ -94,7 +95,14 @@ func (p panel) place(o Open, size Size, first bool) {
 	}
 	var free [4]C.int
 	C.windowFree(C.bool(o.At != nil), C.int(at.X), C.int(at.Y), &free[0])
-	r := Place(o.At, size, Rect{int(free[0]), int(free[1]), int(free[2]), int(free[3])}, Gap)
+	area := Rect{int(free[0]), int(free[1]), int(free[2]), int(free[3])}
+	if p == panel(C.windowApart) {
+		var least Size
+		frame := Size{size.W - content.W, size.H - content.H}
+		size, least = SettingsBounds(content, 1, frame, area, Gap)
+		C.windowMinimum(C.int(max(1, least.W-frame.W)), C.int(max(1, least.H-frame.H)))
+	}
+	r := Place(o.At, size, area, Gap)
 	if first {
 		C.windowStyle(C.int(p), C.bool(o.At == nil))
 	}

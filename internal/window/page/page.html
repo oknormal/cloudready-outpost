@@ -136,7 +136,7 @@ nav button { display: grid; padding: 9px 12px; border-radius: 6px; }
 nav button:hover:enabled { color: var(--brand); }
 nav [aria-current] { background: var(--card); color: var(--brand); font-weight: 700; }
 nav small { font-weight: 700; }
-.right { flex: 1; display: flex; flex-direction: column; }
+.right { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; }
 .page { flex: 1; overflow: hidden auto; padding: 20px 0 12px; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .page > h1 { padding: 0 var(--side) 4px; }
 .page > section + section { border-top: 0; }
@@ -144,15 +144,6 @@ nav small { font-weight: 700; }
 .right > .ask { flex: none; margin: 12px var(--side) 16px; padding: 14px 16px; border-radius: 8px; }
 .right > .ask .btn { flex: none; }
 .right > .set { flex: none; padding: 12px var(--side); border-top: 1px solid var(--line); }
-@media (max-width: 599px) {
-  .apart { --side: 18px; flex-direction: column; }
-  nav { flex-flow: row wrap; width: auto; max-height: 40vh; padding: 8px; }
-  .right { min-height: 0; }
-}
-@media (max-height: 479px) { /* too low for something that stays below the page */
-  .right { overflow: hidden auto; }
-  .page { flex: none; overflow: visible; }
-}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (forced-colors: active) { header .status i, .wrong i, .kind i { forced-color-adjust: none; } input[type='checkbox'] { appearance: auto; } }
   .test-checks { list-style: none; padding: 0; margin: 20px 0; }
@@ -173,7 +164,7 @@ nav small { font-weight: 700; }
   .test-check summary::-webkit-details-marker { display:none }
   .check-info summary span::after { content:'›'; display:inline-block; margin-left:9px; color:var(--mute); font-weight:700 }
   .check-info[open] summary span::after { transform:rotate(90deg) }
-  .check-info .explanation, .check-info code { display:block; margin-top:6px; -webkit-user-select:text; user-select:text; cursor:text }
+  .question > p, .question > small, .check-info .explanation, .check-info code { display:block; margin-top:6px; -webkit-user-select:text; user-select:text; cursor:text }
   .check-info .command-list code { margin:0; border:0; padding:0; background:none; font-size:13px }
   .test-check code { user-select: text; -webkit-user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
   .test-check.pending { color: var(--mute); }
@@ -198,7 +189,7 @@ nav small { font-weight: 700; }
   const SETTLE = 600;
   const root = document.getElementById('window'), apart = root.classList.contains('apart');
   if (apart) document.title = 'Outpost settings';
-  let state, view = 'home', page = 'permissions', unfolded = '', who = '', sure, settled = 0, order = '', wide = 400, said = '', limit, later = 0;
+  let state, view = 'home', page = 'permissions', unfolded = '', sure, settled = 0, order = '', wide = 400, said = '', limit, later = 0;
   const chosen = new Map(); // of a question with items: what is chosen, by the id of the question
   const sent = new Set(); // questions that were answered just now
   let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
@@ -206,7 +197,6 @@ nav small { font-weight: 700; }
   let tested, tried = false; // the test that was there last, and whether what is wrong is about something that was pressed here
   let copiedProblems; // only the safe report, and feedback for the last copy attempt
   let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '', productFor = null;
-  const draftOperator = new Map();
 
   // ---- What holds the page. Each system has its own way
   const pass = (text) => {
@@ -261,8 +251,9 @@ nav small { font-weight: 700; }
 
   /** Makes `is` like `will`, and keeps the elements that stay: the keyboard and a press that began survive a new state. */
   function change(is, will) {
-    for (const { name } of [...is.attributes]) if (!will.hasAttribute(name) && !(is.tagName === 'DETAILS' && name === 'open')) is.removeAttribute(name);
-    for (const { name, value } of [...will.attributes]) if (is.getAttribute(name) !== value) is.setAttribute(name, value);
+    if (is.nodeName === 'DETAILS' && will.hasAttribute('data-open-once') && !is.hasAttribute('data-open-once')) is.setAttribute('open', '');
+    for (const { name } of [...is.attributes]) if (!will.hasAttribute(name) && !(is.nodeName === 'DETAILS' && (name === 'open' || name === 'data-open-once'))) is.removeAttribute(name);
+    for (const { name, value } of [...will.attributes]) if (!(is.nodeName === 'DETAILS' && name === 'open') && is.getAttribute(name) !== value) is.setAttribute(name, value);
     is.press = will.press;
     is.change = will.change;
     if (is.type === 'checkbox') is.checked = will.hasAttribute('checked');
@@ -429,11 +420,11 @@ nav small { font-weight: 700; }
       result && el('small', { role: 'status' }, result.status), field);
   }
   function checkBody(c) {
-    const title = [el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', queued: 'Queued', asked: 'Asked', blocked: 'Blocked', passed: c.id === 'steer' ? 'Immediate' : 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified')];
-    const rows = c.commands && el('ul',{class:'command-list'},c.commands.map(row=>el('li',{class:row.state,key:row.label},
-            el('code',{},row.label), el('small',{},(row.policyOnly ? 'Policy · ' : '') + ({active:'Testing…',pending:'Pending',passed:row.policyOnly?'Allowed':'Passed',asked:'Asked',blocked:'Blocked',failed:'Failed',unknown:'Not verified'})[row.state]))));
+    const title = [el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', queued: 'Queued', asked: 'Asked', blocked: 'Blocked', passed: c.id === 'steer' ? 'Immediate' : 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Unknown' })[c.state] ?? 'Not verified')];
+    const rows = c.commands && el('ul',{class:'command-list'},c.commands.filter(row => ['pwd', 'git status', 'outpost status'].includes(row.label)).map(row=>el('li',{class:row.state,key:row.label},
+            el('code',{},row.label), el('small',{},(row.policyOnly ? 'Policy · ' : '') + (({active:'Testing…',pending:'Pending',passed:row.policyOnly?'Allowed':'Passed',asked:'Asked',blocked:'Blocked',failed:'Failed',unknown:'Unknown'})[row.state] ?? 'Unknown')))));
     if (!c.detail && !c.prompt && !rows) return el('div', {class:'grow'}, title);
-    return el('details', {class:'grow check-info', key:'info-'+c.id+(rows ? c.state : ""), open:!!rows && c.state==='active'},
+    return el('details', {class:'grow check-info', key:'info-'+c.id, open:!!rows && c.state==='active', 'data-open-once':!!rows && c.state==='active'},
       el('summary', {}, title), rows, c.detail && el('small', {class:'explanation'}, c.detail),
       c.prompt && el('code', {}, c.prompt));
   }
@@ -488,19 +479,6 @@ nav small { font-weight: 700; }
   }
   const note = (text) => el('p', { class: 'note' }, el('small', {}, text));
 
-  const everyone = () => state.settings.users?.flatMap((u) => u.all) ?? [];
-  const user = () => everyone().find((p) => p.id === who);
-  /** The id is below a name that somebody else has too. */
-  const twice = (p) => everyone().some((other) => other.name === p.name && other.id !== p.id);
-  const show = (id) => () => {
-    who = id;
-    unfolded = '';
-    sure = undefined;
-    draw();
-    root.querySelector('.page')?.scrollTo(0, 0);
-    rest().focus();
-  };
-
   function openPair(id = '') {
     if (page !== 'folders') turn('folders');
     if (id) productFor = id;
@@ -512,16 +490,19 @@ nav small { font-weight: 700; }
   }
 
   function pairing(s, p) {
+    if (p.target && !s.folders?.some((f) => f.id === p.target)) return el('section', {},
+      note('This product is no longer connected.'),
+      el('div', { class: 'text' }, button('btn', 'Back to Products', () => { pairForm = false; pairCode = rotateFor = disconnecting = ''; productFor = null; if (!p.busy) act('pair-cancel'); draw(); }, { disabled: p.busy })));
     const cancel = () => { pairForm = false; pairCode = rotateFor = ''; act('pair-cancel'); draw(); };
     if (p.product) return el('section', { key: 'review' }, el('div', { class: 'text whole question' },
       el('h2', {}, p.upgrade ? `Use a product key for ${p.product}` : p.rotation ? `Replace the key for ${p.product}` : `Connect to ${p.product}`),
       el('div', { class: 'line set' }, el('div', { class: 'grow two' }, el('b', {}, 'Working folder'),
         el('span', {}, p.folder || 'Choose a folder'), p.about && el('small', {}, p.about)),
-        !p.rotation && !p.upgrade && s.canPickPairing && button('btn', 'Choose folder', () => act('pair-choose', p.id), { disabled: p.busy })),
-      p.upgrade && note('This product uses its current folder and the sandbox. Operator approvals stay on this computer.'),
+        !p.rotation && !p.upgrade && s.canPickPairing && button('btn', 'Choose folder', () => act('pair-choose', p.id), { disabled: s.locked || p.busy })),
+      p.upgrade && note('This product uses its current folder and the sandbox. Local permissions stay on this computer.'),
       p.wrong && wrong(p.wrong),
       el('div', { class: 'answers' }, button('btn blue', p.busy ? 'Working…' : p.upgrade ? 'Use product key' : p.rotation ? 'Replace key' : 'Connect',
-        () => { pairForm = false; rotateFor = ''; act('pair-connect', p.id); }, { disabled: !s.canPair || p.busy || !p.rotation && !p.folder }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
+        () => { pairForm = false; rotateFor = ''; act('pair-connect', p.id); }, { disabled: s.locked || !s.canPair || p.busy || !p.rotation && !p.folder }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
     const code = el('input', { type: 'text', id: 'pairing-code', maxlength: 32, autocomplete: 'off', spellcheck: 'false',
       placeholder: 'XXXXX-XXXXX', disabled: p.busy, change: (value) => { pairCode = value; draw(); } });
     code.value = pairCode;
@@ -536,7 +517,7 @@ nav small { font-weight: 700; }
         const target = rotateFor || p.target;
         if (typed && target) act('rotate-look', target, typed);
         else if (typed) act('pair-look', undefined, typed);
-      }, { disabled: !s.canPair || p.busy || !pairCode.trim() }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
+      }, { disabled: s.locked || !s.canPair || p.busy || !pairCode.trim() }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
   }
 
   function manageProduct(id) {
@@ -597,7 +578,7 @@ nav small { font-weight: 700; }
             : access && el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
           el('div', { class: 'folder-actions' },
             button('btn', 'Manage', () => manageProduct(f.id), { 'aria-label': `Manage ${f.name}`, disabled: s.locked || leaving || s.pairing?.busy }),
-            canDisconnect && button('btn', 'Disconnect', () => { disconnecting = f.id; draw(); }, { 'aria-label': `Disconnect ${f.name}`, disabled: s.locked }))),
+            canDisconnect && button('btn', 'Disconnect', () => { disconnecting = f.id; draw(); }, { 'aria-label': `Disconnect ${f.name}`, disabled: s.locked || s.pairing?.busy }))),
         access?.wrong && el('div', { class: 'more' }, wrong(access.wrong)),
         leaving && el('div', { class: 'more' }, el('small', {}, 'Outpost will finish disconnecting when it can reach CloudReady.')),
         confirm && el('div', { class: 'more', role: 'alert' },
@@ -607,7 +588,7 @@ nav small { font-weight: 700; }
               disconnecting = '';
               act('disconnect-product', f.id);
               draw();
-            }, { disabled: s.locked }),
+            }, { disabled: s.locked || s.pairing?.busy }),
             button('link', 'Cancel', () => { disconnecting = ''; draw(); }))));
     }));
   }
@@ -657,7 +638,7 @@ nav small { font-weight: 700; }
             el('div', { class: 'agent' }, el('b', { class: 'name' }, m.name), el('small', {}, m.about)),
             button('btn', 'Undo', () => act('undo-move', m.id), { 'aria-label': `Undo moving the projects of ${m.name}`, disabled: s.locked })))),
           el('section', { key: 'connect' }, el('div', { class: 'text' },
-            button('btn blue', 'Connect a product', () => openPair(), { disabled: !s.canPair || p.busy })))];
+            button('btn blue', 'Connect a product', () => openPair(), { disabled: s.locked || !s.canPair || p.busy })))];
       },
     },
 
@@ -669,12 +650,16 @@ nav small { font-weight: 700; }
         if (a.test) return asks(a.test);
         if (form) return typing(a);
         const row = (k, button) => el('div', { class: 'line set', key: k.id }, kindIcon(k.icon),
-          el('div', { class: 'grow two' }, el('b', {}, k.name), k.doing.text && el('small', { class: k.doing.tone, role: 'status' }, k.doing.text)), button);
+          el('div', { class: 'grow two' }, el('b', {}, k.name), k.doing.text && el('small', { class: k.doing.tone, role: 'status' }, k.doing.text),
+            k.icon === 'gemini' && !k.doing.text.includes('Gemini CLI (gemini) is legacy.') && el('small', { class: 'held gemini-notice' }, 'Gemini CLI (gemini) is legacy. We recommend using Antigravity CLI (agy) for a better experience')), button);
         const goes = (k) => removing === k.id && el('div', { class: 'more', key: `goes ${k.id}`, role: 'alert' }, el('span', { class: 'small' }, `Remove ${k.name} from Outpost? Its program, its login and its settings stay as they are.`),
           el('div', { class: 'saves' }, button('btn blue', 'Remove it', () => { removing = ''; act('remove-agent', k.id); draw(); }), button('link small', 'Cancel', () => { removing = ''; draw(); })));
         const remove = (k) => k.added && button('btn', 'Remove', () => { removing = k.id; draw(); }, { 'aria-label': `Remove ${k.name}`, disabled: s.locked });
-        return [tried && wrong(a.wrong) && el('div', { class: 'text', key: 'wrong' }, wrong(a.wrong)),
-          el('section', { key: 'on' }, el('h2', {}, 'Turned on'), el('div', { class: 'rows' }, a.on?.map((k) => el('div', { key: k.id }, row(k, button('btn', 'Change', () => {
+        return [el('div', { class: 'set', key: 'discovery' },
+          el('small', { class: 'grow ' + (a.refreshStatus?.tone || ''), role: 'status', 'aria-live': 'polite' }, a.refreshing ? 'Looking for installed agents…' : a.refreshStatus?.text || ''),
+          button('btn', 'Refresh', () => { if (!a.refreshing) act('refresh-agents'); }, { 'aria-disabled': String(!!a.refreshing), 'aria-label': 'Refresh installed agents' })),
+          tried && wrong(a.wrong) && el('div', { class: 'text', key: 'wrong' }, wrong(a.wrong)),
+          el('section', { key: 'on' }, el('h2', {}, 'Enabled Agents'), el('div', { class: 'rows' }, a.on?.map((k) => el('div', { key: k.id }, row(k, button('btn', 'Change', () => {
             changing = changing === k.id ? '' : k.id;
             removing = '';
             draw();
@@ -687,9 +672,10 @@ nav small { font-weight: 700; }
             el('div', { class: 'answers' }, k.added && button('btn', 'Test again', () => { tried = true; act('test-agent', k.id); }, { 'aria-label': `Test ${k.name} again`, disabled: off }),
               button('btn', 'Turn off', () => act('turn-off', k.id), { 'aria-label': `Turn off ${k.name}`, disabled: s.locked }), remove(k))), goes(k)))),
           !a.on?.length && note('None, so no agent can start here.')),
-          a.off?.length && el('section', { key: 'off' }, el('h2', {}, 'Found here, not turned on'), el('div', { class: 'rows' }, a.off.map((k) => el('div', { key: k.id }, row(k, [remove(k),
+          a.off?.length && el('section', { key: 'off' }, el('h2', {}, 'Found Agents'), el('div', { class: 'rows' }, a.off.map((k) => el('div', { key: k.id }, row(k, [remove(k),
             button('btn', 'Turn on', () => { if (k.needs) type(k.form); else { tried = true; act('turn-on', k.id); } }, { 'aria-label': `Turn on ${k.name}`, disabled: off })]), goes(k))))),
-          (a.adds || a.note) && el('section', { key: 'add' }, el('div', { class: 'text' }, a.note && el('small', {}, a.note), a.adds && button('btn', 'Add another agent', () => type({ command: '', name: '', login: '' }), { disabled: off })))];
+          (a.adds || a.note) && el('section', { key: 'add' }, el('div', { class: 'text' }, a.note && el('small', {}, a.note), a.adds && button('btn', "Don't see your agent here? Any agent which supports Agent Client Protocol (ACP) can be added.", () => type({ command: '', name: '', login: '' }), { disabled: off }),
+            button('link small', 'Or submit a PR to add it.', () => act('agent-list'))))];
       },
     },
 
@@ -697,35 +683,14 @@ nav small { font-weight: 700; }
       name: 'Permissions',
       parts() {
         const s = state.settings;
-        const delegate = (p) => {
-          if (!p.allowed) return;
-          const chosen = draftOperator.get(p.id) ?? '';
-          const eligible = p.users?.some((user) => user.id === chosen);
-          const select = el('select', { id: `operator-${p.id}`, disabled: s.locked || !p.canAllow,
-            change: (id) => { draftOperator.set(p.id, id); draw(); } },
-            el('option', { value: '', selected: !chosen }, 'Choose a product member'),
-            p.users?.map((user) => el('option', { key: user.id, value: user.id, selected: chosen === user.id }, user.name)));
-          const current = p.users?.find((user) => user.id === p.operator);
-          return el('div', { class: 'two', key: 'delegate' },
-            el('label', { for: `operator-${p.id}` }, 'Web operator'),
-            el('small', {}, current ? `${current.name} can approve operator requests in CloudReady.` : 'Approve a product member to answer operator requests in CloudReady.'),
-            select,
-            el('div', { class: 'answers' }, button('btn', 'Approve delegate', () => {
-              act('operator', p.id, chosen);
-              draftOperator.delete(p.id);
-            }, { disabled: s.locked || !p.canAllow || !eligible || chosen === p.operator }),
-            p.operator && button('link', 'Remove delegate', () => { act('operator', p.id, 'none'); draftOperator.delete(p.id); }, { disabled: s.locked })));
-        };
         return [s.connections?.filter((p) => p.active && !p.disconnecting).map((p) => el('section', { key: p.id }, el('h2', {}, p.name),
           el('div', { class: 'text whole' },
             el('div', { class: 'two' }, el('b', {}, 'Product access'), el('small', {}, p.folder), el('small', {}, p.sandbox),
-              el('small', { role: 'status' }, p.allowed ? 'Allowed on this computer' : p.grant ? 'Waiting for local approval' : 'Waiting for a Can use grant in CloudReady'),
-              p.grant && el('small', {}, p.grant), p.users?.length && el('small', {}, p.users.map((user) => user.name).join(', '))),
+              el('small', { role: 'status' }, p.allowed ? 'Allowed on this computer' : 'Waiting for local approval')),
             p.wrong && wrong(p.wrong),
             el('div', { class: 'answers' }, p.allowed
               ? button('btn', 'Revoke local approval', () => act('allow-product', p.id, 'no'), { disabled: s.locked })
-              : button('btn blue', 'Allow product use', () => act('allow-product', p.id, 'yes'), { disabled: !p.canAllow || s.locked })),
-            delegate(p)))),
+              : button('btn blue', 'Allow product use', () => act('allow-product', p.id, 'yes'), { disabled: !p.canAllow || s.locked }))))),
           s.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
             rows(g.settings, s.locked, (id, value) => act('set', id, value)), g.notes?.map(note)))];
       },
@@ -769,24 +734,6 @@ nav small { font-weight: 700; }
       },
     },
 
-    users: {
-      name: 'Users',
-      is: () => state.settings.users?.length,
-      title: () => user()?.name,
-      parts() {
-        const s = state.settings, p = user();
-        if (!p) return [note('What agents of others may, for each person. They never get more than your own agents.'), s.users.map((u, i) => el('section', { key: `product ${i}` }, el('h2', {}, u.product),
-          u.all.map((one) => el('div', { class: 'set', key: one.id }, el('span', { class: 'grow two' }, one.name, twice(one) && el('small', {}, one.id)), one.own && el('small', { key: 'own' }, 'Own permissions'),
-            button('btn', 'Permissions', show(one.id), { 'aria-label': `Permissions of ${one.name}` }))), u.more && note(u.more)))];
-        return [el('div', { class: 'text', key: 'back' }, twice(p) && el('small', {}, p.id), button('link small', 'All users', show(''))),
-          el('section', { key: `user ${p.id}` }, rows(s.own.map((one, i) => ({ ...one, value: p.is[i] })), s.locked, (id, value) => act('set-for', id, value, undefined, p.id)),
-            note('Their agents never get more than your own. What you take away counts at once, also for agents that run.')),
-          p.own && el('section', { key: 'as others' }, el('div', { class: 'line set' }, el('span', { class: 'grow two' }, 'Own permissions', el('small', {}, 'Without them, they have what all others have')),
-            button('btn', 'Remove', () => permit('as others', '', () => act('as-others', undefined, undefined, undefined, p.id)), { 'aria-label': `Remove the own permissions of ${p.name}`, disabled: s.locked })), surely('as others'))];
-      },
-    },
-
-
     sites: {
       name: 'Refused websites',
       is: () => state.settings.refused?.length,
@@ -822,7 +769,7 @@ nav small { font-weight: 700; }
   /** Opens a page. The keyboard stays at the menu. */
   function turn(to) {
     page = to;
-    unfolded = who = '';
+    unfolded = '';
     sure = draft = form = undefined;
     changing = removing = '';
     tried = false;
@@ -843,7 +790,7 @@ nav small { font-weight: 700; }
         return el('button', { type: 'button', key: id, class: mark && 'held', 'aria-current': id === page && 'page', disabled: !!q, press: () => turn(id) }, one.name, mark && el('small', { class: 'held' }, mark));
       })),
       el('div', { key: 'right', class: 'right' }, q ? el('div', { class: 'page', key: 'question', tabindex: '-1' }, asks(q))
-        : [el('div', { class: 'page', key: page + who + productFor, tabindex: '-1' }, page === 'folders' && productBreadcrumbs(s), open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
+        : [el('div', { class: 'page', key: page + productFor, tabindex: '-1' }, page === 'folders' && productBreadcrumbs(s), open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
     ];
   }
 
@@ -853,10 +800,9 @@ nav small { font-weight: 700; }
     if (view === 'terminals' && !state.terminals?.length) view = 'home';
     if (pages[page].is && !pages[page].is()) page = 'permissions';
     if (productFor !== null && !state.settings.folders?.some((f) => f.id === productFor)) productFor = null;
-    if (who && !user()) who = unfolded = ''; // they are gone
     if (sure && (state.settings.locked || state.settings.question)) sure = undefined;
     const q = apart ? state.settings.question : state.question;
-    const now = JSON.stringify([q?.id, apart ? page + who + (state.settings.agents.test?.id ?? '') : [view, state.asks?.map((q) => q.id)]]);
+    const now = JSON.stringify([q?.id, apart ? page + (state.settings.agents.test?.id ?? '') : [view, state.asks?.map((q) => q.id)]]);
     if (now !== order) settled = performance.now() + SETTLE;
     order = now;
     const has = document.activeElement;
@@ -917,7 +863,7 @@ nav small { font-weight: 700; }
       state = next;
       limit = undefined;
       const { test } = next.settings.agents;
-      if (test && test.id !== tested) form = undefined; // it is taken
+      if (test?.id !== tested) { form = undefined; copiedProblems = undefined; } // it is taken
       tested = test?.id;
       const browser = next.settings.browser; // the text is taken
       if (browser.preferred.value === 'other' && browser.other === draft?.trim() || browser.about.some((one) => one.value === 'other' && one.cant)) draft = undefined;

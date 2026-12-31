@@ -36,7 +36,7 @@ Outpost runs the agent you choose. On Linux, or on macOS without the sandbox, ch
 
 ## Install
 
-In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Folders → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
+In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Products → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
 
 After CloudReady shows the connection, open that Outpost’s **Permissions** to choose who can see or use it. Approve use on the computer from **Permissions** in Outpost. You also control the sandbox, protected commands, and which local GitHub or deployment logins an agent may use. Existing personal Outposts can continue to connect during the rollout.
 
@@ -48,7 +48,7 @@ Outpost is tested automatically on Linux, macOS and Windows. On macOS, the sandb
 
 ### Upgrade an existing connection
 
-In **General → Product connection keys**, select **Use product key** for a product, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
+In **Products → Manage**, select **Use product key** for a product, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
 
 ## How it works
 
@@ -65,7 +65,7 @@ Each product that a computer is connected to has a folder of its own there. Choo
 
 - **Every agent of a product can open everything in its folder**, including keys in files such as `.env`. With the sandbox on, it sees nothing of your other products. [Without it](#without-the-sandbox), the folder is only where your agents start.
 - **No other product can be in it, in a folder in it, or around it**, also not through a link. Outpost suggests a new one, such as `~/products/shop`. It only moves your projects when you say so, and never copies or deletes them.
-- **To change it**, choose "Folders" in the settings of Outpost, or run `outpost folders`. Your agents that run keep the earlier one until you [restart them](#after-a-change), and those of others stop.
+- **To change it**, choose "Products" in the settings of Outpost, or run `outpost folders`. Your agents that run keep the earlier one until you [restart them](#after-a-change), and those of others stop.
 - **After an update from Outpost 0.3**, your products go on in the one folder that they share, for your own agents only. Their agents can open each other's projects until you give each product its own. When a product worked in one project there, and all worktrees of that are in it, Outpost suggests that project.
 - **Projects can move along** when you give one of these products a new folder. See [Moving projects](#moving-projects).
 - **An agent starts in the project that was used last for its product**, or else in the repository with the same name as the product. When there is neither, it starts in the folder itself. It can go to another project at any time, and push and create pull requests there.
@@ -80,7 +80,7 @@ When products share a folder and you give one of them another, Outpost lists the
 - **Moving is renaming**, so it only works on the same disk. Nothing is copied, deleted or replaced.
 - **Outpost first looks for what is in the way:** an agent, a file that is there already, a link or a Git setting that would lead nowhere, a locked worktree that isn't there, or a program of yours that has a file open or works there. Then it moves nothing and says why. On Windows, open files are only noticed while moving, and everything moves back.
 - **All of it moves, or nothing.** Each step is written down first. After a crash or a power cut, Outpost finishes the move or takes it back before any agent starts.
-- **To undo it**, choose "Folders" in the settings of Outpost, or run `outpost folders`. It works as long as nothing else is in the old places.
+- **To undo it**, choose "Products" in the settings of Outpost, or run `outpost folders`. It works as long as nothing else is in the old places.
 - **What has the old paths needs the new ones**, such as terminals, editors, scripts and Python environments. Claude Code keeps its sessions by path, so an agent whose project moved doesn't continue its old session, but starts with what its chat has.
 
 ## Who can use it
@@ -116,8 +116,7 @@ They are a normal window, which you can move, resize and minimize. It stays open
 - **Agents** has the agents of this computer, its default agent, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
-- **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
-- **Folders** shows which folder each product uses. Here you can change a folder, connect a product, or disconnect it. Disconnect stops that product’s agents on this computer.
+- **Products** shows which folder each product uses. Here you can change a folder, connect a product, or disconnect it. Disconnect stops that product’s agents on this computer.
 - **Refused websites** is there when agents couldn't open some. You can add them to the list.
 
 **The agent limit** is how many agents run at a time on this computer. It counts at once, and also for agents of others. When you choose fewer than are running, none of them is stopped, and no new one starts until there is room. `outpost limit <number>` does the same.
@@ -335,10 +334,10 @@ The relay is available without a sandbox and to regular commands in the Linux sa
 
 ### Permissions of one person
 
-In "Users" in the settings, each person who can use your products here has a page. There you choose what their agents may do: start for a new chat, files, commands, commits, branches and pull requests, and whether you or they are asked about main and deploying. In a terminal it is `outpost permissions --user "Nora Lindqvist" --deploy never`, and `outpost permissions --users` shows who there is.
+CloudReady manages people and their access to products. Outpost’s desktop Settings shows product connections and local limits. Legacy per-person permissions remain available in the terminal: `outpost permissions --user "Nora Lindqvist" --deploy never`, and `outpost permissions --users` shows who there is.
 
 - **Nobody gets more than your own agents.** When you take something away from yours, everyone has it no longer.
-- **Until you change something for someone**, they have what your agents have, and are treated on main and deploying as "Agents of others" says. "Remove" on their page, or `--as-others`, brings that back.
+- **Until you change something for someone**, they have what your agents have, and are treated on main and deploying as "Agents of others" says. `--as-others` brings that back.
 - **It counts for the person, not the name.** When two have the same name, you see their ids too, and a command needs the id.
 - **The sandbox, the internet and the graphics card** are the same for everyone.
 - **What you chose for someone stays** when they can't use your products here any more, and counts again when they can. `outpost permissions --users` still shows them, and `--as-others` takes it away.

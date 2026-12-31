@@ -17,6 +17,7 @@ void windowMake(int which, const char *html, const char *title, const char *icon
 void windowRun(int which, const char *script);
 void windowFree(bool given, int x, int y, int *free);
 void windowFrame(int *w, int *h);
+void windowMinimum(int w, int h);
 void windowPlace(int which, int x, int y, int w, int h);
 void windowStyle(int which, bool framed);
 void windowShow(int which, bool atIcon, bool front);

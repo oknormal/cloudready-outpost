@@ -1,5 +1,7 @@
 package window
 
+import "math"
+
 // Rect is a part of the screen, with y from the top.
 type Rect struct{ X, Y, W, H int }
 
@@ -7,7 +9,7 @@ type Rect struct{ X, Y, W, H int }
 const Gap = 8
 
 // Least is how small the person can make the window of the settings, in pixels of the page.
-var Least = Size{W: 420, H: 360}
+var Least = Size{W: 780, H: 580}
 
 // Titles are what stands in the title bars, and in the list of the windows that are open.
 var Titles = map[Which]string{Small: "CloudReady Outpost", Apart: "Outpost settings"}
@@ -37,4 +39,15 @@ func Place(at *Point, size Size, free Rect, gap int) Rect {
 	r.X = min(max(r.X, free.X+gap), free.X+free.W-gap-r.W)
 	r.Y = min(max(r.Y, free.Y+gap), free.Y+free.H-gap-r.H)
 	return r
+}
+
+// SettingsBounds converts content sizes to native bounds. Frame is the native
+// decoration size; free and gap use native units too. On small displays both
+// the opening size and resize limit fit the available work area.
+func SettingsBounds(content Size, scale float64, frame Size, free Rect, gap int) (size, least Size) {
+	pixels := func(n int) int { return int(math.Ceil(float64(n)*scale - 0.001)) }
+	fit := func(n, available, inset int) int { return min(pixels(n)+inset, max(1, available-2*gap)) }
+	least = Size{fit(Least.W, free.W, frame.W), fit(Least.H, free.H, frame.H)}
+	size = Size{max(least.W, fit(content.W, free.W, frame.W)), max(least.H, fit(content.H, free.H, frame.H))}
+	return
 }

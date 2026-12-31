@@ -360,7 +360,7 @@ The Windows files aren't signed:
 
 Run `outpost open` on the computer. If the program is outside your PATH, use `~/.local/bin/outpost open` on Linux or macOS. In Windows PowerShell use `& "$env:LOCALAPPDATA\Programs\cloudready-outpost\outpost.exe" open`.
 
-In CloudReady, go to the product’s **Settings → Outposts → Connect an Outpost** and create a pairing code. In the Outpost window, go to **Folders → Connect a product** and enter that code. Check the product name and choose a folder dedicated to it. Each product gets its own connection and workspace.
+In CloudReady, go to the product’s **Settings → Outposts → Connect an Outpost** and create a pairing code. In the Outpost window, go to **Products → Connect a product** and enter that code. Check the product name and choose a folder dedicated to it. Each product gets its own connection and workspace.
 
 Once CloudReady shows the new connection, open its **Permissions** to grant access. The computer operator approves use in Outpost **Permissions**. One-time pairing codes expire after 10 minutes. A new code can be created in CloudReady if needed.
 

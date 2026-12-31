@@ -28,3 +28,28 @@ func TestPlace(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		scale          float64
+		content, frame Size
+		free           Rect
+		gap            int
+		size, least    Size
+	}{
+		{"opening", 1, Size{400, 360}, Size{}, Rect{W: 1920, H: 1080}, 8, Size{780, 580}, Size{780, 580}},
+		{"restoring larger", 1, Size{1000, 700}, Size{16, 39}, Rect{W: 1920, H: 1080}, 8, Size{1016, 739}, Size{796, 619}},
+		{"fractional scale and decorations", 1.25, Size{780, 580}, Size{20, 48}, Rect{W: 1920, H: 1080}, 10, Size{995, 773}, Size{995, 773}},
+		{"retina native pixels", 2, Size{780, 580}, Size{32, 78}, Rect{W: 3840, H: 2160}, 16, Size{1592, 1238}, Size{1592, 1238}},
+		{"smaller display", 1, Size{1000, 700}, Size{16, 39}, Rect{W: 700, H: 550}, 8, Size{684, 534}, Size{684, 534}},
+		{"high DPI small work area", 1.5, Size{780, 580}, Size{24, 58}, Rect{W: 1100, H: 850}, 12, Size{1076, 826}, Size{1076, 826}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, least := SettingsBounds(tc.content, tc.scale, tc.frame, tc.free, tc.gap)
+			if got != tc.size || least != tc.least {
+				t.Fatalf("size %v minimum %v, want %v and %v", got, least, tc.size, tc.least)
+			}
+		})
+	}
+}
