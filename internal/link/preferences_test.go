@@ -40,3 +40,15 @@ func TestAccountPolicySkipsPairedProtocolsOnDowngrade(t *testing.T) {
 		}
 	}
 }
+
+func TestProductOnlyNeverDowngradesToPersonalIdentities(t *testing.T) {
+	l := &Link{}
+	for _, speaks := range []string{"[9,10,11,12,13]", "[12]", "[13]"} {
+		r := &http.Response{StatusCode: 409, Body: io.NopCloser(strings.NewReader(`{"speaks":` + speaks + `}`))}
+		if err := l.greeted(r, protocol.ProductOnly); err == nil {
+			t.Fatal("accepted an older server")
+		} else if _, ok := err.(olderError); ok {
+			t.Fatal("downgraded product-only work", err)
+		}
+	}
+}

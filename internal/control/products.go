@@ -125,7 +125,7 @@ func (p *productLink) has(all []protocol.ForProduct) {
 			break
 		}
 	}
-	if operator := p.record.Operator; operator != "" && !p.eligibleOperator(operator) {
+	if operator := p.record.Operator; p.version < protocol.ProductOnly && operator != "" && !p.eligibleOperator(operator) {
 		if err := p.control.config.Store.ChangeProductBinding(p.record.ProductConnection, func(b *settings.ProductBinding) {
 			if b.Operator == operator {
 				b.Operator = ""
@@ -222,6 +222,8 @@ func (c *Control) sharedFor(scope *productLink, product string) error {
 		return errors.New("the product connection is gone")
 	case scope == nil && (s.Runner == "" || s.Runner != c.runner):
 		return errors.New("it isn't sure who runs this computer")
+	case scope != nil && scope.version >= protocol.ProductOnly && (len(s.People) != 0 || scope.record.Operator != ""):
+		return errors.New("legacy personal rules require an explicit reviewed upgrade before product-only work can run")
 	case p == nil:
 		return errors.New("this computer isn't connected to that product")
 	case scope != nil && !scope.record.Approved, scope == nil && p.Others != protocol.Yes:

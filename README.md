@@ -36,11 +36,11 @@ Outpost runs the agent you choose. On Linux, or on macOS without the sandbox, ch
 
 ## Install
 
-In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Folders → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
+In the product’s CloudReady settings, go to **Outposts → Connect an Outpost**. Install Outpost on the computer and create a pairing code in CloudReady. On the computer, open **Products → Connect a product**, enter the code, then check the product and choose its folder. The computer connects using that product’s key. It can connect additional products the same way.
 
 After CloudReady shows the connection, open that Outpost’s **Permissions** to choose who can see or use it. Approve use on the computer from **Permissions** in Outpost. You also control the sandbox, protected commands, and which local GitHub or deployment logins an agent may use. Existing personal Outposts can continue to connect during the rollout.
 
-Existing account connections also support product model and reasoning choices. Keep the product's folder configured in Outpost; your own computer can discover and check its enabled agents while sharing and the sandbox are off. Catalogs refresh daily, on request and after reconnect without a work prompt. Choices are verified again before managed work starts. Sharing and guest permissions still apply to other people's runs. An older client or server can continue default starts, but needs the account protocol 13 update for product choices; paired connections keep protocol 12. Each product has its own choices, even on the same computer, and previous personal choices are not copied into them.
+Existing account connections also support product model and reasoning choices. Keep the product's folder configured in Outpost; your own computer can discover and check its enabled agents while sharing and the sandbox are off. Catalogs refresh daily, on request and after reconnect without a work prompt. Choices are verified again before managed work starts. Sharing and guest permissions still apply to other people's runs. An older client or server can continue default starts, but needs the account protocol 13 update for product choices; legacy paired connections keep protocol 12, while new product-only connections require protocol 14. Each product has its own choices, even on the same computer, and previous personal choices are not copied into them.
 
 [Installing Outpost](docs/installing.md) has the same steps for each system, with how to check a download, so you can also follow them yourself. The files for macOS are signed and notarized by Apple. The files for Windows aren't signed.
 
@@ -48,7 +48,7 @@ Outpost is tested automatically on Linux, macOS and Windows. On macOS, the sandb
 
 ### Upgrade an existing connection
 
-In **General → Product connection keys**, select **Use product key** for a product, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
+In **Products → Manage**, select **Use product key** for an eligible shared connection, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
 
 ## How it works
 
@@ -116,8 +116,7 @@ They are a normal window, which you can move, resize and minimize. It stays open
 - **Agents** has the agents of this computer, its default agent, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
-- **Users** has everyone else who can use your products here, with a page for [the permissions of each](#permissions-of-one-person).
-- **Folders** shows which folder each product uses. Here you can change a folder, connect a product, or disconnect it. Disconnect stops that product’s agents on this computer.
+- **Products** shows each product’s folder and connection state. Manage changes its folder or key; you can also connect or disconnect a product. Disconnect stops that product’s agents on this computer.
 - **Refused websites** is there when agents couldn't open some. You can add them to the list.
 
 **The agent limit** is how many agents run at a time on this computer. It counts at once, and also for agents of others. When you choose fewer than are running, none of them is stopped, and no new one starts until there is room. `outpost limit <number>` does the same.
@@ -335,14 +334,9 @@ The relay is available without a sandbox and to regular commands in the Linux sa
 
 ### Permissions of one person
 
-In "Users" in the settings, each person who can use your products here has a page. There you choose what their agents may do: start for a new chat, files, commands, commits, branches and pull requests, and whether you or they are asked about main and deploying. In a terminal it is `outpost permissions --user "Nora Lindqvist" --deploy never`, and `outpost permissions --users` shows who there is.
+CloudReady manages product membership and grants. New Outpost product connections receive opaque work references without user names, IDs or a roster. Outpost enforces the product’s folder, sandbox, limits and local approvals. There is no Users page.
 
-- **Nobody gets more than your own agents.** When you take something away from yours, everyone has it no longer.
-- **Until you change something for someone**, they have what your agents have, and are treated on main and deploying as "Agents of others" says. "Remove" on their page, or `--as-others`, brings that back.
-- **It counts for the person, not the name.** When two have the same name, you see their ids too, and a command needs the id.
-- **The sandbox, the internet and the graphics card** are the same for everyone.
-- **What you chose for someone stays** when they can't use your products here any more, and counts again when they can. `outpost permissions --users` still shows them, and `--as-others` takes it away.
-- Only you can change this, on this computer. CloudReady shows it.
+Legacy connections retain their saved personal rules and operator delegation. The legacy terminal controls (`outpost permissions --users`, `--user` and `--as-others`) remain available to review those saved rules. Product-only upgrade is blocked while personal rules remain: review the intended access in CloudReady and explicitly reconcile the local rules first. An upgrade never silently deletes them or broadens access. Existing legacy product keys keep their old protocol until explicitly replaced with a new product connection.
 
 ### After a change
 

@@ -60,7 +60,7 @@ func TestPageKnowsAll(t *testing.T) {
 	}
 	did = append(did, string(window.TryAgain), string(window.LogIn), string(window.FinishMove)) // come with their button
 	all := []window.Do{window.OpenSite, window.OpenSettings, window.OpenChat, window.OpenPage, window.Stop, window.StopAll, window.Migrate, window.TryAgain, window.LogIn,
-		window.Quit, window.Answer, window.ChooseFolder, window.Set, window.SetFor, window.AsOthers, window.Limit, window.Rename, window.AddSite, window.AskProducts, window.UndoMove, window.FinishMove, window.Restarts, window.Seen,
+		window.Quit, window.Answer, window.ChooseFolder, window.Set, window.Limit, window.Rename, window.AddSite, window.AskProducts, window.UndoMove, window.FinishMove, window.Restarts, window.Seen,
 		window.UpdateIt, window.CheckNow, window.LookAgain, window.MakeDefault, window.TurnOn, window.TurnOff, window.TestAgent, window.RemoveAgent, window.AddAgent,
 		window.PairLook, window.PairChoose, window.PairConnect, window.PairCancel, window.AllowProduct, window.Operator, window.RotateLook, window.DisconnectProduct, window.UpgradeList, window.UpgradeReview}
 	for _, do := range all {

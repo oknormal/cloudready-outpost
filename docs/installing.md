@@ -360,7 +360,7 @@ The Windows files aren't signed:
 
 Run `outpost open` on the computer. If the program is outside your PATH, use `~/.local/bin/outpost open` on Linux or macOS. In Windows PowerShell use `& "$env:LOCALAPPDATA\Programs\cloudready-outpost\outpost.exe" open`.
 
-In CloudReady, go to the product’s **Settings → Outposts → Connect an Outpost** and create a pairing code. In the Outpost window, go to **Folders → Connect a product** and enter that code. Check the product name and choose a folder dedicated to it. Each product gets its own connection and workspace.
+In CloudReady, go to the product’s **Settings → Outposts → Connect an Outpost** and create a pairing code. In the Outpost window, go to **Products → Connect a product** and enter that code. Check the product name and choose a folder dedicated to it. Each product gets its own connection and workspace.
 
 Once CloudReady shows the new connection, open its **Permissions** to grant access. The computer operator approves use in Outpost **Permissions**. One-time pairing codes expire after 10 minutes. A new code can be created in CloudReady if needed.
 
@@ -430,3 +430,5 @@ An older version, one that you compiled and one whose program your user can't wr
 **Queued** means the agent answered a follow-up delivered with a CloudReady tool result during the same turn. If it makes no more CloudReady calls, the message waits for the next turn. No permission change is needed.
 
 Track [Gemini CLI #30048](https://github.com/google-gemini/gemini-cli/issues/30048) for native steering. Before enabling it, verify that the installed CLI supports the extension, the current turn continues, and each message is delivered once. A second prompt can cancel active work.
+
+New connections use the product’s pairing code in **Outpost Settings → Products → Connect a product**. They require compatible protocol 14 support in CloudReady; they wait when the server is older. Account login is retained for an existing legacy shared connection, not as a fallback for new product setup. Legacy personal rules must be reviewed before upgrading; keep their existing connection while that review is outstanding.

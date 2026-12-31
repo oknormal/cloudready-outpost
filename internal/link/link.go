@@ -196,7 +196,10 @@ func (l *Link) once(above context.Context, woke <-chan struct{}) (time.Duration,
 	if strings.HasPrefix(l.client.credential, "gc_") {
 		version = protocol.AccountPolicy
 	} else if strings.HasPrefix(l.client.credential, "gcp_") {
-		version = protocol.Catalogs
+		version = protocol.ProductOnly
+		if l.client.legacyProduct {
+			version = protocol.Catalogs
+		}
 	}
 	hello, answer, err := l.greet(ctx, version)
 	if older := olderError(0); errors.As(err, &older) {
@@ -324,7 +327,7 @@ func (l *Link) greeted(answer *http.Response, version int) error {
 		if slices.Contains(speaks.Speaks, version) {
 			return errors.New("CloudReady refused a version that it speaks")
 		}
-		for candidate := version - 1; version != protocol.AccountPolicy && candidate >= protocol.ProductScoped; candidate-- {
+		for candidate := version - 1; version != protocol.AccountPolicy && version != protocol.ProductOnly && candidate >= protocol.ProductScoped; candidate-- {
 			if slices.Contains(speaks.Speaks, candidate) {
 				return olderError(candidate)
 			}

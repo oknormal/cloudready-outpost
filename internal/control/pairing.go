@@ -405,12 +405,16 @@ func (p *productLink) access() ProductAccess {
 			found.Users = others(*one, p.runner, "")
 		}
 	}
+	if p.record.ProductOnly && (len(c.settings.People) != 0 || p.record.Operator != "") {
+		found.Wrong = "Legacy personal rules require a reviewed upgrade before product-only work can run."
+		return found
+	}
 	found.CanAllow = !p.record.Disconnecting && found.Grant != "" && p.status.State == link.Connected && sandbox == protocol.SandboxOn && found.Folder != ""
 	return found
 }
 
 func (p *productLink) eligibleOperator(id string) bool {
-	return id != "" && p.wanted != nil && p.wanted.Others != protocol.Nobody &&
+	return p.version < protocol.ProductOnly && id != "" && p.wanted != nil && p.wanted.Others != protocol.Nobody &&
 		slices.ContainsFunc(p.wanted.Users, func(one protocol.Person) bool { return one.ID == id && id != p.runner })
 }
 

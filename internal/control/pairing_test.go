@@ -304,9 +304,32 @@ func mockProduct(id, name, code string) *scopedTestProduct {
 	}
 }
 
+func productOnlyMessage(m protocol.FromServer) protocol.FromServer {
+	switch v := m.(type) {
+	case protocol.Connected:
+		v.Runner = "product_connection"
+		return v
+	case protocol.Products:
+		for i := range v.Products {
+			v.Products[i].Users = []protocol.Person{}
+			v.Products[i].People = 0
+		}
+		return v
+	case protocol.Start:
+		v.By = protocol.Person{ID: v.Start, Name: "Product"}
+		v.Own = false
+		v.Name = ""
+		v.Takes = ""
+		return v
+	}
+	return m
+}
+
 func sendScoped(t *testing.T, p *scopedTestProduct, m protocol.FromServer) {
 	t.Helper()
-	data, err := protocol.Write(m, protocol.ProductScoped)
+	// Test peer follows the product-only wire contract.
+	m = productOnlyMessage(m)
+	data, err := protocol.Write(m, protocol.ProductOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,6 +593,9 @@ func mockScopedAndLegacy(t *testing.T, ready <-chan settings.Store, migration *m
 				protocol.Connected{Connection: "conn_" + p.product.ID, Name: p.product.Name, Runner: "outpost_" + p.product.ID},
 				protocol.Products{Products: []protocol.ForProduct{{ID: p.product.ID, Name: p.product.Name, Others: protocol.Some, People: 1, Work: protocol.Open, Users: []protocol.Person{p.actor}}}},
 			} {
+				if hello.Protocol == protocol.ProductOnly {
+					m = productOnlyMessage(m)
+				}
 				data, err := protocol.Write(m, hello.Protocol)
 				if err != nil {
 					t.Error(err)
@@ -653,7 +679,7 @@ func TestScopedPairingUsesSameClaimAndNeedsLocalApproval(t *testing.T) {
 	ready <- store
 	id := reviewPairing(t, c, "ab3cdef5gh", folder)
 	hello := scopedHello(t, p)
-	if hello.Protocol != protocol.Catalogs || hello.Prompt != "" || len(hello.Terminals) != 0 || len(hello.Products) != 1 ||
+	if hello.Protocol != protocol.ProductOnly || hello.Prompt != "" || len(hello.Terminals) != 0 || len(hello.Products) != 1 ||
 		hello.Products[0].Product != id || hello.Products[0].Others != protocol.No {
 		t.Errorf("scoped hello leaked other inventory or implied local consent: %+v", hello)
 	}
@@ -701,7 +727,7 @@ func TestScopedPairingUsesSameClaimAndNeedsLocalApproval(t *testing.T) {
 	fake.Eventually(t, "revoking local approval stopped the agent", func() bool { return a.Ctx.Err() != nil })
 }
 
-func TestTwoScopedProductsShareCapacityAndIsolateJobsAndDelegation(t *testing.T) {
+func TestTwoScopedProductsShareCapacityAndIsolateJobsAndLocalApproval(t *testing.T) {
 	folderA, folderB := pairTestFolder(t), pairTestFolder(t)
 	a, b := mockProduct("shop", "Shop", "AB3CD-EF5GH"), mockProduct("ledger", "Ledger", "JK6MN-PQ7RS")
 	ready := make(chan settings.Store, 1)
@@ -752,31 +778,32 @@ func TestTwoScopedProductsShareCapacityAndIsolateJobsAndDelegation(t *testing.T)
 	}()
 	q := scopedMessage(t, a, func(m protocol.AskPerson) bool { return m.Start == "start_1" && m.To == protocol.ToRunner })
 	c.SetProductOperator(a.product.ID, a.actor.ID)
-	h := scopedHello(t, a)
-	if h.Operator != a.actor.ID || len(h.Agents) != 1 || h.Agents[0].Start != "start_1" || b.streams.Load() != 1 {
-		t.Fatal("only Shop's connection should announce the delegate and rehydrate its current start")
+	if access := lookProduct(c, a.product.ID); access.Operator != "" {
+		t.Fatal("product-only connection accepted a personal operator")
 	}
-	scopedMessage(t, a, func(m protocol.AskPerson) bool { return m.Request == q.Request })
 	sendScoped(t, a, protocol.Answer{Request: q.Request, Allow: true})
-	sendScoped(t, b, protocol.Answer{Request: q.Request, Allow: true, By: a.actor.ID})
+	sendScoped(t, b, protocol.Answer{Request: q.Request, Allow: true})
 	select {
 	case <-answers:
-		t.Fatal("an unconfirmed actor or another product answered the operator's request")
+		t.Fatal("a remote answer or another product answered the local operator's request")
 	case <-time.After(100 * time.Millisecond):
 	}
-	sendScoped(t, a, protocol.Answer{Request: q.Request, Allow: true, By: a.actor.ID})
+	if !c.Answer(q.Request, true) {
+		t.Fatal("local operator could not approve the request")
+	}
 	select {
 	case answer := <-answers:
 		if !answer.Allow {
-			t.Fatal("the locally approved delegate's answer was refused")
+			t.Fatal("local operator's answer was refused")
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("the locally approved delegate did not answer")
+		t.Fatal("local operator did not answer")
 	}
+	h := protocol.Hello{}
 
 	b.drop <- struct{}{}
 	h = scopedHello(t, b)
-	if len(h.Agents) != 1 || h.Agents[0].Start != "start_1" || h.Operator != "" || a.streams.Load() != 2 ||
+	if len(h.Agents) != 1 || h.Agents[0].Start != "start_1" || h.Operator != "" || a.streams.Load() != 1 ||
 		agentA.Ctx.Err() != nil || agentB.Ctx.Err() != nil {
 		t.Fatal("Ledger's transient disconnect affected other work or failed to rehydrate its own")
 	}
@@ -785,7 +812,7 @@ func TestTwoScopedProductsShareCapacityAndIsolateJobsAndDelegation(t *testing.T)
 		p := lookProduct(c, b.product.ID)
 		return p != nil && !p.Active && agentB.Ctx.Err() != nil
 	})
-	if agentA.Ctx.Err() != nil || lookProduct(c, a.product.ID).Link.State != link.Connected || a.streams.Load() != 2 {
+	if agentA.Ctx.Err() != nil || lookProduct(c, a.product.ID).Link.State != link.Connected || a.streams.Load() != 1 {
 		t.Fatal("Ledger's revoked key affected Shop's link or job")
 	}
 	agentA.Host.Wake()
@@ -1226,7 +1253,7 @@ func checkMigrationRestart(t *testing.T, before, after protocol.Agreed) {
 	if !approved {
 		fake.Eventually(t, "the cloud grant awaits approval in product permissions", func() bool {
 			p := lookProduct(c, p.product.ID)
-			return p != nil && !p.Allowed && p.CanAllow && len(p.Users) == 1
+			return p != nil && !p.Allowed && p.CanAllow && len(p.Users) == 0
 		})
 		sendScoped(t, p, scopedStart(p, "start_still_denied"))
 		scopedMessage(t, p, func(a protocol.Agent) bool {

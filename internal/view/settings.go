@@ -223,7 +223,7 @@ func settingsOf(s control.State) Settings {
 		v.Others.Notes = []string{"They never get more than your own agents"}
 	}
 	if v.Users = usersOf(s); v.Users != nil {
-		v.Others.Notes = append(v.Others.Notes, "In Users, you can give each of them permissions of their own")
+		v.Others.Notes = append(v.Others.Notes, "Legacy personal rules stay in place until reviewed for a product upgrade")
 		for _, c := range s.Settings.ChoicesFor() {
 			v.Own = append(v.Own, settingOf(c))
 		}

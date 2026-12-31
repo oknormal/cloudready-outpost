@@ -57,6 +57,9 @@ func ReadFromServer(data []byte, version int) (FromServer, error) {
 	if err = fitsCatalog(m, version); err != nil {
 		return nil, err
 	}
+	if err = fitsProductOnly(m, version); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -118,11 +121,17 @@ func ReadFromComputer(data []byte, version int) (FromComputer, error) {
 	if err = fitsCatalog(m, version); err != nil {
 		return nil, err
 	}
+	if err = fitsProductOnly(m, version); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
 // Write gives a message as JSON on one line, for a connection of this version. An error means that the other side would refuse it.
 func Write(m Message, version int) ([]byte, error) {
+	if err := fitsProductOnly(m, version); err != nil {
+		return nil, err
+	}
 	m, err := in(m, version)
 	if err != nil {
 		return nil, err
@@ -303,6 +312,34 @@ func complete(data jsontext.Value, t reflect.Type) error {
 			if err := complete(value, f.Type); err != nil {
 				return fmt.Errorf("%s: %w", name, err)
 			}
+		}
+	}
+	return nil
+}
+
+// Modern product streams carry opaque work references, never a local identity or roster.
+func fitsProductOnly(m Message, version int) error {
+	if version != ProductOnly {
+		return nil
+	}
+	switch v := m.(type) {
+	case Connected:
+		if v.Runner != "product_connection" {
+			return errors.New("product connection cannot identify a person")
+		}
+	case Products:
+		for _, p := range v.Products {
+			if len(p.Users) != 0 || p.People != 0 {
+				return errors.New("product connection cannot carry a roster")
+			}
+		}
+	case Start:
+		if v.By.ID != v.Start || v.By.Name != "Product" || v.Own || v.Name != "" || v.Takes != "" {
+			return errors.New("product start must identify only its work")
+		}
+	case Answer:
+		if v.By != "" {
+			return errors.New("product connections use local operator approvals")
 		}
 	}
 	return nil

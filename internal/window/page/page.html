@@ -769,24 +769,6 @@ nav small { font-weight: 700; }
       },
     },
 
-    users: {
-      name: 'Users',
-      is: () => state.settings.users?.length,
-      title: () => user()?.name,
-      parts() {
-        const s = state.settings, p = user();
-        if (!p) return [note('What agents of others may, for each person. They never get more than your own agents.'), s.users.map((u, i) => el('section', { key: `product ${i}` }, el('h2', {}, u.product),
-          u.all.map((one) => el('div', { class: 'set', key: one.id }, el('span', { class: 'grow two' }, one.name, twice(one) && el('small', {}, one.id)), one.own && el('small', { key: 'own' }, 'Own permissions'),
-            button('btn', 'Permissions', show(one.id), { 'aria-label': `Permissions of ${one.name}` }))), u.more && note(u.more)))];
-        return [el('div', { class: 'text', key: 'back' }, twice(p) && el('small', {}, p.id), button('link small', 'All users', show(''))),
-          el('section', { key: `user ${p.id}` }, rows(s.own.map((one, i) => ({ ...one, value: p.is[i] })), s.locked, (id, value) => act('set-for', id, value, undefined, p.id)),
-            note('Their agents never get more than your own. What you take away counts at once, also for agents that run.')),
-          p.own && el('section', { key: 'as others' }, el('div', { class: 'line set' }, el('span', { class: 'grow two' }, 'Own permissions', el('small', {}, 'Without them, they have what all others have')),
-            button('btn', 'Remove', () => permit('as others', '', () => act('as-others', undefined, undefined, undefined, p.id)), { 'aria-label': `Remove the own permissions of ${p.name}`, disabled: s.locked })), surely('as others'))];
-      },
-    },
-
-
     sites: {
       name: 'Refused websites',
       is: () => state.settings.refused?.length,

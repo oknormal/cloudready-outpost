@@ -21,7 +21,8 @@ import (
 // those before it, down to Oldest.
 const (
 	Catalogs      = 12 // discovery and locally validated personal choices
-	Version       = 13 // older.go has what is different before Naming
+	Version       = 14 // older.go has what is different before Naming
+	ProductOnly   = 14 // product work without personal identifiers or delegated approvals
 	AccountPolicy = 13 // product policies and scoped discovery on account connections
 	Preferences   = 11 // personal role policy and verified runtime
 	ProductScoped = 10 // product credentials use the same messages as Naming
@@ -1127,8 +1128,11 @@ func (m Choose) check() error {
 }
 
 func (m Hello) check() error {
+	if m.Protocol == ProductOnly && (len(m.People) != 0 || len(m.Terminals) != 0 || m.Prompt != "") {
+		return errors.New("product connections cannot carry personal settings")
+	}
 	if m.Operator != "" {
-		if m.Protocol < ProductScoped || m.Protocol == AccountPolicy {
+		if m.Protocol < ProductScoped || (m.Protocol == AccountPolicy || m.Protocol == ProductOnly) {
 			return errors.New("this protocol does not support an operator delegation")
 		}
 		if err := id("operator", m.Operator); err != nil {

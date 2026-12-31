@@ -125,6 +125,9 @@ func (c *Control) upgradeFolder(id string) (string, error) {
 	if c.broken != nil {
 		return "", errors.New("repair the local settings before upgrading")
 	}
+	if len(c.settings.People) != 0 {
+		return "", errors.New("legacy personal rules cannot be transferred automatically; review them in CloudReady before upgrading")
+	}
 	p := c.settings.Product(id)
 	if p == nil || p.Folder == "" {
 		return "", errors.New("give this product a dedicated folder before upgrading")
@@ -280,6 +283,9 @@ func (p *productLink) adoptMigration(hello protocol.Hello) error {
 			continue
 		}
 		a.scope, a.takes = p, nil
+		if got.ProductOnly {
+			a.by, a.whose = "Product", a.start
+		}
 		c.saveFor(a, a.told())
 		replay = append(replay, protocol.Agent(a.told()))
 		for _, q := range a.asks {

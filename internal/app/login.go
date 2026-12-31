@@ -22,6 +22,13 @@ func (a App) login(ctx context.Context, arguments []string) error {
 	if _, err := a.flags("login", arguments, nil); err != nil {
 		return err
 	}
+	before, err := a.Store.Load()
+	if err != nil {
+		return err
+	}
+	if before.Account == "" {
+		return errors.New("connect a product in Outpost Settings → Products with the code from CloudReady; account login is only for an existing shared connection")
+	}
 	waiting, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	now, err := a.here().In(waiting, func(code, address string) {

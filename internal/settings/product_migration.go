@@ -56,7 +56,7 @@ func (s Store) StageProductMigration(server, legacy, folder string, offered prot
 	candidate := found.Migrations[offered.ID]
 	if candidate.Server != server || candidate.Computer != offered.Computer || !candidate.MatchesLegacy(legacy) {
 		candidate = MigrationCandidate{
-			ProductConnection: ProductConnection{Server: server, Product: protocol.Product{ID: offered.ID, Name: offered.Name},
+			ProductConnection: ProductConnection{ProductOnly: true, Server: server, Product: protocol.Product{ID: offered.ID, Name: offered.Name},
 				Computer: offered.Computer, Credential: protocol.NewProductCredential()},
 			LegacyDigest: pairingDigest(legacy),
 		}
@@ -109,6 +109,10 @@ func (s Store) migrationApproval(product, folder string) (approved, disconnectin
 	if err != nil {
 		unlock()
 		return false, false, nil, err
+	}
+	if len(now.People) != 0 {
+		unlock()
+		return false, false, nil, errors.New("legacy personal rules cannot be transferred automatically; review them in CloudReady before upgrading")
 	}
 	if slices.Contains(now.Leaving, product) {
 		return false, true, unlock, nil
