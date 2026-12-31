@@ -29,7 +29,9 @@ func TestPrintFollowsPATHChanges(t *testing.T) {
 		}
 		t.Setenv("PATH", bin)
 		got, err := Print(kind, protocol.SandboxOff)
-		if err != nil || got.Program != program {
+		want, wantErr := os.Stat(program)
+		actual, statErr := os.Stat(got.Program)
+		if err != nil || wantErr != nil || statErr != nil || !os.SameFile(want, actual) {
 			t.Fatalf("fingerprint: %+v, %v", got, err)
 		}
 		if before.Program != "" && !Elsewhere(before, got) {
