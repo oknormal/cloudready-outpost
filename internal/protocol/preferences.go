@@ -151,10 +151,32 @@ func (p *Policy) HasChoice(provider string, role Role) bool {
 	v := p.Providers[provider][role]
 	return p.Schema == 0 || p.Legacy || v.Model != nil || v.Effort != ""
 }
+
+var closedForeignModel = regexp.MustCompile(`(?i)^gpt-[0-9]+(?:[._-][0-9]+)?(?:$|[-._:+])`)
+
+// ApplicableBlocks excludes only a known foreign model family for the closed
+// Claude adapter. Unknown IDs, namespaces and legacy policies remain global.
+// Keep the original policy on the job: a managed helper may use another adapter.
+func (p *Policy) ApplicableBlocks(provider string) []ModelBlock {
+	if p == nil {
+		return nil
+	}
+	if provider != "claude-code" || p.Schema != 2 || p.Legacy {
+		return p.Blocks
+	}
+	all := []ModelBlock{}
+	for _, b := range p.Blocks {
+		if !closedForeignModel.MatchString(b.ID) {
+			all = append(all, b)
+		}
+	}
+	return all
+}
+
 func (p *Policy) Required(provider string, role Role) bool {
 	// Native delegation must also be constrained on ancestors of a managed role.
 	// HasChoice stays local so the ancestor keeps its own model and effort.
-	return p != nil && (len(p.Blocks) > 0 || p.HasChoice(provider, role) ||
+	return p != nil && (len(p.ApplicableBlocks(provider)) > 0 || p.HasChoice(provider, role) ||
 		role == ChatRole && p.HasChoice(provider, PlanningRole) ||
 		(role == ChatRole || role == PlanningRole) && p.HasChoice(provider, ExecutionRole))
 }

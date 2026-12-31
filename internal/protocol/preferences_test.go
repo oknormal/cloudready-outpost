@@ -276,3 +276,29 @@ func TestDelegatingRolesConstrainOnlyTheirOwnAgent(t *testing.T) {
 		}
 	}
 }
+
+func TestForeignBlocksOnlyExemptTheClosedModernAdapter(t *testing.T) {
+	for _, role := range []Role{ChatRole, PlanningRole, ExecutionRole} {
+		p := &Policy{Schema: 2, Blocks: []ModelBlock{{Kind: "family", ID: "gpt-6.2"}}, Providers: map[string]map[Role]RoleChoice{"codex": {ExecutionRole: {Effort: "high"}}}}
+		if p.Required("claude-code", role) || !p.Required("codex", role) || !p.Required("custom", role) {
+			t.Fatal("wrong adapter scope", role)
+		}
+		if !p.Blocked("gpt-6.2-fast") || !p.Blocked("org/gpt-6_2") {
+			t.Fatal("block lost its enforcement")
+		}
+		p.Legacy = true
+		if !p.Required("claude-code", role) {
+			t.Fatal("legacy block was dropped")
+		}
+		p.Legacy, p.Schema = false, 0
+		if !p.Required("claude-code", role) {
+			t.Fatal("legacy policy was dropped")
+		}
+	}
+	for _, id := range []string{"unknown", "org/gpt-6.2", "claude-opus", "gpt-6unknown"} {
+		p := &Policy{Schema: 2, Blocks: []ModelBlock{{Kind: "family", ID: id}}}
+		if !p.Required("claude-code", ChatRole) {
+			t.Fatal("ambiguous block ignored", id)
+		}
+	}
+}

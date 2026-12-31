@@ -234,6 +234,10 @@ func sorry(name, id string, failure *agents.Failure) error {
 	if name == "" {
 		name = fmt.Sprintf("%q", id)
 	}
+	if failure.PolicyConflict && failure.Err != nil {
+		return fmt.Errorf("%s cannot start: %s Choose a compatible agent for this role.", name, failure.Err.Error())
+	}
+
 	why := ""
 	switch failure.Reason {
 	case protocol.NoAgent:
