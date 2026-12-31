@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 
@@ -27,10 +28,23 @@ func (r inventoryRunner) Discover(ctx context.Context, j agents.Job, h agents.Ho
 	}
 	return protocol.Inventory{Models: []protocol.ModelEntry{{ID: "example"}}}, nil
 }
+
+// The fake Codex runner needs a supported configuration before a probe can
+// reach it. macOS only sandboxes commands, so it refuses a boxed Codex agent.
+func catalogTestSettings(t *testing.T) settings.Settings {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	s := settings.Defaults()
+	if runtime.GOOS == "darwin" {
+		s.Sandbox = protocol.SandboxOff
+	}
+	return s
+}
+
 func TestInventoryBeforeChatDailyAndOnDemand(t *testing.T) {
 	runner := inventoryRunner{reads: make(chan agents.Job, 10), gate: make(chan struct{})}
 	k := settings.Kind{ID: "codex", Name: "Codex", On: true, Way: settings.WayCodex, Can: protocol.Can{Asks: protocol.Does}}
-	c := &Control{life: t.Context(), config: Config{Runner: runner}, settings: settings.Defaults(), kinds: []settings.Kind{k}, productLinks: map[string]*productLink{}}
+	c := &Control{life: t.Context(), config: Config{Runner: runner}, settings: catalogTestSettings(t), kinds: []settings.Kind{k}, productLinks: map[string]*productLink{}}
 	p := &productLink{control: c, version: protocol.Catalogs, out: link.NewOutbox(), wanted: &protocol.ForProduct{ID: "product", Work: protocol.Open}, status: link.Status{State: link.Connected}}
 	p.record.Approved, p.record.Credential, p.record.Product.ID = true, "fixture", "product"
 	c.productLinks[p.id()] = p
@@ -123,7 +137,7 @@ func (r validationRunner) Verify(ctx context.Context, j agents.Job, h agents.Hos
 func TestThreeValidationsDuringDiscoveryAndStaleCleanup(t *testing.T) {
 	runner := validationRunner{inventoryRunner{reads: make(chan agents.Job, 3), gate: make(chan struct{})}, make(chan protocol.Role, 3), make(chan struct{})}
 	k := settings.Kind{ID: "codex", Name: "Codex", On: true, Way: settings.WayCodex, Can: protocol.Can{Asks: protocol.Does}}
-	c := &Control{life: t.Context(), config: Config{Runner: runner}, settings: settings.Defaults(), kinds: []settings.Kind{k}, productLinks: map[string]*productLink{}}
+	c := &Control{life: t.Context(), config: Config{Runner: runner}, settings: catalogTestSettings(t), kinds: []settings.Kind{k}, productLinks: map[string]*productLink{}}
 	p := &productLink{control: c, version: protocol.Catalogs, out: link.NewOutbox(), wanted: &protocol.ForProduct{ID: "product", Work: protocol.Open}, status: link.Status{State: link.Connected}}
 	p.record.Approved, p.record.Credential, p.record.Product.ID = true, "fixture", "product"
 	c.productLinks[p.id()] = p
