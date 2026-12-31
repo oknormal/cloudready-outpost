@@ -223,7 +223,6 @@ func settingsOf(s control.State) Settings {
 		v.Others.Notes = []string{"They never get more than your own agents"}
 	}
 	if v.Users = usersOf(s); v.Users != nil {
-		v.Others.Notes = append(v.Others.Notes, "In Users, you can give each of them permissions of their own")
 		for _, c := range s.Settings.ChoicesFor() {
 			v.Own = append(v.Own, settingOf(c))
 		}
@@ -307,6 +306,15 @@ func updateOf(s control.State) *Update {
 	}
 	u := &Update{Version: is.Version, Late: is.Progress.Phase == "" && is.Offer() != "" && is.Check != update.Checking && is.Installing == "", Offered: UpdateOffered(is), Text: UpdateText(is), Progress: is.Progress,
 		Checks: is.Progress.Phase == "" && is.Installing == "" && !newest.FromSource(is.Version), Checking: is.Check == update.Checking}
+	if u.Progress.Phase == "" {
+		switch {
+		case is.Installing != "":
+			u.Progress.Phase = "installing"
+		case is.Check == update.Checking:
+			u.Progress.Phase = "looking"
+		}
+	}
+
 	if is.Kind != update.Cannot {
 		u.Itself = &Setting{ID: theUpdates, Label: "Update by itself", Value: cmp.Or(s.Settings.Updates, settings.Off), Word: "Off", Values: []Value{{settings.On, "On"}, {settings.Off, "Off"}}}
 		if u.Itself.Value == settings.On {
@@ -318,7 +326,7 @@ func updateOf(s control.State) *Update {
 
 // UpdateOffered says whether the person can have a newer version installed now.
 func UpdateOffered(is update.State) bool {
-	return is.Offer() != "" && is.Kind != update.Cannot && is.Installing == "" && is.Progress.Phase == ""
+	return is.Check != update.Checking && is.Offer() != "" && is.Kind != update.Cannot && is.Installing == "" && is.Progress.Phase == ""
 }
 
 // UpdateText says whether this version is out of date, and why the newer one isn't installed.

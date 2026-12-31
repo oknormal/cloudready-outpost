@@ -81,3 +81,20 @@ func TestUpdateActivityReachesWindowAndClearsOnFailure(t *testing.T) {
 		t.Fatalf("failure left activity or hid retry: %+v", u)
 	}
 }
+
+func TestUpdateLookupAndHandoffWithoutFilePhase(t *testing.T) {
+	s := state()
+	for _, tc := range []struct {
+		update update.State
+		phase  string
+	}{
+		{update.State{Version: "0.6.0", Kind: update.Soon, Latest: "0.7.0", Check: update.Checking}, "looking"},
+		{update.State{Version: "0.6.0", Kind: update.Soon, Latest: "0.7.0", Installing: "0.7.0"}, "installing"},
+	} {
+		s.Update = tc.update
+		u := Of(s).Window().Settings.Update
+		if u.Phase != tc.phase || u.Offered || u.Text == "" {
+			t.Fatalf("activity missing or repeat update allowed: %+v", u)
+		}
+	}
+}

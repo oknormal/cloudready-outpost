@@ -66,12 +66,14 @@ static OutpostWindow *windows[2];
   WKWebView *page;
   id presses; // hears of presses in other programs while the window is open
   BOOL loaded; // the page itself, which is the only thing that is ever loaded
+  NSSize settingsLeast; // logical content size, before fitting it to a display
   BOOL hidden; // nobody should see it now
 }
 
 - (instancetype)initWithPage:(NSString *)html of:(int)number title:(NSString *)title least:(NSSize)least {
   self = [super init];
   which = number;
+  settingsLeast = least;
   NSRect size = NSMakeRect(0, 0, 400, 400);
   if (which == windowApart) {
     panel = [[OutpostApart alloc] initWithContentRect:size styleMask:framedApart backing:NSBackingStoreBuffered defer:NO];
@@ -157,7 +159,32 @@ static OutpostWindow *windows[2];
   [self arrived];
 }
 
+- (void)limitSettings {
+  if (which != windowApart) return;
+  NSRect free = (panel.screen ?: NSScreen.mainScreen).visibleFrame;
+  NSRect content = [panel contentRectForFrameRect:panel.frame];
+  CGFloat frameW = NSWidth(panel.frame) - NSWidth(content);
+  CGFloat frameH = NSHeight(panel.frame) - NSHeight(content);
+  panel.contentMinSize = NSMakeSize(MIN(settingsLeast.width, MAX(1, NSWidth(free) - 16 - frameW)),
+                                    MIN(settingsLeast.height, MAX(1, NSHeight(free) - 16 - frameH)));
+}
+
+- (void)windowDidChangeScreen:(NSNotification *)notification {
+  [self limitSettings];
+}
+
+- (NSSize)windowWillResize:(NSWindow *)sender toSize:(NSSize)size {
+  [self limitSettings];
+  if (which == windowApart) {
+    NSSize content = panel.contentMinSize;
+    NSRect least = [panel frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)];
+    return NSMakeSize(MAX(size.width, NSWidth(least)), MAX(size.height, NSHeight(least)));
+  }
+  return size;
+}
+
 - (void)screensChanged:(NSNotification *)notification {
+  [self limitSettings];
   outpostHappened(which, windowMoved);
 }
 
@@ -255,6 +282,10 @@ void windowFrame(int *w, int *h) {
   NSRect frame = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, 400, 400) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable];
   *w = (int)ceil(NSWidth(frame)) - 400;
   *h = (int)ceil(NSHeight(frame)) - 400;
+}
+
+void windowMinimum(int w, int h) {
+  windows[windowApart]->panel.contentMinSize = NSMakeSize(w, h);
 }
 
 void windowPlace(int which, int x, int y, int w, int h) {

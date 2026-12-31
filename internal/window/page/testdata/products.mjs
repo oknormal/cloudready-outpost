@@ -131,3 +131,18 @@ reset(); set({ folders: [{ id: '', name: 'All products', about: '~/dev' }] });
 press('Manage All products'); assert.ok(button('Change Folder for All products'));
 press('Products'); assert.ok(button('Manage All products'));
 console.log('Products list, management, key controls, breadcrumbs, confirmations, and disabled states passed');
+
+reset(); press('Manage CloudReady'); press('Rotate key for CloudReady');
+all(render()).find(n => n.getAttribute('id') === 'pairing-code').change('STALE-CODE');
+const actionCount = actions.length;
+press('Products');
+assert.equal(actions.slice(actionCount).some(a => a.do === 'pair-connect' || a.do === 'rotate-look'), false, 'navigation never submits a draft');
+press('Manage CloudReady'); press('Rotate key for CloudReady');
+assert.equal(all(render()).find(n => n.getAttribute('id') === 'pairing-code').value, '', 'obsolete draft is cleared');
+set({ locked:true, pairing:{id:'review',product:'CloudReady',target:'cloudready',rotation:true} });
+assert.equal(button('Replace key').hasAttribute('disabled'),true, 'locked review cannot connect');
+set({ folders:[], pairing:{id:'review',product:'CloudReady',target:'cloudready',rotation:true} });
+assert.equal(button('Replace key'), undefined, 'a vanished target cannot be connected');
+assert.ok(text(render()).includes('This product is no longer connected.'));
+press('Back to Products'); lastAction('pair-cancel');
+console.log('Draft clearing, locked reviews, and vanished product safeguards passed');

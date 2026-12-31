@@ -195,13 +195,19 @@ func does(window windows.HWND, number uint32, w, l uintptr) uintptr {
 		}
 	case number == wmLeast && s.in == Apart && s.controller != nil: // it has the smallest size in it, as the fourth of its pairs
 		scale := s.scale()
-		least := [2]int32{int32(float64(Least.W) * scale), int32(float64(Least.H) * scale)}
+		_, minimum := SettingsBounds(Least, scale, s.insets(), s.workarea(), int(math.Ceil(float64(Gap)*scale)))
+		least := [2]int32{int32(minimum.W), int32(minimum.H)}
 		copyMemory.Call(l+3*8, uintptr(unsafe.Pointer(&least)), 8)
 		return 0
-	case number == wmDPI && s.in == Apart: // with where Windows would have it on a screen with another scale, so that it stays as large as it was
+	case number == wmDPI && s.in == Apart && s.controller != nil: // with where Windows would have it on a screen with another scale, so that it stays as large as it was
 		var r windows.Rect
 		copyMemory.Call(uintptr(unsafe.Pointer(&r)), l, 16)
-		s.set(0, Rect{int(r.Left), int(r.Top), int(r.Right - r.Left), int(r.Bottom - r.Top)}, placeSameOrder|placeSameFocus)
+		size, _ := SettingsBounds(Size{}, s.scale(), s.insets(), s.workarea(), int(math.Ceil(float64(Gap)*s.scale())))
+		free := s.workarea()
+		gap := int(math.Ceil(float64(Gap) * s.scale()))
+		w, h := min(max(size.W, int(r.Right-r.Left)), max(1, free.W-2*gap)), min(max(size.H, int(r.Bottom-r.Top)), max(1, free.H-2*gap))
+		x, y := min(max(int(r.Left), free.X+gap), free.X+free.W-gap-w), min(max(int(r.Top), free.Y+gap), free.Y+free.H-gap-h)
+		s.set(0, Rect{x, y, w, h}, placeSameOrder|placeSameFocus)
 		return 0
 	case number == wmDPI, number == wmDisplay:
 		s.h.moved()
@@ -438,6 +444,26 @@ func (s *shell) scale() float64 {
 	return scale
 }
 
+// insets measures native decorations at the window's current DPI.
+func (s *shell) insets() Size {
+	r := windows.Rect{}
+	dpi, _, _ := dpiOf.Call(uintptr(s.window))
+	adjustRect.Call(uintptr(unsafe.Pointer(&r)), wsApart|wsClips, 0, wsInTaskbar, dpi)
+	return Size{int(r.Right - r.Left), int(r.Bottom - r.Top)}
+}
+
+func (s *shell) workarea() Rect {
+	monitor, _, _ := monitorOf.Call(uintptr(s.window), nearestMonitor)
+	info := struct {
+		size       uint32
+		all, there windows.Rect
+		flags      uint32
+	}{}
+	info.size = uint32(unsafe.Sizeof(info))
+	monitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
+	return Rect{int(info.there.Left), int(info.there.Top), int(info.there.Right - info.there.Left), int(info.there.Bottom - info.there.Top)}
+}
+
 func (s *shell) place(o Open, size Size, first bool) {
 	style, extended := uintptr(wsPopup|wsClips), uintptr(wsNotInTaskbar)
 	switch {
@@ -478,7 +504,11 @@ func (s *shell) place(o Open, size Size, first bool) {
 		dpi, _, _ := dpiOf.Call(uintptr(s.window))
 		adjustRect.Call(uintptr(unsafe.Pointer(&outer)), style, 0, extended, dpi)
 	}
-	r := Place(o.At, Size{int(outer.Right - outer.Left), int(outer.Bottom - outer.Top)}, free, pixels(Gap))
+	native := Size{int(outer.Right - outer.Left), int(outer.Bottom - outer.Top)}
+	if s.in == Apart {
+		native, _ = SettingsBounds(size, scale, s.insets(), free, pixels(Gap))
+	}
+	r := Place(o.At, native, free, pixels(Gap))
 	switch {
 	case !first:
 		s.set(0, r, placeSameOrder|placeSameFocus)

@@ -60,9 +60,9 @@ func TestPageKnowsAll(t *testing.T) {
 	}
 	did = append(did, string(window.TryAgain), string(window.LogIn), string(window.FinishMove)) // come with their button
 	all := []window.Do{window.OpenSite, window.OpenSettings, window.OpenChat, window.OpenPage, window.Stop, window.StopAll, window.Migrate, window.TryAgain, window.LogIn,
-		window.Quit, window.Answer, window.ChooseFolder, window.Set, window.SetFor, window.AsOthers, window.Limit, window.Rename, window.AddSite, window.AskProducts, window.UndoMove, window.FinishMove, window.Restarts, window.Seen,
+		window.Quit, window.Answer, window.ChooseFolder, window.Set, window.Limit, window.Rename, window.AddSite, window.AskProducts, window.UndoMove, window.FinishMove, window.Restarts, window.Seen,
 		window.UpdateIt, window.CheckNow, window.LookAgain, window.MakeDefault, window.TurnOn, window.TurnOff, window.TestAgent, window.RemoveAgent, window.AddAgent,
-		window.PairLook, window.PairChoose, window.PairConnect, window.PairCancel, window.AllowProduct, window.Operator, window.RotateLook, window.DisconnectProduct, window.UpgradeList, window.UpgradeReview}
+		window.PairLook, window.PairChoose, window.PairConnect, window.PairCancel, window.AllowProduct, window.Do("refresh-agents"), window.Do("agent-list"), window.RotateLook, window.DisconnectProduct, window.UpgradeList, window.UpgradeReview}
 	for _, do := range all {
 		if !slices.Contains(did, string(do)) {
 			t.Errorf("the page never asks for %q", do)
@@ -86,6 +86,11 @@ func TestPageKnowsAll(t *testing.T) {
 		seen[of] = true
 		for i := range of.NumField() {
 			name, _, _ := strings.Cut(of.Field(i).Tag.Get("json"), ",")
+			// Old protocol readers may still send these; the desktop no longer displays people.
+			if (of == reflect.TypeFor[window.Settings]() && (name == "users" || name == "own")) ||
+				(of == reflect.TypeFor[window.ProductAccess]() && (name == "users" || name == "operator" || name == "grant")) {
+				continue
+			}
 			if !regexp.MustCompile(`\.` + name + `\b`).MatchString(source) {
 				t.Errorf("the page doesn't show %s.%s", of.Name(), of.Field(i).Name)
 			}
@@ -101,6 +106,17 @@ func TestVersionRowProgress(t *testing.T) {
 		t.Skip("Node is needed to exercise the page renderer")
 	}
 	command := exec.CommandContext(t.Context(), node, "testdata/update.mjs")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, output)
+	}
+}
+
+func TestAgentsPageFixtures(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node is needed to exercise the page renderer")
+	}
+	command := exec.CommandContext(t.Context(), node, "testdata/agents.mjs")
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, output)
 	}

@@ -222,7 +222,12 @@ func (f *frame) place() {
 // appear shows the settings, in the middle and with the size that the page wants at first. After that, both are up to the person.
 func (f *frame) appear() {
 	where := f.where()
-	atLeast(f.window, int32(min(window.Least.W, where.W)), int32(min(window.Least.H, where.H)))
+	w, h := int32(min(window.Least.W, where.W)), int32(min(window.Least.H, where.H))
+	if !f.x11 {
+		frameW, frameH := around(f.window, f.view, w, h)
+		w, h = w+frameW, h+frameH
+	}
+	atLeast(f.window, w, h)
 	windowUnmaximize(f.window) // it can have been closed like that
 	windowUnminimize(f.window)
 	windowPosition(f.window, 1)
@@ -278,7 +283,11 @@ func (f *frame) where() window.Rect {
 	if at == nil {
 		free.H -= title
 	}
-	return window.Place(at, f.size, free, window.Gap)
+	size := f.size
+	if f.in == window.Apart {
+		size, _ = window.SettingsBounds(size, 1, window.Size{}, free, window.Gap)
+	}
+	return window.Place(at, size, free, window.Gap)
 }
 
 // later runs something on the thread of GTK.
