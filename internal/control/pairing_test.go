@@ -685,6 +685,8 @@ func TestScopedPairingUsesSameClaimAndNeedsLocalApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	scopedHello(t, p)
+	// The old SSE handler shares the fake event channel until cancellation reaches the server.
+	fake.Eventually(t, "only the new stream receives starts", func() bool { return p.liveStreams.Load() == 1 })
 	sendScoped(t, p, scopedStart(p, "start_eligible"))
 	fake.Eventually(t, "Outpost asked on the desktop to start the scoped agent", func() bool {
 		asked := desktop.Asked()
