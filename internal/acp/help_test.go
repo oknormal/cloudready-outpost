@@ -164,3 +164,41 @@ func TestItWaitsOnForAHelper(t *testing.T) {
 		t.Error(said)
 	}
 }
+
+type managedLeaderHost struct {
+	*try
+	started chan context.Context
+}
+
+func (h managedLeaderHost) HelpWith(ctx context.Context, req agents.HelpRequest) (string, error) {
+	h.started <- ctx
+	req.Verified("run_leader")
+	<-ctx.Done()
+	return "", ctx.Err()
+}
+
+func TestLeaderSurvivesChatReplies(t *testing.T) {
+	r := computer(t, false)
+	r.helpers = []settings.Kind{{ID: "reed", Name: "Reed"}}
+	r.job.Policy = &protocol.Policy{Schema: 2}
+	h := managedLeaderHost{r, make(chan context.Context, 1)}
+	ctx, cancel := context.WithCancel(t.Context())
+	r.stop, r.over = cancel, make(chan error, 1)
+	go func() { r.over <- r.runner.Run(ctx, r.job, h) }()
+	t.Cleanup(func() { cancel(); r.ends() })
+	r.Say(`quill tool outpost ask_agent {"agent":"reed","prompt":"Build","role":"planning","lead":"workstream_one"}`)
+	r.answers("run_leader")
+	leader := <-h.started
+	r.Say("quill turns")
+	r.answers("turns <nil>")
+	if leader.Err() != nil {
+		t.Fatal("reply stopped the leader")
+	}
+	r.Say(`quill tool outpost ask_agent {"stop_leader":"workstream_one"}`)
+	r.answers("Stopping the workstream leader")
+	select {
+	case <-leader.Done():
+	case <-time.After(time.Second):
+		t.Fatal("pause did not stop the leader")
+	}
+}

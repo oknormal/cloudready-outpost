@@ -826,7 +826,11 @@ func (s *Session) takes(blocks []chat.Block) []chat.Block {
 // ended is about the end of a turn. When the agent said nothing in the chat, what it wrote last goes there.
 func (s *Session) ended(ctx context.Context, why string, err error, stopped bool) error {
 	s.withdraw()
-	s.StopHelpers() // nobody would hear what they say
+	if stopped || err != nil || why == "cancelled" || ctx.Err() != nil {
+		s.StopHelpers()
+	} else {
+		s.FinishTurn()
+	}
 	var no *Wrong
 	switch {
 	case err != nil && !errors.As(err, &no):

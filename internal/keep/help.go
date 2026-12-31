@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -32,6 +33,7 @@ const (
 
 // helping is what another agent does for this one.
 type helping struct {
+	leader   string // workstream ID, only for a managed chat-owned leader
 	name     string
 	stop     context.CancelFunc
 	over     chan struct{} // closes when text and err are there
@@ -71,20 +73,27 @@ func askTool(all []settings.Kind, controlled ...bool) tool {
 		"wait":   {Type: "string", Description: "Only to wait on for an answer that wasn't there yet: what the earlier call gave for it, and nothing else."},
 	}
 	if len(controlled) > 0 && controlled[0] {
+		t.Description += " For an execution leader always pass lead with the workstream ID and role planning so it survives chat replies. On pause or cancellation call with stop_leader alone and the same ID."
+		t.Input.Properties["lead"] = property{Type: "string", Description: "Workstream ID for a persistent execution leader only."}
+		t.Input.Properties["stop_leader"] = property{Type: "string", Description: "Stop this chat’s leader by workstream ID on pause or cancellation. Supply alone."}
 		delete(t.Input.Properties, "model")
 		delete(t.Input.Properties, "effort")
 	}
 	return t
 }
 
+var workstreamID = regexp.MustCompile(`^workstream_[a-z0-9]{1,64}$`)
+
 type wantedHelp struct {
-	Agent  string        `json:"agent"`
-	Prompt string        `json:"prompt"`
-	Folder string        `json:"folder"`
-	Wait   string        `json:"wait"`
-	Role   protocol.Role `json:"role"`
-	Model  string        `json:"model"`
-	Effort string        `json:"effort"`
+	Lead       string        `json:"lead"`
+	StopLeader string        `json:"stop_leader"`
+	Agent      string        `json:"agent"`
+	Prompt     string        `json:"prompt"`
+	Folder     string        `json:"folder"`
+	Wait       string        `json:"wait"`
+	Role       protocol.Role `json:"role"`
+	Model      string        `json:"model"`
+	Effort     string        `json:"effort"`
 }
 
 func (a *Agent) wantedHelp(input jsontext.Value) (w wantedHelp, err error) {
@@ -96,6 +105,21 @@ func (a *Agent) wantedHelp(input jsontext.Value) (w wantedHelp, err error) {
 	}
 	if a.Job.Policy != nil && (w.Model != "" || w.Effort != "") {
 		return w, errors.New("Model and effort overrides require authorized user input; select a role using saved preferences")
+	}
+	if w.Lead != "" || w.StopLeader != "" {
+		_, managed := a.Host.(agents.RoleHelping)
+		if !managed || a.Job.Policy == nil || a.Job.Helps != "" || a.DelegateTools == nil || (a.Job.Role != "" && a.Job.Role != protocol.ChatRole) {
+			return w, errors.New("only a managed chat can supervise a workstream leader")
+		}
+		if w.StopLeader != "" {
+			if !workstreamID.MatchString(w.StopLeader) || w != (wantedHelp{StopLeader: w.StopLeader}) {
+				return w, errors.New("supply stop_leader alone with a workstream ID")
+			}
+			return w, nil
+		}
+		if !workstreamID.MatchString(w.Lead) || w.Role != protocol.PlanningRole || w.Wait != "" {
+			return w, errors.New("lead requires a workstream ID and role planning")
+		}
 	}
 	if w.Wait != "" {
 		if w.Agent != "" || w.Prompt != "" || w.Folder != "" || w.Role != "" || w.Model != "" || w.Effort != "" {
@@ -135,6 +159,22 @@ func (a *Agent) ask(ctx context.Context, input jsontext.Value) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if w.StopLeader != "" {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		for _, h := range a.helps {
+			if h.leader == w.StopLeader {
+				select {
+				case <-h.over:
+					continue
+				default:
+				}
+				h.stop()
+				return "Stopping the workstream leader and its helpers.", nil
+			}
+		}
+		return "No active leader for this workstream in this chat.", nil
+	}
 	id := w.Wait
 	if id == "" {
 		if a.HelperStarting != nil {
@@ -168,13 +208,19 @@ func (a *Agent) ask(ctx context.Context, input jsontext.Value) (string, error) {
 		return a.waitingHelper(h, id), nil
 	case <-h.over:
 	case <-ctx.Done():
+		// Cancelling a poll must not cancel the work it observes.
+		if w.Wait != "" && h.leader != "" {
+			return "", ctx.Err()
+		}
 		h.stop()
 		<-h.over
 	case <-time.After(patience):
 		return a.waitingHelper(h, id), nil
 	}
 	a.mu.Lock()
-	delete(a.helps, id)
+	if a.helps[id] == h {
+		delete(a.helps, id)
+	}
 	a.mu.Unlock()
 	if ctx.Err() != nil {
 		return "", ctx.Err()
@@ -203,13 +249,27 @@ func (a *Agent) begin(w wantedHelp) (id string, err error) {
 		}
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	h := &helping{name: name, stop: stop, over: make(chan struct{}), verified: make(chan struct{})}
+	h := &helping{leader: w.Lead, name: name, stop: stop, over: make(chan struct{}), verified: make(chan struct{})}
 	id = strings.ToLower(rand.Text()[:8])
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.alone {
 		stop()
 		return "", context.Canceled
+	}
+	if w.Lead != "" {
+		for key, old := range a.helps {
+			if old.leader != w.Lead {
+				continue
+			}
+			select {
+			case <-old.over:
+				delete(a.helps, key)
+			default:
+				stop()
+				return "", fmt.Errorf("a leader is already active for %s (wait %s)", w.Lead, key)
+			}
+		}
 	}
 	if a.helps == nil {
 		a.helps = map[string]*helping{}
@@ -243,11 +303,19 @@ func (a *Agent) begin(w wantedHelp) (id string, err error) {
 	return id, nil
 }
 
-// StopHelpers ends all that others still do for this agent, such as because its turn is over and nobody would hear the answer.
-func (a *Agent) StopHelpers() {
+// FinishTurn keeps only explicitly managed leaders across successful chat turns.
+func (a *Agent) FinishTurn() { a.stopHelpers(true) }
+
+// StopHelpers cancels the entire tree on interruption or session shutdown.
+func (a *Agent) StopHelpers() { a.stopHelpers(false) }
+
+func (a *Agent) stopHelpers(keepLeaders bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for id, h := range a.helps {
+		if keepLeaders && h.leader != "" {
+			continue
+		}
 		h.stop()
 		delete(a.helps, id)
 	}
