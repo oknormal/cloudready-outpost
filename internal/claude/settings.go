@@ -127,7 +127,7 @@ func servers(address string) map[string]any {
 // arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key.
 func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string, error) {
 	if job.PolicyRequired() {
-		return nil, errors.New("Claude Code cannot verify personal model preferences before work begins")
+		return nil, errors.New("Claude Code cannot verify product model settings before work begins")
 	}
 	has, effort, more := servers(job.Address), legacyChatEffort, map[string]any(thinking)
 	if managed {

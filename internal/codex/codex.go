@@ -128,7 +128,7 @@ func (w *way) Begin(ctx context.Context) error {
 	}
 	version := versionOf(is.Agent)
 	if w.policyRequired() && version != Tried {
-		return w.refused("unsupported", "This Codex version has not been verified for personal model preferences; update Outpost before starting constrained work", "", nil)
+		return w.refused("unsupported", "This Codex version has not been verified for product model settings; update Outpost before starting constrained work", "", nil)
 	}
 	if older(version, Tried) {
 		return &agents.Failure{Reason: protocol.Outdated, Err: fmt.Errorf("Codex is version %q, and has to be %s or newer. Run \"codex update\"", version, Tried)}

@@ -33,7 +33,9 @@ func (h host) nextRun() (string, int64) {
 		if h.a.policy != nil {
 			m.Revision = h.a.policy.Revision
 			choice := h.a.policy.Choice(h.a.kind.ID, h.a.role)
-			m.RequestedModel = choice.Model.ID
+			if choice.Model != nil {
+				m.RequestedModel = choice.Model.ID
+			}
 			m.RequestedEffort = choice.Effort
 		}
 		h.a.runtime = &m
@@ -94,7 +96,7 @@ func (h host) currentPolicy(ctx context.Context, adopt bool) (*protocol.Policy, 
 		p := h.a.policy
 		c.mu.Unlock()
 		if p != nil {
-			return nil, errors.New("Update Outpost and reconnect to refresh personal preferences")
+			return nil, errors.New("Update Outpost and reconnect to refresh product settings")
 		}
 		return nil, nil
 	}
@@ -115,15 +117,15 @@ func (h host) currentPolicy(ctx context.Context, adopt bool) (*protocol.Policy, 
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-time.After(30 * time.Second):
-		return nil, errors.New("Personal preferences could not be refreshed; work remains on hold")
+		return nil, errors.New("Product settings could not be refreshed; work remains on hold")
 	case p := <-result:
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if p == nil && h.a.policy != nil {
-			return nil, errors.New("A required personal policy was missing from the refresh")
+			return nil, errors.New("A required product policy was missing from the refresh")
 		}
 		if p != nil && h.a.policy != nil && p.Revision < h.a.policy.Revision {
-			return nil, errors.New("The refreshed personal preferences are stale")
+			return nil, errors.New("The refreshed product settings are stale")
 		}
 		if !adopt {
 			return p, nil
@@ -216,7 +218,10 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 				target.Effort = refine.Effort
 			}
 		}
-		r.RequestedModel = target.Model.ID
+		r.RequestedModel = ""
+		if target.Model != nil {
+			r.RequestedModel = target.Model.ID
+		}
 		r.RequestedEffort = target.Effort
 		c.sendFor(a, r)
 	}
@@ -234,7 +239,7 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 				continue
 			}
 			if a.policy != nil && m.Policy.Revision < a.policy.Revision || a.apply != nil && m.Policy.Revision < a.apply.policy.Revision {
-				report(a.runtime, a.role, a.kind.ID, nil, "failed", "A newer personal preference revision is already present")
+				report(a.runtime, a.role, a.kind.ID, nil, "failed", "A newer product settings revision is already present")
 				continue
 			}
 			if a.apply != nil && a.apply.request == m.Request {
@@ -257,7 +262,7 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 				continue
 			}
 			if one.runtime.Revision > m.Policy.Revision || one.apply != nil && one.apply.policy.Revision > m.Policy.Revision {
-				report(one.runtime, one.role, one.kind.ID, one.refine, "failed", "A newer personal preference revision is already present")
+				report(one.runtime, one.role, one.kind.ID, one.refine, "failed", "A newer product settings revision is already present")
 				break
 			}
 			if one.apply != nil && one.apply.request == m.Request {

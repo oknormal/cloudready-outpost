@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
@@ -79,11 +80,95 @@ type observation struct {
 	stamp   string
 	state   protocol.KindState
 	result  protocol.Catalog
-	waiting map[*productLink]string
+	waiting map[*catalogScope][]string
 }
 
-func (c *Control) canProbe(p *productLink) bool {
-	return p != nil && p.current() && p.version >= protocol.Catalogs && p.status.State == link.Connected && p.record.Approved && !p.record.Disconnecting && p.wanted != nil && p.wanted.Work == protocol.Open && c.broken == nil && !c.ending
+// A scope binds asynchronous results to one product and one authenticated stream.
+// Account catalogs never use a product binding or its outbox.
+// Scope access and scheduling happen with the controller lock held.
+type catalogScope struct {
+	binding     *productLink
+	product     string
+	runner      string
+	back        <-chan struct{}
+	catalogs    map[string]*observation
+	lastRequest map[string]string
+	checks      map[string]bool
+}
+
+func (c *Control) probeScope(binding *productLink, product string) *catalogScope {
+	if binding != nil {
+		if product != "" || !binding.current() {
+			return nil
+		}
+		if binding.catalog == nil || binding.catalog.back != binding.back {
+			next := &catalogScope{binding: binding, product: binding.id(), back: binding.back}
+			if binding.catalog != nil {
+				next.lastRequest = binding.catalog.lastRequest
+			}
+			binding.catalog = next
+		}
+		return binding.catalog
+	}
+	if !c.accountProbeAllowed(product) {
+		return nil
+	}
+	if c.accountCatalogs == nil {
+		c.accountCatalogs = map[string]*catalogScope{}
+	}
+	p := c.accountCatalogs[product]
+	if p == nil || p.back != c.back {
+		next := &catalogScope{product: product, runner: c.runner, back: c.back}
+		if p != nil && p.runner == c.runner {
+			next.lastRequest = p.lastRequest
+		}
+		p = next
+		c.accountCatalogs[product] = p
+	}
+	return p
+}
+
+func (c *Control) canProbe(p *catalogScope) bool {
+	if p == nil || c.broken != nil || c.ending {
+		return false
+	}
+	if b := p.binding; b != nil {
+		return b.current() && b.catalog == p && b.back == p.back && b.version >= protocol.Catalogs && b.status.State == link.Connected && b.record.Approved && !b.record.Disconnecting && b.wanted != nil && b.wanted.Work == protocol.Open
+	}
+	return p.back == c.back && p.runner == c.runner && c.accountCatalogs[p.product] == p && c.accountProbeAllowed(p.product)
+}
+
+func (c *Control) accountProbeAllowed(product string) bool {
+	if product == "" || c.awaitingAccountProducts || c.speaks != protocol.AccountPolicy || c.status.State != link.Connected || c.runner == "" || c.settings.Runner != c.runner || !c.legacyProduct(product) || slices.Contains(c.settings.Leaving, product) || c.settings.Product(product) == nil {
+		return false
+	}
+	folder, _ := c.settings.FolderOf(product)
+	return folder != "" && slices.ContainsFunc(c.wanted, func(one protocol.ForProduct) bool { return one.ID == product && one.Work == protocol.Open })
+}
+
+func (c *Control) catalogReport(p *catalogScope, report protocol.Catalog) {
+	if !c.canProbe(p) {
+		return
+	}
+	if p.binding == nil {
+		report.Product = p.product
+		c.out.Put(report)
+	} else {
+		p.binding.out.Put(report)
+	}
+}
+func (c *Control) discoverAccountsDue(now time.Time) {
+	if c.speaks != protocol.AccountPolicy {
+		return
+	}
+	for id := range c.accountCatalogs {
+		if !c.accountProbeAllowed(id) {
+			delete(c.accountCatalogs, id)
+		}
+	}
+	for _, product := range c.wanted {
+		c.discoverDue(c.probeScope(nil, product.ID), now)
+	}
 }
 func (c *Control) dailyCatalogs() {
 	tick := time.NewTicker(time.Minute)
@@ -95,13 +180,14 @@ func (c *Control) dailyCatalogs() {
 		case now := <-tick.C:
 			c.mu.Lock()
 			for _, p := range c.productLinks {
-				c.discoverDue(p, now)
+				c.discoverDue(c.probeScope(p, ""), now)
 			}
+			c.discoverAccountsDue(now)
 			c.mu.Unlock()
 		}
 	}
 }
-func (c *Control) discoverDue(p *productLink, now time.Time) {
+func (c *Control) discoverDue(p *catalogScope, now time.Time) {
 	if !c.canProbe(p) {
 		return
 	}
@@ -111,7 +197,10 @@ func (c *Control) discoverDue(p *productLink, now time.Time) {
 		}
 	}
 }
-func (c *Control) discoverOne(p *productLink, id, request string, now time.Time) {
+func (c *Control) discoverOne(p *catalogScope, id, request string, now time.Time) {
+	if !c.canProbe(p) {
+		return
+	}
 	k := settings.KindOf(c.kinds, id)
 	if k == nil || !k.On || k.Way == settings.WayReplies {
 		return
@@ -126,8 +215,8 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 	old := c.observations[id]
 	if old != nil && old.stamp == stamp && old.state == state {
 		if old.waiting != nil {
-			if old.waiting[p] == "" {
-				old.waiting[p] = request
+			if !slices.Contains(old.waiting[p], request) && len(old.waiting[p]) < 64 {
+				old.waiting[p] = append(old.waiting[p], request)
 			}
 			return
 		}
@@ -135,7 +224,7 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 			// Replay a lost response on reconnect without another local read.
 			report := old.result
 			report.Request = request
-			p.out.Put(report)
+			c.catalogReport(p, report)
 			p.catalogs[id] = old
 			return
 		}
@@ -145,7 +234,7 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 		}
 		if request == "" && now.Sub(old.at) < interval {
 			if p.catalogs[id] != old {
-				p.out.Put(old.result)
+				c.catalogReport(p, old.result)
 				p.catalogs[id] = old
 			}
 			return
@@ -155,7 +244,7 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 	if old != nil {
 		generation = old.result.Generation + 1
 	}
-	o := &observation{stamp: stamp, state: state, at: now, result: protocol.Catalog{Stamp: stamp, Agent: id, Generation: generation}, waiting: map[*productLink]string{p: request}}
+	o := &observation{stamp: stamp, state: state, at: now, result: protocol.Catalog{Stamp: stamp, Agent: id, Generation: generation}, waiting: map[*catalogScope][]string{p: {request}}}
 	c.observations[id] = o
 	c.probe(*k, false, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
 		result := o.result
@@ -164,12 +253,14 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 			inventory, err := d.Discover(ctx, job, h)
 			if err == nil && ctx.Err() == nil {
 				result.Status, result.Why, result.Inventory, result.Observed = "ready", "", &inventory, time.Now().UnixMilli()
-				// Leave room for a full request id. A partial list is never a successful observation.
+				// Leave room for the longest request and account product IDs.
+				// A partial list is never a successful observation.
 				result.Request = "0123456789012345678901234567890123456789012345678901234567890123"
-				if _, err := protocol.Write(result, protocol.Catalogs); err != nil {
+				result.Product = strings.Repeat("p", 64)
+				if _, err := protocol.Write(result, protocol.AccountPolicy); err != nil {
 					result.Status, result.Why, result.Inventory, result.Observed = "incomplete", "The agent returned an incomplete or invalid list.", nil, 0
 				}
-				result.Request = ""
+				result.Request, result.Product = "", ""
 			}
 		}
 		return func(current bool) {
@@ -181,20 +272,24 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 				return
 			}
 			o.result = result
-			for scope, req := range o.waiting {
+			for scope, requests := range o.waiting {
 				if !c.canProbe(scope) {
 					continue
 				}
-				report := result
-				report.Request = req
-				scope.out.Put(report)
 				if scope.catalogs == nil {
 					scope.catalogs = map[string]*observation{}
 				}
 				if scope.lastRequest == nil {
 					scope.lastRequest = map[string]string{}
 				}
-				scope.lastRequest[id] = req
+				for _, req := range requests {
+					report := result
+					report.Request = req
+					c.catalogReport(scope, report)
+					if req != "" {
+						scope.lastRequest[id] = req
+					}
+				}
 				scope.catalogs[id] = o
 			}
 			o.waiting = nil
@@ -204,7 +299,10 @@ func (c *Control) discoverOne(p *productLink, id, request string, now time.Time)
 
 // A draft has no chat or parent and cannot ask for a permission. Verify uses
 // the ordinary isolated preflight, including a read of the effective settings.
-func (c *Control) validateChoice(p *productLink, m protocol.ValidateChoice) {
+func (c *Control) validateChoice(p *catalogScope, m protocol.ValidateChoice) {
+	if !c.canProbe(p) {
+		return
+	}
 	k := settings.KindOf(c.kinds, m.Agent)
 	if k == nil || !k.On || k.Way == settings.WayReplies {
 		return
@@ -216,7 +314,6 @@ func (c *Control) validateChoice(p *productLink, m protocol.ValidateChoice) {
 		return
 	}
 	p.checks[m.Request] = true
-	back := p.back
 	c.probe(*k, true, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
 		result := protocol.Validated{Stamp: kindStamp(job.Kind), Request: m.Request, Agent: m.Agent, Role: m.Role, Why: "The agent could not confirm this model and effort. Check the selected release and your sign-in."}
 		if v, ok := c.config.Runner.(agents.Verifier); ok && ctx.Err() == nil {
@@ -231,12 +328,14 @@ func (c *Control) validateChoice(p *productLink, m protocol.ValidateChoice) {
 			}
 		}
 		return func(current bool) {
-			if back != p.back {
-				return
-			}
 			delete(p.checks, m.Request)
 			if current && c.canProbe(p) {
-				p.out.Put(result)
+				if p.binding == nil {
+					result.Product = p.product
+					c.out.Put(result)
+				} else {
+					p.binding.out.Put(result)
+				}
 			}
 		}
 	})

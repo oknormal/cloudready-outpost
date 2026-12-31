@@ -40,6 +40,8 @@ In the product’s CloudReady settings, go to **Outposts → Connect an Outpost*
 
 After CloudReady shows the connection, open that Outpost’s **Permissions** to choose who can see or use it. Approve use on the computer from **Permissions** in Outpost. You also control the sandbox, protected commands, and which local GitHub or deployment logins an agent may use. Existing personal Outposts can continue to connect during the rollout.
 
+Existing account connections also support product model and reasoning choices. Keep the product's folder configured in Outpost; your own computer can discover and check its enabled agents while sharing and the sandbox are off. Catalogs refresh daily, on request and after reconnect without a work prompt. Choices are verified again before managed work starts. Sharing and guest permissions still apply to other people's runs. An older client or server can continue default starts, but needs the account protocol 13 update for product choices; paired connections keep protocol 12. Each product has its own choices, even on the same computer, and previous personal choices are not copied into them.
+
 [Installing Outpost](docs/installing.md) has the same steps for each system, with how to check a download, so you can also follow them yourself. The files for macOS are signed and notarized by Apple. The files for Windows aren't signed.
 
 Outpost is tested automatically on Linux, macOS and Windows. On macOS, the sandbox is tested on an Intel processor and not on Apple silicon, and these tests don't cover Claude Code in it. Only Linux is also tested by hand, and nobody has seen the window on macOS or Windows yet, so reports and pull requests for macOS and Windows are welcome.

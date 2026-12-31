@@ -83,7 +83,7 @@ func Resolve(policy *protocol.Policy, provider string, role protocol.Role, catal
 		choice.Model = &protocol.ModelChoice{ID: id}
 	}
 	if id != "" && policy.Blocked(id) {
-		return choice, errors.New("The selected model is blocked by your personal preferences")
+		return choice, errors.New("The selected model is blocked by your product settings")
 	}
 	if id == "" {
 		var newest int64

@@ -48,7 +48,7 @@ type Runner struct {
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
 	if job.PolicyRequired() {
-		return agents.PolicyUnsupported(job, "Claude Code cannot yet verify this personal model policy")
+		return agents.PolicyUnsupported(job, "Claude Code cannot yet verify this product model policy")
 	}
 	defer r.Uses()()
 	program, err := find()

@@ -64,7 +64,7 @@ func Look(kind settings.Kind) error {
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
 	defer r.Uses()()
 	if job.PolicyRequired() && job.Kind.Way != settings.WayCodex {
-		return agents.PolicyUnsupported(job, "This provider cannot verify personal model preferences")
+		return agents.PolicyUnsupported(job, "This provider cannot verify product model settings")
 	}
 	if err := Look(job.Kind); err != nil {
 		return err
@@ -116,7 +116,7 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 		return "", err
 	}
 	if job.PolicyRequired() && job.Kind.Way != settings.WayCodex {
-		return "", agents.PolicyUnsupported(job, "This provider cannot verify personal model preferences")
+		return "", agents.PolicyUnsupported(job, "This provider cannot verify product model settings")
 	}
 	defer r.Uses()()
 	if err := Look(job.Kind); err != nil {

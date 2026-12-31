@@ -131,6 +131,108 @@ func TestCatalogFixtures(t *testing.T) {
 	}
 }
 
+func TestAccountPolicyFixtures(t *testing.T) {
+	reads(t, "account-policy-from-server.json", AccountPolicy, ReadFromServer, "answer", "refresh-models", "validate-choice")
+	reads(t, "account-policy-from-computer.json", AccountPolicy, ReadFromComputer, "hello", "catalog", "validated")
+	for _, file := range []string{"catalog-from-server.json", "catalog-from-computer.json"} {
+		var raw []jsontext.Value
+		example(t, file, &raw)
+		for _, one := range raw {
+			var m Message
+			var err error
+			if strings.Contains(file, "from-server") {
+				m, err = ReadFromServer(one, Catalogs)
+				if _, err := ReadFromServer(one, AccountPolicy); err == nil {
+					t.Fatal("account accepted unscoped request", string(one))
+				}
+			} else {
+				m, err = ReadFromComputer(one, Catalogs)
+				if _, err := ReadFromComputer(one, AccountPolicy); err == nil {
+					t.Fatal("account accepted unscoped response", string(one))
+				}
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Write(m, AccountPolicy); err == nil {
+				t.Fatal("account wrote unscoped message")
+			}
+		}
+	}
+	for _, file := range []string{"account-policy-from-server.json", "account-policy-from-computer.json"} {
+		var raw []jsontext.Value
+		example(t, file, &raw)
+		for _, one := range raw {
+			var fields map[string]jsontext.Value
+			if err := json.Unmarshal(one, &fields); err != nil {
+				t.Fatal(err)
+			}
+			if _, scoped := fields["product"]; !scoped {
+				continue
+			}
+			for _, bad := range []string{strings.Replace(string(one), `"prod_w5h9kx3nq7tb2mdz8vfr"`, `null`, 1), strings.Replace(string(one), `"prod_w5h9kx3nq7tb2mdz8vfr"`, `""`, 1)} {
+				if strings.Contains(file, "from-server") {
+					if _, err := ReadFromServer([]byte(bad), AccountPolicy); err == nil {
+						t.Fatal("invalid account product accepted")
+					}
+				} else {
+					if _, err := ReadFromComputer([]byte(bad), AccountPolicy); err == nil {
+						t.Fatal("invalid account product accepted")
+					}
+				}
+			}
+			if strings.Contains(file, "from-server") {
+				m, err := ReadFromServer(one, AccountPolicy)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ReadFromServer(one, Catalogs); err == nil {
+					t.Fatal("paired protocol accepted account product")
+				}
+				if _, err := Write(m, Catalogs); err == nil {
+					t.Fatal("account scope silently downgraded")
+				}
+			} else {
+				m, err := ReadFromComputer(one, AccountPolicy)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ReadFromComputer(one, Catalogs); err == nil {
+					t.Fatal("paired protocol accepted account product")
+				}
+				if _, err := Write(m, Catalogs); err == nil {
+					t.Fatal("account scope silently downgraded")
+				}
+			}
+		}
+	}
+}
+
+func TestAccountPolicyHasAccountApprovalIdentity(t *testing.T) {
+	if _, err := ReadFromServer([]byte(`{"type":"answer","request":"request_a","allow":true,"by":"delegate_a"}`), AccountPolicy); err == nil {
+		t.Fatal("account accepted paired delegation")
+	}
+	if _, err := Write(Answer{Request: "request_a", Allow: true, By: "delegate_a"}, AccountPolicy); err == nil {
+		t.Fatal("account wrote paired delegation")
+	}
+	var all []jsontext.Value
+	example(t, "account-policy-from-computer.json", &all)
+	m, err := ReadFromComputer(all[0], AccountPolicy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := m.(Hello)
+	h.Operator = "delegate_a"
+	if _, err := Write(h, AccountPolicy); err == nil {
+		t.Fatal("account wrote paired operator")
+	}
+	h.Operator = ""
+	h.PreferredBrowser = "other"
+	if _, err := Write(h, AccountPolicy); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestModernPolicyRequiresNegotiation(t *testing.T) {
 	var raw []jsontext.Value
 	example(t, "catalog-from-server.json", &raw)

@@ -339,6 +339,29 @@ func (m answer9) now() Message { return Answer{Request: m.Request, Allow: m.Allo
 
 // in gives a message as a connection of this version has it, and an error for one that it can't have.
 func fitsCatalog(m Message, version int) error {
+	var product string
+	scoped := true
+	switch v := m.(type) {
+	case RefreshModels:
+		product = v.Product
+	case ValidateChoice:
+		product = v.Product
+	case Catalog:
+		product = v.Product
+	case Validated:
+		product = v.Product
+	default:
+		scoped = false
+	}
+	if scoped {
+		if version == AccountPolicy {
+			if err := id("product", product); err != nil {
+				return err
+			}
+		} else if product != "" {
+			return fmt.Errorf("product scope requires protocol 13")
+		}
+	}
 	if version >= Catalogs {
 		return nil
 	}
@@ -390,7 +413,7 @@ func in(m Message, version int) (Message, error) {
 		}
 	}
 
-	if version < ProductScoped {
+	if version < ProductScoped || version == AccountPolicy {
 		if answer, ok := m.(Answer); ok {
 			if answer.By != "" {
 				return nil, fmt.Errorf("this protocol does not support an operator delegation")

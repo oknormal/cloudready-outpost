@@ -15,9 +15,7 @@ import (
 // productLink owns the wire state of one binding. All fields except its immutable controller, record identity,
 // and outbox are accessed under the controller lock. Replacing the pointer fences callbacks from old links.
 type productLink struct {
-	catalogs    map[string]*observation
-	lastRequest map[string]string
-	checks      map[string]bool
+	catalog     *catalogScope
 	control     *Control
 	record      settings.ProductBinding
 	transport   *productTransport
@@ -293,8 +291,6 @@ func (t *productTransport) Opened(hello protocol.Hello, as protocol.Connected) {
 	if p.record.Disconnecting {
 		c.clearMigrationLeave(p.id())
 	}
-	p.checks = nil
-	p.catalogs = nil
 	p.wanted = nil // wait for the new stream's current grants before accepting delegated approvals
 	c.saved(p.starts.told(hello.Agents...))
 	close(p.back)
@@ -386,6 +382,6 @@ func (p *productLink) tellKinds(now []protocol.Kind) {
 	if p.status.State == link.Connected && !slices.Equal(now, p.kinds) {
 		p.kinds = now
 		p.out.Put(protocol.Kinds{Kinds: now})
-		p.control.discoverDue(p, time.Now())
+		p.control.discoverDue(p.control.probeScope(p, ""), time.Now())
 	}
 }

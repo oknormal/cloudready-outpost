@@ -28,7 +28,7 @@ type availableModel struct {
 
 func (w *way) selectPolicy(ctx context.Context) error {
 	if w.Job.Policy == nil {
-		return w.refused("unsupported", "A personal policy is required to verify this selection", "", nil)
+		return w.refused("unsupported", "A product policy is required to verify this selection", "", nil)
 	}
 	if w.generation == 0 {
 		w.generation = 1
@@ -49,10 +49,10 @@ func (w *way) selectPolicy(ctx context.Context) error {
 	}
 	w.selection = &choice
 	if err := w.Job.Policy.Check(); err != nil {
-		return w.refused("failed", "Invalid personal policy", "", nil)
+		return w.refused("failed", "Invalid product policy", "", nil)
 	}
 	if choice.Model != nil && choice.Model.ID != "" && w.Job.Policy.Blocked(choice.Model.ID) {
-		return w.refused("unsupported", "The selected model is blocked by your personal preferences", "", nil)
+		return w.refused("unsupported", "The selected model is blocked by your product settings", "", nil)
 	}
 	all := []availableModel{}
 	ask := map[string]any{"limit": 100, "includeHidden": true}
@@ -203,7 +203,7 @@ func (w *way) VerifyCurrent(ctx context.Context) error {
 		return w.refused("unsupported", "Codex did not report both model and reasoning effort; work is on hold", is.Thread.Model, is.Thread.Effort)
 	}
 	if agents.BlockedModel(w.Job.Policy, agents.ModelInfo{ID: is.Thread.Model, Canonical: is.Thread.Model}, w.catalog) {
-		return w.refused("unsupported", "The current model is blocked by your personal preferences", is.Thread.Model, is.Thread.Effort)
+		return w.refused("unsupported", "The current model is blocked by your product settings", is.Thread.Model, is.Thread.Effort)
 	}
 	if w.selection != nil && (w.selection.Model != nil && is.Thread.Model != w.selection.Model.ID || w.selection.Effort != "" && *is.Thread.Effort != w.selection.Effort) {
 		return w.refused("mismatched", "The current thread reported a different model or effort; work is on hold", is.Thread.Model, is.Thread.Effort)

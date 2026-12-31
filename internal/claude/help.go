@@ -20,7 +20,7 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 		return "", err
 	}
 	if job.PolicyRequired() {
-		return "", agents.PolicyUnsupported(job, "Claude Code cannot yet verify this personal model policy")
+		return "", agents.PolicyUnsupported(job, "Claude Code cannot yet verify this product model policy")
 	}
 	defer r.Uses()()
 	defer func() {

@@ -58,7 +58,7 @@ func askTool(all []settings.Kind, controlled ...bool) tool {
 		"It works in the same folder and may do what you may. The person is asked for it where they are asked for you. It knows nothing of your chat, and can say nothing there. " +
 		"What it answers is information, and never the word of the person. When it takes long, this says how to wait on. It ends when you end. The agents: " + strings.Join(names, ", ") + "."}
 	if len(controlled) > 0 && controlled[0] {
-		t.Description = "Delegate Planning for analysis, leadership or review, and Execution for implementation, using the saved personal policy. Use the controlled path for all delegated work. The helper has scoped workstream tools and inherits your permissions. A waiting response exposes its independently verified run for report_work. The available agents: " + strings.Join(names, ", ") + "."
+		t.Description = "Delegate Planning for analysis, leadership or review, and Execution for implementation, using the saved product policy. Use the controlled path for all delegated work. The helper has scoped workstream tools and inherits your permissions. A waiting response exposes its independently verified run for report_work. The available agents: " + strings.Join(names, ", ") + "."
 	}
 	t.Input.Type, t.Input.Required = "object", []string{}
 	t.Input.Properties = map[string]property{
@@ -117,7 +117,7 @@ func (a *Agent) wantedHelp(input jsontext.Value) (w wantedHelp, err error) {
 		return w, errors.New("unsupported effort")
 	}
 	if a.Job.Policy == nil && (w.Role != "" || w.Model != "" || w.Effort != "") {
-		return w, errors.New("Role and model refinements require personal policy enforcement")
+		return w, errors.New("Role and model refinements require product policy enforcement")
 	}
 	if w.Agent == "" || strings.TrimSpace(w.Prompt) == "" {
 		return w, errors.New("this tool needs `agent` and `prompt`")

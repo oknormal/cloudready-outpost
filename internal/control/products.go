@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -182,6 +183,7 @@ func (c *Control) tellProducts() {
 		c.told = now
 		c.out.Put(protocol.ProductsHere{Products: now})
 	}
+	c.discoverAccountsDue(time.Now())
 }
 
 // tellPrompt tells a CloudReady before Telling what the person tells every agent here, when somebody changed that in the settings.

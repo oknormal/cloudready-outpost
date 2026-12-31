@@ -77,13 +77,15 @@ type Config struct {
 
 // Control is Outpost while it runs.
 type Control struct {
-	probes       chan struct{}
-	validations  chan struct{}
-	observations map[string]*observation
-	config       Config
-	out          *link.Outbox
-	screen       chan struct{} // has room for the one question about an agent of someone else that is on it
-	reload       chan struct{}
+	probes                  chan struct{}
+	validations             chan struct{}
+	observations            map[string]*observation
+	accountCatalogs         map[string]*catalogScope
+	awaitingAccountProducts bool
+	config                  Config
+	out                     *link.Outbox
+	screen                  chan struct{} // has room for the one question about an agent of someone else that is on it
+	reload                  chan struct{}
 
 	mu       sync.Mutex
 	settings settings.Settings // the last ones that could be read
@@ -848,6 +850,9 @@ func (c *Control) Opened(h protocol.Hello, as protocol.Connected) {
 	close(c.back)
 	c.back = make(chan struct{})
 	c.reconnectAgents(nil)
+	// Preserve the connected users shown by permissions during reconnect.
+	// Discovery waits for grants confirmed on the new account stream.
+	c.awaitingAccountProducts = h.Protocol == protocol.AccountPolicy
 	c.wakeMeasurements()
 	c.log("Connected to CloudReady")
 	c.tellUpdate()
@@ -901,9 +906,11 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 	case protocol.Products:
 		if scope == nil {
 			c.has(m.Products)
+			c.awaitingAccountProducts = false
+			c.discoverAccountsDue(time.Now())
 		} else {
 			scope.has(m.Products)
-			c.discoverDue(scope, time.Now())
+			c.discoverDue(c.probeScope(scope, ""), time.Now())
 		}
 		for _, a := range c.live {
 			if a.scope == scope && a.apply != nil {
@@ -923,14 +930,14 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 			c.config.Show(m.What)
 		}
 	case protocol.RefreshModels:
-		if c.canProbe(scope) {
+		if target := c.probeScope(scope, m.Product); c.canProbe(target) {
 			for _, id := range m.Agents {
-				c.discoverOne(scope, id, m.Request, time.Now())
+				c.discoverOne(target, id, m.Request, time.Now())
 			}
 		}
 	case protocol.ValidateChoice:
-		if c.canProbe(scope) {
-			c.validateChoice(scope, m)
+		if target := c.probeScope(scope, m.Product); c.canProbe(target) {
+			c.validateChoice(target, m)
 		}
 	case protocol.Inspect:
 		c.inspectPolicy(scope, m)
@@ -1448,6 +1455,11 @@ func (c *Control) approved(a *agent) error {
 	// The person can have changed something while the chat waited. That counts, because the agent only starts now.
 	if err := c.placed(a); err != nil {
 		return err
+	}
+	if c.speaksFor(a) >= protocol.Preferences {
+		// The start snapshot predates local approval. The provider's first
+		// refresh must obtain the current saved policy before launching.
+		a.policyRead = true
 	}
 	a.state, a.since = protocol.Starting, time.Now()
 	c.saveFor(a, a.told())

@@ -372,6 +372,87 @@ func TestCodexBlocksBeforeThreadStart(t *testing.T) {
 	}
 }
 
+func TestCodexProductEffortOnlyAndInheritedDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		role, managed protocol.Role
+		effort        string
+	}{
+		{"chat effort only", protocol.ChatRole, protocol.ChatRole, "low"},
+		{"planning effort only", protocol.PlanningRole, protocol.PlanningRole, "low"},
+		{"execution effort only", protocol.ExecutionRole, protocol.ExecutionRole, "low"},
+		{"ancestor defaults", protocol.ChatRole, protocol.ExecutionRole, "medium"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := codexHere(t, false, "--policy")
+			p := personalPolicy("test-model", "medium")
+			p.Schema = 2
+			p.Providers = map[string]map[protocol.Role]protocol.RoleChoice{"codex": {tc.managed: {Effort: "low"}}}
+			r.Job().Policy, r.Job().Role = p, tc.role
+			r.Job().NewRun = func() (string, int64) { return "run_product", 1 }
+			reports := make(chan protocol.Runtime, 8)
+			r.Job().Report = func(m protocol.Runtime) { reports <- m }
+			r.Start()
+			select {
+			case m := <-reports:
+				requested := "low"
+				if tc.role != tc.managed {
+					requested = ""
+				}
+				if m.State != "verified" || m.Model != "test-model" || m.Effort != tc.effort || m.RequestedModel != "" || m.RequestedEffort != requested {
+					t.Fatalf("wrong product runtime: %+v", m)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("no product runtime", r.Logged())
+			}
+			r.Say("quill say PRODUCT_OK")
+			r.Answers("PRODUCT_OK")
+			data, err := os.ReadFile(r.Home() + "/.codex/turn-start.json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var turn map[string]any
+			if json.Unmarshal(data, &turn) != nil {
+				t.Fatal("invalid turn")
+			}
+			if _, has := turn["model"]; has {
+				t.Fatal("inherited model was sent as an explicit override", turn)
+			}
+			if tc.role == tc.managed && turn["effort"] != "low" {
+				t.Fatal("effort-only choice was lost", turn)
+			}
+			if tc.role != tc.managed {
+				if _, has := turn["effort"]; has {
+					t.Fatal("inherited effort was overridden", turn)
+				}
+			}
+			if data, _ := os.ReadFile(r.Home() + "/.codex/config.toml"); string(data) != "of the person" {
+				t.Fatal("local settings changed")
+			}
+		})
+	}
+}
+
+func TestCodexProductDefaultCannotFallbackToBlockedModel(t *testing.T) {
+	r := codexHere(t, false, "--policy")
+	r.Job().Policy = personalPolicy("test-model", "medium")
+	r.Job().Policy.Schema = 2
+	r.Job().Policy.Blocks = []protocol.ModelBlock{{Kind: "exact", ID: "test-model"}}
+	r.Job().NewRun = func() (string, int64) { return "run_product", 1 }
+	reports := make(chan protocol.Runtime, 8)
+	r.Job().Report = func(m protocol.Runtime) { reports <- m }
+	r.Start()
+	if err := r.Ends(); err == nil {
+		t.Fatal("blocked default started")
+	}
+	if m := <-reports; m.State != "unsupported" {
+		t.Fatal(m)
+	}
+	if _, err := os.Stat(r.Home() + "/.codex/turn-start.json"); err == nil {
+		t.Fatal("blocked default received paid work")
+	}
+}
+
 func TestRealCodexPersonalPreflight(t *testing.T) {
 	if os.Getenv("OUTPOST_TEST_CODEX_PREFERENCES") != "1" {
 		t.Skip("isolated installed-client check is opt-in")
@@ -478,6 +559,39 @@ func TestCodexRejectsUnexpectedNativeChild(t *testing.T) {
 	m := <-reports
 	if m.State != "unsupported" {
 		t.Fatal(m)
+	}
+}
+
+func TestCodexNativeChildUsesEffectiveProductConstraints(t *testing.T) {
+	for _, constrained := range []bool{false, true} {
+		t.Run(fmt.Sprint(constrained), func(t *testing.T) {
+			r := codexHere(t, false, "--policy")
+			p := personalPolicy("test-model", "low")
+			p.Schema = 2 // An empty reset keeps the provider's own defaults.
+			if constrained {
+				p.Providers["codex"] = map[protocol.Role]protocol.RoleChoice{protocol.ExecutionRole: {Effort: "low"}}
+			}
+			r.Job().Policy = p
+			r.Job().NewRun = func() (string, int64) { return "run_native", 1 }
+			reports := make(chan protocol.Runtime, 8)
+			r.Job().Report = func(m protocol.Runtime) { reports <- m }
+			r.Start()
+			if m := <-reports; m.State != "verified" {
+				t.Fatal(m)
+			}
+			r.Says("yes")
+			r.Say("quill helper echo NATIVE_OK")
+			if constrained {
+				if err := r.Ends(); err == nil {
+					t.Fatal("managed descendant was accepted")
+				}
+				if m := <-reports; m.State != "unsupported" {
+					t.Fatal(m)
+				}
+			} else {
+				r.Answers("NATIVE_OK")
+			}
+		})
 	}
 }
 func TestCodexChecksRuntimeBeforeSteering(t *testing.T) {

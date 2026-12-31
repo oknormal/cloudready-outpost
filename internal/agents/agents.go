@@ -301,7 +301,7 @@ func (job Job) CheckLegacy(ctx context.Context) error {
 		}
 		job.Policy = p
 	}
-	return PolicyUnsupported(job, "This provider cannot verify your personal preferences. Choose a supported client before retrying.")
+	return PolicyUnsupported(job, "This provider cannot verify your product settings. Choose a supported client before retrying.")
 }
 
 // Discoverer obtains a bounded local inventory without sending a work prompt.

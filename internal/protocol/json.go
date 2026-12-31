@@ -20,7 +20,7 @@ func ReadFromServer(data []byte, version int) (FromServer, error) {
 	if version >= Preferences {
 		known = append(known, Inspect{}, Apply{}, Refreshed{})
 	}
-	if version >= ProductScoped {
+	if version >= ProductScoped && version != AccountPolicy {
 		known = append(known, Answer{})
 	} else {
 		known = append(known, answer9{})

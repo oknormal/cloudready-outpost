@@ -68,8 +68,12 @@ func (w *way) Prompt(ctx context.Context, blocks []chat.Block) (string, error) {
 	}
 	with := map[string]any{"threadId": w.Before(), "input": input(blocks)}
 	if w.selection != nil {
-		with["model"] = w.selection.Model.ID
-		with["effort"] = w.selection.Effort
+		if w.selection.Model != nil {
+			with["model"] = w.selection.Model.ID
+		}
+		if w.selection.Effort != "" {
+			with["effort"] = w.selection.Effort
+		}
 	}
 	if err := w.Ask(ctx, "turn/start", with, &started); err != nil {
 		close(known)
@@ -306,7 +310,7 @@ func (w *way) Got(ctx context.Context, l acp.Line, working *sync.WaitGroup) {
 	childStarted := l.Method == "thread/started" && (is.Child.Parent != "" || (thread != "" && is.Child.ID != "" && is.Child.ID != thread))
 	foreignTurn := l.Method == "turn/started" && is.Thread != "" && !own
 	nativeSpawn := l.Method == "item/started" && is.Item.Type == "collabAgentToolCall"
-	if (childStarted || foreignTurn || nativeSpawn) && w.Job.Policy != nil {
+	if (childStarted || foreignTurn || nativeSpawn) && w.policyRequired() {
 		select {
 		case <-w.breach:
 			return

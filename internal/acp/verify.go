@@ -13,7 +13,7 @@ import (
 // The ephemeral provider session and local files are removed before returning.
 func (r *Runner) Verify(ctx context.Context, job agents.Job, host agents.Host) error {
 	if job.PolicyRequired() && job.Kind.Way != settings.WayCodex {
-		return agents.PolicyUnsupported(job, "This provider cannot preflight a personal model policy")
+		return agents.PolicyUnsupported(job, "This provider cannot preflight a product model policy")
 	}
 	defer r.Uses()()
 	if err := Look(job.Kind); err != nil {

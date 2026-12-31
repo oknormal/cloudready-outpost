@@ -266,3 +266,24 @@ func TestInheritedRoleImpactAndAliasBlock(t *testing.T) {
 		t.Fatal("blocked alias was ignored")
 	}
 }
+
+func TestEffortOnlyRuntimeAndBusyApplyPreserveDefaultModel(t *testing.T) {
+	c, a, _, ctx := preferenceControl(t)
+	c.speaks = protocol.AccountPolicy
+	p := &protocol.Policy{Schema: 2, Revision: 2, Providers: map[string]map[protocol.Role]protocol.RoleChoice{"codex": {protocol.ChatRole: {Effort: "low"}}}, Blocks: []protocol.ModelBlock{}}
+	a.policy, a.runtime.RequestedModel = p, ""
+	h := host{c: c, a: a, ctx: ctx}
+	h.nextRun()
+	if a.runtime.RequestedModel != "" || a.runtime.RequestedEffort != "low" {
+		t.Fatal("effort-only runtime became pinned", a.runtime)
+	}
+	a.runtime.Model, a.runtime.Effort, a.runtime.State = "test-model", "low", "verified"
+	a.working = true
+	next := *p
+	next.Revision = 3
+	next.Providers = map[string]map[protocol.Role]protocol.RoleChoice{}
+	c.applyPolicy(nil, protocol.Apply{Start: a.start, Request: "reset", Policy: &next, Runs: []string{a.runtime.Run}})
+	if a.apply == nil || a.apply.checking || a.anew {
+		t.Fatal("busy effort-only apply interrupted the run")
+	}
+}

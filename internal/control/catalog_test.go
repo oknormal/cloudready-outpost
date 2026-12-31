@@ -50,7 +50,7 @@ func TestInventoryBeforeChatDailyAndOnDemand(t *testing.T) {
 	c.productLinks[p.id()] = p
 	now := time.Now()
 	c.mu.Lock()
-	c.discoverDue(p, now)
+	c.discoverDue(c.probeScope(p, ""), now)
 	c.received(p, protocol.RefreshModels{Request: "once", Agents: []string{"codex"}})
 	c.mu.Unlock()
 	close(runner.gate)
@@ -62,39 +62,39 @@ func TestInventoryBeforeChatDailyAndOnDemand(t *testing.T) {
 	if job.Address != "" || job.Tools != nil || job.Folder == "" || job.Settings.Prompt != "" || !job.Only {
 		t.Fatal("unsafe discovery job")
 	}
-	if got := p.catalogs["codex"].result; got.Status != "ready" || got.Observed == 0 || got.Generation != 1 {
+	if got := p.catalog.catalogs["codex"].result; got.Status != "ready" || got.Observed == 0 || got.Generation != 1 {
 		t.Fatalf("no successful observation: %+v", got)
 	}
-	p.catalogs = nil
+	p.catalog.catalogs = nil
 	c.received(p, protocol.RefreshModels{Request: "once", Agents: []string{"codex"}})
 	c.working.Wait()
-	if len(runner.reads) != 0 || p.catalogs["codex"].result.Generation != 1 {
+	if len(runner.reads) != 0 || p.catalog.catalogs["codex"].result.Generation != 1 {
 		t.Fatal("repeated a request after reconnect")
 	}
-	c.discoverDue(p, now.Add(23*time.Hour))
+	c.discoverDue(c.probeScope(p, ""), now.Add(23*time.Hour))
 	c.working.Wait()
 	if len(runner.reads) != 0 {
 		t.Fatal("early refresh")
 	}
-	c.discoverDue(p, now.Add(24*time.Hour))
+	c.discoverDue(c.probeScope(p, ""), now.Add(24*time.Hour))
 	c.working.Wait()
-	if len(runner.reads) != 1 || p.catalogs["codex"].result.Generation != 2 {
+	if len(runner.reads) != 1 || p.catalog.catalogs["codex"].result.Generation != 2 {
 		t.Fatal("daily read missing")
 	}
 	p.wanted.Work = protocol.Paused
-	c.discoverDue(p, now.Add(48*time.Hour))
+	c.discoverDue(c.probeScope(p, ""), now.Add(48*time.Hour))
 	c.working.Wait()
 	if len(runner.reads) != 1 {
 		t.Fatal("paused read")
 	}
 	p.wanted.Work = protocol.Open
-	c.discoverDue(p, now.Add(48*time.Hour))
+	c.discoverDue(c.probeScope(p, ""), now.Add(48*time.Hour))
 	c.working.Wait()
 	if len(runner.reads) != 2 {
 		t.Fatal("overdue read missing")
 	}
-	p.catalogs[k.ID].result.Status = "failed"
-	c.discoverDue(p, now.Add(48*time.Hour+5*time.Minute))
+	p.catalog.catalogs[k.ID].result.Status = "failed"
+	c.discoverDue(c.probeScope(p, ""), now.Add(48*time.Hour+5*time.Minute))
 	c.working.Wait()
 	if len(runner.reads) != 3 {
 		t.Fatal("failed check suppressed until tomorrow")
@@ -142,9 +142,9 @@ func TestThreeValidationsDuringDiscoveryAndStaleCleanup(t *testing.T) {
 	p.record.Approved, p.record.Credential, p.record.Product.ID = true, "fixture", "product"
 	c.productLinks[p.id()] = p
 	c.mu.Lock()
-	c.discoverDue(p, time.Now())
+	c.discoverDue(c.probeScope(p, ""), time.Now())
 	for _, role := range []protocol.Role{protocol.ChatRole, protocol.PlanningRole, protocol.ExecutionRole} {
-		c.validateChoice(p, protocol.ValidateChoice{Request: string(role), Agent: k.ID, Role: role, Policy: testPolicy(2, "low")})
+		c.validateChoice(c.probeScope(p, ""), protocol.ValidateChoice{Request: string(role), Agent: k.ID, Role: role, Policy: testPolicy(2, "low")})
 	}
 	c.mu.Unlock()
 	for range 3 {
@@ -160,7 +160,141 @@ func TestThreeValidationsDuringDiscoveryAndStaleCleanup(t *testing.T) {
 	close(runner.release)
 	close(runner.gate)
 	c.working.Wait()
-	if len(p.checks) != 0 || len(c.observations) != 0 {
-		t.Fatalf("leaked stale work: %v %v", p.checks, c.observations)
+	if len(p.catalog.checks) != 0 || len(c.observations) != 0 {
+		t.Fatalf("leaked stale work: %v %v", p.catalog.checks, c.observations)
+	}
+}
+
+func accountCatalogControl(t *testing.T, runner agents.Runner) *Control {
+	t.Helper()
+	s := catalogTestSettings(t)
+	s.Runner, s.Sandbox = "operator", protocol.SandboxOff
+	s.Products = []settings.Product{
+		{ID: "one", Name: "One", Folder: t.TempDir(), Others: protocol.No},
+		{ID: "two", Name: "Two", Folder: t.TempDir(), Others: protocol.No},
+	}
+	k := settings.Kind{ID: "codex", Name: "Codex", On: true, Way: settings.WayCodex, Can: protocol.Can{Asks: protocol.Does}}
+	return &Control{life: t.Context(), config: Config{Runner: runner}, settings: s, kinds: []settings.Kind{k},
+		runner: s.Runner, speaks: protocol.AccountPolicy, back: make(chan struct{}), out: link.NewOutbox(),
+		wanted: []protocol.ForProduct{{ID: "one", Work: protocol.Open}, {ID: "two", Work: protocol.Open}}, status: link.Status{State: link.Connected}, productLinks: map[string]*productLink{}}
+}
+
+func TestAccountCatalogUsesLocalConsentWithoutSharingOrSandbox(t *testing.T) {
+	runner := inventoryRunner{reads: make(chan agents.Job, 10), gate: make(chan struct{})}
+	c := accountCatalogControl(t, runner)
+	now := time.Now()
+	c.mu.Lock()
+	c.discoverAccountsDue(now)
+	c.received(nil, protocol.RefreshModels{Product: "one", Request: "manual", Agents: []string{"codex"}})
+	c.mu.Unlock()
+	close(runner.gate)
+	c.working.Wait()
+	if len(runner.reads) != 1 {
+		t.Fatalf("two products must share one local read: %d", len(runner.reads))
+	}
+	job := <-runner.reads
+	if job.By != "" || job.Sandbox != protocol.SandboxOff || !job.Only || !job.Preflight || job.Tools != nil || job.Address != "" || job.Settings.Prompt != "" || job.Settings.Browser.Use != protocol.Never {
+		t.Fatal("probe gained work or guest permissions", job)
+	}
+	for _, id := range []string{"one", "two"} {
+		p := c.accountCatalogs[id]
+		if p == nil || p.binding != nil || !c.canProbe(p) || p.catalogs["codex"].result.Status != "ready" {
+			t.Fatal("missing account product", id)
+		}
+	}
+	old := c.accountCatalogs["one"]
+	close(c.back)
+	c.back = make(chan struct{})
+	c.mu.Lock()
+	c.received(nil, protocol.RefreshModels{Product: "one", Request: "manual", Agents: []string{"codex"}})
+	c.mu.Unlock()
+	c.working.Wait()
+	if len(runner.reads) != 0 || c.accountCatalogs["one"] == old || c.canProbe(old) {
+		t.Fatal("reconnect replay read again or accepted an old scope")
+	}
+	c.mu.Lock()
+	c.discoverAccountsDue(now.Add(24 * time.Hour))
+	c.mu.Unlock()
+	c.working.Wait()
+	if len(runner.reads) != 1 {
+		t.Fatal("daily account refresh missing")
+	}
+}
+
+func TestAccountCatalogRejectsUnknownDeniedAndPairedProducts(t *testing.T) {
+	runner := inventoryRunner{reads: make(chan agents.Job, 10), gate: make(chan struct{})}
+	c := accountCatalogControl(t, runner)
+	if c.probeScope(nil, "unknown") != nil || len(c.accountCatalogs) != 0 {
+		t.Fatal("arbitrary product allocated a scope")
+	}
+	for _, change := range []func(){
+		func() { c.settings.Products[0].Folder = "" },
+		func() { c.settings.Runner = "different" },
+		func() { c.wanted[0].Work = protocol.Paused },
+		func() { c.awaitingAccountProducts = true },
+		func() { c.settings.Leaving = []string{"one"} },
+		func() { c.speaks = protocol.Naming },
+		func() {
+			c.productLinks["one"] = &productLink{record: settings.ProductBinding{ProductConnection: settings.ProductConnection{Product: protocol.Product{ID: "one"}, Credential: "fixture"}}}
+		},
+	} {
+		c = accountCatalogControl(t, runner)
+		change()
+		if c.probeScope(nil, "one") != nil {
+			t.Fatal("denied product could discover")
+		}
+	}
+	if len(runner.reads) != 0 {
+		t.Fatal("denied request launched discovery")
+	}
+}
+
+func TestAccountCallbacksRecheckConnectionAndProductGrant(t *testing.T) {
+	for _, scenario := range []string{"disconnect", "reconnect", "revoke", "paired", "operator"} {
+		t.Run(scenario, func(t *testing.T) {
+			runner := validationRunner{inventoryRunner{reads: make(chan agents.Job, 3), gate: make(chan struct{})}, make(chan protocol.Role, 3), make(chan struct{})}
+			c := accountCatalogControl(t, runner)
+			c.mu.Lock()
+			p := c.probeScope(nil, "one")
+			c.discoverDue(p, time.Now())
+			c.received(nil, protocol.ValidateChoice{Product: "one", Request: "check", Agent: "codex", Role: protocol.ChatRole, Policy: testPolicy(1, "low")})
+			c.mu.Unlock()
+			select {
+			case <-runner.checks:
+			case <-time.After(time.Second):
+				t.Fatal("validation did not begin")
+			}
+			c.mu.Lock()
+			switch scenario {
+			case "disconnect":
+				c.status.State = link.LoggedOut
+			case "reconnect":
+				close(c.back)
+				c.back = make(chan struct{})
+			case "revoke":
+				c.wanted = nil
+			case "paired":
+				c.productLinks["one"] = &productLink{record: settings.ProductBinding{ProductConnection: settings.ProductConnection{Product: protocol.Product{ID: "one"}, Credential: "fixture"}}}
+			case "operator":
+				c.runner = "different"
+			}
+			c.mu.Unlock()
+			close(runner.release)
+			close(runner.gate)
+			c.working.Wait()
+			if c.canProbe(p) || len(p.catalogs) != 0 || len(p.checks) != 0 {
+				t.Fatal("stale result survived")
+			}
+			// An empty outbox returns immediately; a leaked response would hang.
+			done := make(chan struct{})
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			go func() { c.out.Empty(ctx); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				t.Fatal("stale response reached account outbox")
+			}
+		})
 	}
 }

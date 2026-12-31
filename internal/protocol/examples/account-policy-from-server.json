@@ -1,0 +1,59 @@
+[
+  {
+    "type": "answer",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "allow": true
+  },
+  {
+    "type": "refresh-models",
+    "request": "request_models",
+    "agents": [
+      "codex"
+    ],
+    "product": "prod_w5h9kx3nq7tb2mdz8vfr"
+  },
+  {
+    "type": "validate-choice",
+    "request": "request_check",
+    "agent": "codex",
+    "role": "chat",
+    "policy": {
+      "schema": 2,
+      "revision": 1,
+      "roles": {
+        "chat": {
+          "model": {
+            "tier": "flagship"
+          },
+          "effort": "medium"
+        },
+        "planning": {
+          "model": {
+            "tier": "flagship"
+          },
+          "effort": "medium"
+        },
+        "execution": {
+          "model": {
+            "tier": "flagship"
+          },
+          "effort": "medium"
+        }
+      },
+      "providers": {
+        "codex": {
+          "chat": {
+            "model": {
+              "id": "Example/fixture-1",
+              "family": "fixture",
+              "provider": "Example"
+            },
+            "effort": "Extended"
+          }
+        }
+      },
+      "blocks": []
+    },
+    "product": "prod_w5h9kx3nq7tb2mdz8vfr"
+  }
+]

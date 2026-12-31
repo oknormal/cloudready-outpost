@@ -40,6 +40,7 @@ func (i Inventory) Check() error {
 }
 
 type Catalog struct {
+	Product    string     `json:"product,omitzero"`
 	Stamp      string     `json:"stamp"`
 	Agent      string     `json:"agent"`
 	Generation int64      `json:"generation"`
@@ -54,6 +55,7 @@ func (Catalog) kind() string  { return "catalog" }
 func (Catalog) fromComputer() {}
 
 type RefreshModels struct {
+	Product string   `json:"product,omitzero"`
 	Request string   `json:"request"`
 	Agents  []string `json:"agents"`
 }
@@ -62,6 +64,7 @@ func (RefreshModels) kind() string { return "refresh-models" }
 func (RefreshModels) fromServer()  {}
 
 type ValidateChoice struct {
+	Product string  `json:"product,omitzero"`
 	Request string  `json:"request"`
 	Agent   string  `json:"agent"`
 	Role    Role    `json:"role"`
@@ -72,6 +75,7 @@ func (ValidateChoice) kind() string { return "validate-choice" }
 func (ValidateChoice) fromServer()  {}
 
 type Validated struct {
+	Product string `json:"product,omitzero"`
 	Stamp   string `json:"stamp"`
 	Request string `json:"request"`
 	Agent   string `json:"agent"`

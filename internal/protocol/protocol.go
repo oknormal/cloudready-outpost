@@ -21,7 +21,8 @@ import (
 // those before it, down to Oldest.
 const (
 	Catalogs      = 12 // discovery and locally validated personal choices
-	Version       = 12 // older.go has what is different before Naming
+	Version       = 13 // older.go has what is different before Naming
+	AccountPolicy = 13 // product policies and scoped discovery on account connections
 	Preferences   = 11 // personal role policy and verified runtime
 	ProductScoped = 10 // product credentials use the same messages as Naming
 	Naming        = 9  // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
@@ -1127,7 +1128,7 @@ func (m Choose) check() error {
 
 func (m Hello) check() error {
 	if m.Operator != "" {
-		if m.Protocol < ProductScoped {
+		if m.Protocol < ProductScoped || m.Protocol == AccountPolicy {
 			return errors.New("this protocol does not support an operator delegation")
 		}
 		if err := id("operator", m.Operator); err != nil {

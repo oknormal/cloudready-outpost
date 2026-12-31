@@ -225,6 +225,21 @@ func TestAnOlderCloudReady(t *testing.T) {
 	}
 }
 
+func TestAccountConnectionNegotiatesThirteenOrNine(t *testing.T) {
+	for _, newest := range []int{protocol.Naming, protocol.ProductScoped, protocol.Preferences, protocol.Catalogs, protocol.AccountPolicy} {
+		t.Run(fmt.Sprint(newest), func(t *testing.T) {
+			r := begin(t, fake.Quick, func(s *fake.Server) { s.Speaks(newest) })
+			want := protocol.Naming
+			if newest == protocol.AccountPolicy {
+				want = newest
+			}
+			if hello := r.server.Connected(1); hello.Protocol != want {
+				t.Fatalf("account negotiated %d, want %d", hello.Protocol, want)
+			}
+		})
+	}
+}
+
 func anOlderCloudReady(t *testing.T, older int) {
 	r := begin(t, fake.Quick, func(s *fake.Server) { s.Speaks(older) })
 	if hello := r.server.Connected(1); hello.Protocol != older {

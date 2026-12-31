@@ -160,7 +160,15 @@ func (c *codex) got(l line) {
 			}
 		}
 		if has("--policy") {
-			result["model"], result["reasoningEffort"] = p.Model, p.Config.Effort
+			// Omitted overrides retain the provider's own defaults.
+			c.model, c.effort = p.Model, p.Config.Effort
+			if c.model == "" {
+				c.model = "test-model"
+			}
+			if c.effort == "" {
+				c.effort = "medium"
+			}
+			result["model"], result["reasoningEffort"] = c.model, c.effort
 			if has("--mismatch") {
 				result["model"] = "different-model"
 			}
@@ -170,9 +178,6 @@ func (c *codex) got(l line) {
 			if has("--native") {
 				c.features["multi_agent"] = true
 			}
-		}
-		if has("--policy") {
-			c.model, c.effort = p.Model, p.Config.Effort
 		}
 		if has("--invalid-runtime") {
 			result["model"] = "!invalid"

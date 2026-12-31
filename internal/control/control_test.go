@@ -185,7 +185,7 @@ func TestAChatGetsAnAgent(t *testing.T) {
 // What is new since an older CloudReady isn't said to it, and the fake one complains about what it doesn't know.
 func TestWhatTheHelloSays(t *testing.T) {
 	r := set(t, func(s *settings.Settings) { s.Websites = []string{"example.com", "example.org"} })
-	if hello := r.server.Connected(1); hello.Protocol != protocol.Naming || hello.Websites != 2 || len(hello.People) != 0 {
+	if hello := r.server.Connected(1); hello.Protocol != protocol.AccountPolicy || hello.Websites != 2 || len(hello.People) != 0 {
 		t.Errorf("%+v", hello)
 	}
 	r.server.Speaks(protocol.Sharing)

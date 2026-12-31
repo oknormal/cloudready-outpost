@@ -83,6 +83,8 @@ func (c *Control) tellKinds() {
 	for _, p := range c.productLinks {
 		p.tellKinds(now)
 	}
+	now = c.catalogKinds(now, c.speaks)
+	c.discoverAccountsDue(time.Now())
 	if slices.Equal(now, c.saidKinds) {
 		return
 	}

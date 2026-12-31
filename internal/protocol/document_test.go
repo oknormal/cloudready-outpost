@@ -26,12 +26,18 @@ func TestTheDocumentHasTheExamples(t *testing.T) {
 	var catalog []any
 	example(t, "catalog-from-server.json", &catalog)
 	sent = append(sent, catalog...)
+	catalog = nil
+	example(t, "account-policy-from-server.json", &catalog)
+	sent = append(sent, catalog...)
 	example(t, "from-computer.json", &told)
 	preferences = nil
 	example(t, "preferences-from-computer.json", &preferences)
 	told = append(told, preferences...)
 	catalog = nil
 	example(t, "catalog-from-computer.json", &catalog)
+	told = append(told, catalog...)
+	catalog = nil
+	example(t, "account-policy-from-computer.json", &catalog)
 	told = append(told, catalog...)
 	all := slices.Concat(sent, told)
 	var setup map[string]map[string]any
