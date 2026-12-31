@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -246,20 +247,21 @@ type tester struct {
 	folder string
 	found  *agents.Found
 
-	mu           sync.Mutex
-	begun        bool
-	gated        []string // what somebody wanted to know in this turn: the agent, or the gate for what it ran
-	asks         []Use    // what the agent asked in this turn
-	told         []string // what it said over the tool
-	calls        bool     // it knows the tools of CloudReady
-	held         string   // with this text, the tool waits for hold
-	hold         func()
-	queued       func() []chat.Block
-	refused      []string
-	observer     *accessWay
-	allowCommand string
-	allowEdit    string
-	log          []string
+	mu             sync.Mutex
+	begun          bool
+	gated          []string // what somebody wanted to know in this turn: the agent, or the gate for what it ran
+	asks           []Use    // what the agent asked in this turn
+	told           []string // what it said over the tool
+	calls          bool     // it knows the tools of CloudReady
+	held           string   // with this text, the tool waits for hold
+	hold           func()
+	queued         func() []chat.Block
+	refused        []string
+	observer       *accessWay
+	allowCommand   string
+	isolatedStatus bool
+	allowEdit      string
+	log            []string
 }
 
 func (t *tester) result(id, label string, could protocol.Could, detail string) {
@@ -502,7 +504,12 @@ func (w *accessWay) Got(ctx context.Context, l Line, working *sync.WaitGroup) {
 			Session string `json:"sessionId"`
 			Update  Use    `json:"update"`
 		}
-		if json.Unmarshal(l.Params, &p) == nil && p.Session == w.session.Before() && p.Update.ID != "" {
+		var event struct {
+			Update struct {
+				Kind string `json:"sessionUpdate"`
+			} `json:"update"`
+		}
+		if json.Unmarshal(l.Params, &event) == nil && (event.Update.Kind == "tool_call" || event.Update.Kind == "tool_call_update") && json.Unmarshal(l.Params, &p) == nil && p.Session == w.session.Before() && p.Update.ID != "" {
 			u := w.uses[p.Update.ID].with(p.Update)
 			w.uses[u.ID] = u
 			if u.Status == "completed" || u.Status == "failed" {
@@ -589,8 +596,8 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 		_, gitErr = config.CombinedOutput()
 	}
 	rows := []agents.CommandCheck{}
-	for i, name := range []string{"pwd", "git status", "git diff --check", "outpost version", "outpost status", "outpost agents", "outpost folders", "outpost agents test gemini"} {
-		rows = append(rows, agents.CommandCheck{Label: name, State: "pending", PolicyOnly: i >= 4})
+	for _, name := range []string{"pwd", "git status", "outpost status"} {
+		rows = append(rows, agents.CommandCheck{Label: name, State: "pending"})
 	}
 	show := func(status string) {
 		if t.job.TestCheck != nil {
@@ -602,16 +609,16 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 		rows[i].State = "active"
 		show("active")
 		policy := s.commandPolicy(ctx, t.saved, command)
-		if row.PolicyOnly {
-			rows[i].State = policy
-			record(policy)
-			details = append(details, command+": "+policy+" (Outpost policy only)")
-			continue
-		}
-		rows[i].State = policy
 		if policy != "passed" {
+			rows[i].State, rows[i].PolicyOnly = policy, true
 			record(policy)
 			details = append(details, command+": "+policy+" by Outpost policy")
+			continue
+		}
+		if command == "outpost status" && (runtime.GOOS != "linux" || s.Box == nil || s.Box.Limits().AgentOutside) {
+			rows[i].State = "unknown"
+			record("unknown")
+			details = append(details, command+": no isolated shell available")
 			continue
 		}
 		if strings.HasPrefix(command, "git ") && gitErr != nil {
@@ -624,7 +631,8 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 		done, err := t.accessTurn(ctx, s, prompt, command, "")
 		if err != nil {
 			rows[i].State = "unknown"
-			show("unknown")
+			record("unknown")
+			show(state)
 			return err
 		}
 		outcome := "untested (no matching completed shell tool execution was reported)"
@@ -633,13 +641,23 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 			if folder := in.folder(); folder != "" && commands.In(t.folder, folder) != t.folder {
 				continue
 			}
-			if said, ok := in.command(); ok && commands.Unwrapped(said) == command {
+			if said, ok := in.command(); ok && u.Kind == "execute" && commands.Unwrapped(said) == command {
+				if command == "outpost status" {
+					t.mu.Lock()
+					isolated := t.isolatedStatus
+					t.mu.Unlock()
+					if !isolated {
+						continue
+					}
+				}
 				if u.Status == "completed" {
+					rows[i].State = "passed"
 					outcome = "passed (shell tool completed)"
 				} else {
 					outcome = "failed (shell tool failed)"
 					rows[i].State = "failed"
 					record("failed")
+					break
 				}
 			}
 		}
@@ -779,9 +797,8 @@ func (t *tester) Reconnected() <-chan struct{} { return nil }
 func (t *tester) Interrupted() <-chan struct{} { return nil }
 func (t *tester) Notified() <-chan struct{}    { return nil }
 
-// Test the tool response path without sending a second prompt, which cancels
-// active work in Gemini. Track https://github.com/google-gemini/gemini-cli/issues/30048
-// for native steering. Queued delivery never grants Can.Steer.
+// Test the tool response path without a concurrent prompt that could interrupt
+// active work. Queued delivery never grants Can.Steer.
 func (t *tester) queuedDelivery(ctx context.Context, s *Session) error {
 	held, first, second := t.word(), t.word(), t.word()
 	t.mu.Lock()

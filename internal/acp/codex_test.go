@@ -296,7 +296,7 @@ func TestNativeAccessUsesCompletedToolReports(t *testing.T) {
 		if found.Can.Asks != protocol.Does || found.Can.Steer != protocol.Does {
 			t.Fatal(found.Can)
 		}
-		for _, command := range []string{"pwd", "git status", "git diff --check", "outpost version"} {
+		for _, command := range []string{"pwd", "git status"} {
 			if !strings.Contains(checks["command"].Detail, command+": passed (shell tool completed)") {
 				t.Fatal(checks["command"])
 			}

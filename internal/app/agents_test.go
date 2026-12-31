@@ -449,3 +449,24 @@ func TestAgentYesRejectsCustomCommandsAndOtherActions(t *testing.T) {
 	}
 	has(t, r.must("agents", "help"), "[-y | --yes]", "skips only the add confirmation", "permission questions still apply")
 }
+
+func TestStatusProbeDoesNotCheckUpdatesOrReadSettings(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("OUTPOST_TRIAL_STATUS", "1")
+	t.Setenv("OUTPOST_HOME", home)
+	var text strings.Builder
+	a := App{Store: settings.Store{Folder: home}, Out: &text, Version: "1.0.0", Newest: func(context.Context) (string, error) { t.Error("unexpected update check"); return "", nil }}
+	if err := a.status(t.Context(), nil); err != nil || !strings.Contains(text.String(), "Not set up") {
+		t.Fatal(err, text.String())
+	}
+	if err := os.WriteFile(filepath.Join(home, "unexpected"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if a.status(t.Context(), nil) == nil {
+		t.Fatal("accepted nonempty home")
+	}
+	t.Setenv("OUTPOST_HOME", "relative")
+	if a.status(t.Context(), nil) == nil {
+		t.Fatal("accepted relative home")
+	}
+}

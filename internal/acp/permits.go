@@ -412,7 +412,23 @@ func (s *Session) withdraw() {
 func (s *Session) gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
 	ctx, over := s.opens(ctx)
 	defer over()
-	return s.Gate(ctx, is)
+	answer := s.Gate(ctx, is)
+	if t, ok := s.Host.(*tester); ok && answer.Allow {
+		if text, clear := commands.Started(is.Argv); clear && text == "outpost status" {
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			if t.allowCommand != "outpost status" || t.isolatedStatus || is.Folder != t.folder || s.Box == nil || s.Box.Self() != "/run/cloudready-outpost" || answer.Run != "" {
+				return sandbox.Answer{Why: "No isolated status probe available."}
+			}
+			// The Linux sandbox mounts this exact executable in the command
+			// namespace. Bypass PATH, login scripts and the user's store.
+			t.isolatedStatus = true
+			answer.Run = `home=$(/usr/bin/mktemp -d /tmp/outpost-status.XXXXXXXX) || exit 1
+trap '/usr/bin/rmdir "$home"' EXIT
+OUTPOST_HOME="$home" OUTPOST_TRIAL_STATUS=1 /run/cloudready-outpost status`
+		}
+	}
+	return answer
 }
 
 // decide says whether it may do that. How a tool of the agent is called and what it takes is up to the agent. What isn't understood only goes through where that

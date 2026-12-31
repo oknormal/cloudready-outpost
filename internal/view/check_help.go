@@ -111,7 +111,7 @@ func testProblems(t control.Trial) string {
 	for _, c := range t.Checks {
 		for _, row := range c.Commands {
 			switch row.Label {
-			case "pwd", "git status", "git diff --check", "outpost version", "outpost status", "outpost agents", "outpost folders", "outpost agents test gemini":
+			case "pwd", "git status", "outpost status":
 				if outcome := outcomes[row.State]; outcome != "" {
 					scope := ""
 					if row.PolicyOnly {

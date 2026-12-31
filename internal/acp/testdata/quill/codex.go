@@ -319,10 +319,7 @@ func (c *codex) does(l string, stop chan struct{}) (said, status string, failure
 		} else if _, ok := c.decided(method, about); !ok {
 			return "NOT ALLOWED\n", status, nil
 		}
-		out, err := []byte("fixture-version"), error(nil)
-		if do != "access" || with != "outpost version" {
-			out, err = exec.Command(bash, "-lc", with).CombinedOutput()
-		}
+		out, err := exec.Command(bash, "-lc", with).CombinedOutput()
 		if do == "access" {
 			code := 0
 			if err != nil {

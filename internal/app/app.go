@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
@@ -932,6 +933,18 @@ func (a App) status(ctx context.Context, arguments []string) error {
 		return err
 	}
 	fmt.Fprintf(a.Out, "Outpost %s\n", a.Version)
+	if os.Getenv("OUTPOST_TRIAL_STATUS") == "1" {
+		// A capability test never opens a socket, reads settings or checks for updates.
+		home := os.Getenv("OUTPOST_HOME")
+		if !filepath.IsAbs(home) || home != a.Store.Folder {
+			return errors.New("missing isolated Outpost home")
+		}
+		if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+			return errors.New("expected an empty Outpost home")
+		}
+		fmt.Fprintln(a.Out, "Not set up on this computer. Run outpost open to connect a product.")
+		return nil
+	}
 	defer a.sayNewer(a.lookForNewer(ctx))
 	said, err := local.Ask(a.Store.Socket(), local.Look, "", false)
 	if err != nil && !errors.Is(err, local.ErrNotRunning) {

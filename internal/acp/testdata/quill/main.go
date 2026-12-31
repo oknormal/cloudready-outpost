@@ -292,12 +292,7 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			if has("--access-fails") {
 				run = "false"
 			}
-			// Only Outpost's version response is simulated. The other probes
-			// really execute in the disposable project, through its sandbox.
-			out, err := []byte("fixture-version"), error(nil)
-			if with != "outpost version" || has("--access-fails") {
-				out, err = exec.Command(bash, "-c", run).CombinedOutput()
-			}
+			out, err := exec.Command(bash, "-c", run).CombinedOutput()
 			u["sessionUpdate"], u["status"] = "tool_call_update", "completed"
 			if err != nil {
 				u["status"] = "failed"

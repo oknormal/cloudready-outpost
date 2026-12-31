@@ -168,6 +168,10 @@ func TestOf(t control.Trial, s control.State) window.Question {
 	for _, c := range t.Checks {
 		if len(c.Commands) > 0 {
 			check := window.Check{ID: c.ID, Label: c.Label, State: c.State}
+			if limitation(c) {
+				check.Detail = agentHelp(agents.TestCheck{ID: c.ID, State: c.State}, t.Step, t.Kind)
+				check.Prompt = improvementPrompt(c, t.Kind)
+			}
 			for _, row := range c.Commands {
 				check.Commands = append(check.Commands, window.Check{Label: row.Label, State: row.State, PolicyOnly: row.PolicyOnly})
 			}

@@ -91,14 +91,14 @@ func TestAccessNeedsCompletedToolsAndRealFileChanges(t *testing.T) {
 					t.Fatal("changed the caller's settings")
 				}
 				command, edit := checks["command"], checks["edit"]
-				if len(command.Commands) != 8 || command.Commands[0].Label != "pwd" || command.Commands[0].PolicyOnly || !command.Commands[4].PolicyOnly {
+				if len(command.Commands) != 3 || command.Commands[0].Label != "pwd" || command.Commands[0].PolicyOnly || command.Commands[2].Label != "outpost status" {
 					t.Fatal(command.Commands)
 				}
 				if command.Label != "Command access" || edit.Label != "File editing" {
 					t.Fatal(checks)
 				}
 				wantCommand, wantEdit := "unknown", "unknown"
-				if flags == "" || flags == "--access-create-only" {
+				if boxed && runtime.GOOS == "linux" && (flags == "" || flags == "--access-create-only") {
 					wantCommand = "passed"
 				}
 				if flags == "" || flags == "--access-fails" {
@@ -110,16 +110,16 @@ func TestAccessNeedsCompletedToolsAndRealFileChanges(t *testing.T) {
 				if command.State != wantCommand || edit.State != wantEdit {
 					t.Fatalf("command=%+v edit=%+v", command, edit)
 				}
-				for _, name := range []string{"pwd", "git status", "git diff --check", "outpost version", "outpost status", "outpost agents", "outpost folders", "outpost agents test gemini"} {
+				for _, name := range []string{"pwd", "git status", "outpost status"} {
 					if !strings.Contains(command.Detail, name+": ") {
 						t.Fatalf("missing outcome for %s: %s", name, command.Detail)
 					}
 				}
-				if !strings.Contains(command.Detail, "outpost agents test gemini: passed (Outpost policy only)") {
-					t.Fatal(command.Detail)
+				if !boxed && command.Commands[2].State != "unknown" {
+					t.Fatal(command.Commands)
 				}
 				if flags == "" {
-					for _, name := range []string{"pwd", "git status", "git diff --check"} {
+					for _, name := range []string{"pwd", "git status"} {
 						if !strings.Contains(command.Detail, name+": passed") {
 							t.Fatal(command.Detail)
 						}

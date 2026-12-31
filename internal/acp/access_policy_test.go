@@ -19,8 +19,17 @@ func TestEffectiveAccess(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, id := range []string{"command", "edit"} {
-				if checks[id].State != want {
-					t.Errorf("%s want %s got %+v", id, want, checks[id])
+				expected := want
+				if id == "command" {
+					if want == "passed" {
+						expected = "unknown"
+					}
+					if len(checks[id].Commands) != 3 || checks[id].Commands[0].State != want {
+						t.Fatal(checks[id])
+					}
+				}
+				if checks[id].State != expected {
+					t.Errorf("%s want %s got %+v", id, expected, checks[id])
 				}
 			}
 		})
