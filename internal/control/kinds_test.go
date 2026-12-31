@@ -315,7 +315,7 @@ func TestWhatChangesWhileItConnects(t *testing.T) {
 }
 
 func TestNoEnabledAgentDoesNotFallBackToClaude(t *testing.T) {
-	r := set(t, allows)
+	r := set(t, func(s *settings.Settings) { allows(s); s.Sandbox = protocol.SandboxOff })
 	r.server.Connected(1)
 	if err := r.ChangeKind(protocol.ClaudeCode, settings.TurnOff, "test"); err != nil {
 		t.Fatal(err)

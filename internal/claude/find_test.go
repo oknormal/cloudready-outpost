@@ -65,6 +65,10 @@ func TestFindPrefersCommandName(t *testing.T) {
 	if got, err := find(); err != nil || got != "claude" {
 		t.Fatalf("PATH: %q, %v", got, err)
 	}
+	wrapper, err = filepath.EvalSymlinks(wrapper)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, err := Installed(); err != nil || got != wrapper {
 		t.Fatalf("terminal process identity: %q, %v", got, err)
 	}
