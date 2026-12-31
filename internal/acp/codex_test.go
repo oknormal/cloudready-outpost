@@ -659,3 +659,19 @@ func TestCodexDiscoverWithoutThread(t *testing.T) {
 		t.Fatal("discovery sent a prompt")
 	}
 }
+
+func TestCodexVersionLabelsReachInventory(t *testing.T) {
+	r := codexHere(t, false, "--policy", "--versioned-models")
+	got, err := r.Discover()
+	if err != nil || len(got.Models) != 4 || got.Check() != nil {
+		t.Fatal(got, err)
+	}
+	for i, want := range []string{"6", "6.3", "6.10", ""} {
+		if got.Models[i].Version != want {
+			t.Fatal(got.Models[i])
+		}
+	}
+	if got.Models[0].Order != 0 || got.Models[1].Family != "gpt-astra" || got.Models[2].Family != "gpt-sol" || got.Models[3].Order != 0 {
+		t.Fatal(got)
+	}
+}

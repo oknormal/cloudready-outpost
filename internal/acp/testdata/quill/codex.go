@@ -120,6 +120,15 @@ func (c *codex) got(l line) {
 		}
 		yes(map[string]any{"data": list, "nextCursor": nil})
 	case "model/list":
+		if has("--versioned-models") {
+			yes(map[string]any{"data": []any{
+				map[string]any{"id": "gpt-6-astra", "model": "gpt-6-astra"},
+				map[string]any{"id": "gpt-6.3-astra", "model": "gpt-6.3-astra"},
+				map[string]any{"id": "gpt-6.10-sol", "model": "gpt-6.10-sol"},
+				map[string]any{"id": "gpt-6.4-astra", "model": "gpt-6.3-astra"},
+			}})
+			return
+		}
 		yes(map[string]any{"data": []any{map[string]any{"id": "test-model", "model": "test-model", "supportedReasoningEfforts": []any{map[string]any{"reasoningEffort": "low"}, map[string]any{"reasoningEffort": "medium"}}}}, "nextCursor": nil})
 	case "config/read":
 		yes(map[string]any{"config": map[string]any{"mcp_servers": map[string]any{"mine": map[string]any{}, "cloudready": map[string]any{}}}})

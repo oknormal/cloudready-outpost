@@ -267,6 +267,11 @@ func (w *way) Discover(ctx context.Context) (protocol.Inventory, error) {
 		entry := protocol.ModelEntry{ID: m.ID, Canonical: m.Model, Name: m.Name}
 		info := catalog[i]
 		entry.Family, entry.Provider, entry.Order = info.Family, info.Provider, info.ReleaseOrder
+		// Preserve the exact provider spelling. A major-only ID remains
+		// selectable as a pin but never establishes the latest release.
+		if m.ID == m.Model && (codexVersion.MatchString(m.ID) || codexMajor.MatchString(m.ID)) {
+			entry.Version, _, _ = strings.Cut(strings.TrimPrefix(m.ID, "gpt-"), "-")
+		}
 		if info.Stability == agents.Stable {
 			entry.Stability = "stable"
 		}
