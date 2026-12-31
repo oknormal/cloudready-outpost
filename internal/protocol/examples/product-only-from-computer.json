@@ -1,0 +1,102 @@
+[
+  {
+    "type": "hello",
+    "protocol": 14,
+    "version": "0.9.0",
+    "name": "office-desktop",
+    "system": "linux",
+    "products": [
+      {
+        "product": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "folder": "~/products/cloudready",
+        "alone": true,
+        "others": "yes"
+      }
+    ],
+    "permissions": {
+      "newChat": "allow",
+      "edit": "allow",
+      "commands": "allow",
+      "internet": "allow",
+      "commit": "allow",
+      "pullRequest": "allow",
+      "pushMain": "never",
+      "deploy": "ask"
+    },
+    "othersMay": {
+      "pushMain": "runner",
+      "deploy": "never"
+    },
+    "sandbox": "on",
+    "agentLimit": 6,
+    "agents": [],
+    "terminals": [],
+    "computer": {
+      "system": "Ubuntu 24.04",
+      "cpu": "Ryzen 9 7950X",
+      "cores": 16,
+      "memory": 67108864000,
+      "storage": 1967317549056,
+      "graphics": [
+        {
+          "name": "NVIDIA RTX 4090",
+          "memory": 25757220864
+        }
+      ],
+      "docker": true,
+      "browser": true
+    },
+    "websites": 42,
+    "graphicsForAgents": false,
+    "people": [],
+    "agentBrowser": "debugger",
+    "kinds": [
+      {
+        "id": "claude-code",
+        "name": "Claude Code",
+        "version": "2.1.402",
+        "state": "ready",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "yes",
+          "limit": "yes"
+        },
+        "others": true,
+        "first": true
+      },
+      {
+        "id": "codex",
+        "name": "Codex",
+        "version": "0.99.1",
+        "state": "limit",
+        "resets": "2026-12-23T18:00:00Z",
+        "can": {
+          "tools": "yes",
+          "asks": "yes",
+          "resume": "yes",
+          "steer": "no",
+          "limit": "yes"
+        },
+        "others": false,
+        "first": false
+      },
+      {
+        "id": "quill",
+        "name": "Quill",
+        "version": "",
+        "state": "login",
+        "can": {
+          "tools": "no",
+          "asks": "no",
+          "resume": "unknown",
+          "steer": "no",
+          "limit": "unknown"
+        },
+        "others": false,
+        "first": false
+      }
+    ]
+  }
+]

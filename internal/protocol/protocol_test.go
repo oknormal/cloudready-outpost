@@ -76,15 +76,15 @@ func reads[M Message](t *testing.T, file string, version int, read func([]byte, 
 }
 
 func TestReadsTheExamples(t *testing.T) {
-	reads(t, "from-server.json", Version, ReadFromServer, "connected", "products", "called", "start", "key", "name", "stop", "interrupt", "notify", "end", "answer", "choose")
+	reads(t, "from-server.json", AccountPolicy, ReadFromServer, "connected", "products", "called", "start", "key", "name", "stop", "interrupt", "notify", "end", "answer", "choose")
 	reads(t, "from-server-5.json", Sharing, ReadFromServer, "connected", "start", "products", "show")
-	reads(t, "from-computer.json", Version, ReadFromComputer, "hello", "agent", "ask", "answered", "products", "kinds", "prompt", "usage", "update", "leave", "needs", "withdraw", "new-key", "wake", "terminals", "blocked", "ended", "alive")
+	reads(t, "from-computer.json", AccountPolicy, ReadFromComputer, "hello", "agent", "ask", "answered", "products", "kinds", "prompt", "usage", "update", "leave", "needs", "withdraw", "new-key", "wake", "terminals", "blocked", "ended", "alive")
 }
 
 func TestReadsWhatIsInThem(t *testing.T) {
 	var all []jsontext.Value
 	example(t, "from-server.json", &all)
-	m, err := ReadFromServer(all[5], Version)
+	m, err := ReadFromServer(all[5], AccountPolicy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,12 +118,12 @@ func TestRefuses(t *testing.T) {
 		t.Fatal("no examples")
 	}
 	for _, r := range refused.FromServer {
-		if m, err := ReadFromServer(r.Message, Version); err == nil {
+		if m, err := ReadFromServer(r.Message, AccountPolicy); err == nil {
 			t.Errorf("%s: read as %+v", r.Why, m)
 		}
 	}
 	for _, r := range refused.FromComputer {
-		if m, err := ReadFromComputer(r.Message, Version); err == nil {
+		if m, err := ReadFromComputer(r.Message, AccountPolicy); err == nil {
 			t.Errorf("%s: read as %+v", r.Why, m)
 		}
 	}
@@ -139,7 +139,7 @@ func TestRefusesWhatAFileCantHave(t *testing.T) {
 		"half a character":  `{"type":"name","start":"start_a","name":"\ud83d"}`,
 		"more than allowed": `{"type":"stop","start":"start_a"` + strings.Repeat(" ", MaxFromServer) + `}`,
 	} {
-		if m, err := ReadFromServer([]byte(data), Version); err == nil {
+		if m, err := ReadFromServer([]byte(data), AccountPolicy); err == nil {
 			t.Errorf("%s: read as %+v", why, m)
 		}
 	}
@@ -152,7 +152,7 @@ func TestAnErrorDoesntSayTheKey(t *testing.T) {
 		`{"type":"key","start":"start_a","key":["` + secret + `"],"lasts":1}`,
 		`{"type":"key","start":"start_a","` + secret + `":"","lasts":1}`,
 	} {
-		if _, err := ReadFromServer([]byte(data), Version); err == nil || strings.Contains(err.Error(), secret) {
+		if _, err := ReadFromServer([]byte(data), AccountPolicy); err == nil || strings.Contains(err.Error(), secret) {
 			t.Errorf("got %v", err)
 		}
 	}
@@ -160,15 +160,15 @@ func TestAnErrorDoesntSayTheKey(t *testing.T) {
 
 func TestCountsCharactersAndNotBytes(t *testing.T) {
 	ask := AskPerson{Request: "request_a", Start: "start_a", Permission: AskedCommands, Exact: strings.Repeat("💻", MaxExact), Folder: "~/a", To: ToPerson, Logins: []string{}}
-	if _, err := Write(ask, Version); err != nil {
+	if _, err := Write(ask, AccountPolicy); err != nil {
 		t.Error(err)
 	}
 	ask.Exact += "a"
-	if _, err := Write(ask, Version); err == nil {
+	if _, err := Write(ask, AccountPolicy); err == nil {
 		t.Error("wrote a command that is too long")
 	}
 	ask.Exact = "echo \xff"
-	if _, err := Write(ask, Version); err == nil {
+	if _, err := Write(ask, AccountPolicy); err == nil {
 		t.Error("wrote a command that would arrive as another one")
 	}
 }
@@ -177,7 +177,7 @@ func TestThePromptIsLinesOfText(t *testing.T) {
 	for _, good := range []string{"", "One line", "Two\n\tlines", strings.Repeat("💻", MaxPrompt)} {
 		m := Start{Start: "start_a", Chat: "chat_a", Product: Product{"prod_a", "Shop"}, Key: strings.Repeat("a", 32), Lasts: 1, By: Person{"person_a", "Sam"}, Own: true, Prompt: good,
 			Browser: ForBrowser{Mode: BrowserRead, Instructions: good}}
-		if _, err := Write(m, Version); err != nil {
+		if _, err := Write(m, AccountPolicy); err != nil {
 			t.Error(err)
 		}
 	}
@@ -201,16 +201,16 @@ func TestNoMoreThanFit(t *testing.T) {
 		return Products{[]ForProduct{{ID: "prod_a", Name: "Shop", Others: Everyone, People: len(users), Work: Open, Users: users}}}
 	}
 	hello := func(may []PersonMay) Hello {
-		return Hello{Protocol: Version, Version: "0.6.0", Name: "desk", System: Linux, Sandbox: SandboxOn, AgentLimit: 6, OthersMay: OthersMay{AskRunner, AskThem}, People: may, AgentBrowser: NoAgentBrowser,
+		return Hello{Protocol: AccountPolicy, Version: "0.6.0", Name: "desk", System: Linux, Sandbox: SandboxOn, AgentLimit: 6, OthersMay: OthersMay{AskRunner, AskThem}, People: may, AgentBrowser: NoAgentBrowser,
 			Permissions: Permissions{Allow, Allow, Allow, Allow, Allow, Allow, Ask, Ask}}
 	}
 	for _, fits := range []Message{products(people), hello(may)} {
-		if _, err := Write(fits, Version); err != nil {
+		if _, err := Write(fits, AccountPolicy); err != nil {
 			t.Error(err)
 		}
 	}
 	for _, more := range []Message{products(append(people, people[0])), hello(append(may, may[0]))} {
-		if _, err := Write(more, Version); err == nil {
+		if _, err := Write(more, AccountPolicy); err == nil {
 			t.Errorf("wrote a %s with more people than fit", more.kind())
 		}
 	}
@@ -357,10 +357,10 @@ func TestSpeaksWithOneBeforeBrowsing(t *testing.T) {
 		if got := m.(Start).Browser; got != (ForBrowser{Mode: BrowserOff}) {
 			t.Errorf("version %d gives an agent a browser: %+v", version, got)
 		}
-		if m, err := ReadFromServer(data, Version); err == nil {
+		if m, err := ReadFromServer(data, AccountPolicy); err == nil {
 			t.Errorf("read as %+v", m)
 		}
-		if data, err = Write(start, Version); err != nil {
+		if data, err = Write(start, AccountPolicy); err != nil {
 			t.Fatal(err)
 		}
 		if m, err := ReadFromServer(data, version); err == nil {
@@ -381,7 +381,7 @@ func TestSpeaksWithOneBeforeBrowsing(t *testing.T) {
 // A CloudReady before Telling hears nothing about this computer, and changes nothing here.
 func TestSpeaksWithOneBeforeTelling(t *testing.T) {
 	const products = `{"type":"products","products":[{"id":"prod_a","name":"Shop","others":"everyone","people":2}]}`
-	if m, err := ReadFromServer([]byte(products), Version); err == nil {
+	if m, err := ReadFromServer([]byte(products), AccountPolicy); err == nil {
 		t.Errorf("read as %+v", m)
 	}
 	m, err := ReadFromServer([]byte(products), Sharing)
@@ -410,10 +410,10 @@ func TestSpeaksWithOneBeforeTelling(t *testing.T) {
 		if err != nil || strings.Contains(string(data), "prompt") || strings.Contains(string(data), "GPU") {
 			t.Errorf("wrote %s, %v", data, err)
 		}
-		if read, err := ReadFromServer(data, Version); err == nil {
+		if read, err := ReadFromServer(data, AccountPolicy); err == nil {
 			t.Errorf("read as %+v", read)
 		}
-		if data, err = Write(m, Version); err != nil {
+		if data, err = Write(m, AccountPolicy); err != nil {
 			t.Fatal(err)
 		}
 		if read, err := ReadFromServer(data, Sharing); err == nil {
@@ -424,7 +424,7 @@ func TestSpeaksWithOneBeforeTelling(t *testing.T) {
 		t.Errorf("wrote %s", data)
 	}
 	for _, m := range []Message{Show{AgentLimit}, Prompt{}} {
-		if data, err := Write(m, Version); err == nil {
+		if data, err := Write(m, AccountPolicy); err == nil {
 			t.Errorf("wrote %s", data)
 		}
 	}
@@ -437,7 +437,7 @@ func TestSpeaksWithAnOlderCloudReady(t *testing.T) {
 		start     = `{"type":"start","start":"start_a","chat":"chat_a","name":"","product":{"id":"prod_a","name":"Shop"},"key":"3f9a1c7e5b2d4860af13c92e7b6d5048","lasts":1,"takes":""}`
 	)
 	for _, data := range []string{connected, start} {
-		if m, err := ReadFromServer([]byte(data), Version); err == nil {
+		if m, err := ReadFromServer([]byte(data), AccountPolicy); err == nil {
 			t.Errorf("read as %+v", m)
 		}
 		m, err := ReadFromServer([]byte(data), Waking)
@@ -455,7 +455,7 @@ func TestSpeaksWithAnOlderCloudReady(t *testing.T) {
 		same(t, []byte(data), back)
 	}
 	now := strings.Replace(start, `"takes":""`, `"takes":"","by":{"id":"person_a","name":"Nora Lindqvist"},"own":false,"prompt":"","browser":{"mode":"off","instructions":""},"agent":""`, 1)
-	if _, err := ReadFromServer([]byte(now), Version); err != nil {
+	if _, err := ReadFromServer([]byte(now), AccountPolicy); err != nil {
 		t.Error(err)
 	}
 	if m, err := ReadFromServer([]byte(now), Waking); err == nil {

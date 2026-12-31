@@ -758,8 +758,11 @@ func (c *Control) helloFor(scope *productLink, version int) protocol.Hello {
 	}
 	if scope != nil {
 		h.Prompt = ""
-		h.People = scope.people()
-		if scope.record.Approved {
+		h.People = []protocol.PersonMay{}
+		if version < protocol.ProductOnly {
+			h.People = scope.people()
+		}
+		if version < protocol.ProductOnly && scope.record.Approved {
 			h.Operator = scope.record.Operator
 		}
 	}

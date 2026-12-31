@@ -17,17 +17,18 @@ const root = "/api/outpost"
 
 // Client makes the requests to CloudReady. They only go to the server in the settings.
 type Client struct {
-	server     string
-	credential string
-	version    string
-	http       *http.Client
+	legacyProduct bool
+	server        string
+	credential    string
+	version       string
+	http          *http.Client
 }
 
 // NewClient has no credential during the setup.
 func NewClient(server, credential, version string) *Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DisableCompression = true // a compressed answer could hold back events
-	return &Client{server, credential, version, &http.Client{
+	return &Client{false, server, credential, version, &http.Client{
 		Transport: transport,
 		// CloudReady never sends anyone elsewhere. The credential must not end up there.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -233,3 +234,6 @@ func plain[Asks, Gets protocol.Plain](ctx context.Context, c *Client, method, pa
 	}
 	return none, &refused{answer.StatusCode}
 }
+
+// LegacyProduct retains the older contract only for a binding created before product-only pairing.
+func (c *Client) LegacyProduct() *Client { c.legacyProduct = true; return c }

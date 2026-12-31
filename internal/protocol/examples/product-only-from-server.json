@@ -1,0 +1,67 @@
+[
+  {
+    "type": "connected",
+    "connection": "connection_7k2mq9xw4hvb3n8rt5pd",
+    "name": "office-desktop",
+    "runner": "product_connection",
+    "promptKept": true
+  },
+  {
+    "type": "products",
+    "products": [
+      {
+        "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+        "name": "CloudReady",
+        "others": "everyone",
+        "people": 0,
+        "work": "open",
+        "users": []
+      },
+      {
+        "id": "prod_k2m7tq9xw4hvb3n8rzcd",
+        "name": "Lumen Shop",
+        "others": "people",
+        "people": 0,
+        "work": "paused",
+        "users": []
+      },
+      {
+        "id": "prod_q8zt4nw6kx3hv9mb2rfc",
+        "name": "Home server",
+        "others": "none",
+        "people": 0,
+        "work": "stopped",
+        "users": []
+      }
+    ]
+  },
+  {
+    "type": "start",
+    "start": "start_q4z8nw2kfy7cx5hb9mtj",
+    "chat": "chat_m3vb7tq2xk9wd4hn8rpz",
+    "name": "",
+    "product": {
+      "id": "prod_w5h9kx3nq7tb2mdz8vfr",
+      "name": "CloudReady"
+    },
+    "key": "3f9a1c7e5b2d4860af13c92e7b6d5048",
+    "lasts": 600000,
+    "takes": "",
+    "by": {
+      "id": "start_q4z8nw2kfy7cx5hb9mtj",
+      "name": "Product"
+    },
+    "own": false,
+    "prompt": "",
+    "browser": {
+      "mode": "write",
+      "instructions": "Our listings are in German.\nSave drafts, and publish only when the person says so."
+    },
+    "agent": "codex"
+  },
+  {
+    "type": "answer",
+    "request": "request_t6mw3zq8xb5kv9hn2rdf",
+    "allow": true
+  }
+]

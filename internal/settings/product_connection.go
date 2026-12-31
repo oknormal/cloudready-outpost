@@ -17,10 +17,12 @@ import (
 
 // ProductConnection is kept apart from the legacy account login. The credential never goes into the settings or the window state.
 type ProductConnection struct {
-	Server     string           `json:"server"`
-	Product    protocol.Product `json:"product"`
-	Computer   string           `json:"computer"`
-	Credential string           `json:"credential"`
+	// ProductOnly fences new bindings from identity-bearing protocol downgrade. Missing means a legacy binding.
+	ProductOnly bool             `json:"productOnly,omitempty"`
+	Server      string           `json:"server"`
+	Product     protocol.Product `json:"product"`
+	Computer    string           `json:"computer"`
+	Credential  string           `json:"credential"`
 }
 
 // PairingCandidate is the device's side of an approved claim. Only the digest of the code is kept.
@@ -174,7 +176,7 @@ func (s Store) StageProductConnection(server, code string, product protocol.Prod
 	p := found.Candidates[product.ID]
 	if p.Server != server || p.CodeDigest != digest || p.PreviousDigest != previous || p.Computer != computer {
 		p = PairingCandidate{
-			ProductConnection: ProductConnection{Server: server, Product: product, Computer: computer, Credential: protocol.NewProductCredential()},
+			ProductConnection: ProductConnection{ProductOnly: rotate == nil || rotate.ProductOnly, Server: server, Product: product, Computer: computer, Credential: protocol.NewProductCredential()},
 			CodeDigest:        digest, PreviousDigest: previous,
 		}
 	}

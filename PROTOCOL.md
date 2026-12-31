@@ -1044,7 +1044,7 @@ An agent that CloudReady thought was there, and that isn't in the `hello`, isn't
 
 ## Versions
 
-`protocol` is one number for all of this, now 12 for product-scoped connections, and 13 for account connections. It isn't the version of Outpost.
+`protocol` is one number for all of this, now 14 for new product-only connections, 12 for legacy product-scoped connections, and 13 for account connections. It isn't the version of Outpost.
 
 | `protocol` | |
 | --- | --- |
@@ -1571,3 +1571,12 @@ An account refresh, with the product scope echoed by its `catalog` response:
   "valid": true
 }
 ```
+
+
+## Product-only work (protocol 14)
+
+New product bindings persist `productOnly: true` in protected connection storage. They require protocol 14 and never downgrade to identity-bearing protocols. Existing product bindings without that marker retain protocols 10–12, including their existing local rules and operator delegation. Account connections retain protocol 13. CloudReady accepts all these contracts during upgrade and rollback; a new binding waits when an older server lacks 14.
+
+The wire shapes remain explicit and strict. `hello.people` and `hello.terminals` are empty, and personal prompts and operator IDs are forbidden. `connected.runner` is `product_connection`. Product records carry no users and a zero people count. A start uses `{id: start, name: "Product"}` in `by`, with `own: false`, empty `name` and empty `takes`; the ID denotes work, never a person. Local operator approvals cannot be answered with a remote identity. Model discovery uses the product credential and has no redundant product selector, as in protocol 12.
+
+CloudReady retains membership, enrollment and product grants, checks them before dispatch, and stops work when access is revoked. Outpost retains the product's folder, sandbox, limits and local approval gate. Rotating keys keeps the marker, approval and active jobs. Explicit account-to-product upgrade keeps the same product/computer target and start IDs, including scheduled work. Personal local rules cannot be automatically projected onto a product: any such rules block upgrade and product-only execution until reviewed, without deleting or weakening them. Existing legacy bindings and their active sessions retain the old contract. Safe adopted jobs keep their process and request IDs, with subsequent local references naming their work rather than a user.

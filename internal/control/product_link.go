@@ -117,7 +117,11 @@ func (p *productLink) connect(online context.Context, staged *settings.PairingCa
 	if staged != nil {
 		t.record = staged.ProductConnection
 	}
-	t.line = link.New(link.NewClient(t.record.Server, t.record.Credential, c.config.Version), t, p.out, c.config.Times)
+	client := link.NewClient(t.record.Server, t.record.Credential, c.config.Version)
+	if !t.record.ProductOnly {
+		client.LegacyProduct()
+	}
+	t.line = link.New(client, t, p.out, c.config.Times)
 	p.transport, p.line, p.status, p.wanted = t, t.line, link.Status{State: link.Connecting}, nil
 	c.productWork.Go(func() {
 		defer close(t.done)

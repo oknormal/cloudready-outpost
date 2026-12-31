@@ -390,3 +390,5 @@ An older version, one that you compiled and one whose program your user can't wr
 **Queued** means the agent answered a follow-up delivered with a CloudReady tool result during the same turn. If it makes no more CloudReady calls, the message waits for the next turn. No permission change is needed.
 
 Immediate steering requires evidence from the installed transport: the active turn must continue and each follow-up must arrive once. A second prompt can cancel active work in transports without steering. An agent name or a successful tools check alone cannot establish support.
+
+New connections use the product’s pairing code in **Outpost Settings → Products → Connect a product**. They require compatible protocol 14 support in CloudReady; they wait when the server is older. Account login is retained for an existing legacy shared connection, not as a fallback for new product setup. Legacy personal rules must be reviewed before upgrading; keep their existing connection while that review is outstanding.
