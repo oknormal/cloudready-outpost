@@ -50,7 +50,7 @@ func TestLogOutAndInAgain(t *testing.T) {
 	has(t, r.must("logout"), "isn't logged in")
 
 	go r.server.Answer("sam@example.com")
-	has(t, r.must("login"), fake.Code, r.server.URL+"/app/login/login_1", "as sam@example.com", "that it had", "Connected to CloudReady")
+	has(t, r.must("login"), fake.Code, r.server.URL+"/app/login/login_1", "as sam@example.com", "that it had", "Shop: Connected (shared connection)")
 	if !slices.Equal(r.opened, []string{r.server.URL + "/app/login/login_1"}) {
 		t.Errorf("opened %v", r.opened)
 	}

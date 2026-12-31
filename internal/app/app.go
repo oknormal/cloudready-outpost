@@ -944,16 +944,29 @@ func (a App) status(ctx context.Context, arguments []string) error {
 		return nil
 	}
 	credential, _ := a.Store.Credential()
-	pair, pairErr := a.Store.ProductConnection()
+	bindings, pairErr := a.Store.ProductBindings()
+	hasProduct := slices.ContainsFunc(bindings, func(p settings.ProductBinding) bool { return p.Credential != "" })
 	switch {
-	case credential == "" && pairErr != nil:
+	case pairErr != nil:
 		return pairErr
-	case credential == "" && pair == nil && now.Account != "":
+	case credential == "" && !hasProduct && len(bindings) == 0 && now.Account != "":
 		fmt.Fprintln(a.Out, "Not logged in. Log in with: outpost login")
-	case credential == "" && pair == nil:
+	case credential == "" && !hasProduct && len(bindings) == 0:
 		fmt.Fprintln(a.Out, "No connection. Open Outpost settings to connect a product.")
 	case !running:
 		fmt.Fprintln(a.Out, "Not running. Start it with: outpost start")
+		saved := control.State{Legacy: credential != "", Settings: now}
+		for _, p := range bindings {
+			state := link.Status{}
+			if p.Credential == "" {
+				state.State = link.LoggedOut
+			}
+			saved.Connections = append(saved.Connections, control.ProductAccess{
+				ID: p.Product.ID, Name: p.Product.Name, Active: p.Credential != "", Link: state,
+				Disconnecting: p.Disconnecting,
+			})
+		}
+		fmt.Fprintln(a.Out, connection(saved))
 	default:
 		fmt.Fprintln(a.Out, connection(said.State))
 		if said.NoIcon != "" {
@@ -1052,21 +1065,72 @@ func (a App) sayNewer(found <-chan string) {
 	}
 }
 
+// connection reports each product independently: a reachable link says nothing about the other links.
 func connection(s control.State) string {
-	switch s.Link.State {
-	case link.Connected:
-		if s.ProductAccess != nil {
-			return "Connected to " + s.ProductAccess.Name
+	var lines []string
+	seen := map[string]bool{}
+	connections := s.Connections
+	if len(connections) == 0 && s.ProductAccess != nil {
+		connections = []control.ProductAccess{*s.ProductAccess}
+	}
+	for _, p := range connections {
+		seen[p.ID] = true
+		state := connectionState(p.Link)
+		switch {
+		case p.Disconnecting:
+			state = "Disconnecting; waiting for CloudReady"
+		case p.Upgrading:
+			state = "Upgrade pending"
+		case !p.Active && p.Link.State == link.Connected:
+			state = "Not connected"
 		}
-		return "Connected to CloudReady as " + s.Settings.Account
+		if p.Wrong != "" {
+			state += ": " + p.Wrong
+		}
+		lines = append(lines, p.Name+": "+state)
+	}
+	// Legacy folders stay visible while their product key is reviewed. An account alone is never a product.
+	if s.Legacy {
+		for _, p := range s.Settings.Products {
+			if !seen[p.ID] {
+				lines = append(lines, p.Name+": "+connectionState(s.Link)+" (shared connection)")
+				seen[p.ID] = true
+			}
+		}
+	}
+	for _, p := range s.Upgrades {
+		if !seen[p.ID] {
+			state := "Upgrade available"
+			if !p.Ready {
+				state = "Upgrade pending"
+			}
+			if p.Why != "" {
+				state += ": " + p.Why
+			}
+			lines = append(lines, p.Name+": "+state)
+		}
+	}
+	if len(lines) == 0 {
+		return "No product connection. Open Outpost settings to connect a product."
+	}
+	slices.Sort(lines)
+	return "Products:\n  " + strings.Join(lines, "\n  ")
+}
+
+func connectionState(status link.Status) string {
+	switch status.State {
+	case link.Connected:
+		return "Connected"
 	case link.Connecting:
 		return "Connecting"
 	case link.LoggedOut:
-		return "Not logged in"
+		return "Not connected; connect this product in Outpost settings"
 	case link.TooOld:
-		return "Not connected: " + s.Link.Why
+		return "Not connected: " + status.Why
+	case link.Pausing:
+		return "Not connected, trying again: " + status.Why
 	}
-	return "Not connected, trying again: " + s.Link.Why
+	return "Not running"
 }
 
 // ---- start, run and stop

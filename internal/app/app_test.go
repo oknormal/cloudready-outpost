@@ -130,7 +130,7 @@ func TestFromInstallToUninstall(t *testing.T) {
 	if noSandbox() {
 		sandbox = "Without the sandbox"
 	}
-	has(t, said, "sam@example.com", "including keys", sandbox, "Connected to CloudReady")
+	has(t, said, "sam@example.com", "including keys", sandbox, "Shop: Connected (shared connection)")
 	want := ask.Question{Title: "Connect this computer?", Yes: "Connect", No: "Cancel", Text: "The CloudReady account sam@example.com at " + r.server.URL +
 		" can then start agents here, with the permissions you chose. They can open everything in " + filepath.Join("~", "shop") + "."}
 	if noSandbox() {
@@ -170,7 +170,7 @@ func TestFromInstallToUninstall(t *testing.T) {
 	// A new chat, answered in the terminal.
 	r.server.Send(protocol.Start{Start: "start_1", Chat: "chat_1", Name: "Why?", Product: fake.Product, Key: fake.Key, Lasts: 600_000})
 	fake.Eventually(t, "it waits", func() bool { return r.server.States("start_1") == "waiting" })
-	has(t, r.must("status"), "Connected to CloudReady as sam@example.com", "No icon in the taskbar: this is a test", "Agents: 1 of 6", "Why?", "outpost approve", "Shop: "+filepath.Join("~", "blog"), "Never", "Restricted ports")
+	has(t, r.must("status"), "Shop: Connected (shared connection)", "No icon in the taskbar: this is a test", "Agents: 1 of 6", "Why?", "outpost approve", "Shop: "+filepath.Join("~", "blog"), "Never", "Restricted ports")
 	if _, err := r.do("approve"); err == nil || r.server.States("start_1") != "waiting" {
 		t.Error("approved without a terminal")
 	}

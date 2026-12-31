@@ -32,7 +32,7 @@ Outpost runs the agent you choose. On Linux, or on macOS without the sandbox, ch
 - For the guarded browser and the browser for agents: Chrome, Chromium, Edge or Brave, not installed from Snap or Flatpak, and `xauth` on X11 for a window
 - Optional: the [GitHub CLI](https://cli.github.com) to create pull requests
 
-`outpost status` shows what is missing for the sandbox, both browsers and the window.
+`outpost status` shows what is missing for the sandbox, both browsers and the window. It also names each product and its connection state, including an offline connection, an upgrade in progress or a pending disconnection. A connected product does not mean the other products are connected.
 
 ## Install
 
