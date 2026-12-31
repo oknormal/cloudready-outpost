@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -133,4 +134,28 @@ func TestGeminiRuntimeDefault(t *testing.T) {
 			t.Fatal(got)
 		}
 	})
+}
+
+func TestGeminiTrialTrust(t *testing.T) {
+	for _, key := range []string{"GEMINI_CLI_TRUSTED_FOLDERS_PATH", "GEMINI_CLI_TRUST_WORKSPACE", "GEMINI_RESTRICTED_MODE"} {
+		t.Setenv(key, "")
+	}
+	own, folder := t.TempDir(), t.TempDir()
+	k := settings.Kind{Command: []string{"gemini", "--acp"}}
+	env, err := geminiTrial(k, nil, own, folder)
+	if err != nil || len(env) != 1 {
+		t.Fatal(err, env)
+	}
+	path := strings.TrimPrefix(env[0], "GEMINI_CLI_TRUSTED_FOLDERS_PATH=")
+	data, err := os.ReadFile(path)
+	var paths map[string]string
+	if err != nil || filepath.Dir(path) != own || json.Unmarshal(data, &paths) != nil || len(paths) != 1 || paths[folder] != "TRUST_FOLDER" {
+		t.Fatal(err, paths)
+	}
+	for _, v := range []string{"GEMINI_RESTRICTED_MODE=true", "GEMINI_CLI_TRUST_WORKSPACE=false", "GEMINI_CLI_TRUSTED_FOLDERS_PATH=explicit"} {
+		got, err := geminiTrial(k, []string{v}, own, folder)
+		if err != nil || !slices.Equal(got, []string{v}) {
+			t.Fatal(err, got)
+		}
+	}
 }

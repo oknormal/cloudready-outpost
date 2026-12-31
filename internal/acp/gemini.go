@@ -146,3 +146,38 @@ func geminiJSON(data []byte) []byte {
 	}
 	return data
 }
+
+// Gemini skips stdio MCP discovery in an unfamiliar folder. Give only the
+// disposable trial its own trust file in the agent-private runtime directory.
+// Never add the temp root to the user's trust store or change live sessions.
+func geminiTrial(kind settings.Kind, env []string, own, folder string) ([]string, error) {
+	if a := known.Of(kind); a == nil || a.ID != "gemini" || folder == "" {
+		return env, nil
+	}
+	for _, key := range []string{"GEMINI_CLI_TRUSTED_FOLDERS_PATH", "GEMINI_CLI_TRUST_WORKSPACE", "GEMINI_RESTRICTED_MODE"} {
+		if os.Getenv(key) != "" {
+			return env, nil
+		}
+		for _, v := range env {
+			if strings.HasPrefix(v, key+"=") {
+				return env, nil
+			}
+		}
+	}
+	data, err := json.Marshal(map[string]string{folder: "TRUST_FOLDER"})
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.CreateTemp(own, "trial-trust-*.json")
+	if err != nil {
+		return nil, err
+	}
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	return append(env, "GEMINI_CLI_TRUSTED_FOLDERS_PATH="+f.Name()), nil
+}

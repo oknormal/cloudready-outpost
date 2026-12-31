@@ -119,6 +119,7 @@ textarea:disabled { opacity: 0.7; cursor: default; }
 .box .in { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
 .folder-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .folder-list > div + div { border-top: 1px solid var(--line); }
+.breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 var(--side) 12px; font-size: 14px; }
 .in > .grow { display: grid; gap: 2px; }
 .box.on { border-color: var(--blue); background: var(--ground); }
 .pick { justify-self: start; }
@@ -168,8 +169,13 @@ nav small { font-weight: 700; }
   .check-outcome { float: right; margin-left: 10px; }
   .test-check .grow { display: flow-root; }
   .test-check small { white-space: pre-line; overflow-wrap: anywhere; }
-  .test-check summary { cursor: pointer; color: var(--brand); font-size: 14px; margin-top: 5px; }
-  .test-check code { user-select: all; -webkit-user-select: all; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .test-check summary { cursor:pointer; list-style:none }
+  .test-check summary::-webkit-details-marker { display:none }
+  .check-info summary span::after { content:'›'; display:inline-block; margin-left:9px; color:var(--mute); font-weight:700 }
+  .check-info[open] summary span::after { transform:rotate(90deg) }
+  .check-info .explanation, .check-info code { display:block; margin-top:6px; -webkit-user-select:text; user-select:text; cursor:text }
+  .check-info .command-list code { margin:0; border:0; padding:0; background:none; font-size:13px }
+  .test-check code { user-select: text; -webkit-user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; }
   .test-check.pending { color: var(--mute); }
   .test-check:is(.passed,.queued) .check-mark { color: var(--good); font-weight: 800; }
   .test-check.asked .check-mark { border-radius: 50%; background: #ffda54; color: #492d00; font-size: 13px; font-weight: 800; }
@@ -199,7 +205,7 @@ nav small { font-weight: 700; }
   let changing = '', removing = '', form; // of the agents of this computer: whose settings are open, which one goes, and what is typed about one
   let tested, tried = false; // the test that was there last, and whether what is wrong is about something that was pressed here
   let copiedProblems; // only the safe report, and feedback for the last copy attempt
-  let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '', showUpgrades = false;
+  let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '', productFor = null;
   const draftOperator = new Map();
 
   // ---- What holds the page. Each system has its own way
@@ -255,7 +261,7 @@ nav small { font-weight: 700; }
 
   /** Makes `is` like `will`, and keeps the elements that stay: the keyboard and a press that began survive a new state. */
   function change(is, will) {
-    for (const { name } of [...is.attributes]) if (!will.hasAttribute(name)) is.removeAttribute(name);
+    for (const { name } of [...is.attributes]) if (!will.hasAttribute(name) && !(is.tagName === 'DETAILS' && name === 'open')) is.removeAttribute(name);
     for (const { name, value } of [...will.attributes]) if (is.getAttribute(name) !== value) is.setAttribute(name, value);
     is.press = will.press;
     is.change = will.change;
@@ -422,13 +428,20 @@ nav small { font-weight: 700; }
       button('btn', 'Copy problems', () => copyProblems(q.problems)),
       result && el('small', { role: 'status' }, result.status), field);
   }
+  function checkBody(c) {
+    const title = [el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', queued: 'Queued', asked: 'Asked', blocked: 'Blocked', passed: c.id === 'steer' ? 'Immediate' : 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified')];
+    const rows = c.commands && el('ul',{class:'command-list'},c.commands.map(row=>el('li',{class:row.state,key:row.label},
+            el('code',{},row.label), el('small',{},(row.policyOnly ? 'Policy · ' : '') + ({active:'Testing…',pending:'Pending',passed:row.policyOnly?'Allowed':'Passed',asked:'Asked',blocked:'Blocked',failed:'Failed',unknown:'Not verified'})[row.state]))));
+    if (!c.detail && !c.prompt && !rows) return el('div', {class:'grow'}, title);
+    return el('details', {class:'grow check-info', key:'info-'+c.id+(rows ? c.state : ""), open:!!rows && c.state==='active'},
+      el('summary', {}, title), rows, c.detail && el('small', {class:'explanation'}, c.detail),
+      c.prompt && el('code', {}, c.prompt));
+  }
   const asks = (q) => el('section', { class: 'question', key: q.id, 'aria-label': q.title }, el('h1', {}, q.title), q.exact && exact(q.exact), wrong(q.wrong), q.texts?.map((text) => el('p', {}, text)),
         q.said && el('b', { class: 'small', key: 'what it said' }, 'What it said'), q.said && exact(q.said),
         q.checks && el('ul', { class: 'test-checks', key: 'checks', 'aria-label': 'Test checks' }, q.checks.map((c) => el('li', { class: 'test-check ' + c.state, key: c.id },
           el('span', { class: 'check-mark', 'aria-hidden': 'true' }, ['passed','queued'].includes(c.state) ? '✓' : c.state === 'asked' ? '!' : ['blocked','failed'].includes(c.state) ? '×' : c.state === 'active' ? '' : '–'),
-          el('div', { class: 'grow' }, el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', queued: 'Queued', asked: 'Asked', blocked: 'Blocked', passed: c.id === 'steer' ? 'Immediate' : 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified'), c.commands && el('ul',{class:'command-list'},c.commands.map(row=>el('li',{class:row.state,key:row.label},
-            el('code',{},row.label), el('small',{},(row.policyOnly ? 'Policy · ' : '') + ({active:'Testing…',pending:'Pending',passed:row.policyOnly?'Allowed':'Passed',asked:'Asked',blocked:'Blocked',failed:'Failed',unknown:'Not verified'})[row.state])))),
-          c.detail && el('small', {}, c.detail), c.prompt && el('details', {key: 'help-'+c.id}, el('summary', {}, 'Prompt to ask your agent'), el('code', {}, c.prompt)))))),
+          checkBody(c)))),
         problemCopyControls(q),
         q.facts && el('div', { class: 'box', key: 'facts' }, q.facts.map((f) => el('div', { class: 'in', key: f.what }, el('span', { class: 'grow' }, f.what), el('b', {}, f.is)))),
         q.pick && el('div', { class: 'box on', key: 'pick' }, el('div', { class: 'in' }, el('div', { class: 'grow' }, el('b', {}, q.pick.path), el('small', {}, q.pick.about)))),
@@ -489,11 +502,12 @@ nav small { font-weight: 700; }
   };
 
   function openPair(id = '') {
+    if (page !== 'folders') turn('folders');
+    if (id) productFor = id;
     pairForm = true;
     pairCode = '';
     rotateFor = id;
-    if (page !== 'folders') turn('folders');
-    else draw();
+    draw();
     root.querySelector('#pairing-code')?.focus();
   }
 
@@ -525,11 +539,55 @@ nav small { font-weight: 700; }
       }, { disabled: !s.canPair || p.busy || !pairCode.trim() }), button('link', 'Cancel', cancel, { disabled: p.busy }))));
   }
 
+  function manageProduct(id) {
+    productFor = id;
+    disconnecting = '';
+    if (state.settings.legacy && !state.settings.connections?.some((p) => p.id === id)) act('upgrade-list');
+    draw();
+    root.querySelector('.page')?.scrollTo(0, 0);
+  }
+
+  function productSettings(s, f) {
+    const access = s.connections?.find((p) => p.id === f.id);
+    const leaving = f.disconnecting || access?.disconnecting;
+    const p = s.pairing ?? {}, changingKey = p.upgrade && p.busy && p.target === f.id;
+    const upgrade = s.upgrades?.find((one) => one.id === f.id);
+    return el('section', { key: f.id }, el('div', { class: 'text whole' },
+      el('div', { class: 'line set' }, el('div', { class: 'grow two' }, el('b', {}, 'Working folder'), el('small', {}, f.about)),
+        button('btn', 'Change Folder', () => act('choose-folder', f.id), { 'aria-label': `Change Folder for ${f.name}`, disabled: s.locked || leaving || changingKey || access && !access.active })),
+      access?.wrong && wrong(access.wrong),
+      leaving && note('Outpost will finish disconnecting when it can reach CloudReady.'),
+      access && el('div', { class: 'line set' }, el('div', { class: 'grow two' }, el('b', {}, 'Connection key'),
+        el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
+        button('btn', 'Rotate key', () => openPair(f.id), { 'aria-label': `Rotate key for ${f.name}`, disabled: s.locked || !s.canPair || p.busy || leaving || !access.active })),
+      !access && s.legacy && f.id && f.id !== 'all' && el('div', { class: 'line set' },
+        el('div', { class: 'grow two' }, el('b', {}, 'Connection key'), upgrade?.why && el('small', { role: 'status' }, upgrade.why)),
+        button('btn', 'Use product key', () => act('upgrade-review', f.id), { 'aria-label': `Use product key for ${f.name}`, disabled: s.locked || !s.canPair || p.busy || leaving || !upgrade?.ready }))));
+  }
+
+  function productBreadcrumbs(s) {
+    const f = s.folders?.find((f) => f.id === productFor), p = s.pairing ?? {};
+    const pairingOpen = pairForm || p.product || p.wrong;
+    if (!f && !pairingOpen) return;
+    const back = (id) => () => {
+      if (p.busy) return;
+      pairForm = false;
+      pairCode = rotateFor = disconnecting = '';
+      if (pairingOpen) act('pair-cancel');
+      productFor = id;
+      draw();
+    };
+    const crumb = (label, id) => button('link', label, back(id), { disabled: p.busy });
+    return el('div', { class: 'breadcrumbs', role: 'navigation', 'aria-label': 'Product settings' },
+      crumb('Products', null), el('span', { 'aria-hidden': 'true' }, '›'),
+      f && (pairingOpen ? [crumb(f.name, f.id), el('span', { 'aria-hidden': 'true' }, '›')] : el('span', { 'aria-current': 'page' }, f.name)),
+      pairingOpen && el('span', { 'aria-current': 'page' }, p.upgrade ? 'Use product key' : rotateFor || p.rotation || p.target ? 'Rotate key' : 'Connect a product'));
+  }
+
   function folderSettings(s) {
     return el('div', { class: 'box folder-list' }, s.folders.map((f) => {
       const access = s.connections?.find((p) => p.id === f.id);
       const leaving = f.disconnecting || access?.disconnecting;
-      const changingKey = s.pairing?.upgrade && s.pairing.busy && s.pairing.target === f.id;
       const canDisconnect = !leaving && f.id !== 'all' && (access ? access.active || access.upgrading : s.legacy);
       const confirm = canDisconnect && disconnecting === f.id;
       return el('div', { key: f.id },
@@ -538,7 +596,7 @@ nav small { font-weight: 700; }
           leaving ? el('small', { class: 'held', role: 'status' }, 'Disconnecting')
             : access && el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
           el('div', { class: 'folder-actions' },
-            button('btn', 'Change Folder', () => act('choose-folder', f.id), { 'aria-label': `Change Folder for ${f.name}`, disabled: s.locked || leaving || changingKey || access && !access.active }),
+            button('btn', 'Manage', () => manageProduct(f.id), { 'aria-label': `Manage ${f.name}`, disabled: s.locked || leaving || s.pairing?.busy }),
             canDisconnect && button('btn', 'Disconnect', () => { disconnecting = f.id; draw(); }, { 'aria-label': `Disconnect ${f.name}`, disabled: s.locked }))),
         access?.wrong && el('div', { class: 'more' }, wrong(access.wrong)),
         leaving && el('div', { class: 'more' }, el('small', {}, 'Outpost will finish disconnecting when it can reach CloudReady.')),
@@ -552,26 +610,6 @@ nav small { font-weight: 700; }
             }, { disabled: s.locked }),
             button('link', 'Cancel', () => { disconnecting = ''; draw(); }))));
     }));
-  }
-
-  function upgrades(s) {
-    if (!s.legacy || !s.folders?.some((f) => f.id !== 'all' && !s.connections?.some((p) => p.id === f.id))) return;
-    return [
-      el('div', { class: 'line set', key: 'upgrades' }, el('span', { class: 'grow' }, 'Product connection keys'),
-        button('btn', 'Manage', () => {
-          showUpgrades = !showUpgrades;
-          if (showUpgrades) act('upgrade-list');
-          draw();
-        }, { 'aria-expanded': String(showUpgrades), 'aria-label': 'Manage product connection keys' })),
-      showUpgrades && el('div', { class: 'rows', key: 'upgrade-list' },
-        s.upgrades?.length ? s.upgrades.map((one) => el('div', { class: 'line set', key: one.id },
-          el('div', { class: 'grow two' }, el('b', {}, one.name), one.why && el('small', { role: 'status' }, one.why)),
-          button('btn', 'Use product key', () => {
-            turn('folders');
-            act('upgrade-review', one.id);
-          }, { 'aria-label': `Use product key for ${one.name}`, disabled: !one.ready || !s.canPair })))
-          : note('No connections are ready to switch to a product key.')),
-    ];
   }
 
   // ---- The pages of the settings
@@ -598,20 +636,21 @@ nav small { font-weight: 700; }
               { key: v.value, role: 'radio', 'aria-checked': String(v.value === itself.value), disabled: locked })))),
           !s.off && row('Rename this Outpost', 'In CloudReady', 'Rename', () => act('rename')),
           !s.off && row('Stop all agents', '', 'Stop all', () => act('stop-all')),
-          upgrades(s),
           row('Quit Outpost', '', 'Quit', () => act('quit')));
       },
     },
 
     folders: {
-      name: 'Folders',
+      name: 'Products',
+      title: () => productFor !== null ? state.settings.folders?.find((f) => f.id === productFor)?.name : pairForm || state.settings.pairing?.product || state.settings.pairing?.wrong ? null : 'Products',
       mark: () => state.settings.shared,
       parts() {
         const s = state.settings, p = s.pairing ?? {};
-        const switching = p.upgrade && p.busy;
-        if (!switching && (pairForm || p.product || p.wrong)) return pairing(s, p);
-        return [switching && pairing(s, p),
-          s.folderWrong && el('div', { class: 'text', key: 'folder-error' }, wrong(s.folderWrong)),
+        const error = s.folderWrong && el('div', { class: 'text', key: 'folder-error' }, wrong(s.folderWrong));
+        if (pairForm || p.product || p.wrong) return [error, pairing(s, p)];
+        const f = s.folders?.find((f) => f.id === productFor);
+        if (f) return [error, productSettings(s, f)];
+        return [error,
           !!s.folders?.length && el('section', { key: 'folders' },
           el('div', { class: 'text whole' }, folderSettings(s))),
           s.moves?.length && el('section', { key: 'moves' }, el('h2', {}, 'Moved projects'), s.moves.map((m) => el('div', { class: 'line', key: m.id },
@@ -686,8 +725,7 @@ nav small { font-weight: 700; }
             el('div', { class: 'answers' }, p.allowed
               ? button('btn', 'Revoke local approval', () => act('allow-product', p.id, 'no'), { disabled: s.locked })
               : button('btn blue', 'Allow product use', () => act('allow-product', p.id, 'yes'), { disabled: !p.canAllow || s.locked })),
-            delegate(p),
-            button('link', 'Rotate key', () => openPair(p.id), { 'aria-label': `Rotate key for ${p.name}`, disabled: !s.canPair })))),
+            delegate(p)))),
           s.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
             rows(g.settings, s.locked, (id, value) => act('set', id, value)), g.notes?.map(note)))];
       },
@@ -789,11 +827,10 @@ nav small { font-weight: 700; }
     changing = removing = '';
     tried = false;
     disconnecting = '';
-    if (to !== 'folders') {
-      pairForm = false;
-      pairCode = rotateFor = '';
-      if (!state.settings.pairing.busy && (state.settings.pairing.product || state.settings.pairing.wrong)) act('pair-cancel');
-    }
+    productFor = null;
+    pairForm = false;
+    pairCode = rotateFor = '';
+    if (!state.settings.pairing?.busy && (state.settings.pairing?.product || state.settings.pairing?.wrong)) act('pair-cancel');
     if (to === 'agents') act('look-again');
     draw();
   }
@@ -806,7 +843,7 @@ nav small { font-weight: 700; }
         return el('button', { type: 'button', key: id, class: mark && 'held', 'aria-current': id === page && 'page', disabled: !!q, press: () => turn(id) }, one.name, mark && el('small', { class: 'held' }, mark));
       })),
       el('div', { key: 'right', class: 'right' }, q ? el('div', { class: 'page', key: 'question', tabindex: '-1' }, asks(q))
-        : [el('div', { class: 'page', key: page + who, tabindex: '-1' }, open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
+        : [el('div', { class: 'page', key: page + who + productFor, tabindex: '-1' }, page === 'folders' && productBreadcrumbs(s), open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
     ];
   }
 
@@ -815,6 +852,7 @@ nav small { font-weight: 700; }
     if (!state) return;
     if (view === 'terminals' && !state.terminals?.length) view = 'home';
     if (pages[page].is && !pages[page].is()) page = 'permissions';
+    if (productFor !== null && !state.settings.folders?.some((f) => f.id === productFor)) productFor = null;
     if (who && !user()) who = unfolded = ''; // they are gone
     if (sure && (state.settings.locked || state.settings.question)) sure = undefined;
     const q = apart ? state.settings.question : state.question;

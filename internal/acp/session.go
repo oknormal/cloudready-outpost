@@ -157,12 +157,13 @@ type Session struct {
 	stopped bool                       // the person stopped this turn, so nobody is asked anything for it
 	given   int                        // how many turns in a row it ended because of that
 
-	asked   func(Use)                                 // for a test: hears of each question that the agent asks itself
-	serves  func(context.Context, jsontext.Value) any // for a test: the tools of CloudReady
-	answer  string                                    // of a helper, which has no chat
-	version string                                    // as the agent says it
-	tail    *keep.Tail                                // the end of what it wrote about its problems
-	lives   func(context.Context) error               // for a test: takes the place of live
+	asked       func(Use)                                 // for a test: hears of each question that the agent asks itself
+	trialFolder string                                    // Only the disposable directory created by Runner.trial.
+	serves      func(context.Context, jsontext.Value) any // for a test: the tools of CloudReady
+	answer      string                                    // of a helper, which has no chat
+	version     string                                    // as the agent says it
+	tail        *keep.Tail                                // the end of what it wrote about its problems
+	lives       func(context.Context) error               // for a test: takes the place of live
 }
 
 type nativeTurn struct {
@@ -377,6 +378,12 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 		s.sockets[name] = socket
 	}
 	env := geminiEnvironment(kind, slices.Concat(known.Environment(kind, known.Asks(s.Job.Settings.Permissions)), s.runner.Env), s.Project.Now())
+	if s.trialFolder != "" && s.trialFolder == s.Project.Now() {
+		env, err = geminiTrial(kind, env, own, s.trialFolder)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
 	cmd, err := s.Start(argv, env, with)
 	return cmd, end, err
 }

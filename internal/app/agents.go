@@ -30,13 +30,16 @@ const agentsUsage = `Run it as one of these:
   outpost agents add NAME [--login FOLDER] -- COMMAND
   outpost agents test NAME
   outpost agents first NAME
-  outpost agents on NAME
+  outpost agents on NAME [-y | --yes]
   outpost agents off NAME
   outpost agents remove NAME
 
 COMMAND is one that speaks the Agent Client Protocol (ACP), or one that takes a message and prints the answer. An agent
 of the second kind can only reply. Write {message} where the message goes, or {input} at the end when the program reads
 it. Without that, the test finds it out.
+
+For a detected known agent, -y or --yes skips only the add confirmation. Tests and permission questions still apply.
+Custom commands must be added with approval using "agents add".
 
 Set up the agent first in a terminal on the Outpost machine, assuming it has no browser or desktop. Use its documented
 device login or another supported headless method. COMMAND starts the agent after setup; it is not a login command.`
@@ -50,14 +53,31 @@ func (a App) agents(ctx context.Context, arguments []string) error {
 	switch do {
 	case "add":
 		return a.addAgent(ctx, rest)
-	case "on", "off", "remove", "test", "first":
+	case "on":
+		// Accept the flags before or after NAME.
+		if len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+			rest = append(slices.Clone(rest[1:]), rest[0])
+		}
+		set := flag.NewFlagSet("agents on", flag.ContinueOnError)
+		set.SetOutput(a.Out)
+		var yes bool
+		set.BoolVar(&yes, "y", false, "Skip only the add confirmation for a detected known agent")
+		set.BoolVar(&yes, "yes", false, "Skip only the add confirmation for a detected known agent")
+		if err := set.Parse(rest); err != nil {
+			return err
+		}
+		if set.NArg() != 1 {
+			return errors.New("name exactly one agent. " + agentsUsage)
+		}
+		return a.changeAgent(ctx, do, set.Arg(0), yes)
+	case "off", "remove", "test", "first":
 		if len(rest) != 1 {
 			return errors.New("which agent is missing. " + agentsUsage)
 		}
 		if do == "test" {
 			return a.testAgent(ctx, rest[0])
 		}
-		return a.changeAgent(ctx, do, rest[0])
+		return a.changeAgent(ctx, do, rest[0], false)
 	case "-h", "--help", "help":
 		fmt.Fprintln(a.Out, agentsUsage)
 		return nil
@@ -95,11 +115,11 @@ func (a App) addAgent(ctx context.Context, arguments []string) error {
 	if same := func(k settings.Kind) bool { return k.ID == kind.ID || strings.EqualFold(k.Name, kind.Name) }; slices.ContainsFunc(all, same) {
 		return fmt.Errorf("there is an agent with the name %q already. To change it, remove it first: outpost agents remove %s", kind.Name, kind.ID)
 	}
-	return a.takes(ctx, kind, now)
+	return a.takes(ctx, kind, now, false)
 }
 
-// takes asks whether this agent is to be added, and has the Outpost that runs test it before that. Only one program can start agents.
-func (a App) takes(ctx context.Context, kind settings.Kind, now settings.Settings) error {
+// takes confirms adding an agent unless explicitly approved, then uses the usual tests. Only one program can start agents.
+func (a App) takes(ctx context.Context, kind settings.Kind, now settings.Settings, yes bool) error {
 	if err := control.Fits(kind, now.Sandbox); err != nil {
 		return err
 	}
@@ -116,9 +136,11 @@ func (a App) takes(ctx context.Context, kind settings.Kind, now settings.Setting
 		q.Text += "\n\nOutpost is not running. Choose “Add it” to save the command shown above for " + kind.Name + ". Outpost will test it before its first CloudReady chat."
 	}
 	q.Text += " Choose “No” to cancel."
-	yes, err := a.decide(ctx, q)
-	if err != nil {
-		return err
+	if !yes {
+		yes, err = a.decide(ctx, q)
+		if err != nil {
+			return err
+		}
 	}
 	if !yes {
 		return errors.New("cancelled. Nothing was changed")
@@ -308,13 +330,19 @@ func adding(k settings.Kind, now settings.Settings) (string, error) {
 	return strings.Join(parts, "\n\n"), nil
 }
 
-func (a App) changeAgent(ctx context.Context, do, name string) error {
+func (a App) changeAgent(ctx context.Context, do, name string, yes bool) error {
 	if do == "on" {
 		all, err := a.Store.Kinds()
 		if err != nil {
 			return err
 		}
 		if k := a.found(all, name); k != nil && !slices.ContainsFunc(all, func(k settings.Kind) bool { return k.ID == name || strings.EqualFold(k.Name, name) }) {
+			if yes {
+				knownAgent := known.Of(*k)
+				if knownAgent == nil || knownAgent.ID != k.ID || !slices.Equal(k.Command[1:], knownAgent.Args) {
+					return errors.New("-y and --yes are only for detected known agents. Custom commands need approval with: outpost agents add NAME --login FOLDER -- COMMAND")
+				}
+			}
 			now, err := a.Store.Load()
 			if err != nil {
 				return err
@@ -322,7 +350,10 @@ func (a App) changeAgent(ctx context.Context, do, name string) error {
 			if now.Sandbox == protocol.SandboxOn && known.NeedsFolder(*k) {
 				return fmt.Errorf("Outpost doesn't know where the login of %s is, and the sandbox closes it otherwise. Name its folder: outpost agents add %s --login FOLDER -- %s", k.Name, k.ID, settings.Line(k.Command))
 			}
-			return a.takes(ctx, *k, now)
+			return a.takes(ctx, *k, now, yes)
+		}
+		if yes {
+			return errors.New("-y and --yes are only for detected known agents. Use outpost agents on NAME without the flag for an agent already added")
 		}
 	}
 	var was settings.Kind

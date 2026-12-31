@@ -1,0 +1,22 @@
+{
+  "settings": {
+    "limit": 3,
+    "mostAgents": 20,
+    "legacy": true,
+    "canPair": true,
+    "canPickPairing": true,
+    "pairing": {},
+    "agents": {},
+    "folders": [
+      { "id": "cloudready", "name": "CloudReady", "about": "~/dev/cloudready" },
+      { "id": "legacy", "name": "Legacy product", "about": "~/dev/legacy" }
+    ],
+    "connections": [
+      { "id": "cloudready", "name": "CloudReady", "folder": "~/dev/cloudready", "sandbox": "On", "active": true, "allowed": true, "status": { "text": "Connected", "tone": "good" } }
+    ],
+    "upgrades": [
+      { "id": "legacy", "name": "Legacy product", "ready": true }
+    ],
+    "browser": { "preferred": { "value": "none", "values": [] }, "about": [] }
+  }
+}
