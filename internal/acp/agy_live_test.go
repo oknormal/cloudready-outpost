@@ -1,15 +1,18 @@
 package acp
 
 import (
+	"context"
 	"errors"
+	"io"
+	"os"
+	"runtime"
+	"testing"
+
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
-	"os"
-	"runtime"
-	"testing"
 )
 
 // Opt in only on an authorized Linux installation. Never log provider text.
@@ -47,6 +50,42 @@ func TestLocalAntigravity(t *testing.T) {
 	}
 	r := Runner{Keeper: &keep.Keeper{Store: store, Self: self}, Version: "dev"}
 	job := agents.Job{Start: "start_test", Settings: settings.Defaults(), Kind: kind, Sandbox: protocol.SandboxOn}
+	// The operator can run Google's terminal flow inside the same box.
+	// Connect the CLI directly to the terminal, never the Go test log.
+	if action := os.Getenv("OUTPOST_AGY_AUTH"); action != "" {
+		if action != "status" && action != "login" {
+			t.Fatal("expected status or login")
+		}
+		job.Discovery = true // no MCP servers or product connection
+		_, err := r.trial(t.Context(), job, func(string) {}, func(ctx context.Context, _ *tester, p *keep.Place, files []string) error {
+			session := &Session{Agent: p.Agent(""), place: p, runner: &r, files: files, talks: &talks{}}
+			argv := []string{kind.Command[0], "login", "--status"}
+			streams := keep.Streams{Err: io.Discard}
+			if action == "login" {
+				tty, e := os.OpenFile("/dev/tty", os.O_RDWR, 0)
+				if e != nil {
+					return errors.New("run this yourself in an interactive terminal")
+				}
+				defer tty.Close()
+				streams = keep.Streams{In: tty, Out: tty, Err: tty}
+				argv = []string{kind.Command[0], "acp", "--login"}
+			}
+			cmd, closeBox, e := session.start(ctx, p.Work, argv, streams)
+			if e != nil {
+				return errors.New("could not start isolated agy")
+			}
+			defer closeBox()
+			if cmd.Wait() != nil {
+				return errors.New("isolated agy did not confirm sign-in")
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("isolated agy auth command completed")
+		return
+	}
 	job.TestCheck = func(c agents.TestCheck) { t.Log(c.ID, c.State) }
 	found, err := r.Test(t.Context(), job, func(string) {})
 	t.Log(found.Can)
