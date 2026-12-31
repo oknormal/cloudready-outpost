@@ -87,6 +87,11 @@ output { flex: none; min-width: 32px; font-size: 20px; font-weight: 800; text-al
 .question { display: grid; gap: 14px; padding: 28px; }
 .question h1 { font-size: 22px; line-height: 1.2; }
 .question .answers { justify-content: flex-end; }
+.update-progress { width: 100%; max-width: 320px; height: 8px; accent-color: var(--blue); }
+.update-status { display: flex; align-items: center; gap: 8px; }
+.update-spinner { flex: none; width: 14px; height: 14px; border: 2px solid var(--edge); border-top-color: var(--blue); border-radius: 50%; animation: update-spin 0.8s linear infinite; }
+@keyframes update-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .update-spinner { animation: none; } }
 .question .answers .link { margin-right: auto; }
 .kinds { display: grid; gap: 12px; padding: 6px var(--side) 12px; }
 .kind { border: 1px solid var(--edge); border-radius: 6px; }
@@ -151,6 +156,13 @@ nav small { font-weight: 700; }
 @media (forced-colors: active) { header .status i, .wrong i, .kind i { forced-color-adjust: none; } input[type='checkbox'] { appearance: auto; } }
   .test-checks { list-style: none; padding: 0; margin: 20px 0; }
   .test-check { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; }
+  .command-list { list-style:none; clear:both; margin:7px 0 0; padding:0 }
+  .command-list li { display:flex; justify-content:space-between; gap:8px; padding:3px 0; font-size:13px }
+  .command-list small { flex-shrink:0; font-size:13px }
+  .command-list .passed small { color:var(--good) }
+  .command-list .asked small { color:var(--held) }
+  .command-list :is(.failed,.blocked) small { color:var(--bad) }
+  .command-list .active small { color:var(--brand) }
   .check-mark { display: inline-flex; width: 18px; height: 18px; margin-top: 2px; align-items: center; justify-content: center; flex-shrink: 0; }
   .test-check.active .check-mark { border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; width: 14px; height: 14px; animation: test-spin .8s linear infinite; }
   .check-outcome { float: right; margin-left: 10px; }
@@ -186,6 +198,7 @@ nav small { font-weight: 700; }
   let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
   let changing = '', removing = '', form; // of the agents of this computer: whose settings are open, which one goes, and what is typed about one
   let tested, tried = false; // the test that was there last, and whether what is wrong is about something that was pressed here
+  let copiedProblems; // only the safe report, and feedback for the last copy attempt
   let pairForm = false, pairCode = '', rotateFor = '', disconnecting = '', showUpgrades = false;
   const draftOperator = new Map();
 
@@ -372,11 +385,51 @@ nav small { font-weight: 700; }
     question: () => asks(state.question),
   };
   const wrong = (text) => text && el('div', { class: 'wrong', role: 'alert', key: 'wrong' }, el('i', {}), el('span', {}, text));
+  async function copyProblems(text) {
+    const result = copiedProblems = { text, status: 'Copying…' };
+    const focused = document.activeElement;
+    // Embedded web views may not expose the Clipboard API. Try the synchronous
+    // selection copy while the button press still has user activation.
+    const field = el('textarea', { readonly: true, 'aria-label': 'Problems to copy' });
+    field.value = text;
+    root.append(field);
+    let copied = false;
+    try {
+      field.focus();
+      field.select();
+      copied = document.execCommand('copy');
+    } catch {} finally {
+      field.remove();
+      focused?.focus();
+    }
+    if (!copied) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {}
+    }
+    result.status = copied ? 'Problems copied' : 'Copy failed. Select the text below and copy it.';
+    result.manual = !copied;
+    draw();
+  }
+
+  function problemCopyControls(q) {
+    if (!q.problems) return;
+    const result = copiedProblems?.text === q.problems ? copiedProblems : undefined;
+    const field = result?.manual && el('textarea', { readonly: true, rows: 8, 'aria-label': 'Problems to copy' });
+    if (field) field.value = q.problems;
+    return el('div', { class: 'text', key: 'copy-problems' },
+      button('btn', 'Copy problems', () => copyProblems(q.problems)),
+      result && el('small', { role: 'status' }, result.status), field);
+  }
   const asks = (q) => el('section', { class: 'question', key: q.id, 'aria-label': q.title }, el('h1', {}, q.title), q.exact && exact(q.exact), wrong(q.wrong), q.texts?.map((text) => el('p', {}, text)),
         q.said && el('b', { class: 'small', key: 'what it said' }, 'What it said'), q.said && exact(q.said),
         q.checks && el('ul', { class: 'test-checks', key: 'checks', 'aria-label': 'Test checks' }, q.checks.map((c) => el('li', { class: 'test-check ' + c.state, key: c.id },
           el('span', { class: 'check-mark', 'aria-hidden': 'true' }, ['passed','queued'].includes(c.state) ? '✓' : c.state === 'asked' ? '!' : ['blocked','failed'].includes(c.state) ? '×' : c.state === 'active' ? '' : '–'),
-          el('div', { class: 'grow' }, el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', queued: 'Queued', asked: 'Asked', blocked: 'Blocked', passed: c.id === 'steer' ? 'Immediate' : 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified'), c.detail && el('small', {}, c.detail), c.prompt && el('details', {key: 'help-'+c.id}, el('summary', {}, 'Prompt to ask your agent'), el('code', {}, c.prompt)))))),
+          el('div', { class: 'grow' }, el('span', {}, c.label), el('small', { class: 'check-outcome' }, ({ active: 'Testing…', queued: 'Queued', asked: 'Asked', blocked: 'Blocked', passed: c.id === 'steer' ? 'Immediate' : 'Passed', failed: 'Failed', pending: 'Pending', unsupported: 'Unsupported', unknown: 'Not verified' })[c.state] ?? 'Not verified'), c.commands && el('ul',{class:'command-list'},c.commands.map(row=>el('li',{class:row.state,key:row.label},
+            el('code',{},row.label), el('small',{},(row.policyOnly ? 'Policy · ' : '') + ({active:'Testing…',pending:'Pending',passed:row.policyOnly?'Allowed':'Passed',asked:'Asked',blocked:'Blocked',failed:'Failed',unknown:'Not verified'})[row.state])))),
+          c.detail && el('small', {}, c.detail), c.prompt && el('details', {key: 'help-'+c.id}, el('summary', {}, 'Prompt to ask your agent'), el('code', {}, c.prompt)))))),
+        problemCopyControls(q),
         q.facts && el('div', { class: 'box', key: 'facts' }, q.facts.map((f) => el('div', { class: 'in', key: f.what }, el('span', { class: 'grow' }, f.what), el('b', {}, f.is)))),
         q.pick && el('div', { class: 'box on', key: 'pick' }, el('div', { class: 'in' }, el('div', { class: 'grow' }, el('b', {}, q.pick.path), el('small', {}, q.pick.about)))),
         q.pick && button('link pick', 'Choose another folder', () => act('choose-folder', q.id)),
@@ -534,7 +587,10 @@ nav small { font-weight: 700; }
           el('button', { type: 'button', class: 'step', key: 'less', 'aria-label': 'One less', disabled: locked || n <= 1, press: to(n - 1) }, '−'),
           el('output', { 'aria-labelledby': 'limit' }, String(n)),
           el('button', { type: 'button', class: 'step', key: 'more', 'aria-label': 'One more', disabled: locked || n >= s.mostAgents, press: to(n + 1) }, '+')),
-          u && el('div', { class: 'line set', key: 'version' }, el('div', { class: 'grow two' }, el('span', {}, `Version ${u.version}`), el('small', { class: u.late ? 'late' : '', role: 'status' }, u.text)),
+          u && el('div', { class: 'line set', key: 'version' }, el('div', { class: 'grow two' }, el('span', {}, `Version ${u.version}`), el('small', { class: 'update-status' + (u.late && !u.phase ? ' late' : ''), role: 'status' },
+              u.phase && u.phase !== 'downloading' && el('i', { class: 'update-spinner', 'aria-hidden': 'true' }), u.text),
+              u.phase === 'downloading' && el('progress', { class: 'update-progress', 'aria-label': 'Update download',
+                max: u.total > 0 ? u.total : 1, value: u.total > 0 ? Math.min(u.downloaded || 0, u.total) : undefined })),
             u.checks && button('btn', 'Check now', () => u.checking || act('check-now'), { 'aria-disabled': u.checking && 'true', 'aria-label': 'Check now for a newer version of Outpost' }),
             u.offered && button('btn', 'Update', () => act('update'), { 'aria-label': 'Update Outpost' })),
           itself && el('div', { class: 'line set', key: 'itself' }, el('div', { class: 'grow two' }, el('span', { id: 'itself' }, itself.label), el('small', {}, 'While no agent works')),

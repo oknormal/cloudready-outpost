@@ -91,6 +91,9 @@ func TestAccessNeedsCompletedToolsAndRealFileChanges(t *testing.T) {
 					t.Fatal("changed the caller's settings")
 				}
 				command, edit := checks["command"], checks["edit"]
+				if len(command.Commands) != 8 || command.Commands[0].Label != "pwd" || command.Commands[0].PolicyOnly || !command.Commands[4].PolicyOnly {
+					t.Fatal(command.Commands)
+				}
 				if command.Label != "Command access" || edit.Label != "File editing" {
 					t.Fatal(checks)
 				}

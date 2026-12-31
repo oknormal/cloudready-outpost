@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"reflect"
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/window"
@@ -35,14 +36,28 @@ func (p *testProgress) clear() {
 func (p *testProgress) show(checks []window.Check) {
 	p.clear()
 	active := ""
+	var lines []window.Check
 	for _, c := range checks {
+		rows := c.Commands
+		c.Commands = nil
+		lines = append(lines, c)
+		for _, row := range rows {
+			row.ID = "command/" + row.Label
+			row.Label = "  " + row.Label
+			if row.PolicyOnly {
+				row.Label += " (policy only)"
+			}
+			lines = append(lines, row)
+		}
+	}
+	for _, c := range lines {
 		old := p.previous[c.ID]
 		p.previous[c.ID] = c
 		if c.State == "active" && p.live {
 			active = c.Label
 			continue
 		}
-		if c == old || c.State == "pending" {
+		if reflect.DeepEqual(c, old) || c.State == "pending" {
 			continue
 		}
 		mark := map[string]string{"queued": "✓", "passed": "✓", "failed": "✗", "blocked": "✗", "asked": "!", "unknown": "?", "unsupported": "–", "active": "…"}[c.State]

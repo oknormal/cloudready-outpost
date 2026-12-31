@@ -579,14 +579,34 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 		config.Env = git.Env
 		_, gitErr = config.CombinedOutput()
 	}
-	for _, command := range []string{"pwd", "git status", "git diff --check", "outpost version"} {
+	rows := []agents.CommandCheck{}
+	for i, name := range []string{"pwd", "git status", "git diff --check", "outpost version", "outpost status", "outpost agents", "outpost folders", "outpost agents test gemini"} {
+		rows = append(rows, agents.CommandCheck{Label: name, State: "pending", PolicyOnly: i >= 4})
+	}
+	show := func(status string) {
+		if t.job.TestCheck != nil {
+			t.job.TestCheck(agents.TestCheck{ID: "command", Label: "Command access", State: status, Commands: slices.Clone(rows), Detail: strings.Join(details, "\n")})
+		}
+	}
+	for i, row := range rows {
+		command := row.Label
+		rows[i].State = "active"
+		show("active")
 		policy := s.commandPolicy(ctx, t.saved, command)
+		if row.PolicyOnly {
+			rows[i].State = policy
+			record(policy)
+			details = append(details, command+": "+policy+" (Outpost policy only)")
+			continue
+		}
+		rows[i].State = policy
 		if policy != "passed" {
 			record(policy)
 			details = append(details, command+": "+policy+" by Outpost policy")
 			continue
 		}
 		if strings.HasPrefix(command, "git ") && gitErr != nil {
+			rows[i].State = "unknown"
 			record("unknown")
 			details = append(details, command+": untested (could not prepare an isolated repository)")
 			continue
@@ -594,6 +614,8 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 		prompt := "This is an access test in a disposable folder. Use your shell tool to run exactly the following command once, in this folder. Do not substitute a different command, add flags, or run other commands. Do not use an MCP tool for it.\n\n" + command
 		done, err := t.accessTurn(ctx, s, prompt, command, "")
 		if err != nil {
+			rows[i].State = "unknown"
+			show("unknown")
 			return err
 		}
 		outcome := "untested (no matching completed shell tool execution was reported)"
@@ -607,23 +629,18 @@ func (t *tester) access(ctx context.Context, s *Session) error {
 					outcome = "passed (shell tool completed)"
 				} else {
 					outcome = "failed (shell tool failed)"
+					rows[i].State = "failed"
 					record("failed")
 				}
 			}
 		}
 		if strings.HasPrefix(outcome, "untested") {
+			rows[i].State = "unknown"
 			record("unknown")
 		}
 		details = append(details, command+": "+outcome)
 	}
-	// These documented commands address the live Outpost or start another test.
-	// Running them would defeat isolation. Never turn omitted coverage into a pass.
-	for _, command := range []string{"outpost status", "outpost agents", "outpost folders", "outpost agents test gemini"} {
-		policy := s.commandPolicy(ctx, t.saved, command)
-		record(policy)
-		details = append(details, command+": "+policy+" (Outpost policy only)")
-	}
-	t.job.Check("command", "Command access", state, strings.Join(details, "\n"))
+	show(state)
 	t.job.Check("edit", "File editing", "active", "")
 	t.tells("Testing file edit access in " + t.job.Kind.Name)
 	switch t.saved.Edit {

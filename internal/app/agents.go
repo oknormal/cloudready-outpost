@@ -373,6 +373,7 @@ func (a App) showAgents() error {
 			fmt.Fprintln(a.Out, "\nFound here, not turned on:")
 			for _, k := range found {
 				fmt.Fprintf(a.Out, "  %s: outpost agents on %s\n    %s\n", k.Name, k.ID, settings.Line(k.Command))
+				fmt.Fprintf(a.Out, "    Ask your agent to add %s to Outpost.\n", k.Name)
 			}
 		}
 	}

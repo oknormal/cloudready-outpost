@@ -2,6 +2,7 @@ package page_test
 
 import (
 	_ "embed"
+	"os/exec"
 	"reflect"
 	"regexp"
 	"slices"
@@ -92,4 +93,15 @@ func TestPageKnowsAll(t *testing.T) {
 		}
 	}
 	fields(reflect.TypeFor[window.State]())
+}
+
+func TestVersionRowProgress(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node is needed to exercise the page renderer")
+	}
+	command := exec.CommandContext(t.Context(), node, "testdata/update.mjs")
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, output)
+	}
 }

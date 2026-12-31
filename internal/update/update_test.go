@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -436,7 +437,7 @@ func TestAYoungOneThatIsReady(t *testing.T) {
 			w.Check()
 			w.Press(true, "0.8.0")
 			w.pass(time.Minute)
-			if r := Read(w.File); r.Ready == nil || len(w.told) != 1 || !strings.Contains(w.told[0], "isn’t connected") {
+			if r := Read(w.File); r.Ready == nil || w.shown.Progress != (Progress{}) || w.shown.Installing != "" || len(w.told) != 1 || !strings.Contains(w.told[0], "isn’t connected") {
 				t.Fatalf("%+v, told %v", r, w.told)
 			}
 			w.set(func() { w.away = false })
@@ -604,4 +605,58 @@ func TestWhy(t *testing.T) {
 			t.Errorf("%+v, asked %+v", w.shown, w.questions)
 		}
 	})
+}
+
+func TestUpdateActivityAndFailure(t *testing.T) {
+	for _, failure := range []error{nil, errors.New("download interrupted"), ErrRefused} {
+		t.Run(fmt.Sprint(failure), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				downloading, checking := make(chan struct{}), make(chan struct{})
+				w := start(t, &host{may: "off"}, func(w *world) {
+					original := w.Get
+					w.Get = func(ctx context.Context, version, to string, window bool) (map[string]string, error) {
+						report(ctx, Progress{Phase: "downloading", File: "program", Downloaded: 4, Total: 8})
+						<-downloading
+						report(ctx, Progress{Phase: "checking", File: "program"})
+						<-checking
+						if failure != nil {
+							return nil, failure
+						}
+						return original(ctx, version, to, window)
+					}
+				})
+				w.pass(time.Hour)
+				w.Press(true, "0.7.0")
+				synctest.Wait()
+				if w.shown.Progress != (Progress{Phase: "downloading", File: "program", Downloaded: 4, Total: 8}) {
+					t.Fatalf("download state: %+v", w.shown)
+				}
+				close(downloading)
+				synctest.Wait()
+				if w.shown.Progress.Phase != "checking" {
+					t.Fatalf("check state: %+v", w.shown)
+				}
+				close(checking)
+				synctest.Wait()
+				if failure == nil {
+					if w.restarted != 1 || w.shown.Progress.Phase != "installing" {
+						t.Fatalf("install state: %+v", w.shown)
+					}
+				} else {
+					if w.restarted != 0 || w.shown.Progress != (Progress{}) || w.shown.Installing != "" || w.shown.Kind != Failed {
+						t.Fatalf("failure state: %+v", w.shown)
+					}
+					if _, err := os.Stat(filepath.Join(filepath.Dir(w.Program), prefix+"0.7.0")); !errors.Is(err, os.ErrNotExist) {
+						t.Fatalf("failed download remains: %v", err)
+					}
+					failure = nil
+					w.Press(true, "0.7.0")
+					synctest.Wait()
+					if w.restarted != 1 || w.shown.Progress.Phase != "installing" {
+						t.Fatalf("retry: %+v", w.shown)
+					}
+				}
+			})
+		})
+	}
 }

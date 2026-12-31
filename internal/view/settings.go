@@ -52,7 +52,8 @@ type Settings struct {
 
 // Update is the version of Outpost and whether there is a newer one.
 type Update struct {
-	Version string
+	Version  string
+	Progress update.Progress
 	// Text says how it is, such as "Out of date. Version 0.7.0 is installed when no agent works". Late says that there is a newer one.
 	Text string
 	Late bool
@@ -304,8 +305,8 @@ func updateOf(s control.State) *Update {
 	if is.Kind == "" {
 		return nil
 	}
-	u := &Update{Version: is.Version, Late: is.Offer() != "" && is.Check != update.Checking && is.Installing == "", Offered: UpdateOffered(is), Text: UpdateText(is),
-		Checks: is.Installing == "" && !newest.FromSource(is.Version), Checking: is.Check == update.Checking}
+	u := &Update{Version: is.Version, Late: is.Progress.Phase == "" && is.Offer() != "" && is.Check != update.Checking && is.Installing == "", Offered: UpdateOffered(is), Text: UpdateText(is), Progress: is.Progress,
+		Checks: is.Progress.Phase == "" && is.Installing == "" && !newest.FromSource(is.Version), Checking: is.Check == update.Checking}
 	if is.Kind != update.Cannot {
 		u.Itself = &Setting{ID: theUpdates, Label: "Update by itself", Value: cmp.Or(s.Settings.Updates, settings.Off), Word: "Off", Values: []Value{{settings.On, "On"}, {settings.Off, "Off"}}}
 		if u.Itself.Value == settings.On {
@@ -317,13 +318,19 @@ func updateOf(s control.State) *Update {
 
 // UpdateOffered says whether the person can have a newer version installed now.
 func UpdateOffered(is update.State) bool {
-	return is.Offer() != "" && is.Kind != update.Cannot && is.Installing == ""
+	return is.Offer() != "" && is.Kind != update.Cannot && is.Installing == "" && is.Progress.Phase == ""
 }
 
 // UpdateText says whether this version is out of date, and why the newer one isn't installed.
 func UpdateText(is update.State) string {
 	const unknown = "Outpost couldn’t ask github.com for a newer version. Try again later"
 	switch {
+	case is.Progress.Phase == "downloading":
+		return strings.TrimSpace("Downloading update " + is.Progress.File)
+	case is.Progress.Phase == "checking":
+		return "Checking update files …"
+	case is.Progress.Phase == "installing":
+		return "Installing update …"
 	case is.Installing != "":
 		return "Version " + is.Installing + " is fetched and checked, and then it runs"
 	case is.Check == update.Checking:

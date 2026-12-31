@@ -27,10 +27,11 @@ type Tester interface {
 // unsupported (the protocol has no way to try it), or unknown (not demonstrated).
 // Detail explains an outcome; merely moving on never counts as passing.
 type TestCheck struct {
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	State  string `json:"state"`
-	Detail string `json:"detail,omitempty"`
+	Commands []CommandCheck `json:"commands,omitempty"`
+	ID       string         `json:"id"`
+	Label    string         `json:"label"`
+	State    string         `json:"state"`
+	Detail   string         `json:"detail,omitempty"`
 }
 
 // Check reports an observation without requiring a desktop consumer.
@@ -139,4 +140,10 @@ func (job Job) BeginChecks() {
 	} {
 		job.Check(c.id, c.label, "pending", "")
 	}
+}
+
+type CommandCheck struct {
+	Label      string `json:"label"`
+	State      string `json:"state"`
+	PolicyOnly bool   `json:"policyOnly,omitempty"`
 }

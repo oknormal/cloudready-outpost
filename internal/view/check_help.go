@@ -1,11 +1,13 @@
 package view
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
-	"strings"
 )
 
 // Keep remediation in the presentation layer so SSH and the window agree.
@@ -67,7 +69,7 @@ func agentHelp(c agents.TestCheck, step control.Step, k settings.Kind) string {
 		case "command":
 			return checkHelp(c, step) + " In Gemini, restrict run_shell_command rules to the exact commands you reviewed."
 		case "tools":
-			return checkHelp(c, step) + " Check that Gemini trusts the project and can use the cloudready MCP server."
+			return "Gemini didn’t complete the CloudReady MCP check. Check whether Gemini allows the MCP server in the temporary test folder."
 		}
 	}
 	if c.State == "unsupported" {
@@ -94,4 +96,48 @@ func improvementPrompt(c agents.TestCheck, k settings.Kind) string {
 		name = a.Name
 	}
 	return "I use " + name + " with CloudReady Outpost on a headless server. How can I " + goal + "? Check the installed version and give the smallest supported change and a verification step. If unsupported, explain the fallback. Keep safeguards in place and make no changes."
+}
+
+// Build the clipboard report from known labels and fixes only. Even displayed
+// labels and error details can contain agent output, paths or credentials.
+func testProblems(t control.Trial) string {
+	labels := map[string]string{
+		"start": "Start the agent", "reply": "Reply without a terminal", "tools": "Use CloudReady tools",
+		"edit": "File editing", "command": "Command access", "resume": "Continue after a restart",
+		"steer": "Accepts message steering", "limit": "Report usage limit resets",
+	}
+	outcomes := map[string]string{"asked": "Asked", "blocked": "Blocked", "failed": "Failed", "unsupported": "Unsupported", "unknown": "Not verified", "queued": "Queued"}
+	var issues []string
+	for _, c := range t.Checks {
+		for _, row := range c.Commands {
+			switch row.Label {
+			case "pwd", "git status", "git diff --check", "outpost version", "outpost status", "outpost agents", "outpost folders", "outpost agents test gemini":
+				if outcome := outcomes[row.State]; outcome != "" {
+					scope := ""
+					if row.PolicyOnly {
+						scope = " (policy only)"
+					}
+					issues = append(issues, "- "+row.Label+scope+": "+outcome)
+				}
+			}
+		}
+		if !limitation(c) || labels[c.ID] == "" {
+			continue
+		}
+		// Strip all free text before asking for the standard remediation.
+		safe := agents.TestCheck{ID: c.ID, State: c.State}
+		fix := agentHelp(safe, t.Step, t.Kind)
+		if c.State == "queued" {
+			fix = "Messages arrive at the next CloudReady tool call or wait for the next turn. Check whether the connector supports immediate steering."
+		}
+		issues = append(issues, fmt.Sprintf("- %s: %s. %s", labels[c.ID], outcomes[c.State], fix))
+	}
+	if len(issues) == 0 {
+		return ""
+	}
+	name := "this agent"
+	if a := known.Of(t.Kind); a != nil {
+		name = a.Name
+	}
+	return "Help me troubleshoot " + name + " in CloudReady Outpost. These are the problems observed so far in its agent test; other checks may still be running. Check the installed version and explain the smallest supported fixes and how to verify them. If a feature is unsupported, explain the fallback. Keep safeguards in place and make no changes. Do not request or include credentials, tokens, private paths, commands with secrets, or raw logs.\n\n" + strings.Join(issues, "\n")
 }

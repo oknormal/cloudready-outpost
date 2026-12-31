@@ -70,7 +70,8 @@ type State struct {
 	YoungWhy string `json:"youngWhy"`
 	Check    Check  `json:"check"`
 	// Installing is the version that the person said yes to, until it runs or can't be installed.
-	Installing string `json:"installing"`
+	Installing string   `json:"installing"`
+	Progress   Progress `json:"progress"`
 }
 
 // Offer is the version that the person can have now, or nothing.
@@ -203,6 +204,8 @@ type Updater struct {
 	came     Check     // None or Unknown
 	waiting  []chan struct{}
 	got      chan got
+	progress chan Progress
+	activity Progress
 	getting  bool
 	answered chan func()
 	asking   bool
@@ -226,6 +229,7 @@ func New(u Updater) *Updater {
 		u.Now = time.Now
 	}
 	u.pressed, u.got, u.answered = make(chan press, 4), make(chan got, 1), make(chan func(), 1)
+	u.progress = make(chan Progress, 1)
 	u.checks, u.over = make(chan chan struct{}), make(chan struct{})
 	return &u
 }
@@ -296,8 +300,18 @@ func (u *Updater) Run(ctx context.Context) {
 		case <-ctx.Done():
 		case <-changed:
 		case <-time.After(u.Times.Tick):
+		case p := <-u.progress:
+			if u.getting {
+				u.activity = p
+			}
 		case g := <-u.got:
 			u.getting = false
+			u.activity = Progress{}
+			// Discard the last notification before another download can begin.
+			select {
+			case <-u.progress:
+			default:
+			}
 			u.has(ctx, g)
 		case do := <-u.answered:
 			u.asking = false
@@ -483,6 +497,7 @@ func (u *Updater) install(ctx context.Context, now time.Time, may bool) {
 	}
 	if r.Ready == nil {
 		u.getting = true
+		u.activity = Progress{Phase: "downloading"}
 		go func() { // it can take minutes
 			ready, err := u.fetch(ctx, version)
 			u.got <- got{version, ready, err}
@@ -524,6 +539,8 @@ func (u *Updater) install(ctx context.Context, now time.Time, may bool) {
 		return
 	}
 	u.Host.Log("Updating from %s to %s", u.Version, r.Ready.Version)
+	u.activity = Progress{Phase: "installing"}
+	u.Host.Show(u.state(now))
 	u.ended = true
 	u.Host.Restart()
 }
@@ -539,6 +556,14 @@ func (u *Updater) fetch(ctx context.Context, version string) (*Ready, error) {
 	_, err := os.Stat(filepath.Join(filepath.Dir(u.Program), windowProgram))
 	window := runtime.GOOS == "linux" && err == nil
 	u.Host.Log("Fetching version %s, and checking it", version)
+	ctx = context.WithValue(ctx, progressKey{}, func(p Progress) {
+		// The download must never wait for the desktop. Keep only the newest sample.
+		select {
+		case <-u.progress:
+		default:
+		}
+		u.progress <- p
+	})
 	sums, err := u.Get(ctx, version, folder, window)
 	remove(filepath.Join(folder, "gh"))
 	if err != nil {
@@ -586,7 +611,7 @@ func failed(before *Failure, version, why string, started bool, now time.Time) *
 
 func (u *Updater) state(now time.Time) State {
 	r := u.record
-	s := State{Version: u.Version, Kind: Current, Latest: r.Latest, Since: r.Since, Looked: !r.Looked.IsZero(), Why: u.Cannot, Young: r.Young, Check: u.came}
+	s := State{Version: u.Version, Kind: Current, Latest: r.Latest, Since: r.Since, Looked: !r.Looked.IsZero(), Why: u.Cannot, Young: r.Young, Check: u.came, Progress: u.activity}
 	if u.looks {
 		s.Check = Checking
 	}

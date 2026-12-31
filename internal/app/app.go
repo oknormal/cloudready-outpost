@@ -258,7 +258,7 @@ func (a App) choose(ctx context.Context, q ask.Question) (ask.Answer, error) {
 	answer, err := ask.Either{a.Desktop, a.Terminal}.Ask(ctx, q)
 	switch {
 	case errors.Is(err, ask.ErrNobody):
-		return ask.None, errors.New("this has to be confirmed by a person, and there is no desktop or terminal to ask in. Run the command yourself in a terminal")
+		return ask.None, errors.New("Outpost could not open a desktop prompt or reach the terminal for this command. An agent can run inside your terminal without passing it to subprocesses. Run the command directly at your shell prompt to confirm")
 	case err != nil:
 		return ask.None, err
 	case answer == ask.None:

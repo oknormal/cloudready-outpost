@@ -154,6 +154,34 @@ func TestAnAgentThatOthersCouldChange(t *testing.T) {
 	has(t, text, "one of them could change it")
 }
 
+func TestDetectedAgentsIncludeAddGuidance(t *testing.T) {
+	r := set(t)
+	detected := []settings.Kind{
+		{ID: "gemini", Name: "Gemini CLI", Way: settings.WayACP, Can: settings.Untried(), Command: []string{"gemini", "--acp"}},
+		{ID: "quill", Name: "Quill", Way: settings.WayACP, Can: settings.Untried(), Command: []string{"quill", "acp"}},
+	}
+	r.Find = func(all []settings.Kind) []settings.Kind {
+		var found []settings.Kind
+		for _, k := range detected {
+			if settings.KindOf(all, k.ID) == nil {
+				found = append(found, k)
+			}
+		}
+		return found
+	}
+	has(t, r.must("agents"), "Ask your agent to add Gemini CLI to Outpost.", "Ask your agent to add Quill to Outpost.")
+	if _, err := r.Store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+		return append(all, detected[0]), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	said := r.must("agents")
+	has(t, said, "Ask your agent to add Quill to Outpost.")
+	if strings.Contains(said, "Ask your agent to add Gemini CLI to Outpost.") {
+		t.Fatal("already added agent still has add guidance:\n" + said)
+	}
+}
+
 // One that was found is only started after a yes, and one that nobody can test yet is added all the same.
 func TestTurnOnWhatWasFound(t *testing.T) {
 	for _, byName := range []bool{false, true} {

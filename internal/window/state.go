@@ -118,6 +118,8 @@ type Question struct {
 	Said  string `json:"said,omitempty"`
 	// Checks show observed progress and results without any selectable controls.
 	Checks []Check `json:"checks,omitempty"`
+	// Problems is a safe troubleshooting prompt, built without raw agent output.
+	Problems string `json:"problems,omitempty"`
 	// Facts are what a test found.
 	Facts []Fact `json:"facts,omitempty"`
 	// Note is below all of that, in small.
@@ -137,11 +139,13 @@ type Choice struct {
 
 // Check is a capability test observation, with its outcome and explanation.
 type Check struct {
-	Prompt string `json:"prompt,omitempty"`
-	ID     string `json:"id"`
-	Label  string `json:"label"`
-	State  string `json:"state"`
-	Detail string `json:"detail,omitempty"`
+	Commands   []Check `json:"commands,omitempty"`
+	PolicyOnly bool    `json:"policyOnly,omitempty"`
+	Prompt     string  `json:"prompt,omitempty"`
+	ID         string  `json:"id"`
+	Label      string  `json:"label"`
+	State      string  `json:"state"`
+	Detail     string  `json:"detail,omitempty"`
 }
 
 // Fact is one line of what a test found, such as "Asks before edits and commands" and "Yes".
@@ -334,14 +338,19 @@ type About struct {
 
 // Update is the version, and Text says whether it is the newest. Late says that it isn't, and Offered that the newer one can be installed. Checks says that
 // Check now is there, and Checking that Outpost looks already. Itself is the setting whether Outpost updates by itself. It isn't there when it can't.
+// Phase is downloading, checking or installing while work happens. Downloaded and Total
+// describe the current download; zero Total means that its size is unknown.
 type Update struct {
-	Version  string   `json:"version"`
-	Text     string   `json:"text"`
-	Late     bool     `json:"late,omitempty"`
-	Offered  bool     `json:"offered,omitempty"`
-	Checks   bool     `json:"checks,omitempty"`
-	Checking bool     `json:"checking,omitempty"`
-	Itself   *Setting `json:"itself,omitempty"`
+	Phase      string   `json:"phase,omitempty"`
+	Downloaded int64    `json:"downloaded,omitempty"`
+	Total      int64    `json:"total,omitempty"`
+	Version    string   `json:"version"`
+	Text       string   `json:"text"`
+	Late       bool     `json:"late,omitempty"`
+	Offered    bool     `json:"offered,omitempty"`
+	Checks     bool     `json:"checks,omitempty"`
+	Checking   bool     `json:"checking,omitempty"`
+	Itself     *Setting `json:"itself,omitempty"`
 }
 
 // Users are those of one product. More says that not all of them are here.

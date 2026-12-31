@@ -65,3 +65,19 @@ func TestUpdates(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateActivityReachesWindowAndClearsOnFailure(t *testing.T) {
+	s := state()
+	for _, phase := range []string{"downloading", "checking", "installing"} {
+		s.Update = update.State{Version: "0.6.0", Kind: update.Soon, Latest: "0.7.0", Progress: update.Progress{Phase: phase, File: "program", Downloaded: 4, Total: 8}}
+		u := Of(s).Window().Settings.Update
+		if u.Phase != phase || u.Downloaded != 4 || u.Total != 8 || u.Offered || u.Checks || u.Text == "" {
+			t.Fatalf("%s: %+v", phase, u)
+		}
+	}
+	s.Update = update.State{Version: "0.6.0", Kind: update.Failed, Latest: "0.7.0", Why: "Download failed"}
+	u := Of(s).Window().Settings.Update
+	if u.Phase != "" || u.Downloaded != 0 || u.Total != 0 || !u.Offered || !u.Checks {
+		t.Fatalf("failure left activity or hid retry: %+v", u)
+	}
+}

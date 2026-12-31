@@ -139,3 +139,76 @@ func TestAttested(t *testing.T) {
 		t.Errorf("a changed program: %v", err)
 	}
 }
+
+func TestDownloadProgress(t *testing.T) {
+	for _, mode := range []string{"known", "unknown", "truncated", "http error", "cancelled", "cancelled during download", "too large"} {
+		t.Run(mode, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if mode == "http error" {
+					http.Error(w, "unavailable", http.StatusServiceUnavailable)
+					return
+				}
+				if mode != "unknown" {
+					w.Header().Set("Content-Length", "8")
+				}
+				if mode == "unknown" {
+					w.(http.Flusher).Flush()
+				}
+				fmt.Fprint(w, "1234")
+				w.(http.Flusher).Flush()
+				if mode == "cancelled during download" {
+					<-r.Context().Done()
+					return
+				}
+				if mode != "truncated" {
+					fmt.Fprint(w, "5678")
+				}
+			}))
+			defer server.Close()
+			var samples []Progress
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			ctx = context.WithValue(ctx, progressKey{}, func(p Progress) {
+				samples = append(samples, p)
+				if mode == "cancelled during download" && p.Downloaded > 0 {
+					cancel()
+				}
+			})
+			if mode == "cancelled" {
+				cancel()
+			}
+			most := int64(100)
+			if mode == "too large" {
+				most = 4
+			}
+			_, err := fetch(ctx, server.URL+"/program", filepath.Join(t.TempDir(), "program"), most)
+			wantError := mode != "known" && mode != "unknown"
+			if (err != nil) != wantError {
+				t.Fatalf("error: %v", err)
+			}
+			if mode == "http error" || mode == "cancelled" {
+				if len(samples) != 0 {
+					t.Fatalf("progress without download: %+v", samples)
+				}
+				return
+			}
+			if len(samples) < 2 {
+				t.Fatalf("no byte progress: %+v", samples)
+			}
+			total := int64(8)
+			if mode == "unknown" || mode == "too large" {
+				total = 0
+			}
+			previous := int64(0)
+			for _, p := range samples {
+				if p.Phase != "downloading" || p.File != "program" || p.Total != total || p.Downloaded < previous {
+					t.Fatalf("bad progress: %+v", samples)
+				}
+				previous = p.Downloaded
+			}
+			if !wantError && previous != 8 {
+				t.Fatalf("downloaded %d", previous)
+			}
+		})
+	}
+}

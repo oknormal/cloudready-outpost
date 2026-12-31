@@ -54,6 +54,7 @@ func TestCloudReadyHearsOfUpdates(t *testing.T) {
 	r.SetUpdate(is)
 	fake.Eventually(t, "it is told each day", func() bool { return count(r, told) == 2 })
 	is.Young, is.Check = "0.3.0", update.Checking // only for the person here
+	is.Progress = update.Progress{Phase: "downloading", File: "program", Downloaded: 4, Total: 8}
 	r.SetUpdate(is)
 	fake.Never(t, "it hears of a young one", func() bool { return count(r, told) != 2 })
 	r.server.Drop()

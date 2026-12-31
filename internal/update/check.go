@@ -92,6 +92,7 @@ func (r Release) Get(ctx context.Context, version, folder string, window bool) (
 		if err != nil {
 			return nil, err
 		}
+		report(ctx, Progress{Phase: "checking", File: one.asset})
 		listed, err := listedIn(sums, one.asset)
 		if err != nil {
 			return nil, err
@@ -173,7 +174,14 @@ func fetch(ctx context.Context, address, to string, most int64) (string, error) 
 	}
 	defer file.Close()
 	hash := sha256.New()
-	n, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(answer.Body, most+1))
+	total := answer.ContentLength
+	if total < 0 || total > most {
+		total = 0
+	}
+	progress := &downloadReader{Reader: answer.Body, ctx: ctx, progress: Progress{Phase: "downloading", File: path.Base(address), Total: total}}
+	report(ctx, progress.progress)
+	n, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(progress, most+1))
+	report(ctx, progress.progress)
 	if err == nil && n > most {
 		err = errors.New("it is too large")
 	}
@@ -211,6 +219,7 @@ func attestedByGh(ctx context.Context, folder, file, bundle, tag string) error {
 			return fmt.Errorf("it can't be checked: %w", err)
 		}
 	}
+	report(ctx, Progress{Phase: "checking", File: filepath.Base(file)})
 	return verify(ctx, program, own, file, bundle, tag)
 }
 

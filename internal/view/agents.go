@@ -166,8 +166,17 @@ func TestOf(t control.Trial, s control.State) window.Question {
 	name := t.Kind.Name
 	q := window.Question{ID: strings.TrimSuffix(fmt.Sprintf("%s %s %s", t.ID, t.Step, t.Website), " "), Exact: settings.Line(t.Kind.Command)}
 	for _, c := range t.Checks {
+		if len(c.Commands) > 0 {
+			check := window.Check{ID: c.ID, Label: c.Label, State: c.State}
+			for _, row := range c.Commands {
+				check.Commands = append(check.Commands, window.Check{Label: row.Label, State: row.State, PolicyOnly: row.PolicyOnly})
+			}
+			q.Checks = append(q.Checks, check)
+			continue
+		}
 		q.Checks = append(q.Checks, window.Check{ID: c.ID, Label: c.Label, State: c.State, Detail: agentHelp(c, t.Step, t.Kind), Prompt: improvementPrompt(c, t.Kind)})
 	}
+	q.Problems = testProblems(t)
 	cancel := window.Choice{Value: endIt, Label: "Cancel", Link: true}
 	change := window.Choice{Value: window.ChangeIt, Label: "Change the command"}
 	switch t.Step {
