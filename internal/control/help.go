@@ -61,6 +61,8 @@ func (c *Control) helperOf(a *agent, id string) (settings.Kind, *agents.Failure)
 	return c.kindWith(id, a.by, c.may(a))
 }
 
+var errNoManagedTools = errors.New("needs verified CloudReady tool access for delegated work. Test it in Outpost or choose another agent")
+
 // Help has another agent do something, and gives what it said at the end. The error is for the agent that asks.
 func (h host) Help(ctx context.Context, id, prompt, folder string) (string, error) {
 	return h.HelpWith(ctx, agents.HelpRequest{Agent: id, Prompt: prompt, Folder: folder})
@@ -177,6 +179,9 @@ func (h host) HelpWith(ctx context.Context, req agents.HelpRequest) (string, err
 	if h.a.policy != nil {
 		return "", fmt.Errorf("Delegated work failed: %v. Report the blocker; do not substitute another role or do the delegated work yourself", failure)
 	}
+	if errors.Is(err, errNoManagedTools) {
+		return "", err
+	}
 	return "", sorry(kind.Name, id, failure)
 }
 
@@ -213,6 +218,10 @@ func (h host) help(ctx context.Context, runner agents.Helping, as *agent, prompt
 		},
 	}
 	if req.Bridge != nil {
+		if job.Kind.Way == settings.WayReplies || job.Kind.Can.Tools != protocol.Does {
+			c.mu.Unlock()
+			return "", fmt.Errorf("%s %w", job.Kind.Name, errNoManagedTools)
+		}
 		job.DelegateTools = req.Bridge
 		job.Tools = req.Bridge(func() string {
 			c.mu.Lock()

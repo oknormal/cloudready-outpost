@@ -2,6 +2,7 @@ package control_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"strings"
 	"testing"
@@ -288,5 +289,21 @@ func TestControlledHelpersInheritPolicyRolesAndParentCancellation(t *testing.T) 
 	case <-worker.ctx.Done():
 	case <-time.After(time.Second):
 		t.Fatal("worker was not canceled")
+	}
+}
+
+func TestManagedHelpRequiresVerifiedTools(t *testing.T) {
+	onLinux(t)
+	r := set(t, func(s *settings.Settings) { allows(s); s.AgentLimit = 2; s.Sandbox = protocol.SandboxOn })
+	r.adds("Antigravity", func(k *settings.Kind) { k.Can.Tools = protocol.Untried })
+	r.server.Connected(1)
+	r.server.Send(startOf(1, ""))
+	root := r.runner.Agent(t, 1)
+	_, err := root.Host.(agents.RoleHelping).HelpWith(t.Context(), agents.HelpRequest{
+		Agent: "antigravity", Prompt: "Check", Folder: root.Job.Folder,
+		Bridge: func(func() string) func(context.Context, jsontext.Value) any { panic("exposed a managed bridge") },
+	})
+	if err == nil || !strings.Contains(err.Error(), "verified CloudReady tool access") {
+		t.Fatalf("unexpected result %v", err)
 	}
 }
