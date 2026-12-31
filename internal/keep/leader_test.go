@@ -33,7 +33,7 @@ func (h leaderHost) HelpWith(ctx context.Context, r agents.HelpRequest) (string,
 func TestLeaderLifetime(t *testing.T) {
 	for _, end := range []string{"pause", "interrupt", "shutdown", "complete"} {
 		t.Run(end, func(t *testing.T) {
-			folder := t.TempDir()
+			folder := Resolved(t.TempDir())
 			h := leaderHost{started: make(chan context.Context, 4), done: make(chan struct{})}
 			a := &Agent{Keeper: &Keeper{Waiting: time.Second}, Job: agents.Job{Policy: &protocol.Policy{}, Role: protocol.ChatRole, Folder: folder}, Host: h, DelegateTools: func(func() string) func(context.Context, jsontext.Value) any { return nil }}
 			defer a.noHelpers()
