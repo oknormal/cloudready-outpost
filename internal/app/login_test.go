@@ -21,6 +21,7 @@ func installed(t *testing.T) *trial {
 	if _, err := r.install("--deploy", "ask"); err != nil {
 		t.Fatal(err)
 	}
+	r.must("agents", "on", "claude-code")
 	r.server.Connected(1)
 	return r
 }

@@ -44,6 +44,13 @@ func pairingControl(t *testing.T, store settings.Store, server, folder string, c
 	if err != nil {
 		t.Fatal(err)
 	}
+	// These pairing scenarios run an explicitly chosen Claude agent.
+	if _, err := store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+		_, err := settings.ChangeKind(&all, protocol.ClaudeCode, settings.TurnOn)
+		return all, err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	runner := &fake.Runner{}
 	desktop := fake.NewPerson()
 	folders := append([]string{folder}, moreFolders...)

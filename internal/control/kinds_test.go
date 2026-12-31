@@ -313,3 +313,22 @@ func TestWhatChangesWhileItConnects(t *testing.T) {
 	r.Changed(link.Status{State: link.Connected})
 	r.knowsKinds("claude-code login first")
 }
+
+func TestNoEnabledAgentDoesNotFallBackToClaude(t *testing.T) {
+	r := set(t, allows)
+	r.server.Connected(1)
+	if err := r.ChangeKind(protocol.ClaudeCode, settings.TurnOff, "test"); err != nil {
+		t.Fatal(err)
+	}
+	r.knowsKinds("")
+	r.server.Send(startOf(1, ""))
+	r.states("start_1", "failed:no-agent")
+	r.adds("Quill", nil)
+	r.Reload()
+	r.knowsKinds("quill ready first")
+	r.server.Send(startOf(2, ""))
+	r.states("start_2", "starting running")
+	if job := r.runner.Agent(t, 1).Job; job.Kind.ID != "quill" {
+		t.Fatalf("default did not use chosen agent: %+v", job.Kind)
+	}
+}

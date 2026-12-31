@@ -84,6 +84,7 @@ func TestOpen(t *testing.T) {
 	window.fails = nil
 
 	// Whatever else is said along with it, nothing is answered and nothing else comes back
+	r.must("agents", "on", "claude-code")
 	r.server.Send(protocol.Start{Start: "start_1", Chat: "chat_1", Name: "Why?", Product: fake.Product, Key: fake.Key, Lasts: 600_000})
 	fake.Eventually(t, "it waits", func() bool { return r.server.States("start_1") == "waiting" })
 	says := func(text string) string {

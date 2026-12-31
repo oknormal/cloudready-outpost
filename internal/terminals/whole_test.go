@@ -77,6 +77,13 @@ func TestOutpostTakesOver(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// Terminal takeover is only available after choosing Claude for Outpost.
+	if _, err := store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+		_, err := settings.ChangeKind(&all, protocol.ClaudeCode, settings.TurnOn)
+		return all, err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	runner := &fake.Runner{}
 	c, err := control.New(control.Config{Version: "0.1.0", Computer: "desk", System: protocol.Linux, Store: store, Journal: journal.Open(store.Log()), Runner: runner,
 		Desktop: fake.NewPerson(), Times: fake.Quick, Terminals: func(server string) control.Terminals {

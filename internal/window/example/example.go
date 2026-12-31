@@ -272,7 +272,7 @@ func Browser() window.Browser {
 func Connect() window.Question {
 	return window.Question{ID: "connection_1", Title: "Connect this computer to Photo prints?",
 		Texts: []string{"Agents of the product Photo prints can then run here.",
-			"4 people can use it, and whoever joins the product later. Their agents use your logins for Claude Code and Git."},
+			"4 people can use it, and whoever joins the product later. Their agents use your logins for the agents you enable and Git."},
 		Answers: []window.Choice{{Value: "no", Label: "Don’t connect"}, {Value: "me", Label: "Only for me"}, {Value: "yes", Label: "Connect", Main: true}}}
 }
 

@@ -59,7 +59,7 @@ func TestInstallForAProduct(t *testing.T) {
 		shop := filepath.Join("~", "shop")
 		want := ask.Question{Title: "Connect this computer to Shop?", Yes: "Connect", Other: "Only for me", No: "Don’t connect", Text: "The CloudReady account sam@example.com at " + r.server.URL +
 			" can then start agents of the product Shop here, with the permissions you chose. They can open everything in " + shop + ". No other product can be in it.\n\n" +
-			"4 people can use it, and whoever joins the product later. Their agents use your logins for Claude Code and Git."}
+			"4 people can use it, and whoever joins the product later. Their agents use your logins for the agents you enable and Git."}
 		if got := r.person.Asked()[0]; got != want {
 			t.Errorf("%+v", got)
 		}

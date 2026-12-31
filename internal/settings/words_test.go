@@ -59,7 +59,9 @@ func TestChangingOneAgent(t *testing.T) {
 			t.Errorf("%s, not %s", got, want)
 		}
 	}
-	all := tidied([]Kind{quill})
+	claude := claudeCode()
+	claude.On, claude.Others = true, true
+	all := tidied([]Kind{claude, quill})
 	for _, one := range []struct{ id, what, want string }{
 		{"quill", MakeFirst, "claude-code on others, quill on first"},
 		{"quill", TurnOff, "claude-code on first others, quill"},

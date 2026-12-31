@@ -61,7 +61,7 @@ type Job struct {
 	Report  func(protocol.Runtime)
 
 	Start string
-	// Kind is which agent it is. The zero value is Claude Code.
+	// Kind is the selected, enabled agent. A zero value cannot be routed.
 	Kind settings.Kind
 	// By is the name of the person whose agent this is, and empty for one of the person who runs this computer. All that says who may what is in Settings
 	// already.

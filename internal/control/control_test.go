@@ -28,12 +28,13 @@ import (
 const credential = "gc_0123456789012345678901234567890123456789012"
 
 type trial struct {
-	t      *testing.T
-	server *fake.Server
-	store  settings.Store
-	person *fake.Person
-	runner *fake.Runner
-	folder string
+	neutral bool // exercise startup before the operator has chosen an agent
+	t       *testing.T
+	server  *fake.Server
+	store   settings.Store
+	person  *fake.Person
+	runner  *fake.Runner
+	folder  string
 	*control.Control
 	quit func() // and waits until it ended
 	// repositories is what Outpost finds in its folder, from the next run on.
@@ -87,6 +88,15 @@ func (r *trial) set(t *testing.T, change func(*settings.Settings)) {
 			change(s)
 		}
 	})
+	// Most control tests exercise an existing, explicitly enabled Claude setup.
+	if !r.neutral {
+		if _, err := r.store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+			_, err := settings.ChangeKind(&all, protocol.ClaudeCode, settings.TurnOn)
+			return all, err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := r.store.LogIn(credential); err != nil {
 		t.Fatal(err)
 	}

@@ -35,6 +35,13 @@ func TestWhatIsPressed(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// This scenario starts with Claude explicitly enabled.
+	if _, err := store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+		_, err := settings.ChangeKind(&all, protocol.ClaudeCode, settings.TurnOn)
+		return all, err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	credential := protocol.NewCredential()
 	server.Know(credential)
 	if err := store.LogIn(credential); err != nil {

@@ -69,7 +69,7 @@ func WhoElse(others protocol.Wanted, people int, sandbox protocol.Sandbox, noSan
 	if others == protocol.Everyone && people > 0 {
 		who += ", and whoever joins the product later"
 	}
-	text := who + ". Their agents use your logins for Claude Code and Git."
+	text := who + ". Their agents use your logins for the agents you enable and Git."
 	if sandbox == protocol.SandboxOff {
 		text += " That starts once the sandbox is on. It is off now."
 	}

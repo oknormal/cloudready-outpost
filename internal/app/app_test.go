@@ -125,6 +125,7 @@ func TestFromInstallToUninstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.must("agents", "on", "claude-code")
 	sandbox := "isn't a guarantee"
 	if noSandbox() {
 		sandbox = "Without the sandbox"
@@ -237,6 +238,7 @@ func TestApproveForAnAgentOfSomeoneElse(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	r.must("agents", "on", "claude-code")
 	r.server.Send(protocol.Start{Start: "start_1", Chat: "chat_1", Product: fake.Product, By: fake.Nora, Key: fake.Key, Lasts: 600_000})
 	a := r.Runner.(*fake.Runner).Agent(t, 1)
 	long := "echo " + strings.Repeat("a ", 300) + "&& make deploy"
@@ -569,6 +571,7 @@ func TestFolder(t *testing.T) {
 	r.Store.Change(func(s *settings.Settings) error { s.Products[0].Folder = ""; return nil })
 	has(t, r.must("folder"), "Shop: no folder yet")
 	has(t, r.must("status"), "Shop: no folder yet")
+	r.must("agents", "on", "claude-code")
 	r.server.Send(protocol.Start{Start: "start_9", Chat: "chat_9", Name: "", Product: fake.Product, Key: fake.Key, Lasts: 600_000})
 	fake.Eventually(t, "no folder", func() bool { return r.server.States("start_9") == "failed:no-folder" })
 }

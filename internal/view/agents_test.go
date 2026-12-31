@@ -164,6 +164,13 @@ func testAddingAnAgentInTheWindow(t *testing.T, command string) {
 	if _, err := store.Change(func(s *settings.Settings) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
+	// This scenario starts with Claude explicitly enabled.
+	if _, err := store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+		_, err := settings.ChangeKind(&all, protocol.ClaudeCode, settings.TurnOn)
+		return all, err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	answer := make(chan error)
 	runner := &fake.Tester{Runner: &fake.Runner{}, Tests: func(_ context.Context, job agents.Job, _ func(string)) (agents.Found, error) {
 		err := <-answer
@@ -290,5 +297,26 @@ func TestInterventionFixes(t *testing.T) {
 				t.Fatal(q.Checks)
 			}
 		}
+	}
+}
+
+func TestFreshDesktopHasNoEnabledAgent(t *testing.T) {
+	store := settings.Store{Folder: t.TempDir()}
+	if _, err := store.Change(func(*settings.Settings) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	all, err := store.Kinds()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := state()
+	s.Have = all
+	s.Found = []settings.Kind{acp("codex", "Codex", nil)}
+	page := agentsOf(s)
+	if len(page.On) != 0 || !strings.Contains(page.Note, "No agent is enabled") {
+		t.Fatalf("fresh desktop assumed an agent: %+v", page)
+	}
+	if !slices.ContainsFunc(page.Off, func(k window.Kind) bool { return k.ID == protocol.ClaudeCode }) {
+		t.Fatal("Claude cannot be explicitly selected")
 	}
 }

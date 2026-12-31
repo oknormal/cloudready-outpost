@@ -196,9 +196,14 @@ func (c *Control) kindFor(id, by, whose string) (settings.Kind, *agents.Failure)
 func (c *Control) kindWith(id, by string, s settings.Settings) (settings.Kind, *agents.Failure) {
 	k := settings.KindOf(c.kinds, id)
 	if k == nil || !k.On {
-		none := settings.Kind{ID: cmp.Or(id, protocol.ClaudeCode)}
+		// Failed starts still need a nonempty wire identity. "default" names
+		// the unresolved request, not an installed provider. It is never routed.
+		none := settings.Kind{ID: cmp.Or(id, "default")}
 		if k != nil {
 			none = *k
+		}
+		if id == "" {
+			return none, &agents.Failure{Reason: protocol.NoAgent, Err: errors.New("no default agent is enabled; choose an agent in Outpost or run outpost agents on NAME")}
 		}
 		return none, &agents.Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("the agent %q isn't turned on here", id)}
 	}

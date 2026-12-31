@@ -118,7 +118,7 @@ func Untried() protocol.Can {
 
 // claudeCode is always in the list. It was the only one before there was a list.
 func claudeCode() Kind {
-	return Kind{ID: protocol.ClaudeCode, Name: "Claude Code", Way: WayOwn, Command: []string{}, Login: []string{}, On: true, Others: true,
+	return Kind{ID: protocol.ClaudeCode, Name: "Claude Code", Way: WayOwn, Command: []string{}, Login: []string{},
 		Can: protocol.Can{Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Does, Limit: protocol.Does}}
 }
 
@@ -141,7 +141,15 @@ func (s Store) Kinds() ([]Kind, error) {
 func (s Store) kept() (in kept, err error) {
 	data, err := private.Read(s.kinds(), largest)
 	if errors.Is(err, fs.ErrNotExist) {
-		return kept{Agents: tidied(nil)}, nil
+		// Before agents.json existed, a configured Outpost ran Claude Code.
+		// New settings persist the neutral list before their first save.
+		all := tidied(nil)
+		if _, _, loadErr := s.load(); loadErr == nil {
+			all[0].On, all[0].Others = true, true
+		} else if !errors.Is(loadErr, ErrNone) {
+			return in, loadErr
+		}
+		return kept{Agents: tidied(all)}, nil
 	}
 	if err != nil {
 		return in, err
@@ -205,14 +213,18 @@ func (s Store) changeKept(change func(*kept) error) (kept, error) {
 	if err := checkKinds(in.Agents); err != nil {
 		return kept{}, err
 	}
-	data, err := json.Marshal(in, jsontext.WithIndent("  "))
-	if err != nil {
-		return kept{}, err
-	}
-	return in, private.Write(s.kinds(), append(data, '\n'))
+	return in, s.writeKinds(in)
 }
 
-// tidied has Claude Code in it, and one of those that are on is the first.
+func (s Store) writeKinds(in kept) error {
+	data, err := json.Marshal(in, jsontext.WithIndent("  "))
+	if err != nil {
+		return err
+	}
+	return private.Write(s.kinds(), append(data, '\n'))
+}
+
+// tidied keeps Claude Code available but off unless chosen, and makes an enabled agent first.
 func tidied(all []Kind) []Kind {
 	all = slices.Clone(all)
 	if !slices.ContainsFunc(all, func(k Kind) bool { return k.ID == protocol.ClaudeCode }) {

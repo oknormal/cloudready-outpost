@@ -181,7 +181,8 @@ func (s Store) Change(change func(*Settings) error) (Settings, error) {
 	}
 	defer unlock()
 	now, old, err := s.load()
-	if errors.Is(err, ErrNone) {
+	fresh := errors.Is(err, ErrNone)
+	if fresh {
 		now, err = Defaults(), nil
 	}
 	if err == nil {
@@ -199,6 +200,18 @@ func (s Store) Change(change func(*Settings) error) (Settings, error) {
 	}
 	if old.data != nil {
 		if err := private.Write(s.before(old.version), old.data); err != nil {
+			return Settings{}, err
+		}
+	}
+	if fresh {
+		// Keep a new install distinguishable from a legacy Claude-only install.
+		// This shares the settings lock with ChangeKinds and preserves any earlier choice.
+		in, err := s.kept()
+		if err != nil {
+			return Settings{}, err
+		}
+		in.Version = 1
+		if err := s.writeKinds(in); err != nil {
 			return Settings{}, err
 		}
 	}

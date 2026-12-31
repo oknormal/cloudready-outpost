@@ -57,7 +57,7 @@ func TestConnectToAProduct(t *testing.T) {
 			r.server.Has(shop, blog)
 			q := r.asks(1)
 			if want := (ask.Question{Title: "Connect this computer to Blog?", Yes: "Connect", Other: "Only for me", No: "Don’t connect",
-				Text: "Agents of the product Blog can then run here.\n\n4 people can use it, and whoever joins the product later. Their agents use your logins for Claude Code and Git."}); q != want {
+				Text: "Agents of the product Blog can then run here.\n\n4 people can use it, and whoever joins the product later. Their agents use your logins for the agents you enable and Git."}); q != want {
 				t.Errorf("%+v", q)
 			}
 			r.tells(protocol.ToldProduct{Product: blog.ID, Others: protocol.StillAsked})
@@ -165,7 +165,7 @@ func TestTheSharingIsTurnedOnLater(t *testing.T) {
 	shared.Others, shared.People = protocol.Some, 1
 	r.server.Has(shared)
 	if want := (ask.Question{Title: "Let others use this computer for Shop?", Yes: "Let them use it", No: "Only for me",
-		Text: "1 person can use it. Their agents use your logins for Claude Code and Git."}); r.asks(1) != want {
+		Text: "1 person can use it. Their agents use your logins for the agents you enable and Git."}); r.asks(1) != want {
 		t.Errorf("%+v", r.asks(1))
 	}
 	folder := filepath.Join("~", "shop")

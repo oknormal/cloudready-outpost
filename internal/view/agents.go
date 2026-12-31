@@ -48,6 +48,9 @@ func agentsOf(s control.State) window.Agents {
 		one.Doing, one.Note = KindDoing(k, s)
 		w.On = append(w.On, one)
 	}
+	if len(w.On) == 0 {
+		w.Note = strings.TrimSpace(w.Note + " No agent is enabled. Turn on the agent you want to use; the first one you enable becomes the default.")
+	}
 	if w.Adds {
 		for _, k := range s.Found {
 			w.Off = append(w.Off, offered(k, w.Login, false))

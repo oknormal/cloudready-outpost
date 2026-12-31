@@ -29,6 +29,7 @@ type finder struct {
 	ends    []string
 	blocked []protocol.BlockedTerminal
 	unread  error // why it isn't known which ones are blocked
+	looks   int
 	reads   int
 	hold    chan struct{} // ending one waits for it, when it is there
 }
@@ -36,6 +37,7 @@ type finder struct {
 func (f *finder) Look(context.Context) ([]terminals.Terminal, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.looks++
 	return slices.Clone(f.there), f.trouble
 }
 
@@ -455,4 +457,16 @@ func TestNothingToMigrateWithAnOlderCloudReady(t *testing.T) {
 	r.run()
 	r.server.Connected(2)
 	fake.Never(t, "it is offered", func() bool { return len(r.Look().Terminals) > 0 || r.Migrate(hashA) })
+}
+
+func TestFreshOutpostDoesNotProbeClaudeTerminals(t *testing.T) {
+	f := &finder{there: []terminals.Terminal{{Hash: hashA}}}
+	r := &trial{neutral: true, terminals: func(string) control.Terminals { return f }}
+	r.set(t, allows)
+	hello := r.server.Connected(1) // startup search completes before the hello
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.looks != 0 || f.reads != 0 || len(hello.Terminals) != 0 {
+		t.Fatalf("fresh Outpost probed Claude: %d looks, %d reads, %v", f.looks, f.reads, hello.Terminals)
+	}
 }

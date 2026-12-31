@@ -46,7 +46,15 @@ func (c *Control) search(ctx context.Context, server string) <-chan struct{} {
 	look := func() {
 		limited, done := context.WithTimeout(ctx, longestSearch)
 		defer done()
-		found, err := finder.Look(limited)
+		c.mu.Lock()
+		kind := settings.KindOf(c.kinds, protocol.ClaudeCode)
+		enabled := kind != nil && kind.On
+		c.mu.Unlock()
+		var found []terminals.Terminal
+		var err error
+		if enabled {
+			found, err = finder.Look(limited)
+		}
 		if ctx.Err() != nil {
 			return
 		}

@@ -29,6 +29,7 @@ const agentsUsage = `Run it as one of these:
   outpost agents
   outpost agents add NAME [--login FOLDER] -- COMMAND
   outpost agents test NAME
+  outpost agents first NAME
   outpost agents on NAME
   outpost agents off NAME
   outpost agents remove NAME
@@ -49,7 +50,7 @@ func (a App) agents(ctx context.Context, arguments []string) error {
 	switch do {
 	case "add":
 		return a.addAgent(ctx, rest)
-	case "on", "off", "remove", "test":
+	case "on", "off", "remove", "test", "first":
 		if len(rest) != 1 {
 			return errors.New("which agent is missing. " + agentsUsage)
 		}
@@ -331,7 +332,7 @@ func (a App) changeAgent(ctx context.Context, do, name string) error {
 	}); err != nil {
 		return err
 	}
-	said := was.Name + map[string]string{"on": " is on", "off": " is off, so no new chat gets it", "remove": " is removed. Its program, its login and its settings are as they were"}[do]
+	said := was.Name + map[string]string{"on": " is on", "off": " is off, so no new chat gets it", "first": " is the default agent", "remove": " is removed. Its program, its login and its settings are as they were"}[do]
 	a.journal().Write("%s", said)
 	fmt.Fprintf(a.Out, "%s.\n", said)
 	return a.poke()
@@ -349,6 +350,9 @@ func (a App) showAgents() error {
 	now := control.State{Settings: set, Sandbox: set.Sandbox}
 	if said, err := local.Ask(a.Store.Socket(), local.Look, "", false); err == nil {
 		now = said.State
+	}
+	if settings.KindOf(all, "") == nil {
+		fmt.Fprintln(a.Out, "No agent is enabled. Choose one in Outpost’s Agents page, or run: outpost agents on NAME")
 	}
 	fmt.Fprintln(a.Out, "The agents on this computer:")
 	for _, k := range all {
@@ -372,7 +376,8 @@ func (a App) showAgents() error {
 			}
 		}
 	}
-	fmt.Fprintln(a.Out, "\nAdd any other one with: outpost agents add NAME --login FOLDER -- COMMAND")
+	fmt.Fprintln(a.Out, "\nChoose the default with: outpost agents first NAME")
+	fmt.Fprintln(a.Out, "Add any other one with: outpost agents add NAME --login FOLDER -- COMMAND")
 	fmt.Fprintln(a.Out, "Set up its login in a terminal on the Outpost machine, which may have no browser or desktop. Use its documented device login or another supported headless method. The commands above start agents after setup; they are not login commands.")
 	return nil
 }

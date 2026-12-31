@@ -18,7 +18,7 @@ Outpost runs on your computer and starts a coding agent for each new chat in [Cl
 - **In your taskbar.** See [which agents are running](#the-window), open their chats, answer what waits for you, change settings or stop them.
 - **Linux, macOS and Windows.**
 
-Outpost starts [Claude Code](https://claude.com/claude-code), and on Linux, or on macOS without the sandbox, also Codex and [any other agent](#other-agents) that speaks the Agent Client Protocol (ACP).
+Outpost runs the agent you choose. On Linux, or on macOS without the sandbox, choose Codex or [any agent](#other-agents) that speaks the Agent Client Protocol (ACP). [Claude Code](https://claude.com/claude-code) is also supported on Linux, macOS and Windows.
 
 ## Requirements
 
@@ -87,7 +87,7 @@ When products share a folder and you give one of them another, Outpost lists the
 
 You choose under Outposts in the settings of a product whether others in it can use your computer for their agents. Nobody can before you also said yes on the computer itself. "Only for me" there counts, whatever CloudReady says.
 
-- **Their agents run on your computer.** They use your logins for Claude Code and Git, and for deploying when you allow it. Pushes and commits have your name. They can open everything in the folder of that product.
+- **Their agents run on your computer.** They use your logins for the agents you enable and Git, and for deploying when you allow it. Pushes and commits have your name. They can open everything in the folder of that product.
 - **Each can have [permissions of their own](#permissions-of-one-person)**, never more than your own agents have.
 - **They need the sandbox**, and a folder that no other product is in. When one of these ends, their agents stop.
 - **You see whose agents are there**, and can stop them. You don't see what their chats are about. But whoever runs a computer could read what agents did on it.
@@ -187,11 +187,14 @@ With "Send now" in the chat, the agent also stops what it is writing. If it wait
 
 An agent works with Outpost when a command starts it and it speaks version 1 of the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) over its input and output. Outpost doesn't have to know it. Any other program that takes a message and prints an answer works too, and [can only reply](#agents-that-only-reply). [Codex](#codex) has a way of its own. All of this works on Linux, and on macOS while the sandbox is off. On Windows it doesn't yet, and Outpost says so.
 
+A fresh install has no enabled agent, on desktop or over SSH. Turn on the agent you want in Outpost’s Agents page or with `outpost agents on NAME`, including `outpost agents on claude-code` if you choose Claude Code. The first agent you enable becomes the default; choose another enabled agent with “Make default” or `outpost agents first NAME`. Installing an agent never enables it or changes your choice. Existing agent choices and older Claude-only installations are preserved.
+
 Outpost finds agents that it has on its list, such as Codex, OpenCode, Goose or Gemini CLI, also when you install one later. It starts none of them before you turn it on. You add any other one by its command. Both are in the settings under "Agents", or in a terminal:
 
 ```sh
 outpost agents                                      # those that you have, and those that were found
 outpost agents on goose                             # one that was found
+outpost agents first goose                          # choose the default
 outpost agents add Quill --login ~/.quill -- quill acp
 outpost agents test quill                           # once more
 outpost agents off quill                            # or on, or remove

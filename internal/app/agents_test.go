@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,7 +45,7 @@ func TestAddAnAgent(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(home, ".quill"), 0o700)
 	r.secret(".aws/credentials")
-	has(t, r.must("agents"), "Claude Code: Ready, default agent", "agents add NAME", "Outpost machine", "headless method", "not login commands")
+	has(t, r.must("agents"), "Claude Code: Off", "No agent is enabled", "agents add NAME", "Outpost machine", "headless method", "not login commands")
 
 	add := []string{"agents", "add", "Quill", "--login", "~/.quill", "--", program, "serve", "--acp", "two words", "; rm -rf ~", "a\u202eb"}
 	for _, answer := range []ask.Answer{ask.No, ask.None} {
@@ -122,6 +123,8 @@ func TestAddAnAgent(t *testing.T) {
 	has(t, r.must("agents", "off", "claude-code"), "Claude Code is off")
 	has(t, r.must("agents"), "Claude Code: Off", "Quill: Ready, default agent")
 	r.must("agents", "on", "Claude Code")
+	has(t, r.must("agents", "first", "Claude Code"), "Claude Code is the default agent")
+	has(t, r.must("agents", "first", "quill"), "Quill is the default agent")
 	r.must("agents", "remove", "quill")
 	all, err := r.Store.Kinds()
 	if err != nil || len(all) != 1 || !settings.KindOf(all, "claude-code").First {
@@ -233,4 +236,46 @@ func testTurnOnWhatWasFound(t *testing.T, byName bool) {
 // tests is what comes of a test of the Outpost that runs.
 func (r *trial) tests(f func(context.Context, agents.Job, func(string)) (agents.Found, error)) {
 	r.service.app.Runner = fake.Tester{Runner: &fake.Runner{}, Tests: f}
+}
+
+func TestFreshStartupDiscoveryDoesNotChooseAnAgent(t *testing.T) {
+	for _, desktop := range []bool{false, true} {
+		t.Run(map[bool]string{false: "ssh", true: "desktop"}[desktop], func(t *testing.T) {
+			r := set(t)
+			var probes atomic.Int32
+			found := make(chan struct{}, 1)
+			r.service.app.Look = func(context.Context, settings.Kind) (string, error) {
+				probes.Add(1)
+				return "", nil
+			}
+			r.Find = func([]settings.Kind) []settings.Kind {
+				select {
+				case found <- struct{}{}:
+				default:
+				}
+				return []settings.Kind{{ID: "codex", Name: "Codex", Way: settings.WayCodex, Command: []string{"codex", "app-server"}, Can: settings.Untried()}}
+			}
+			r.service.app.Find = r.Find
+			if desktop {
+				r.Icon = &opens{fronts: make(chan string, 1)}
+				r.service.app.Icon = r.Icon
+				r.must("open") // desktop startup saves settings before connecting
+			} else {
+				if _, err := r.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+				r.must("start")
+			}
+			select {
+			case <-found:
+			case <-time.After(5 * time.Second):
+				t.Fatal("startup did not discover agents")
+			}
+			all, err := r.Store.Kinds()
+			if err != nil || settings.KindOf(all, "") != nil || probes.Load() != 0 {
+				t.Fatalf("discovery chose or probed an agent: %+v, %d probes, %v", all, probes.Load(), err)
+			}
+			has(t, r.must("agents"), "No agent is enabled", "Claude Code: Off", "outpost agents on codex")
+		})
+	}
 }

@@ -110,3 +110,18 @@ func TestKeepsWithRulesOfThePerson(t *testing.T) {
 		t.Error("the sandbox asks:", f)
 	}
 }
+
+func TestRoutingRequiresAnAgentIdentity(t *testing.T) {
+	claude, codex := &None{}, &None{}
+	kinds := Kinds{Own: map[string]Runner{protocol.ClaudeCode: claude}, Ways: map[settings.Way]Runner{settings.WayCodex: codex}}
+	for _, kind := range []settings.Kind{{}, {Way: settings.WayCodex}} {
+		if _, err := kinds.of(Job{Kind: kind}); err == nil {
+			t.Fatal("an unidentified job was routed to an agent")
+		}
+	}
+	for _, kind := range []settings.Kind{{ID: protocol.ClaudeCode, Way: settings.WayOwn}, {ID: "codex", Way: settings.WayCodex}} {
+		if _, err := kinds.of(Job{Kind: kind}); err != nil {
+			t.Fatal("explicit agent lost its route:", err)
+		}
+	}
+}

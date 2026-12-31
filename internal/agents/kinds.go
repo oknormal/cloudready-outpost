@@ -22,8 +22,9 @@ type Kinds struct {
 func (k Kinds) of(job Job) (Runner, error) {
 	runner := k.Ways[job.Kind.Way]
 	if job.Kind.ID == "" {
-		runner = k.Own[protocol.ClaudeCode]
-	} else if job.Kind.Way == settings.WayOwn {
+		return nil, &Failure{Reason: protocol.NoAgent, Err: fmt.Errorf("choose an enabled agent before starting work")}
+	}
+	if job.Kind.Way == settings.WayOwn {
 		runner = k.Own[job.Kind.ID]
 	}
 	if runner == nil {

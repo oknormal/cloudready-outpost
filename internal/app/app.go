@@ -1096,6 +1096,9 @@ func (a App) start(ctx context.Context, arguments []string) error {
 		said, err := local.Ask(a.Store.Socket(), local.Look, "", false)
 		if err == nil && said.State.Link.State != link.Connecting {
 			fmt.Fprintf(a.Out, "\nOutpost runs. %s.\n", connection(said.State))
+			if settings.KindOf(said.State.Have, "") == nil {
+				fmt.Fprintln(a.Out, "No agent is enabled. Choose one in Outpost’s Agents page, or run: outpost agents on NAME")
+			}
 			return nil
 		}
 		if time.Now().After(end) {

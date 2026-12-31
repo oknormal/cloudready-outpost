@@ -123,7 +123,7 @@ func look(ctx context.Context, kind settings.Kind) (version string, err error) {
 
 // find looks which known agents are installed. Where no other one can run yet, there is nothing to offer.
 func find(has []settings.Kind) []settings.Kind {
-	if runtime.GOOS != "linux" {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		return nil
 	}
 	return known.Find(has)

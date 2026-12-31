@@ -22,6 +22,8 @@ An agent asks you which folder to use when that isn't clear, to run a command th
 
 This changes nothing. Outpost needs the agent you chose, installed and logged in. Claude Code is not a prerequisite for another agent.
 
+A fresh desktop or SSH installation starts with no agent enabled. After connecting, enable the chosen agent in Outpost’s Agents page or with `outpost agents on NAME` (use `claude-code` for Claude Code). The first enabled agent becomes the default. Use `outpost agents first NAME` to change it later. Installing or discovering an agent never enables it. Existing choices and older Claude-only installations are preserved.
+
 First establish which agent the person wants Outpost to run, from their instructions or by asking if it isn't clear. Other agents work on Linux, and on macOS while the sandbox is off. On Windows, only Claude Code is supported. See [Other agents](../README.md#other-agents). Don't assume that an agent works with Outpost just because it is following this guide or is installed on the computer: check its integration and the platform limits, and test it with Outpost after installation.
 
 **Only if the person explicitly chose Claude Code,** check its version and login. It needs [Claude Code](https://claude.com/claude-code) 2.1.356 or later:

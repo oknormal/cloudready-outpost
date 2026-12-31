@@ -1,6 +1,8 @@
 package settings
 
 import (
+	"encoding/json/v2"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -26,10 +28,10 @@ func aProgram(t *testing.T, path string) string {
 	return path
 }
 
-func TestClaudeCodeIsAlwaysThere(t *testing.T) {
+func TestFreshAgentsAreOff(t *testing.T) {
 	s := Store{filepath.Join(t.TempDir(), "outpost")}
 	all, err := s.Kinds()
-	if err != nil || len(all) != 1 || all[0].ID != protocol.ClaudeCode || !all[0].On || !all[0].First || !all[0].Others {
+	if err != nil || len(all) != 1 || all[0].ID != protocol.ClaudeCode || all[0].On || all[0].First || all[0].Others {
 		t.Fatalf("%+v %v", all, err)
 	}
 	if _, err := os.Stat(s.Folder); err == nil {
@@ -61,7 +63,7 @@ func TestAddedAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	all, err := s.Kinds()
-	if err != nil || len(all) != 2 || KindOf(all, "").ID != protocol.ClaudeCode || KindOf(all, "my-quill").Name != "My Quill" || KindOf(all, "other") != nil {
+	if err != nil || len(all) != 2 || KindOf(all, "").ID != "my-quill" || KindOf(all, "my-quill").Name != "My Quill" || KindOf(all, "other") != nil {
 		t.Fatalf("%+v %v", all, err)
 	}
 	if _, err := s.ChangeKinds(add); err == nil {
@@ -233,6 +235,73 @@ func TestCommandNamesStayOnPATH(t *testing.T) {
 		k := Kind{ID: "test", Name: "Test", Way: WayACP, Command: []string{command}, Can: Untried()}
 		if err := checkKinds(tidied([]Kind{k})); (err == nil) != (command == "not-installed") {
 			t.Errorf("saved command %q: %v", command, err)
+		}
+	}
+}
+
+func TestFreshSettingsKeepAgentsNeutral(t *testing.T) {
+	for _, before := range []bool{false, true} {
+		t.Run(fmt.Sprint(before), func(t *testing.T) {
+			s := Store{filepath.Join(t.TempDir(), "outpost")}
+			if before {
+				if _, err := s.ChangeKinds(func(all []Kind) ([]Kind, error) { return all, nil }); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 2 { // initial settings, then a restart/settings change
+				if _, err := s.Change(func(*Settings) error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+				all, err := s.Kinds()
+				if err != nil || KindOf(all, "") != nil || all[0].On || all[0].Others {
+					t.Fatalf("fresh install enabled an agent: %+v, %v", all, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLegacyAgentSettingsStayEnabled(t *testing.T) {
+	s := Store{t.TempDir()}
+	// An installation from before agents.json existed.
+	data, err := json.Marshal(Defaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.File(), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		all, err := s.Kinds()
+		if err != nil || len(all) != 1 || !all[0].On || !all[0].First || !all[0].Others {
+			t.Fatalf("legacy choice lost: %+v, %v", all, err)
+		}
+		if _, err := s.ChangeKinds(func(all []Kind) ([]Kind, error) { return all, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestExplicitAgentListDoesNotEnableClaude(t *testing.T) {
+	for _, withClaude := range []bool{false, true} {
+		s := Store{t.TempDir()}
+		all := []Kind{{ID: "codex", Name: "Codex", Way: WayCodex, Command: []string{"codex", "app-server"}, On: true, First: true, Can: Untried()}}
+		if withClaude {
+			all = append(all, claudeCode())
+		}
+		data, err := json.Marshal(kept{Version: 1, Agents: all})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(s.kinds(), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Change(func(*Settings) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Kinds()
+		if err != nil || KindOf(got, "").ID != "codex" || KindOf(got, protocol.ClaudeCode).On {
+			t.Fatalf("explicit choice changed: %+v, %v", got, err)
 		}
 	}
 }
