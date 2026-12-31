@@ -165,8 +165,8 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 		t.Called(asks.Name)
 	}
 	if waiting := t.Waits(); len(waiting) > 0 {
-		all := append(blocks(result["content"]), Text("Meanwhile, the person sent you this. Answer it too, and then go on with what you were doing."))
-		if result["content"], err = json.Marshal(raws(append(all, waiting...))); err != nil {
+		all := WithQueued(blocks(result["content"]), waiting)
+		if result["content"], err = json.Marshal(raws(all)); err != nil {
 			return nil, err
 		}
 	}
@@ -229,4 +229,12 @@ func raws(all []Block) []jsontext.Value {
 		list = append(list, b.Raw)
 	}
 	return list
+}
+
+// WithQueued attaches pending messages to a CloudReady tool response.
+func WithQueued(content, waiting []Block) []Block {
+	if len(waiting) == 0 {
+		return content
+	}
+	return append(append(content, Text("Meanwhile, the person sent you this. Answer it too, and then go on with what you were doing.")), waiting...)
 }

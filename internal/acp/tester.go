@@ -55,11 +55,7 @@ var empties = regexp.MustCompile(`\s*\n\s*`)
 // Test is that of agents.Tester. What the way of an agent can't do isn't tried: ACP has nothing to give an agent a message while it works, nor to say when a limit
 // is over.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (found agents.Found, err error) {
-	for _, c := range []struct{ id, label string }{
-		{"start", "Start the agent"}, {"tools", "Use CloudReady tools"}, {"command", "Command access"}, {"edit", "File editing"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
-	} {
-		job.Check(c.id, c.label, "pending", "")
-	}
+	job.BeginChecks()
 	job.Check("start", "Start the agent", "active", "")
 	return r.trial(ctx, job, doing, r.looks)
 }
@@ -192,14 +188,19 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 		}
 		found.Can.Steer = protocol.Doesnt
 		if way, ok := t.observer.Way.(Steers); ok {
-			job.Check("steer", "Read messages while working", "active", "")
+			job.Check("steer", "Accepts message steering", "active", "")
 			t.tells("Testing whether " + name + " can receive messages mid-task")
 			found.Can.Steer, err = t.steers(ctx, s, way)
 			if err == nil {
-				t.result("steer", "Read messages while working", found.Can.Steer, "It did not read the message during the same turn.")
+				t.result("steer", "Accepts message steering", found.Can.Steer, "It did not read the message during the same turn.")
 			}
 		} else {
-			job.Check("steer", "Read messages while working", "unsupported", "This protocol cannot deliver messages during a turn.")
+			if found.Can.Tools != protocol.Does {
+				job.Check("steer", "Accepts message steering", "unknown", "CloudReady tool access is needed to verify queued delivery.")
+			} else {
+				job.Check("steer", "Accepts message steering", "active", "")
+				err = t.queuedDelivery(ctx, s)
+			}
 		}
 		return err
 	})
@@ -253,6 +254,7 @@ type tester struct {
 	calls        bool     // it knows the tools of CloudReady
 	held         string   // with this text, the tool waits for hold
 	hold         func()
+	queued       func() []chat.Block
 	refused      []string
 	observer     *accessWay
 	allowCommand string
@@ -322,15 +324,24 @@ func (t *tester) serves(_ context.Context, message jsontext.Value) any {
 	case "tools/call":
 		t.mu.Lock()
 		t.told = append(t.told, m.Params.With.Text)
-		hold := t.hold
-		if t.held == "" || !strings.Contains(m.Params.With.Text, t.held) {
+		hold, queued := t.hold, t.queued
+		if m.Params.Name != "reply" || t.held == "" || !strings.Contains(m.Params.With.Text, t.held) {
+			queued = nil
 			hold = nil
 		}
 		t.mu.Unlock()
 		if hold != nil {
 			hold()
 		}
-		return answer(map[string]any{"content": []any{map[string]any{"type": "text", "text": "Said."}}})
+		content := []chat.Block{chat.Text("Said.")}
+		if queued != nil {
+			content = chat.WithQueued(content, queued())
+		}
+		raw := make([]jsontext.Value, len(content))
+		for i, b := range content {
+			raw[i] = b.Raw
+		}
+		return answer(map[string]any{"content": raw})
 	}
 	return map[string]any{"jsonrpc": "2.0", "id": m.ID, "error": map[string]any{"code": unknownMethod, "message": "not known"}}
 }
@@ -741,3 +752,33 @@ func (t *tester) Wake()                        {}
 func (t *tester) Reconnected() <-chan struct{} { return nil }
 func (t *tester) Interrupted() <-chan struct{} { return nil }
 func (t *tester) Notified() <-chan struct{}    { return nil }
+
+// Test the tool response path without sending a second prompt, which cancels
+// active work in Gemini. Track https://github.com/google-gemini/gemini-cli/issues/30048
+// for native steering. Queued delivery never grants Can.Steer.
+func (t *tester) queuedDelivery(ctx context.Context, s *Session) error {
+	held, first, second := t.word(), t.word(), t.word()
+	t.mu.Lock()
+	t.held = held
+	var once sync.Once
+	t.queued = func() []chat.Block {
+		once.Do(func() {
+			s.waiting([]chat.Block{chat.Text("Answer with these two words joined without spaces, and nothing else: " + first + " " + second)})
+		})
+		return s.gets(s.waits())
+	}
+	t.mu.Unlock()
+	said, err := t.turn(ctx, s, fmt.Sprintf(holds, held))
+	t.mu.Lock()
+	t.held, t.queued = "", nil
+	t.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if strings.Contains(said, first+second) {
+		t.job.Check("steer", "Accepts message steering", "queued", "At the next CloudReady tool call. Otherwise, messages wait for the next turn.")
+	} else {
+		t.job.Check("steer", "Accepts message steering", "unknown", "The agent did not answer the queued message in the same turn.")
+	}
+	return nil
+}

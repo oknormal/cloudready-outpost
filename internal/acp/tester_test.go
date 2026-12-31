@@ -48,7 +48,11 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 					t.Errorf("unfinished check: %+v", c)
 				}
 			}
-			if latest["start"].State != "passed" || latest["steer"].State != "unsupported" || latest["limit"].State != "unsupported" {
+			wantDelivery := "queued"
+			if flags == "--alone" {
+				wantDelivery = "unknown"
+			}
+			if latest["start"].State != "passed" || latest["steer"].State != wantDelivery || latest["limit"].State != "unsupported" {
 				t.Errorf("checks: %+v", latest)
 			}
 			if flags == "--alone" && (latest["tools"].State != "failed" || !strings.Contains(latest["tools"].Detail, "tool list")) {
@@ -177,5 +181,20 @@ func TestTheTestSaysWhyNot(t *testing.T) {
 func TestWhatPastaSaysIsNotTheAgent(t *testing.T) {
 	if said := shown("No routable interface for IPv6: IPv6 is disabled\nI have nothing to say\n"); said != "I have nothing to say" {
 		t.Error(said)
+	}
+}
+
+func TestQueuedMessageEchoIsNotDelivery(t *testing.T) {
+	r := computer(t, false)
+	r.job.Kind.Command = append(r.job.Kind.Command, "--ignore-queue")
+	var state string
+	r.job.TestCheck = func(c agents.TestCheck) {
+		if c.ID == "steer" {
+			state = c.State
+		}
+	}
+	found, err := r.runner.Test(t.Context(), r.job, func(string) {})
+	if err != nil || state != "unknown" || found.Can.Steer != protocol.Doesnt {
+		t.Fatal(state, found.Can, err)
 	}
 }

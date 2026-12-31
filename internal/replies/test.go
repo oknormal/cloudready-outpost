@@ -21,6 +21,8 @@ const asks = "# A short test\n\nThis checks that you can receive and answer a me
 
 // Test is that of agents.Tester. It finds out how the program takes a message: as its last word, or on its input. When the person said it, only that is tried.
 func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (agents.Found, error) {
+	job.BeginChecks()
+	job.Check("start", "Start the agent", "active", "")
 	job.Check("reply", "Reply to a message", "active", "")
 	kind := job.Kind
 	ways := []settings.Message{settings.AsWord, settings.OnInput}
@@ -60,7 +62,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 		return found, err
 	}
 	for _, c := range []struct{ id, label string }{
-		{"tools", "Use CloudReady tools"}, {"command", "Command access"}, {"edit", "File editing"}, {"limit", "Report usage limit resets"}, {"steer", "Read messages while working"}, {"resume", "Continue after a restart"},
+		{"tools", "Use CloudReady tools"}, {"command", "Command access"}, {"edit", "File editing"}, {"limit", "Report usage limit resets"}, {"steer", "Accepts message steering"}, {"resume", "Continue after a restart"},
 	} {
 		job.Check(c.id, c.label, "unsupported", "This command only supports replies to messages.")
 	}

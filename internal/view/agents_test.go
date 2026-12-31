@@ -71,7 +71,7 @@ func TestHowAgentsAreShown(t *testing.T) {
 	w := Of(s).Window().Settings.Agents
 	want := `Claude Code: Ready, default agent checked logo claude-code
 Quill: Ready added
-Reed: Ready, only replies added
+Reed: Limited, only replies added
 New: Ready, tested before its first chat added
 Rash: Can’t start with your permissions added
 Full: At its usage limit until ` + today.AddDate(0, 0, 3).Local().Format("Mon, Jan 2, 3:04 PM") + ` added
@@ -107,7 +107,7 @@ func TestATestInWords(t *testing.T) {
 		{func(t *control.Trial) { t.Step, t.Website = control.Asking, "api.quill.example" }, "Quill needs api.quill.example. Allow it for Quill? | no yes"},
 		{func(t *control.Trial) { t.Step = control.Works }, "Quill works. Turn it on? | end keep"},
 		{func(t *control.Trial) { t.Step, t.New, t.Off = control.Works, false, false }, "Quill works | end"},
-		{func(t *control.Trial) { t.Step, t.Kind.Can.Tools = control.Works, protocol.Doesnt }, "Quill can reply in a chat, and no more. Turn it on? | end keep"},
+		{func(t *control.Trial) { t.Step, t.Kind.Can.Tools = control.Works, protocol.Doesnt }, "Quill is limited to chat replies. Turn it on? | end keep"},
 		{func(t *control.Trial) { t.Step, t.Cant = control.Works, protocol.AskedDeploy }, "Quill works. Turn it on? With your permissions it can’t start. It doesn’t ask before edits and commands. “Deploy or publish” is set to Ask. | end keep"},
 		{func(t *control.Trial) { t.Step, t.HowToLogIn = control.LoggedOut, "Run `quill login` in a terminal" }, "Quill isn’t logged in | end change again"},
 		{func(t *control.Trial) { t.Step, t.New = control.LoggedOut, false }, "Quill isn’t logged in | end again"},

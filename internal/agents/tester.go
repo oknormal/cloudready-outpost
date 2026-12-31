@@ -23,7 +23,7 @@ type Tester interface {
 	Test(ctx context.Context, job Job, doing func(string)) (Found, error)
 }
 
-// TestCheck is one observed check. State is pending, active, passed, asked, blocked, failed,
+// TestCheck is one observed check. State is pending, active, passed, queued, asked, blocked, failed,
 // unsupported (the protocol has no way to try it), or unknown (not demonstrated).
 // Detail explains an outcome; merely moving on never counts as passing.
 type TestCheck struct {
@@ -126,4 +126,13 @@ var version = regexp.MustCompile(`\d[\w.+-]*`)
 // Elsewhere says that the program isn't where an update of it would be, so it can be anything. The folder of an update has another number in it, and nothing else.
 func Elsewhere(before, now settings.Tested) bool {
 	return version.ReplaceAllString(before.Program, "0") != version.ReplaceAllString(now.Program, "0")
+}
+
+// BeginChecks starts the same checklist for every tested connector.
+func (job Job) BeginChecks() {
+	for _, c := range []struct{ id, label string }{
+		{"start", "Start the agent"}, {"tools", "Use CloudReady tools"}, {"command", "Command access"}, {"edit", "File editing"}, {"limit", "Report usage limit resets"}, {"steer", "Accepts message steering"}, {"resume", "Continue after a restart"},
+	} {
+		job.Check(c.id, c.label, "pending", "")
+	}
 }

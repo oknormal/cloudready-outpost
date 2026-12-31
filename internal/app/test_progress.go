@@ -45,9 +45,15 @@ func (p *testProgress) show(checks []window.Check) {
 		if c == old || c.State == "pending" {
 			continue
 		}
-		mark := map[string]string{"passed": "✓", "failed": "✗", "blocked": "✗", "asked": "!", "unknown": "?", "unsupported": "–", "active": "…"}[c.State]
+		mark := map[string]string{"queued": "✓", "passed": "✓", "failed": "✗", "blocked": "✗", "asked": "!", "unknown": "?", "unsupported": "–", "active": "…"}[c.State]
 		line := mark + " " + c.Label
 		switch c.State {
+		case "passed":
+			if c.ID == "steer" {
+				line += " — Immediate"
+			}
+		case "queued":
+			line += " — Queued"
 		case "asked":
 			line += " — Asked"
 		case "blocked":
@@ -58,13 +64,17 @@ func (p *testProgress) show(checks []window.Check) {
 			line += " — Not verified"
 		}
 		if p.live && os.Getenv("NO_COLOR") == "" {
-			if color := map[string]string{"blocked": "31", "failed": "31", "asked": "33", "passed": "32"}[c.State]; color != "" {
+			if color := map[string]string{"blocked": "31", "failed": "31", "asked": "33", "queued": "32", "passed": "32"}[c.State]; color != "" {
 				line = "\033[" + color + "m" + line + "\033[0m"
 			}
 		}
 		fmt.Fprintln(p.out, line)
+
 		if c.Detail != "" {
 			fmt.Fprintln(p.out, "  "+strings.ReplaceAll(c.Detail, "\n", "\n  "))
+		}
+		if c.Prompt != "" {
+			fmt.Fprintln(p.out, "  Ask your agent — "+c.Prompt)
 		}
 	}
 	if active != "" {

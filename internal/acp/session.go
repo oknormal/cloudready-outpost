@@ -825,6 +825,7 @@ func (s *Session) ended(ctx context.Context, why string, err error, stopped bool
 	case err != nil && !stopped:
 		s.Host.Log("A turn ended with an error: %v", err)
 		no.Limit = no.Limit || limit.MatchString(no.Error())
+		geminiReset(s.Job.Kind, no, time.Now())
 		if s.Job.Helps != "" && no.Limit {
 			return &agents.Failure{Reason: protocol.Limit, Err: err}
 		} else if s.Job.Helps != "" {

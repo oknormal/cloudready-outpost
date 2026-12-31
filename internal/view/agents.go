@@ -105,7 +105,11 @@ func KindDoing(k settings.Kind, s control.State) (window.Status, string) {
 			return window.Status{Text: "Can’t start with your permissions", Tone: window.Bad}, cantKeep(cant.Permission, s)
 		}
 	}
-	text := "Ready"
+	status := window.Status{Text: "Ready"}
+	if k.Can.Tools == protocol.Doesnt {
+		status.Text, status.Tone = "Limited", window.Held
+	}
+	text := status.Text
 	if k.First {
 		text += ", default agent"
 	}
@@ -115,7 +119,8 @@ func KindDoing(k settings.Kind, s control.State) (window.Status, string) {
 	if k.Tested == nil && k.Way != settings.WayOwn {
 		text += ", tested before its first chat"
 	}
-	return window.Status{Text: text}, ""
+	status.Text = text
+	return status, ""
 }
 
 // plain is a text for where nothing marks what is code.
@@ -158,7 +163,7 @@ func TestOf(t control.Trial, s control.State) window.Question {
 	name := t.Kind.Name
 	q := window.Question{ID: strings.TrimSuffix(fmt.Sprintf("%s %s %s", t.ID, t.Step, t.Website), " "), Exact: settings.Line(t.Kind.Command)}
 	for _, c := range t.Checks {
-		q.Checks = append(q.Checks, window.Check{ID: c.ID, Label: c.Label, State: c.State, Detail: checkHelp(c, t.Step)})
+		q.Checks = append(q.Checks, window.Check{ID: c.ID, Label: c.Label, State: c.State, Detail: agentHelp(c, t.Step, t.Kind), Prompt: improvementPrompt(c, t.Kind)})
 	}
 	cancel := window.Choice{Value: endIt, Label: "Cancel", Link: true}
 	change := window.Choice{Value: window.ChangeIt, Label: "Change the command"}
@@ -205,7 +210,7 @@ func TestOf(t control.Trial, s control.State) window.Question {
 			q.Facts = factsOf(t.Kind)
 		}
 		if t.Kind.Can.Tools == protocol.Doesnt {
-			q.Title = name + " can reply in a chat, and no more"
+			q.Title = name + " is limited to chat replies"
 		}
 		if t.Cant != "" {
 			q.Wrong = "With your permissions it can’t start. " + cantKeep(t.Cant, s)
@@ -239,12 +244,16 @@ func factsOf(k settings.Kind) []window.Fact {
 	is := func(could protocol.Could, not string) string {
 		return map[protocol.Could]string{protocol.Does: "Yes", protocol.Doesnt: not, protocol.Untried: "Not known"}[cmp.Or(could, protocol.Untried)]
 	}
+	reset := is(k.Can.Limit, "No")
+	if a := known.Of(k); a != nil && a.ID == "gemini" && (k.Can.Limit == "" || k.Can.Limit == protocol.Untried) {
+		reset = "Not reported over ACP"
+	}
 	return []window.Fact{
 		{What: "Works with CloudReady", Is: is(k.Can.Tools, "No, it only replies")},
 		{What: "Supports approval requests", Is: is(k.Can.Asks, "No")},
 		{What: "Continues after a restart", Is: is(k.Can.Resume, "No, it starts anew")},
-		{What: "Reads new messages while it works", Is: is(k.Can.Steer, "Not at once")},
-		{What: "Says when its usage limit resets", Is: is(k.Can.Limit, "No")},
+		{What: "Accepts message steering", Is: is(k.Can.Steer, "Not at once")},
+		{What: "Says when its usage limit resets", Is: reset},
 	}
 }
 

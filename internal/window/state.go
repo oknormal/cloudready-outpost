@@ -137,6 +137,7 @@ type Choice struct {
 
 // Check is a capability test observation, with its outcome and explanation.
 type Check struct {
+	Prompt string `json:"prompt,omitempty"`
 	ID     string `json:"id"`
 	Label  string `json:"label"`
 	State  string `json:"state"`

@@ -40,3 +40,13 @@ func TestAccessColors(t *testing.T) {
 		}
 	}
 }
+
+func TestSteeringLabels(t *testing.T) {
+	for state, want := range map[string]string{"passed": "Immediate", "queued": "Queued"} {
+		var out bytes.Buffer
+		newTestProgress(&out).show([]window.Check{{ID: "steer", Label: "Accepts message steering", State: state}})
+		if !strings.Contains(out.String(), "Accepts message steering — "+want) {
+			t.Fatal(out.String())
+		}
+	}
+}

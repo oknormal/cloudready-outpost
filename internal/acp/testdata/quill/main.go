@@ -325,7 +325,11 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				}
 			}
 			q.uses(with)
-			q.say("%s\n", q.tool(parts[0], parts[1], parts[2]))
+			result := q.tool(parts[0], parts[1], parts[2])
+			if m := regexp.MustCompile("joined without spaces, and nothing else: (w[a-z0-9]+) (w[a-z0-9]+)").FindStringSubmatch(result); m != nil && !has("--ignore-queue") {
+				result = m[1] + m[2]
+			}
+			q.say("%s\n", result)
 		case "waits":
 			server, input, _ := strings.Cut(with, " ")
 			said := q.tool(server, "ask_agent", input)

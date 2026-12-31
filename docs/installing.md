@@ -409,3 +409,9 @@ An older version, one that you compiled and one whose program your user can't wr
 ## Uninstall
 
 `outpost uninstall` disconnects the computer and removes the settings, the images of agents, the autostart and the entry among your apps. Then delete the program, and on Linux also `outpost-window` beside it.
+
+### Queued messages in Gemini CLI
+
+**Queued** means the agent answered a follow-up delivered with a CloudReady tool result during the same turn. If it makes no more CloudReady calls, the message waits for the next turn. No permission change is needed.
+
+Track [Gemini CLI #30048](https://github.com/google-gemini/gemini-cli/issues/30048) for native steering. Before enabling it, verify that the installed CLI supports the extension, the current turn continues, and each message is delivered once. A second prompt can cancel active work.
