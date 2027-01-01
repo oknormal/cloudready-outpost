@@ -400,6 +400,13 @@ func (s *Session) offers() {
 
 // refused hears of each website that the filter refused, once. It must not wait for anything.
 func (s *Session) refused(r filter.Refusal) {
+	if _, testing := s.Host.(*tester); testing {
+		s.Host.Log("Refused for the agent: %s", r)
+		if r.Why == filter.NotListed {
+			s.Host.Refused(r.Name)
+		}
+		return
+	}
 	go func() {
 		s.Host.Log("Refused for the agent: %s", r)
 		if s.Job.Settings.Permissions.Internet == protocol.Listed && r.Why == filter.NotListed {

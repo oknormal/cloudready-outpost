@@ -58,6 +58,10 @@ var (
 	codexHides = []string{".codex/app-server-control", ".codex/app-server-daemon", ".codex/ipc"}
 	codexRuns  = []string{".codex/config.toml", ".codex/hooks.json", ".codex/hooks", ".codex/rules"}
 	codexRules = []string{".codex/rules/*.rules", "/etc/codex/rules/*.rules"}
+	codexSites = []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}
+	// Tight allowlists for Google OAuth sign-in, token refresh, userinfo, and Cloud Code / Gemini inference.
+	antigravitySites = []string{"oauth2.googleapis.com", "www.googleapis.com", "accounts.google.com", "daily-cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com"}
+	geminiSites      = []string{"oauth2.googleapis.com", "www.googleapis.com", "accounts.google.com", "cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com"}
 )
 
 // Agents is the list.
@@ -71,17 +75,18 @@ var Agents = []Agent{
 		Runs: []string{"opencode.json", "opencode.jsonc", ".opencode/opencode.json", ".opencode/opencode.jsonc", ".opencode/plugin", ".opencode/plugins", ".opencode/tool", ".opencode/tools"}},
 	{ID: "codex", Name: "Codex", Programs: []string{"codex"}, Packages: []string{"@openai/codex"}, Way: settings.WayCodex, Args: []string{"app-server"},
 		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth",
-		Runs: codexRuns, Unasked: codexRules, Websites: []string{"chatgpt.com", "api.openai.com", "auth.openai.com"}},
+		Runs: codexRuns, Unasked: codexRules, Websites: codexSites},
 	{ID: "codex-acp", Name: "Codex over ACP", Programs: []string{"codex-acp"}, Packages: []string{"@agentclientprotocol/codex-acp", "@zed-industries/codex-acp"},
-		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth", Runs: codexRuns, Unasked: codexRules},
+		Login: []string{".codex"}, ReadOnly: codexReads, Hidden: codexHides, LogIn: "codex login --device-auth",
+		Runs: codexRuns, Unasked: codexRules, Websites: codexSites},
 	// Only Antigravity's own state is visible. No shared Gemini CLI login
 	// or host keyring is exposed to the agent.
 	{ID: "antigravity", Name: "Antigravity CLI", Programs: []string{"agy"}, Way: settings.WayACP, Args: []string{"acp"},
 		Login: []string{".gemini/antigravity-cli"}, ReadOnly: []string{".gemini/antigravity-cli/settings.json", ".gemini/antigravity-cli/keybindings.json", ".gemini/antigravity-cli/skills", ".gemini/antigravity-cli/mcp_config.json", ".gemini/antigravity-cli/hooks", ".gemini/antigravity-cli/extensions"}, LogIn: "agy acp --login",
-		Runs: []string{".agents", ".agent", "_agents", "_agent", ".gemini/settings.json", ".gemini/extensions"}},
+		Runs: []string{".agents", ".agent", "_agents", "_agent", ".gemini/settings.json", ".gemini/extensions"}, Websites: antigravitySites},
 	{ID: "gemini", Name: "Gemini CLI", Programs: []string{"gemini"}, Packages: []string{"@google/gemini-cli"}, Args: []string{"--acp"},
 		Login: []string{".gemini"}, ReadOnly: []string{".gemini/settings.json", ".gemini/extensions", ".gemini/GEMINI.md", ".gemini/commands", ".gemini/skills", ".gemini/policies"}, LogIn: "NO_BROWSER=true gemini",
-		Runs: []string{".gemini/settings.json", ".gemini/extensions"}},
+		Runs: []string{".gemini/settings.json", ".gemini/extensions"}, Websites: geminiSites},
 	{ID: "qwen-code", Name: "Qwen Code", Programs: []string{"qwen"}, Packages: []string{"@qwen-code/qwen-code"}, Args: []string{"--acp"},
 		Login: []string{".qwen"}, ReadOnly: []string{".qwen/settings.json", ".qwen/extensions", ".qwen/QWEN.md", ".qwen/commands", ".qwen/skills"}, LogIn: "qwen",
 		Runs: []string{".qwen/settings.json", ".qwen/extensions"}},

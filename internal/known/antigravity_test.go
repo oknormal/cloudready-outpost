@@ -100,3 +100,36 @@ func TestAntigravityIdentityAndSandboxFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestKnownProviderWebsitesAllowlists(t *testing.T) {
+	agySites := Websites(settings.Kind{Command: []string{"agy", "acp"}, Way: settings.WayACP})
+	for _, want := range []string{
+		"oauth2.googleapis.com",
+		"www.googleapis.com",
+		"accounts.google.com",
+		"daily-cloudcode-pa.googleapis.com",
+		"cloudcode-pa.googleapis.com",
+		"generativelanguage.googleapis.com",
+	} {
+		if !slices.Contains(agySites, want) {
+			t.Errorf("antigravity Websites missing %q: %v", want, agySites)
+		}
+	}
+	for _, forbid := range []string{"drive.googleapis.com", "docs.google.com", "*.googleapis.com", "play.googleapis.com"} {
+		if slices.Contains(agySites, forbid) {
+			t.Errorf("antigravity Websites should not include %q: %v", forbid, agySites)
+		}
+	}
+	codexACP := Websites(settings.Kind{Command: []string{"codex-acp"}, Way: settings.WayACP})
+	for _, want := range []string{"chatgpt.com", "api.openai.com", "auth.openai.com"} {
+		if !slices.Contains(codexACP, want) {
+			t.Errorf("codex-acp Websites missing %q: %v", want, codexACP)
+		}
+	}
+	gemini := Websites(settings.Kind{Command: []string{"gemini", "--acp"}, Way: settings.WayACP})
+	for _, want := range []string{"oauth2.googleapis.com", "www.googleapis.com", "accounts.google.com", "cloudcode-pa.googleapis.com", "generativelanguage.googleapis.com"} {
+		if !slices.Contains(gemini, want) {
+			t.Errorf("gemini Websites missing %q: %v", want, gemini)
+		}
+	}
+}

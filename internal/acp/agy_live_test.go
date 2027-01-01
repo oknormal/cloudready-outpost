@@ -57,7 +57,7 @@ func TestLocalAntigravity(t *testing.T) {
 			t.Fatal("expected status or login")
 		}
 		job.Discovery = true // no MCP servers or product connection
-		_, err := r.Trial(t.Context(), job, func(string) {}, func(ctx context.Context, session *Session, _ string) error {
+		found, err := r.Trial(t.Context(), job, func(string) {}, func(ctx context.Context, session *Session, _ string) error {
 			argv := []string{kind.Command[0], "login", "--status"}
 			streams := keep.Streams{Err: io.Discard}
 			if action == "login" {
@@ -79,6 +79,9 @@ func TestLocalAntigravity(t *testing.T) {
 			}
 			return nil
 		})
+		if len(found.Refused) > 0 {
+			t.Log("sandbox proxy refused hostnames:", found.Refused)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,6 +91,9 @@ func TestLocalAntigravity(t *testing.T) {
 	job.TestCheck = func(c agents.TestCheck) { t.Log(c.ID, c.State) }
 	found, err := r.Test(t.Context(), job, func(string) {})
 	t.Log(found.Can)
+	if len(found.Refused) > 0 {
+		t.Log("sandbox proxy refused hostnames:", found.Refused)
+	}
 	if err != nil {
 		var f *agents.Failure
 		var wrong *Wrong

@@ -7,14 +7,33 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
+
+// Trial must return sandbox-refused hostnames even when the trial probe fails.
+func TestTrialSurfacesRefusedWebsites(t *testing.T) {
+	r := computer(t, true)
+	r.job.Discovery = true
+	wantErr := errors.New("probe failed")
+	found, err := r.runner.Trial(t.Context(), r.job, func(string) {}, func(ctx context.Context, s *Session, _ string) error {
+		s.refused(filter.Refusal{Name: "blocked.example", Why: filter.NotListed})
+		return wantErr
+	})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected %v, got %v", wantErr, err)
+	}
+	if !slices.Contains(found.Refused, "blocked.example") {
+		t.Fatalf("expected refused hostname in found.Refused, got %v", found.Refused)
+	}
+}
 
 // A login command can reach the gate before any ACP turn or MCP server exists.
 func TestTrialCommandGateBeforeFirstTurn(t *testing.T) {
