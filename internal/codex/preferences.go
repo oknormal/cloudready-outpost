@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 
 type availableModel struct {
 	Hidden  bool   `json:"hidden"`
+	Default bool   `json:"isDefault"`
 	Name    string `json:"displayName"`
 	ID      string `json:"id"`
 	Model   string `json:"model"`
@@ -68,6 +70,51 @@ func (w *way) selectChatStartup(ctx context.Context) error {
 	}
 	w.selection = &resolved
 	return nil
+}
+
+// supportsDefaultEffort checks whether the selected (or account default) model
+// advertises the requested default effort without failing startup on error.
+func (w *way) supportsDefaultEffort(ctx context.Context, modelID, effort string) bool {
+	if modelID != "" {
+		for _, m := range w.catalog {
+			if m.ID == modelID || m.Canonical == modelID {
+				return slices.Contains(m.Efforts, effort)
+			}
+		}
+		return false
+	}
+	all, err := w.modelList(ctx)
+	if err != nil {
+		return false
+	}
+	w.capture(all)
+	w.catalog = catalogOf(all)
+	var fallback *availableModel
+	for i := range all {
+		m := &all[i]
+		if m.Hidden {
+			continue
+		}
+		if m.Default {
+			for _, e := range m.Efforts {
+				if e.Effort == effort {
+					return true
+				}
+			}
+			return false
+		}
+		if fallback == nil {
+			fallback = m
+		}
+	}
+	if fallback != nil {
+		for _, e := range fallback.Efforts {
+			if e.Effort == effort {
+				return true
+			}
+		}
+	}
+	return false
 }
 func (w *way) report(state, detail, model string, effort *string) bool {
 	if w.Job.Report == nil {

@@ -338,7 +338,7 @@ func (c *Control) validateChoice(p *catalogScope, m protocol.ValidateChoice) {
 				if r.State == "unsupported" && r.Detail != "" {
 					result.Why = r.Detail
 				}
-				confirmed = r.State == "verified" && r.Provider == m.Agent && r.Role == m.Role && r.Revision == m.Policy.Revision && r.Model != "" && r.Effort != ""
+				confirmed = runtimeConfirmsChoice(m, r)
 			}
 			if err := v.Verify(ctx, job, h); err == nil && ctx.Err() == nil && confirmed {
 				result.Valid, result.Why = true, ""
@@ -356,6 +356,33 @@ func (c *Control) validateChoice(p *catalogScope, m protocol.ValidateChoice) {
 			}
 		}
 	})
+}
+
+func runtimeConfirmsChoice(m protocol.ValidateChoice, r protocol.Runtime) bool {
+	if r.State != "verified" || r.Provider != m.Agent || r.Role != m.Role || m.Policy == nil || r.Revision != m.Policy.Revision {
+		return false
+	}
+	choice := m.Policy.Choice(m.Agent, m.Role)
+	var wantModel string
+	var wantModelAny bool
+	if choice.Model != nil {
+		wantModel = choice.Model.ID
+		wantModelAny = wantModel == "" && (choice.Model.Tier != "" || choice.Model.Family != "")
+	}
+	wantEffort := choice.Effort
+	if wantModel == "" && !wantModelAny && wantEffort == "" {
+		return r.Model != "" || r.Effort != ""
+	}
+	if wantModel != "" && r.Model != wantModel {
+		return false
+	}
+	if wantModelAny && r.Model == "" {
+		return false
+	}
+	if wantEffort != "" && r.Effort != wantEffort {
+		return false
+	}
+	return true
 }
 
 func (c *Control) probe(kind settings.Kind, validation bool, run func(context.Context, agents.Job, probeHost) func(bool)) {

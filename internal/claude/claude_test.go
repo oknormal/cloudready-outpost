@@ -579,7 +579,7 @@ func TestHowItStarts(t *testing.T) {
 		if !strings.Contains(s.Files["--mcp-config"], "FIRSTKEY") || !strings.Contains(s.Files["--mcp-config"], `"timeout":3600000`) {
 			t.Error(s.Files["--mcp-config"])
 		}
-		for _, want := range []string{"--setting-sources= ", "--permission-prompt-tool stdio", "--permission-mode manual", "--strict-mcp-config", "--effort low", "thinking-agent"} {
+		for _, want := range []string{"--setting-sources= ", "--permission-prompt-tool stdio", "--permission-mode manual", "--strict-mcp-config", "--effort medium", "thinking-agent"} {
 			if !strings.Contains(args, want) {
 				t.Errorf("%q isn't in %s", want, args)
 			}

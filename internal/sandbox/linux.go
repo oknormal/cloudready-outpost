@@ -809,16 +809,19 @@ func (f *pastaFilter) Write(p []byte) (int, error) {
 	for !f.done {
 		idx := bytes.IndexByte(f.buf, '\n')
 		if idx < 0 {
-			// If the partial prefix cannot match any known pasta noise line, flush immediately.
+			// If the partial prefix cannot match any known pasta noise line, or
+			// exceeds the maximum noise-line length without a newline, flush immediately.
 			partial := string(f.buf)
-			if !strings.HasPrefix("Couldn't get any nameserver address", partial) &&
-				!strings.HasPrefix("No routable interface for IPv", partial) &&
-				!strings.HasPrefix(partial, "No routable interface for IPv") {
+			if len(f.buf) > 128 ||
+				(!strings.HasPrefix("Couldn't get any nameserver address", partial) &&
+					!strings.HasPrefix("No routable interface for IPv", partial) &&
+					!strings.HasPrefix(partial, "No routable interface for IPv")) {
 				f.done = true
-				if _, err := f.dst.Write(f.buf); err != nil {
+				buf := f.buf
+				f.buf = nil
+				if _, err := f.dst.Write(buf); err != nil {
 					return len(p), err
 				}
-				f.buf = nil
 			}
 			break
 		}

@@ -155,7 +155,13 @@ func main() {
 			}
 		case "control_request":
 			note("heard", jsontext.Value(strings.Clone(in.Text())))
-			say(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": m.RequestID, "response": map[string]any{}}})
+			resp := any(map[string]any{})
+			if m.Request.Subtype == "initialize" {
+				if data, err := os.ReadFile(filepath.Join(home, ".claude/models.json")); err == nil {
+					resp = jsontext.Value(data)
+				}
+			}
+			say(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": m.RequestID, "response": resp}})
 		case "control_response":
 			mu.Lock()
 			if c := waiting[m.Response.RequestID]; c != nil {

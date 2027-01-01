@@ -229,11 +229,11 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 		}
 		if a.runtime != nil && a.runtime.Run == run {
 			if a.ctx.Err() != nil {
-				report(a.runtime, a.role, a.kind.ID, nil, "ended", "This agent has ended")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "ended", "This agent has ended")
 				continue
 			}
 			if a.policy != nil && m.Policy.Revision < a.policy.Revision || a.apply != nil && m.Policy.Revision < a.apply.policy.Revision {
-				report(a.runtime, a.role, a.kind.ID, nil, "failed", "A newer product settings revision is already present")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "failed", "A newer product settings revision is already present")
 				continue
 			}
 			if a.apply != nil && a.apply.request == m.Request {

@@ -260,8 +260,8 @@ func (m Runtime) check() error {
 	if err := first(id("start", m.Start), matches("run", runID, m.Run), matches("provider", providerID, m.Provider), checkRole(string(m.Role)), optional(m.Model, checkModel), optional(m.Effort, checkEffort), optional(m.RequestedModel, checkModel), optional(m.RequestedEffort, checkEffort), optional(m.Parent, func(v string) error { return matches("parent", runID, v) }), optional(m.Request, checkRequest), optional(m.Replaces, func(v string) error { return matches("replaces", runID, v) }), line("detail", m.Detail, 0, 500), oneOf("state", m.State, "verified", "unsupported", "failed", "mismatched", "waiting", "paused", "ended"), each("models", m.Models, 0, 64, checkModel)); err != nil {
 		return err
 	}
-	if m.State == "verified" && (m.Model == "" || m.Effort == "") {
-		return fmt.Errorf("verified runtime requires both fields")
+	if m.State == "verified" && m.Model == "" && m.Effort == "" {
+		return fmt.Errorf("verified runtime requires a model or effort")
 	}
 	return nil
 }

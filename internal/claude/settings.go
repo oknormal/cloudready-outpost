@@ -18,7 +18,7 @@ const (
 	first = "Listen to my CloudReady"
 
 	// Keep existing unconfigured sessions compatible. These are launch hints only.
-	legacyChatEffort   = "low"
+	legacyChatEffort   = "medium"
 	legacyHelperEffort = "high"
 )
 

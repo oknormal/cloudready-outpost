@@ -321,3 +321,42 @@ func TestKnownACPWireIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateChoiceMatchesRequestedFieldsAndSupportsModelOnly(t *testing.T) {
+	check := func(choice protocol.RoleChoice, reported protocol.Runtime) bool {
+		pol := &protocol.Policy{
+			Schema:   2,
+			Revision: 4,
+			Blocks:   []protocol.ModelBlock{},
+			Providers: map[string]map[protocol.Role]protocol.RoleChoice{
+				"acp-agent": {protocol.ChatRole: choice},
+			},
+		}
+		reported.Provider = "acp-agent"
+		reported.Role = protocol.ChatRole
+		reported.Revision = 4
+		return runtimeConfirmsChoice(protocol.ValidateChoice{Request: "req_1", Agent: "acp-agent", Role: protocol.ChatRole, Policy: pol}, reported)
+	}
+
+	if !check(protocol.RoleChoice{Model: &protocol.ModelChoice{ID: "acp-pro"}}, protocol.Runtime{State: "verified", Model: "acp-pro"}) {
+		t.Fatal("model-only choice on effort-less agent should validate")
+	}
+	if check(protocol.RoleChoice{Model: &protocol.ModelChoice{ID: "acp-pro"}, Effort: "high"}, protocol.Runtime{State: "verified", Model: "acp-pro"}) {
+		t.Fatal("effort requested on effort-less agent must fail")
+	}
+	if check(protocol.RoleChoice{Model: &protocol.ModelChoice{ID: "acp-pro"}}, protocol.Runtime{State: "verified", Model: "acp-default", Effort: "low"}) {
+		t.Fatal("model mismatch must fail")
+	}
+	if check(protocol.RoleChoice{Effort: "high"}, protocol.Runtime{State: "verified", Model: "acp-default", Effort: "low"}) {
+		t.Fatal("effort mismatch must fail")
+	}
+	if !check(protocol.RoleChoice{Model: &protocol.ModelChoice{Family: "gpt-codex"}, Effort: "low"}, protocol.Runtime{State: "verified", Model: "gpt-6.3-codex", Effort: "low"}) {
+		t.Fatal("family choice with observed model and matching effort should validate")
+	}
+	if !check(protocol.RoleChoice{}, protocol.Runtime{State: "verified", Model: "acp-default"}) {
+		t.Fatal("empty choice with observed model should validate")
+	}
+	if check(protocol.RoleChoice{}, protocol.Runtime{State: "verified"}) {
+		t.Fatal("empty choice with neither model nor effort must fail")
+	}
+}

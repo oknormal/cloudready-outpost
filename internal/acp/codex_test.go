@@ -357,10 +357,13 @@ func TestCodexChatStartupAppliesModelAndEffortAndFallsBackGracefully(t *testing.
 	})
 
 	t.Run("ignores legacy blocks and unavailable choices without breaking startup", func(t *testing.T) {
-		for _, tc := range []struct{ name, model, effort string }{
-			{"legacy block", "test-model", "low"},
-			{"unavailable model falls back", "unavailable-model", "low"},
-			{"unavailable effort falls back", "test-model", "high"},
+		for _, tc := range []struct {
+			name, model, effort string
+			expectVerified      bool
+		}{
+			{"legacy block", "test-model", "low", true},
+			{"unavailable model falls back", "unavailable-model", "low", false},
+			{"unavailable effort falls back", "test-model", "high", false},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				r := codexHere(t, false, "--policy")
@@ -368,10 +371,87 @@ func TestCodexChatStartupAppliesModelAndEffortAndFallsBackGracefully(t *testing.
 				p.Blocks = []protocol.ModelBlock{{Kind: "family", ID: "test"}}
 				r.Job().Policy = p
 				r.Job().Role = protocol.ChatRole
+				reports := make(chan protocol.Runtime, 4)
+				r.Job().NewRun = func() (string, int64) { return "run_fallback", 1 }
+				r.Job().Report = func(m protocol.Runtime) { reports <- m }
 				r.Start()
 				r.Say("quill say FALLBACK_OK")
 				r.Answers("FALLBACK_OK")
+				if !tc.expectVerified {
+					select {
+					case m := <-reports:
+						t.Fatalf("fallback must not emit false verified runtime: %+v", m)
+					default:
+					}
+				}
 			})
+		}
+	})
+}
+
+func TestCodexChatStartupDefaultsToMediumEffort(t *testing.T) {
+	t.Run("unconfigured chat startup prefers medium when supported", func(t *testing.T) {
+		r := codexHere(t, false, "--policy")
+		r.Start()
+		r.Say("quill say DEFAULT_MED_OK")
+		r.Answers("DEFAULT_MED_OK")
+		data, err := os.ReadFile(r.Home() + "/.codex/thread-start.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var thread struct {
+			Config struct {
+				Effort string `json:"model_reasoning_effort"`
+			} `json:"config"`
+		}
+		if err := json.Unmarshal(data, &thread); err != nil {
+			t.Fatal(err)
+		}
+		if thread.Config.Effort != "medium" {
+			t.Fatalf("expected thread-start model_reasoning_effort=medium, got %q (%s)", thread.Config.Effort, string(data))
+		}
+		turnData, err := os.ReadFile(r.Home() + "/.codex/turn-start.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var turn map[string]any
+		if err := json.Unmarshal(turnData, &turn); err != nil {
+			t.Fatal(err)
+		}
+		if _, has := turn["effort"]; has {
+			t.Fatalf("default effort should not inject explicit turn override: %v", turn)
+		}
+	})
+
+	t.Run("model without medium support falls back gracefully", func(t *testing.T) {
+		r := codexHere(t, false, "--policy", "--versioned-models")
+		r.Start()
+		r.Say("quill say NO_MED_OK")
+		r.Answers("NO_MED_OK")
+		data, err := os.ReadFile(r.Home() + "/.codex/thread-start.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var thread struct {
+			Config struct {
+				Effort string `json:"model_reasoning_effort"`
+			} `json:"config"`
+		}
+		if err := json.Unmarshal(data, &thread); err != nil {
+			t.Fatal(err)
+		}
+		if thread.Config.Effort != "" {
+			t.Fatalf("expected empty model_reasoning_effort when medium is unsupported, got %q", thread.Config.Effort)
+		}
+	})
+
+	t.Run("preflight rejects model mismatch", func(t *testing.T) {
+		r := codexHere(t, false, "--policy", "--mismatch")
+		r.Job().Policy = personalPolicy("test-model", "low")
+		r.Job().Role = protocol.ChatRole
+		r.Job().NewRun = func() (string, int64) { return "run_mismatch", 1 }
+		if err := r.Verify(); err == nil {
+			t.Fatal("expected Verify to fail when Codex returns a different model")
 		}
 	})
 }

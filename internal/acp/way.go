@@ -328,9 +328,17 @@ func (s protocolOf) updated(params jsontext.Value) {
 		if len(is.Update.Options) > 0 {
 			_, model, _, effort := extractSessionConfig(is.Update.Options, sessionModels{})
 			if model != "" || effort != "" {
-				s.reading.Unlock()
-				s.RunsWith(chat.Runtime{Model: model, Effort: effort})
-				return
+				var next chat.Runtime
+				if s.runtime != nil {
+					next = *s.runtime
+				}
+				if model != "" {
+					next.Model = model
+				}
+				if effort != "" {
+					next.Effort = effort
+				}
+				s.runtime = &next
 			}
 		}
 	}
@@ -393,12 +401,40 @@ func extractSessionConfig(options []discoveryOption, models sessionModels) (mode
 	return modelOptID, model, effortOptID, effort
 }
 
+func optionHasValue(options []discoveryOption, targetID, want string) bool {
+	var has func([]discoveryItem) bool
+	has = func(items []discoveryItem) bool {
+		for _, item := range items {
+			if len(item.Options) != 0 {
+				if has(item.Options) {
+					return true
+				}
+			} else if item.Value == want {
+				return true
+			}
+		}
+		return false
+	}
+	for _, option := range options {
+		if option.ID == targetID || (option.ID == "" && strings.EqualFold(option.Category, targetID)) {
+			return has(option.Options)
+		}
+	}
+	return false
+}
+
 // configureSession applies optional chat startup preferences and records observed
 // runtime metadata. Missing controls or provider rejections fall back cleanly,
 // while transport crashes, auth failures, and cancellations propagate.
 func (s protocolOf) configureSession(ctx context.Context, options []discoveryOption, models sessionModels) error {
 	modelOptID, observedModel, effortOptID, observedEffort := extractSessionConfig(options, models)
+	role := s.Job.Role
+	if role == "" {
+		role = protocol.ChatRole
+	}
+	isChat := s.Job.Helps == "" && role == protocol.ChatRole
 	var wantModel, wantEffort string
+	var wantTierOrFamily bool
 	sessionID := s.Before()
 	configErr := func(err error) error {
 		if ctx.Err() != nil {
@@ -410,10 +446,10 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 		}
 		return nil
 	}
-	if s.Job.Helps == "" && (s.Job.Role == "" || s.Job.Role == protocol.ChatRole) && (s.Job.Policy != nil || s.Job.Refine != nil) {
+	if (isChat || s.Job.Preflight) && (s.Job.Policy != nil || s.Job.Refine != nil) {
 		var choice protocol.RoleChoice
 		if s.Job.Policy != nil {
-			choice = s.Job.Policy.Choice(s.Job.Kind.ID, protocol.ChatRole)
+			choice = s.Job.Policy.Choice(s.Job.Kind.ID, role)
 		}
 		if s.Job.Refine != nil {
 			if s.Job.Refine.Model != nil {
@@ -425,57 +461,68 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 		}
 		if choice.Model != nil {
 			wantModel = choice.Model.ID
+			wantTierOrFamily = wantModel == "" && (choice.Model.Family != "" || choice.Model.Tier != "")
 		}
 		wantEffort = choice.Effort
-		if wantModel != "" && wantModel != observedModel {
-			switch {
-			case modelOptID != "":
-				var updated struct {
-					Options []discoveryOption `json:"configOptions"`
-				}
-				if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": sessionID, "configId": modelOptID, "value": wantModel}, &updated); err != nil {
-					if fatal := configErr(err); fatal != nil {
-						return fatal
-					}
-					s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
-				} else if len(updated.Options) > 0 {
-					options = updated.Options
-					modelOptID, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
-				} else {
-					observedModel = wantModel
-				}
-			case len(models.Available) > 0 || models.Current != "":
-				if err := s.Ask(ctx, "session/set_model", map[string]any{"sessionId": sessionID, "modelId": wantModel}, nil); err != nil {
-					if fatal := configErr(err); fatal != nil {
-						return fatal
-					}
-					s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
-				} else {
-					observedModel = wantModel
-				}
-			default:
-				s.Host.Log("%s does not expose a startup model control; continuing with default", s.Job.Kind.Name)
+	}
+	if wantModel != "" && wantModel != observedModel {
+		switch {
+		case modelOptID != "":
+			var updated struct {
+				Options []discoveryOption `json:"configOptions"`
 			}
-		}
-		if wantEffort != "" && wantEffort != observedEffort {
-			if effortOptID != "" {
-				var updated struct {
-					Options []discoveryOption `json:"configOptions"`
+			if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": sessionID, "configId": modelOptID, "value": wantModel}, &updated); err != nil {
+				if fatal := configErr(err); fatal != nil {
+					return fatal
 				}
-				if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": sessionID, "configId": effortOptID, "value": wantEffort}, &updated); err != nil {
-					if fatal := configErr(err); fatal != nil {
-						return fatal
-					}
-					s.Host.Log("%s could not set startup reasoning effort %q (%v); continuing with default", s.Job.Kind.Name, wantEffort, err)
-				} else if len(updated.Options) > 0 {
-					options = updated.Options
-					modelOptID, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
-				} else {
-					observedEffort = wantEffort
-				}
+				s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
+			} else if len(updated.Options) > 0 {
+				options = updated.Options
+				modelOptID, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
 			} else {
-				s.Host.Log("%s does not expose a startup reasoning effort control; continuing with default", s.Job.Kind.Name)
+				observedModel = wantModel
+				models.Current = wantModel
 			}
+		case len(models.Available) > 0 || models.Current != "":
+			if err := s.Ask(ctx, "session/set_model", map[string]any{"sessionId": sessionID, "modelId": wantModel}, nil); err != nil {
+				if fatal := configErr(err); fatal != nil {
+					return fatal
+				}
+				s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
+			} else {
+				observedModel = wantModel
+				models.Current = wantModel
+			}
+		default:
+			s.Host.Log("%s does not expose a startup model control; continuing with default", s.Job.Kind.Name)
+		}
+	}
+	targetEffort := wantEffort
+	defaultEffort := false
+	if targetEffort == "" && isChat && !s.Job.Preflight && effortOptID != "" && optionHasValue(options, effortOptID, "medium") {
+		targetEffort = "medium"
+		defaultEffort = true
+	}
+	if targetEffort != "" && targetEffort != observedEffort {
+		if effortOptID != "" {
+			var updated struct {
+				Options []discoveryOption `json:"configOptions"`
+			}
+			if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": sessionID, "configId": effortOptID, "value": targetEffort}, &updated); err != nil {
+				if fatal := configErr(err); fatal != nil {
+					return fatal
+				}
+				if !defaultEffort {
+					s.Host.Log("%s could not set startup reasoning effort %q (%v); continuing with default", s.Job.Kind.Name, targetEffort, err)
+				}
+			} else if len(updated.Options) > 0 {
+				options = updated.Options
+				modelOptID, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
+			} else {
+				observedEffort = targetEffort
+			}
+		} else if !defaultEffort {
+			s.Host.Log("%s does not expose a startup reasoning effort control; continuing with default", s.Job.Kind.Name)
 		}
 	}
 	if observedModel != "" || observedEffort != "" {
@@ -489,9 +536,17 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 		}
 		s.Job.Models(catalog)
 	}
-	if s.Job.Report != nil && observedModel != "" && observedEffort != "" {
-		valid := (protocol.RoleChoice{Model: &protocol.ModelChoice{ID: observedModel}, Effort: observedEffort}).CheckOverride() == nil
-		if valid {
+	modelSatisfied := !wantTierOrFamily && (wantModel == "" || observedModel == wantModel)
+	effortSatisfied := wantEffort == "" || observedEffort == wantEffort
+	if s.Job.Preflight && (!modelSatisfied || !effortSatisfied) {
+		return errors.New("The agent did not accept the requested chat startup setting")
+	}
+	if s.Job.Report != nil && modelSatisfied && effortSatisfied && (observedModel != "" || observedEffort != "") {
+		checkChoice := protocol.RoleChoice{Effort: observedEffort}
+		if observedModel != "" {
+			checkChoice.Model = &protocol.ModelChoice{ID: observedModel}
+		}
+		if checkChoice.CheckOverride() == nil {
 			run, gen := s.CurrentRun(), s.Job.Generation
 			if s.Job.NewRun != nil {
 				run, gen = s.Job.NewRun()
@@ -505,23 +560,12 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 				if s.Job.Policy != nil {
 					rev = s.Job.Policy.Revision
 				}
-				reqModel, reqEffort := "", ""
-				if wantModel == observedModel {
-					reqModel = wantModel
-				}
-				if wantEffort == observedEffort {
-					reqEffort = wantEffort
-				}
 				var modelIDs []string
 				for _, m := range inv.Models {
 					if len(modelIDs) >= 64 {
 						break
 					}
 					modelIDs = append(modelIDs, m.ID)
-				}
-				role := s.Job.Role
-				if role == "" {
-					role = protocol.ChatRole
 				}
 				s.Job.Report(protocol.Runtime{
 					Start:           s.Job.Start,
@@ -532,8 +576,8 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 					Generation:      gen,
 					Model:           observedModel,
 					Effort:          observedEffort,
-					RequestedModel:  reqModel,
-					RequestedEffort: reqEffort,
+					RequestedModel:  wantModel,
+					RequestedEffort: wantEffort,
 					State:           "verified",
 					Parent:          s.Job.Parent,
 					Request:         s.Job.Request,

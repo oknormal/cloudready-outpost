@@ -59,8 +59,10 @@ type way struct {
 	text       string   // what it wrote last
 	aside      []string // what it wrote for the person while it went on
 	limits     limits   // as it said last
-	selection  *protocol.RoleChoice
-	catalog    []agents.ModelInfo
+	selection     *protocol.RoleChoice
+	fallback      bool
+	defaultEffort bool
+	catalog       []agents.ModelInfo
 	run        string
 	generation int64
 	models     []string
@@ -148,6 +150,8 @@ func (w *way) Begin(ctx context.Context) error {
 	if err != nil {
 		return w.odd(version, err)
 	}
+	w.fallback = false
+	w.defaultEffort = false
 	if w.hasChatStartup() {
 		if err := w.selectChatStartup(ctx); err != nil {
 			if w.Job.Preflight {
@@ -155,9 +159,20 @@ func (w *way) Begin(ctx context.Context) error {
 			}
 			w.Host.Log("Codex could not apply chat startup preferences (%v); continuing with provider default", err)
 			w.selection = nil
+			w.fallback = true
 		}
 		if w.selection != nil && w.selection.Effort != "" {
 			config["model_reasoning_effort"] = w.selection.Effort
+		}
+	}
+	if w.isChatStartup() && !w.Job.Preflight && !w.fallback && (w.selection == nil || w.selection.Effort == "") {
+		selectedModel := ""
+		if w.selection != nil && w.selection.Model != nil {
+			selectedModel = w.selection.Model.ID
+		}
+		if w.supportsDefaultEffort(ctx, selectedModel, "medium") {
+			config["model_reasoning_effort"] = "medium"
+			w.defaultEffort = true
 		}
 	}
 	thread := map[string]any{"cwd": w.Project.Now(), "approvalPolicy": policy, "approvalsReviewer": reviewer, "sandbox": box, "config": config, "developerInstructions": w.Instructions()}
@@ -316,14 +331,18 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		} `json:"sandbox"`
 	}
 	if err := w.Ask(ctx, how, with, &is); err != nil {
-		if w.selection != nil {
+		if w.selection != nil || w.defaultEffort {
 			if w.Job.Preflight {
 				return "", w.refused("failed", "Could not start the selected model; check its availability and retry", "", nil)
 			}
 			if how == "thread/start" && answered(err) {
-				w.Host.Log("Codex could not start with the requested model or effort (%v); continuing with provider default", err)
-				w.selection = nil
-				delete(with, "model")
+				if w.selection != nil {
+					w.Host.Log("Codex could not start with the requested model or effort (%v); continuing with provider default", err)
+					w.selection = nil
+					w.fallback = true
+					delete(with, "model")
+				}
+				w.defaultEffort = false
 				if cfg, ok := with["config"].(map[string]any); ok {
 					delete(cfg, "model_reasoning_effort")
 				}
@@ -355,21 +374,34 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		}
 		w.Host.Log("Codex keeps %q on, which was turned off for this agent", f.Name)
 	}
-	if w.Job.Report != nil {
+	actualEffort := ""
+	if is.Effort != nil {
+		actualEffort = *is.Effort
+	}
+	matched := !w.fallback
+	if matched && w.selection != nil {
+		if w.selection.Model != nil && w.selection.Model.ID != "" && is.Model != w.selection.Model.ID {
+			matched = false
+		}
+		if w.selection.Effort != "" && actualEffort != w.selection.Effort {
+			matched = false
+		}
+	}
+	if w.Job.Preflight && !matched {
+		return "", w.refused("failed", "Codex did not accept the requested chat startup setting", is.Model, is.Effort)
+	}
+	if w.Job.Report != nil && matched {
 		if len(w.models) == 0 {
 			w.discover(ctx)
 		}
 		if is.Model != "" && is.Effort != nil {
 			w.SetRun(w.run)
 			if !w.report("verified", "", is.Model, is.Effort) {
-				is.Model, is.Effort = "", nil
+				is.Model, is.Effort, actualEffort = "", nil, ""
 			}
 		}
 	}
-	runtime := chat.Runtime{Model: is.Model}
-	if is.Effort != nil {
-		runtime.Effort = *is.Effort
-	}
+	runtime := chat.Runtime{Model: is.Model, Effort: actualEffort}
 	w.RunsWith(runtime)
 	return is.Thread.ID, nil
 }
@@ -397,11 +429,15 @@ func older(version, than string) bool {
 	return slices.Compare(a[:], b[:]) < 0
 }
 
-func (w *way) hasChatStartup() bool {
+func (w *way) isChatStartup() bool {
 	if w.Job.Helps != "" {
 		return false
 	}
-	if w.Job.Role != "" && w.Job.Role != protocol.ChatRole {
+	return w.Job.Role == "" || w.Job.Role == protocol.ChatRole
+}
+
+func (w *way) hasChatStartup() bool {
+	if !w.isChatStartup() {
 		return false
 	}
 	if w.Job.Refine != nil {
