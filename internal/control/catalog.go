@@ -338,7 +338,7 @@ func (c *Control) validateChoice(p *catalogScope, m protocol.ValidateChoice) {
 				if r.State == "unsupported" && r.Detail != "" {
 					result.Why = r.Detail
 				}
-				confirmed = r.State == "verified" && r.Provider == m.Agent && r.Role == m.Role && r.Revision == m.Policy.Revision && r.Model != "" && r.Effort != "" && !m.Policy.Blocked(r.Model)
+				confirmed = r.State == "verified" && r.Provider == m.Agent && r.Role == m.Role && r.Revision == m.Policy.Revision && r.Model != "" && r.Effort != ""
 			}
 			if err := v.Verify(ctx, job, h); err == nil && ctx.Err() == nil && confirmed {
 				result.Valid, result.Why = true, ""

@@ -43,12 +43,10 @@ func Home() []string {
 
 // Speaks is for acp.Runner.
 func Speaks(s *acp.Session) acp.Way {
-	return &way{Session: s, breach: make(chan struct{}), turns: map[string]string{}, changes: map[string][]string{}}
+	return &way{Session: s, turns: map[string]string{}, changes: map[string][]string{}}
 }
 
 type way struct {
-	violation error
-	breach    chan struct{}
 	*acp.Session
 
 	mu         sync.Mutex
@@ -127,9 +125,6 @@ func (w *way) Begin(ctx context.Context) error {
 		return err
 	}
 	version := versionOf(is.Agent)
-	if w.policyRequired() && version != Tried {
-		return w.refused("unsupported", "This Codex version has not been verified for product model settings; update Outpost before starting constrained work", "", nil)
-	}
 	if older(version, Tried) {
 		return &agents.Failure{Reason: protocol.Outdated, Err: fmt.Errorf("Codex is version %q, and has to be %s or newer. Run \"codex update\"", version, Tried)}
 	}
@@ -153,16 +148,16 @@ func (w *way) Begin(ctx context.Context) error {
 	if err != nil {
 		return w.odd(version, err)
 	}
-	if w.policyRequired() {
-		if err := w.selectPolicy(ctx); err != nil {
-			return err
+	if w.hasChatStartup() {
+		if err := w.selectChatStartup(ctx); err != nil {
+			if w.Job.Preflight {
+				return err
+			}
+			w.Host.Log("Codex could not apply chat startup preferences (%v); continuing with provider default", err)
+			w.selection = nil
 		}
-		if w.selection.Effort != "" {
+		if w.selection != nil && w.selection.Effort != "" {
 			config["model_reasoning_effort"] = w.selection.Effort
-		}
-		use := config["features"].(map[string]any)
-		for _, name := range constrainedFeatures {
-			use[name] = false
 		}
 	}
 	thread := map[string]any{"cwd": w.Project.Now(), "approvalPolicy": policy, "approvalsReviewer": reviewer, "sandbox": box, "config": config, "developerInstructions": w.Instructions()}
@@ -179,7 +174,7 @@ func (w *way) Begin(ctx context.Context) error {
 			w.Opened(id, false)
 			return nil
 		}
-		if w.policyRequired() || !answered(err) {
+		if !answered(err) {
 			return err
 		}
 		w.Host.Log("Codex can't go on with its session, so it starts anew: %v", err)
@@ -322,9 +317,25 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 	}
 	if err := w.Ask(ctx, how, with, &is); err != nil {
 		if w.selection != nil {
-			return "", w.refused("failed", "Could not start the selected model; check its availability and retry", "", nil)
+			if w.Job.Preflight {
+				return "", w.refused("failed", "Could not start the selected model; check its availability and retry", "", nil)
+			}
+			if how == "thread/start" && answered(err) {
+				w.Host.Log("Codex could not start with the requested model or effort (%v); continuing with provider default", err)
+				w.selection = nil
+				delete(with, "model")
+				if cfg, ok := with["config"].(map[string]any); ok {
+					delete(cfg, "model_reasoning_effort")
+				}
+				if retryErr := w.Ask(ctx, how, with, &is); retryErr != nil {
+					return "", retryErr
+				}
+			} else {
+				return "", err
+			}
+		} else {
+			return "", err
 		}
-		return "", err
 	}
 	var asks string
 	json.Unmarshal(is.Policy, &asks)
@@ -339,38 +350,20 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 		if !f.Enabled || !slices.Contains(off, f.Name) {
 			continue
 		}
-		if f.Name == terminal || f.Name == apps || w.policyRequired() {
+		if f.Name == terminal || f.Name == apps {
 			return "", w.odd(version, fmt.Errorf("%w: %q can't be turned off", errOther, f.Name))
 		}
 		w.Host.Log("Codex keeps %q on, which was turned off for this agent", f.Name)
 	}
-	if w.selection != nil {
-		for _, f := range features {
-			if f.Enabled && slices.Contains(constrainedFeatures, f.Name) {
-				return "", w.refused("unsupported", "Codex cannot disable native delegation or model switching", is.Model, is.Effort)
-			}
+	if w.Job.Report != nil {
+		if len(w.models) == 0 {
+			w.discover(ctx)
 		}
-		if is.Model == "" || is.Effort == nil || agents.BlockedModel(w.Job.Policy, agents.ModelInfo{ID: is.Model, Canonical: is.Model}, w.catalog) {
-			return "", w.refused("unsupported", "Codex could not confirm an allowed model and effort", is.Model, is.Effort)
-		}
-		if w.selection.Model != nil && is.Model != w.selection.Model.ID || w.selection.Effort != "" && *is.Effort != w.selection.Effort {
-			return "", w.refused("mismatched", "The client reported a different model or effort; work is on hold", is.Model, is.Effort)
-		}
-		w.Job.Run, w.Job.Generation = w.run, w.generation
-		if !w.report("verified", "", is.Model, is.Effort) {
-			return "", &agents.Failure{Reason: protocol.Other, Err: errors.New("The client reported invalid runtime fields")}
-		}
-	} else if w.Job.Report != nil {
-		w.discover(ctx)
 		if is.Model != "" && is.Effort != nil {
 			w.Job.Run, w.Job.Generation = w.run, w.generation
 			if !w.report("verified", "", is.Model, is.Effort) {
-				// An unconfigured client may keep its own defaults. Avoid
-				// passing its malformed fields to the legacy listener.
 				is.Model, is.Effort = "", nil
 			}
-		} else {
-			w.report("unsupported", "The client did not report both model and effort", is.Model, is.Effort)
 		}
 	}
 	runtime := chat.Runtime{Model: is.Model}
@@ -404,10 +397,15 @@ func older(version, than string) bool {
 	return slices.Compare(a[:], b[:]) < 0
 }
 
-func (w *way) policyRequired() bool {
-	role := w.Job.Role
-	if role == "" {
-		role = protocol.ChatRole
+func (w *way) hasChatStartup() bool {
+	if w.Job.Helps != "" {
+		return false
 	}
-	return w.Job.Policy != nil && w.Job.Policy.Required(w.Job.Kind.ID, role) || w.Job.Refine != nil
+	if w.Job.Role != "" && w.Job.Role != protocol.ChatRole {
+		return false
+	}
+	if w.Job.Refine != nil {
+		return true
+	}
+	return w.Job.Policy != nil && w.Job.Policy.HasChoice(w.Job.Kind.ID, protocol.ChatRole)
 }

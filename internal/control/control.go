@@ -798,11 +798,6 @@ func (c *Control) helloFor(scope *productLink, version int) protocol.Hello {
 			if a.runtime != nil {
 				open = append(open, *a.runtime)
 			}
-			for _, one := range a.helpers {
-				if one.runtime != nil {
-					open = append(open, *one.runtime)
-				}
-			}
 			for request := range a.refreshes {
 				open = append(open, protocol.Refresh{Start: a.start, Request: request})
 			}

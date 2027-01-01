@@ -2,7 +2,6 @@ package control_test
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
 	"strings"
 	"testing"
@@ -247,8 +246,10 @@ func TestAHelperEnds(t *testing.T) {
 	}
 }
 
-func TestControlledHelpersInheritPolicyRolesAndParentCancellation(t *testing.T) {
+func TestHelpersStayStatelessEvenWithPolicy(t *testing.T) {
+	onLinux(t)
 	r := set(t, func(s *settings.Settings) { allows(s); s.Sandbox = protocol.SandboxOff; s.AgentLimit = 4 })
+	r.adds("Quill", nil)
 	came := r.helps()
 	r.server.Connected(1)
 	choice := protocol.RoleChoice{Model: &protocol.ModelChoice{ID: "test-model"}, Effort: "low"}
@@ -260,50 +261,18 @@ func TestControlledHelpersInheritPolicyRolesAndParentCancellation(t *testing.T) 
 	start.Role = protocol.ChatRole
 	r.Received(start)
 	root := r.runner.Agent(t, 1)
-	answers := make(chan answered, 1)
-	go func() {
-		text, err := root.Host.(agents.RoleHelping).HelpWith(t.Context(), agents.HelpRequest{Agent: root.Job.Kind.ID, Role: protocol.PlanningRole, Prompt: "Review the implementation", Folder: root.Job.Folder, Parent: "run_root"})
-		answers <- answered{text, err}
-	}()
-	child := <-came
-	if child.job.Policy != policy || child.job.Role != protocol.PlanningRole || child.job.Parent != "run_root" || child.job.Address != "" || child.job.Settings.Permissions != root.Job.Settings.Permissions {
-		t.Fatalf("child lost scope: %+v", child.job)
+	// Same-agent delegation is not allowed even with a policy.
+	if a := <-help(root, t.Context(), root.Job.Kind.ID, root.Job.Folder); a.err == nil || !strings.Contains(a.err.Error(), "what you are yourself") {
+		t.Fatalf("expected same-agent rejection, got %+v", a)
 	}
-	nested := make(chan answered, 1)
-	go func() {
-		text, err := child.host.(agents.RoleHelping).HelpWith(t.Context(), agents.HelpRequest{Agent: root.Job.Kind.ID, Role: protocol.ExecutionRole, Prompt: "Make the mechanical change", Folder: root.Job.Folder, Parent: "run_child"})
-		nested <- answered{text, err}
-	}()
-	worker := <-came
-	if worker.job.Policy != policy || worker.job.Role != protocol.ExecutionRole || worker.job.Parent != "run_child" {
-		t.Fatalf("nested child lost scope: %+v", worker.job)
+	// Cross-agent helper runs cleanly without CloudReady tools, policy, or nested helpers.
+	is := help(root, t.Context(), "quill", root.Job.Folder)
+	child := <-came
+	if child.job.Policy != nil || child.job.Tools != nil || child.job.Address != "" || len(child.host.Helpers()) != 0 {
+		t.Fatalf("helper received chat policy or bridge: %+v", child.job)
 	}
 	child.end <- "Review done"
-	if got := <-answers; got.err != nil {
-		t.Fatal(got.err)
-	}
-	if got := <-nested; got.err == nil {
-		t.Fatal("nested helper outlived its parent")
-	}
-	select {
-	case <-worker.ctx.Done():
-	case <-time.After(time.Second):
-		t.Fatal("worker was not canceled")
-	}
-}
-
-func TestManagedHelpRequiresVerifiedTools(t *testing.T) {
-	onLinux(t)
-	r := set(t, func(s *settings.Settings) { allows(s); s.AgentLimit = 2; s.Sandbox = protocol.SandboxOn })
-	r.adds("Antigravity", func(k *settings.Kind) { k.Can.Tools = protocol.Untried })
-	r.server.Connected(1)
-	r.server.Send(startOf(1, ""))
-	root := r.runner.Agent(t, 1)
-	_, err := root.Host.(agents.RoleHelping).HelpWith(t.Context(), agents.HelpRequest{
-		Agent: "antigravity", Prompt: "Check", Folder: root.Job.Folder,
-		Bridge: func(func() string) func(context.Context, jsontext.Value) any { panic("exposed a managed bridge") },
-	})
-	if err == nil || !strings.Contains(err.Error(), "verified CloudReady tool access") {
-		t.Fatalf("unexpected result %v", err)
+	if got := <-is; got.err != nil || got.text != "Review done" {
+		t.Fatalf("unexpected helper answer: %+v", got)
 	}
 }

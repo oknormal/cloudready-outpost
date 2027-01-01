@@ -24,7 +24,7 @@ func TestProbeReadsModelsWithoutPrompt(t *testing.T) {
 	if err := s.probe(context.Background(), lines, make(chan error, 1)); err != nil {
 		t.Fatal(err)
 	}
-	if len(inventory.Models) != 1 || inventory.Models[0].ID != "provider/model-1" || len(inventory.Models[0].Efforts) != 2 || inventory.ManualModel {
+	if len(inventory.Models) != 1 || inventory.Models[0].ID != "provider/model-1" || len(inventory.Models[0].Efforts) != 2 || !inventory.ManualModel || !inventory.ManualEffort {
 		t.Fatalf("bad inventory: %+v", inventory)
 	}
 	buf := make([]byte, 2048)

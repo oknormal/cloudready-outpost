@@ -334,6 +334,9 @@ func (s protocolOf) permission(ctx context.Context, l Line, working *sync.WaitGr
 		return
 	}
 	s.reading.Lock()
+	if s.uses == nil {
+		s.uses = map[string]Use{}
+	}
 	w.Tool = s.uses[w.Tool.ID].with(w.Tool)
 	if w.Tool.ID != "" {
 		s.uses[w.Tool.ID] = w.Tool
@@ -363,6 +366,9 @@ func (s *Session) Question(ctx context.Context, working *sync.WaitGroup, u Use, 
 		if !s.twice(about) {
 			if v = s.decide(ctx, u); v.Allow && about != "" {
 				s.reading.Lock()
+				if s.allowed == nil {
+					s.allowed = map[string]bool{}
+				}
 				s.allowed[about] = true
 				s.reading.Unlock()
 			}
@@ -385,6 +391,9 @@ func (s *Session) opens(ctx context.Context) (context.Context, func()) {
 	ctx, stop := context.WithCancel(ctx)
 	s.reading.Lock()
 	defer s.reading.Unlock()
+	if s.open == nil {
+		s.open = map[int]context.CancelFunc{}
+	}
 	s.number++
 	n := s.number
 	if s.open[n] = stop; s.stopped { // what the agent asks before it hears of that
@@ -401,11 +410,14 @@ func (s *Session) opens(ctx context.Context) (context.Context, func()) {
 // withdraw takes back every question that is open, because its turn is over, and all that was allowed in it and didn't happen.
 func (s *Session) withdraw() {
 	s.reading.Lock()
-	defer s.reading.Unlock()
 	for _, stop := range s.open {
 		stop()
 	}
-	s.Forget()
+	clear(s.open)
+	s.reading.Unlock()
+	if s.Agent != nil {
+		s.Forget()
+	}
 }
 
 // gate is about a command that comes to the gate of the sandbox. It is a question of this turn too.

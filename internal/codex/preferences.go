@@ -5,16 +5,12 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
-
-// These capabilities can run an unconstrained descendant or change models during a turn.
-var constrainedFeatures = []string{"multi_agent", "multi_agent_v2", "multi_agent_v2_dynamic_tools", "multi_agent_mode", "collab", "spawn_agent", "runtime_agent_instances", "step_model_switching", "reasoning_effort_override"}
 
 type availableModel struct {
 	Hidden  bool   `json:"hidden"`
@@ -26,19 +22,20 @@ type availableModel struct {
 	} `json:"supportedReasoningEfforts"`
 }
 
-func (w *way) selectPolicy(ctx context.Context) error {
+func (w *way) selectChatStartup(ctx context.Context) error {
 	if w.Job.Policy == nil {
-		return w.refused("unsupported", "A product policy is required to verify this selection", "", nil)
+		return nil
 	}
 	if w.generation == 0 {
 		w.generation = 1
 	}
-	role := w.Job.Role
-	if role == "" {
-		role = protocol.ChatRole
+	if w.Job.Role == "" {
+		w.Job.Role = protocol.ChatRole
 	}
-	w.Job.Role = role
-	choice := w.Job.Policy.Choice(w.Job.Kind.ID, role)
+	if w.Job.Role != protocol.ChatRole {
+		return nil
+	}
+	choice := w.Job.Policy.Choice(w.Job.Kind.ID, protocol.ChatRole)
 	if over := w.Job.Refine; over != nil {
 		if over.Model != nil {
 			choice.Model = over.Model
@@ -47,57 +44,43 @@ func (w *way) selectPolicy(ctx context.Context) error {
 			choice.Effort = over.Effort
 		}
 	}
-	w.selection = &choice
+	if (choice.Model == nil || choice.Model.ID == "" && choice.Model.Family == "" && choice.Model.Tier == "") && choice.Effort == "" {
+		w.selection = nil
+		return nil
+	}
 	if err := w.Job.Policy.Check(); err != nil {
-		return w.refused("failed", "Invalid product policy", "", nil)
+		return errors.New("Invalid product policy")
 	}
-	if choice.Model != nil && choice.Model.ID != "" && w.Job.Policy.Blocked(choice.Model.ID) {
-		return w.refused("unsupported", "The selected model is blocked by your product settings", "", nil)
-	}
-	all := []availableModel{}
-	ask := map[string]any{"limit": 100, "includeHidden": true}
-	complete := false
-	for range 20 {
-		var page struct {
-			Data []availableModel `json:"data"`
-			Next string           `json:"nextCursor"`
-		}
-		if err := w.Ask(ctx, "model/list", ask, &page); err != nil {
-			return w.refused("unsupported", "Codex cannot verify available models and effort levels", "", nil)
-		}
-		all = append(all, page.Data...)
-		if page.Next == "" {
-			complete = true
-			break
-		}
-		ask["cursor"] = page.Next
+	all, err := w.modelList(ctx)
+	if err != nil {
+		return err
 	}
 	w.capture(all)
-	if !complete {
-		return w.refused("unsupported", "Codex model discovery was incomplete", "", nil)
-	}
 	for _, m := range all {
 		if len(w.models) < 64 && w.suggestion(m, all) {
 			w.models = append(w.models, m.Model)
 		}
 	}
 	w.catalog = catalogOf(all)
-	if !w.Job.Policy.HasChoice(w.Job.Kind.ID, role) && w.Job.Refine == nil {
-		w.selection = &protocol.RoleChoice{}
-		return nil
-	}
-	resolved, err := agents.Resolve(w.Job.Policy, w.Job.Kind.ID, role, w.catalog, w.Job.Refine)
-	w.selection = &resolved
+	resolved, err := agents.Resolve(w.Job.Policy, w.Job.Kind.ID, protocol.ChatRole, w.catalog, w.Job.Refine)
 	if err != nil {
-		return w.refused("unsupported", protocol.OneLine(err.Error(), 500), "", nil)
+		return errors.New(protocol.OneLine(err.Error(), 500))
 	}
+	w.selection = &resolved
 	return nil
 }
 func (w *way) report(state, detail, model string, effort *string) bool {
 	if w.Job.Report == nil {
 		return true
 	}
-	m := protocol.Runtime{Start: w.Job.Start, Run: w.run, Provider: w.Job.Kind.ID, Role: w.Job.Role, Revision: 0, Generation: w.generation, State: state, Detail: detail, Model: model, Parent: w.Job.Parent, Request: w.Job.Request, Models: w.models}
+	if w.generation == 0 {
+		w.generation = 1
+	}
+	role := w.Job.Role
+	if role == "" {
+		role = protocol.ChatRole
+	}
+	m := protocol.Runtime{Start: w.Job.Start, Run: w.run, Provider: w.Job.Kind.ID, Role: role, Revision: 0, Generation: w.generation, State: state, Detail: detail, Model: model, Parent: w.Job.Parent, Request: w.Job.Request, Models: w.models}
 	if w.Job.Policy != nil {
 		m.Revision = w.Job.Policy.Revision
 	}
@@ -115,15 +98,15 @@ func (w *way) report(state, detail, model string, effort *string) bool {
 		}
 	}
 	if w.selection != nil {
-		if w.selection.Model != nil {
+		if w.selection.Model != nil && (state != "verified" || m.Model == w.selection.Model.ID) {
 			m.RequestedModel = w.selection.Model.ID
 		}
-		m.RequestedEffort = w.selection.Effort
+		if w.selection.Effort != "" && (state != "verified" || m.Effort == w.selection.Effort) {
+			m.RequestedEffort = w.selection.Effort
+		}
 	}
 	if m.State == "verified" && (m.Model == "" || m.Effort == "") {
-		m.State = "unsupported"
-		m.Detail = protocol.OneLine("The client did not report valid model and effort. "+m.Detail, 500)
-		w.Job.Run = ""
+		return false
 	}
 	w.Job.Report(m)
 	return m.State == "verified"
@@ -179,58 +162,16 @@ func catalogOf(all []availableModel) []agents.ModelInfo {
 	return catalog
 }
 
-// VerifyCurrent reads provider-confirmed thread state again before every prompt.
-func (w *way) VerifyCurrent(ctx context.Context) error {
-	w.mu.Lock()
-	violation := w.violation
-	w.mu.Unlock()
-	if violation != nil {
-		return violation
-	}
-	if !w.policyRequired() {
-		return nil
-	}
-	var is struct {
-		Thread struct {
-			Model  string  `json:"model"`
-			Effort *string `json:"reasoningEffort"`
-		} `json:"thread"`
-	}
-	if w.Ask(ctx, "thread/read", map[string]any{"threadId": w.Before(), "includeTurns": false}, &is) != nil {
-		return w.refused("unsupported", "Codex could not verify the current model and reasoning effort before work", "", nil)
-	}
-	if is.Thread.Model == "" || is.Thread.Effort == nil {
-		return w.refused("unsupported", "Codex did not report both model and reasoning effort; work is on hold", is.Thread.Model, is.Thread.Effort)
-	}
-	if agents.BlockedModel(w.Job.Policy, agents.ModelInfo{ID: is.Thread.Model, Canonical: is.Thread.Model}, w.catalog) {
-		return w.refused("unsupported", "The current model is blocked by your product settings", is.Thread.Model, is.Thread.Effort)
-	}
-	if w.selection != nil && (w.selection.Model != nil && is.Thread.Model != w.selection.Model.ID || w.selection.Effort != "" && *is.Thread.Effort != w.selection.Effort) {
-		return w.refused("mismatched", "The current thread reported a different model or effort; work is on hold", is.Thread.Model, is.Thread.Effort)
-	}
-	features, err := w.features(ctx, w.Before())
-	if err != nil {
-		return w.refused("unsupported", "Codex could not verify native delegation is disabled", is.Thread.Model, is.Thread.Effort)
-	}
-	for _, f := range features {
-		if f.Enabled && (slices.Contains(constrainedFeatures, f.Name) || slices.Contains(off, f.Name)) {
-			return w.refused("unsupported", "Codex enabled native delegation or another constrained feature; work is on hold", is.Thread.Model, is.Thread.Effort)
-		}
-	}
-	return nil
-}
-
-func (w *way) suggestion(m availableModel, all []availableModel) bool {
+func (w *way) suggestion(m availableModel, _ []availableModel) bool {
 	if m.Hidden || m.ID != m.Model || (protocol.RoleChoice{Model: &protocol.ModelChoice{ID: m.ID}}).CheckOverride() != nil {
 		return false
 	}
-	supported := false
 	for _, e := range m.Efforts {
 		if (protocol.RoleChoice{Effort: e.Effort}).CheckOverride() == nil && e.Effort != "" {
-			supported = true
+			return true
 		}
 	}
-	return supported && !agents.BlockedModel(w.Job.Policy, catalogOf([]availableModel{m})[0], catalogOf(all))
+	return false
 }
 
 // Discover reads the account's complete model list without opening a thread.

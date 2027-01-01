@@ -112,6 +112,8 @@ func (t *talk) read(from io.Reader, got func(line)) {
 type quill struct {
 	*talk
 	session string
+	model   string
+	effort  string
 	servers map[string]*talk
 	hello   map[string]string // what each server said first
 	stop    chan struct{}
@@ -164,8 +166,11 @@ func exists(file string) bool { _, err := os.Stat(file); return err == nil }
 
 func (q *quill) got(l line) {
 	var p struct {
-		Session string `json:"sessionId"`
-		Servers []struct {
+		Session  string `json:"sessionId"`
+		ConfigID string `json:"configId"`
+		Value    string `json:"value"`
+		ModelID  string `json:"modelId"`
+		Servers  []struct {
 			Name    string   `json:"name"`
 			Command string   `json:"command"`
 			Args    []string `json:"args"`
@@ -176,6 +181,52 @@ func (q *quill) got(l line) {
 		} `json:"prompt"`
 	}
 	json.Unmarshal(l.Params, &p)
+	configOptions := func() []any {
+		return []any{
+			map[string]any{
+				"id":           "model",
+				"category":     "model",
+				"currentValue": q.model,
+				"options": []any{
+					map[string]any{"value": "acp-default", "name": "ACP Default"},
+					map[string]any{"value": "acp-pro", "name": "ACP Pro"},
+				},
+			},
+			map[string]any{
+				"id":           "thought_level",
+				"category":     "thought_level",
+				"currentValue": q.effort,
+				"options": []any{
+					map[string]any{"value": "low", "name": "Low"},
+					map[string]any{"value": "medium", "name": "Medium"},
+					map[string]any{"value": "high", "name": "High"},
+				},
+			},
+		}
+	}
+	sessionMeta := func(result map[string]any) map[string]any {
+		if has("--config") {
+			if q.model == "" {
+				q.model = "acp-default"
+			}
+			if q.effort == "" {
+				q.effort = "low"
+			}
+			result["configOptions"] = configOptions()
+		} else if has("--models-only") {
+			if q.model == "" {
+				q.model = "acp-default"
+			}
+			result["models"] = map[string]any{
+				"currentModelId": q.model,
+				"availableModels": []any{
+					map[string]any{"modelId": "acp-default", "name": "ACP Default"},
+					map[string]any{"modelId": "acp-pro", "name": "ACP Pro"},
+				},
+			}
+		}
+		return result
+	}
 	begin := func() {
 		for _, s := range p.Servers {
 			if has("--alone") {
@@ -203,7 +254,7 @@ func (q *quill) got(l line) {
 		begin()
 		q.session = fmt.Sprintf("session-%d", time.Now().UnixNano())
 		q.keep("")
-		q.send(map[string]any{"id": l.ID, "result": map[string]any{"sessionId": q.session}})
+		q.send(map[string]any{"id": l.ID, "result": sessionMeta(map[string]any{"sessionId": q.session})})
 	case "session/resume":
 		if _, err := os.Stat(q.file(p.Session)); err != nil {
 			no(-32602, "no such session")
@@ -211,6 +262,25 @@ func (q *quill) got(l line) {
 		}
 		begin()
 		q.session = p.Session
+		q.send(map[string]any{"id": l.ID, "result": sessionMeta(map[string]any{})})
+	case "session/set_config_option":
+		if has("--reject-config") {
+			no(-32602, "config option rejected")
+			return
+		}
+		switch p.ConfigID {
+		case "model":
+			q.model = p.Value
+		case "thought_level":
+			q.effort = p.Value
+		}
+		q.send(map[string]any{"id": l.ID, "result": map[string]any{"configOptions": configOptions()}})
+	case "session/set_model":
+		if has("--reject-config") {
+			no(-32602, "model rejected")
+			return
+		}
+		q.model = p.ModelID
 		q.send(map[string]any{"id": l.ID, "result": map[string]any{}})
 	case "session/prompt":
 		text := ""

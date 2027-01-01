@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,9 +11,46 @@ import (
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
+
+// A login command can reach the gate before any ACP turn or MCP server exists.
+func TestTrialCommandGateBeforeFirstTurn(t *testing.T) {
+	r := computer(t, true)
+	r.job.Discovery = true
+	_, err := r.runner.Trial(t.Context(), r.job, func(string) {}, func(ctx context.Context, s *Session, _ string) error {
+		out, err := os.CreateTemp(t.TempDir(), "quill")
+		if err != nil {
+			return err
+		}
+		defer out.Close()
+		argv := []string{r.job.Kind.Command[0], "prints", "quill run pwd"}
+		cmd, end, err := s.start(ctx, s.place.Work, argv, keep.Streams{Out: out})
+		if err != nil {
+			return err
+		}
+		defer end()
+		if err := cmd.Wait(); err != nil {
+			return err
+		}
+		if s.asking() {
+			t.Error("command question left open")
+		}
+		said, err := os.ReadFile(out.Name())
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(string(said), "Outpost: The person said no.") {
+			t.Errorf("expected the trial to deny the command, got %q", said)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestTheTestSaysWhatItCanDo(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {

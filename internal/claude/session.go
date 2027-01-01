@@ -964,12 +964,16 @@ func (s *session) probe(ctx context.Context, lines <-chan message, ended chan er
 			if err := json.Unmarshal(m.Response.Response, &data); err != nil {
 				return errors.New("Claude Code returned invalid discovery data")
 			}
-			inv := protocol.Inventory{Models: []protocol.ModelEntry{}, ModelReason: "Claude Code cannot yet confirm the effective model before work", EffortReason: "Claude Code cannot yet confirm the effective effort before work"}
+			inv := protocol.Inventory{Models: []protocol.ModelEntry{}, ManualModel: true, ManualEffort: true}
 			for _, m := range data.Models {
 				if m.Value == "" {
 					continue
 				}
 				inv.Models = append(inv.Models, protocol.ModelEntry{ID: m.Value, Canonical: m.Resolved, Name: m.Name, Efforts: m.Efforts})
+			}
+			if len(inv.Models) == 0 {
+				inv.ModelReason = "Claude Code reported no available models"
+				inv.EffortReason = "Claude Code reported no available efforts"
 			}
 			*s.inventory = inv
 			return nil

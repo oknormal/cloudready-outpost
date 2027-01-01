@@ -30,11 +30,6 @@ func (k Kinds) of(job Job) (Runner, error) {
 	if runner == nil {
 		return nil, &Failure{Reason: protocol.Other, Err: fmt.Errorf("this Outpost can't run %s, which has the way %q", job.Kind.Name, job.Kind.Way)}
 	}
-	// A catalog alone cannot attest session settings or descendants.
-	// A runner that can preflight a policy owns its runtime checks too.
-	if _, ok := runner.(Verifier); !ok && job.PolicyRequired() {
-		return nil, PolicyUnsupported(job, "This agent cannot confirm its effective settings and prevent unmanaged delegation. Choose a verifiable client or reset the affected role.")
-	}
 	return runner, nil
 }
 
@@ -129,7 +124,7 @@ func (k Kinds) Verify(ctx context.Context, job Job, host Host) error {
 	}
 	v, ok := runner.(Verifier)
 	if !ok {
-		return PolicyUnsupported(job, "This provider cannot preflight a safe replacement")
+		return &Failure{Reason: protocol.Other, Err: fmt.Errorf("this provider cannot preflight a safe replacement")}
 	}
 	return v.Verify(ctx, job, host)
 }

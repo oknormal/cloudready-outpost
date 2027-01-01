@@ -3,12 +3,9 @@ package agents
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -44,12 +41,11 @@ type Job struct {
 	// TestCheck reports observed test progress, when this job is a capability test.
 	TestCheck func(TestCheck)
 
-	Preflight     bool
-	Discovery     bool
-	Run           string
-	Generation    int64
-	Tools         func(context.Context, jsontext.Value) any
-	DelegateTools func(func() string) func(context.Context, jsontext.Value) any
+	Preflight  bool
+	Discovery  bool
+	Run        string
+	Generation int64
+	Tools      func(context.Context, jsontext.Value) any
 
 	Models  func([]ModelInfo)
 	Refresh func(context.Context) (*protocol.Policy, error)
@@ -236,110 +232,9 @@ func (None) Told(context.Context, Job) (string, error) { return "", errNone }
 
 var errNone = &Failure{Reason: protocol.Other, Err: errors.New("this version of Outpost can't run agents yet")}
 
-// PolicyRequired says whether this run must enforce a choice or block.
-func (job Job) PolicyRequired() bool {
-	role := job.Role
-	if role == "" {
-		role = protocol.ChatRole
-	}
-	if job.Refine != nil {
-		return true
-	}
-	if job.Policy == nil {
-		return false
-	}
-	// A familiar ID on an arbitrary command cannot establish a closed model
-	// namespace. Its explicit role choices still apply under that same ID.
-	if job.Kind.ID == "claude-code" && job.Kind.Way != settings.WayOwn && len(job.Policy.Blocks) > 0 {
-		return true
-	}
-	return job.Policy.Required(job.Kind.ID, role)
-}
-
-// PolicyUnsupported refuses clients whose effective model and descendants cannot be verified.
-func PolicyUnsupported(job Job, detail string) error {
-	if !job.PolicyRequired() {
-		return nil
-	}
-	if job.Policy != nil {
-		constraints := []string{}
-		blocks := job.Policy.ApplicableBlocks(job.Kind.ID)
-		if job.Kind.ID == "claude-code" && job.Kind.Way != settings.WayOwn {
-			blocks = job.Policy.Blocks
-		}
-		for _, block := range blocks {
-			constraints = append(constraints, "blocked "+block.Kind+" "+block.ID)
-		}
-		for _, role := range []protocol.Role{protocol.ChatRole, protocol.PlanningRole, protocol.ExecutionRole} {
-			if job.Policy.HasChoice(job.Kind.ID, role) {
-				constraints = append(constraints, string(role)+" model or effort")
-			}
-		}
-		if len(constraints) > 0 {
-			detail += " Conflicts: " + strings.Join(constraints, "; ") + "."
-		}
-		if len([]rune(detail)) > 500 {
-			detail = string([]rune(detail)[:497]) + "..."
-		}
-	}
-	if job.Policy == nil {
-		return &Failure{Reason: protocol.Other, Err: errors.New(detail), PolicyConflict: true}
-	}
-	run, generation := "", int64(1)
-	if job.NewRun != nil {
-		run, generation = job.NewRun()
-	} else {
-		var b [16]byte
-		rand.Read(b[:])
-		run = "run_" + hex.EncodeToString(b[:])
-	}
-	role := job.Role
-	if role == "" {
-		role = protocol.ChatRole
-	}
-	c := job.Policy.Choice(job.Kind.ID, role)
-	if job.Report != nil {
-		model := ""
-		if c.Model != nil {
-			model = c.Model.ID
-		}
-		job.Report(protocol.Runtime{Start: job.Start, Run: run, Generation: generation, Provider: job.Kind.ID, Role: role, Revision: job.Policy.Revision, RequestedModel: model, RequestedEffort: c.Effort, State: "unsupported", Detail: detail, Parent: job.Parent, Request: job.Request})
-	}
-	return &Failure{Reason: protocol.Other, Err: errors.New(detail), PolicyConflict: true}
-}
-
-// HelpRequest carries refinements and an optional locally scoped planning bridge.
-type HelpRequest struct {
-	Verified              func(string)
-	Agent, Prompt, Folder string
-	Role                  protocol.Role
-	Model, Effort         string
-	Parent                string
-	Bridge                func(func() string) func(context.Context, jsontext.Value) any
-}
-type RoleHelping interface {
-	HelpWith(context.Context, HelpRequest) (string, error)
-}
-
 // Verifier checks a replacement before its current process is interrupted.
 type Verifier interface {
 	Verify(context.Context, Job, Host) error
-}
-
-// CheckLegacy also covers a helper or relaunch following the first Save only.
-// Codex refreshes separately before opening each provider thread.
-func (job Job) CheckLegacy(ctx context.Context) error {
-	if job.Kind.Way == settings.WayCodex {
-		return nil
-	}
-	if job.Refresh != nil {
-		p, err := job.Refresh(ctx)
-		if err != nil {
-			return &Failure{Reason: protocol.Other, Err: err}
-		}
-		job.Policy = p
-	}
-	return PolicyUnsupported(job, "This provider cannot verify your product settings. Choose a supported client before retrying.")
 }
 
 // Discoverer obtains a bounded local inventory without sending a work prompt.

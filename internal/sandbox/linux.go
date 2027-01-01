@@ -160,9 +160,14 @@ func (b *box) build() (err error) {
 	if _, err := os.Stat("/nix/var/nix/daemon-socket"); err == nil {
 		system = append(system, mount{"--tmpfs", "", "/nix/var/nix/daemon-socket"})
 	}
-	// Often a link to somewhere in /run
+	// Often a link to somewhere in /run (e.g. systemd-resolved stub-resolv.conf)
 	if resolv, err := filepath.EvalSymlinks("/etc/resolv.conf"); err == nil {
 		system = append(system, mount{"--ro-bind", filepath.Join(b.Dir, "resolv.conf"), resolv})
+	} else if to, err := os.Readlink("/etc/resolv.conf"); err == nil {
+		if !filepath.IsAbs(to) {
+			to = filepath.Clean(filepath.Join("/etc", to))
+		}
+		system = append(system, mount{"--ro-bind", filepath.Join(b.Dir, "resolv.conf"), to})
 	}
 	devices := []mount{}
 	if c.Graphics {
@@ -587,12 +592,19 @@ func (b *box) Start(cmd *exec.Cmd) error {
 	defer b.mu.Unlock()
 	state := filepath.Join(b.Dir, "state")
 	os.Remove(state)
-	// What pasta or bwrap says when it fails
+	// What pasta or bwrap says when it fails. Keep pasta's own stderr off an
+	// interactive TTY or agent *os.File by passing that file to sandbox-outer
+	// while pasta and bwrap write startup diagnostics into last.
 	last := &tail{}
-	if cmd.Stderr == nil {
+	if origFile, direct := cmd.Stderr.(*os.File); direct && origFile != nil {
+		fd := 3 + len(cmd.ExtraFiles)
+		cmd.ExtraFiles = append(cmd.ExtraFiles, origFile)
+		cmd.Env = append(slices.Clone(cmd.Env), fmt.Sprintf("%s=%d", agentStderrEnv, fd))
 		cmd.Stderr = last
-	} else if _, direct := cmd.Stderr.(*os.File); !direct {
-		cmd.Stderr = io.MultiWriter(cmd.Stderr, last)
+	} else if cmd.Stderr == nil {
+		cmd.Stderr = last
+	} else {
+		cmd.Stderr = io.MultiWriter(&pastaFilter{dst: cmd.Stderr}, last)
 	}
 	b.letGo()
 	result := make(chan error)
@@ -623,7 +635,7 @@ func (b *box) Start(cmd *exec.Cmd) error {
 		if ended || time.Now().After(end) {
 			kill(cmd)
 			cmd.Wait()
-			if why := strings.TrimSpace(strings.TrimPrefix(last.String(), "Couldn't get any nameserver address\n")); why != "" {
+			if why := stripPastaNoise(last.String()); why != "" {
 				if len(b.ports) > 0 && strings.Contains(why, "Address already in use") { // pasta says it
 					b.ports = nil // never given back, so that the next box gets others
 					return fmt.Errorf("%w: %s", ErrPortTaken, why)
@@ -724,8 +736,74 @@ func runInside(mode string, args []string) error {
 // clean is for what starts between the agent and a box. None of what a project set may have a say there.
 var clean = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
 
-// keeperFile is a number for a file that nothing else has at that point.
-const keeperFile = 100
+// keeperFile and agentErrFile are fd numbers reserved across bwrap exec.
+const (
+	keeperFile     = 100
+	agentErrFile   = 101
+	agentStderrEnv = "OUTPOST_AGENT_STDERR_FD"
+)
+
+func isPastaNoiseLine(line string) bool {
+	return line == "Couldn't get any nameserver address" || strings.HasPrefix(line, "No routable interface for IPv")
+}
+
+func stripPastaNoise(text string) string {
+	lines := strings.Split(text, "\n")
+	kept := make([]string, 0, len(lines))
+	leading := true
+	for _, l := range lines {
+		trimmed := strings.TrimRight(l, "\r")
+		if leading && (trimmed == "" || isPastaNoiseLine(trimmed)) {
+			continue
+		}
+		leading = false
+		kept = append(kept, l)
+	}
+	return strings.TrimSpace(strings.Join(kept, "\n"))
+}
+
+// pastaFilter strips pasta's leading network-startup warnings from non-file
+// stderr writers before forwarding the agent's own stderr unchanged.
+type pastaFilter struct {
+	dst  io.Writer
+	buf  []byte
+	done bool
+}
+
+func (f *pastaFilter) Write(p []byte) (int, error) {
+	if f.done {
+		return f.dst.Write(p)
+	}
+	f.buf = append(f.buf, p...)
+	for !f.done {
+		idx := bytes.IndexByte(f.buf, '\n')
+		if idx < 0 {
+			// If the partial prefix cannot match any known pasta noise line, flush immediately.
+			partial := string(f.buf)
+			if !strings.HasPrefix("Couldn't get any nameserver address", partial) &&
+				!strings.HasPrefix("No routable interface for IPv", partial) &&
+				!strings.HasPrefix(partial, "No routable interface for IPv") {
+				f.done = true
+				if _, err := f.dst.Write(f.buf); err != nil {
+					return len(p), err
+				}
+				f.buf = nil
+			}
+			break
+		}
+		line := strings.TrimRight(string(f.buf[:idx]), "\r")
+		if isPastaNoiseLine(line) {
+			f.buf = f.buf[idx+1:]
+			continue
+		}
+		f.done = true
+		if _, err := f.dst.Write(f.buf); err != nil {
+			return len(p), err
+		}
+		f.buf = nil
+	}
+	return len(p), nil
+}
 
 func insideNet(dir string, argv []string) error {
 	in, err := load(filepath.Join(dir, "box.json"))
@@ -756,6 +834,18 @@ func insideNet(dir string, argv []string) error {
 		return err
 	}
 	unix.FcntlInt(keeperFile, unix.F_SETFD, 0)
+	if raw := os.Getenv(agentStderrEnv); raw != "" {
+		os.Unsetenv(agentStderrEnv)
+		if fd, err := strconv.Atoi(raw); err == nil && fd >= 3 {
+			if fd != agentErrFile {
+				if err := unix.Dup3(fd, agentErrFile, 0); err != nil {
+					return err
+				}
+				unix.Close(fd)
+			}
+			unix.FcntlInt(agentErrFile, unix.F_SETFD, 0)
+		}
+	}
 	// The keys that the person's session keeps in Linux, such as a login of Kerberos, aren't for the agent. From here on there is an empty place for them.
 	// Where Linux has none or doesn't allow this, nothing is there
 	runtime.LockOSThread() // it counts for the thread that becomes the next program
@@ -772,6 +862,11 @@ func insideOuter(dir string, argv []string) error {
 		return errors.New("no agent")
 	}
 	syscall.CloseOnExec(keeperFile)
+	var agentErr *os.File
+	if _, err := unix.FcntlInt(agentErrFile, unix.F_GETFD, 0); err == nil {
+		syscall.CloseOnExec(agentErrFile)
+		agentErr = os.NewFile(agentErrFile, "stderr")
+	}
 	go lost(os.NewFile(keeperFile, "keeper"))
 	for _, p := range in.Settings {
 		if exists(p) {
@@ -834,11 +929,17 @@ func insideOuter(dir string, argv []string) error {
 
 	agent := exec.Command(argv[0], argv[1:]...)
 	agent.Stdin, agent.Stdout, agent.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if agentErr != nil {
+		agent.Stderr = agentErr
+	}
 	if err := agent.Start(); err != nil {
 		return err
 	}
 	os.Stdin.Close()
 	os.Stdout.Close()
+	if agentErr != nil {
+		agentErr.Close()
+	}
 	if err := os.WriteFile(filepath.Join(dir, "state"), []byte("ok"), 0o600); err != nil {
 		return err
 	}

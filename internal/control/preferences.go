@@ -29,10 +29,10 @@ func (h host) nextRun() (string, int64) {
 				h.a.endedRuns[old.Run] = old
 			}
 		}
-		m := protocol.Runtime{Start: h.a.start, Run: run, Provider: h.a.kind.ID, Role: h.a.role, Generation: h.a.generation, State: "waiting", Request: h.a.policyRequest, Replaces: h.a.replaces, Detail: "Checking model and reasoning effort before work begins"}
+		m := protocol.Runtime{Start: h.a.start, Run: run, Provider: h.a.kind.ID, Role: protocol.ChatRole, Generation: h.a.generation, State: "waiting", Request: h.a.policyRequest, Replaces: h.a.replaces, Detail: "Checking model and reasoning effort before work begins"}
 		if h.a.policy != nil {
 			m.Revision = h.a.policy.Revision
-			choice := h.a.policy.Choice(h.a.kind.ID, h.a.role)
+			choice := h.a.policy.Choice(h.a.kind.ID, protocol.ChatRole)
 			if choice.Model != nil {
 				m.RequestedModel = choice.Model.ID
 			}
@@ -162,37 +162,27 @@ func policyImpact(a *agent, m protocol.Inspect) protocol.Impact {
 		impact.Why = "This agent has ended"
 		return impact
 	}
-	appendRun := func(runtime *protocol.Runtime, provider string, role protocol.Role, catalog []agents.ModelInfo, refine *protocol.RoleChoice) {
-		if runtime == nil {
-			impact.Why = "Some clients have not reported a live run"
-			return
-		}
-		choice, err := agents.Resolve(m.Policy, provider, role, catalog, refine)
-		if err != nil {
-			impact.Why = protocol.OneLine(err.Error(), 500)
-			return
-		}
-		// Removing an override restores the provider default on restart.
-		previous := protocol.RoleChoice{}
-		if a.policy != nil {
-			previous = a.policy.Choice(provider, role)
-		}
-		hadModel := previous.Model != nil && *previous.Model != (protocol.ModelChoice{})
-		changed := choice.Model != nil && runtime.Model != choice.Model.ID ||
-			choice.Model == nil && hadModel ||
-			choice.Effort != "" && runtime.Effort != choice.Effort ||
-			choice.Effort == "" && previous.Effort != "" ||
-			!a.policy.Required(provider, role) && m.Policy.Required(provider, role) ||
-			agents.BlockedModel(m.Policy, agents.ModelInfo{ID: runtime.Model, Canonical: runtime.Model}, catalog)
-		impact.Runs = append(impact.Runs, protocol.RunImpact{Run: runtime.Run, Role: role, Changed: changed})
+	if a.runtime == nil {
+		impact.Why = "Some clients have not reported a live run"
+		return impact
 	}
-	appendRun(a.runtime, a.kind.ID, a.role, a.catalog, nil)
-	for _, one := range a.helpers {
-		appendRun(one.runtime, one.kind.ID, one.role, one.catalog, one.refine)
+	choice, err := agents.Resolve(m.Policy, a.kind.ID, protocol.ChatRole, a.catalog, nil)
+	if err != nil {
+		impact.Why = protocol.OneLine(err.Error(), 500)
+		return impact
 	}
-	if a.runtime != nil {
-		impact.Models = a.runtime.Models
+	// Removing an override restores the provider default on restart.
+	previous := protocol.RoleChoice{}
+	if a.policy != nil {
+		previous = a.policy.Choice(a.kind.ID, protocol.ChatRole)
 	}
+	hadModel := previous.Model != nil && *previous.Model != (protocol.ModelChoice{})
+	changed := choice.Model != nil && a.runtime.Model != choice.Model.ID ||
+		choice.Model == nil && hadModel ||
+		choice.Effort != "" && a.runtime.Effort != choice.Effort ||
+		choice.Effort == "" && previous.Effort != ""
+	impact.Runs = append(impact.Runs, protocol.RunImpact{Run: a.runtime.Run, Role: protocol.ChatRole, Changed: changed})
+	impact.Models = a.runtime.Models
 	return impact
 }
 func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
@@ -245,36 +235,17 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 			if a.apply != nil && a.apply.request == m.Request {
 				continue
 			}
-			if _, err := agents.Resolve(m.Policy, a.kind.ID, a.role, a.catalog, nil); err != nil {
-				report(a.runtime, a.role, a.kind.ID, nil, "unsupported", protocol.OneLine(err.Error(), 500))
+			if _, err := agents.Resolve(m.Policy, a.kind.ID, protocol.ChatRole, a.catalog, nil); err != nil {
+				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "unsupported", protocol.OneLine(err.Error(), 500))
 				continue
 			}
 			a.apply = &policyApply{request: m.Request, policy: m.Policy, run: run}
 			if a.runtime.State == "paused" || a.state != protocol.Running {
-				report(a.runtime, a.role, a.kind.ID, nil, "paused", "Paused agents stay paused until an authorized resume")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "paused", "Paused agents stay paused until an authorized resume")
 			} else {
-				report(a.runtime, a.role, a.kind.ID, nil, "waiting", "Waiting for a safe point before applying preferences")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "waiting", "Waiting for a safe point before applying preferences")
 			}
 			continue
-		}
-		for _, one := range a.helpers {
-			if one.runtime == nil || one.runtime.Run != run {
-				continue
-			}
-			if one.runtime.Revision > m.Policy.Revision || one.apply != nil && one.apply.policy.Revision > m.Policy.Revision {
-				report(one.runtime, one.role, one.kind.ID, one.refine, "failed", "A newer product settings revision is already present")
-				break
-			}
-			if one.apply != nil && one.apply.request == m.Request {
-				break
-			}
-			if _, err := agents.Resolve(m.Policy, one.kind.ID, one.role, one.catalog, one.refine); err != nil {
-				report(one.runtime, one.role, one.kind.ID, one.refine, "unsupported", protocol.OneLine(err.Error(), 500))
-				break
-			}
-			one.apply = &policyApply{request: m.Request, policy: m.Policy, run: run}
-			report(one.runtime, one.role, one.kind.ID, one.refine, "waiting", "Delegated work is busy; waiting until it ends safely")
-			break
 		}
 	}
 	c.applyIfSafe(a)

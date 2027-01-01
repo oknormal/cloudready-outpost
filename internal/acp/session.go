@@ -165,6 +165,15 @@ type Session struct {
 	lives   func(context.Context) error               // for a test: takes the place of live
 }
 
+// The sandbox can ask about commands as soon as the program starts, even
+// for a login or discovery probe that never begins an ACP turn.
+func (r *Runner) newSession(place *keep.Place, files []string, its *talks) *Session {
+	return &Session{
+		Agent: place.Agent(""), place: place, talks: its, runner: r, files: files,
+		open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{},
+	}
+}
+
 type nativeTurn struct {
 	*chat.Turn
 	given   *chat.Delivery
@@ -223,6 +232,7 @@ func (s *Session) run(ctx context.Context, work string) error {
 	if s.runner.Each {
 		return s.runEach(ctx)
 	}
+	parentCtx := ctx
 	ctx, over := context.WithCancelCause(ctx)
 	defer over(nil)
 	inR, inW, err := os.Pipe()
@@ -290,13 +300,14 @@ func (s *Session) run(ctx context.Context, work string) error {
 	}
 	if why := context.Cause(ctx); why != nil {
 		var failure *agents.Failure
-		if !errors.As(err, &failure) {
+		if !errors.As(err, &failure) && (err != nil || s.lives == nil || parentCtx.Err() != nil) {
 			err = why
 		}
 	}
 	s.fine()
-	over(nil)
+	s.withdraw()
 	end()
+	over(nil)
 	inW.Close()
 	<-ended
 	outR.Close()
@@ -351,10 +362,6 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 	}()
 	s.offers()
 	s.sockets = map[string]string{}
-	s.Agent.DelegateTools = s.tools.Delegated
-	if s.Job.DelegateTools != nil {
-		s.Agent.DelegateTools = s.Job.DelegateTools
-	}
 	s.tools.Run = func() string { return s.Job.Run }
 	cloudready := s.tools.Serve
 	if s.Job.Tools != nil {
@@ -472,7 +479,7 @@ func (s *Session) live(ctx context.Context) error {
 		if len(next) == 0 {
 			s.Host.Working(false)
 			listening, over := s.until(ctx)
-			heard, err := s.chat.Listen(listening, s.runtime)
+			heard, err := s.chat.Listen(listening, s.currentRuntime())
 			over()
 			if err != nil && (ctx.Err() != nil || listening.Err() == nil) {
 				return err
@@ -722,7 +729,7 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 			hearing, hears = true, over
 			go func() {
 				defer over()
-				h, _ := s.chat.Listen(listening, s.runtime)
+				h, _ := s.chat.Listen(listening, s.currentRuntime())
 				if s.Page != nil {
 					s.Page.Heard(h.Content)
 				}
@@ -819,11 +826,7 @@ func (s *Session) takes(blocks []chat.Block) []chat.Block {
 // ended is about the end of a turn. When the agent said nothing in the chat, what it wrote last goes there.
 func (s *Session) ended(ctx context.Context, why string, err error, stopped bool) error {
 	s.withdraw()
-	if stopped || err != nil || why == "cancelled" || ctx.Err() != nil {
-		s.StopHelpers()
-	} else {
-		s.FinishTurn()
-	}
+	s.StopHelpers()
 	var no *Wrong
 	switch {
 	case err != nil && !errors.As(err, &no):

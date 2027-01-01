@@ -90,18 +90,12 @@ func TestPolicyReplacementDefersAndRejectsStaleUpdates(t *testing.T) {
 		t.Fatal("safe verified replacement was not scheduled")
 	}
 }
-func TestPolicyImpactIncludesVerifiedChildrenAndIncompleteInventory(t *testing.T) {
+func TestPolicyImpactIgnoresStatelessHelpers(t *testing.T) {
 	_, a, _, _ := preferenceControl(t)
-	child := &helper{kind: a.kind, role: protocol.ExecutionRole, catalog: a.catalog, runtime: &protocol.Runtime{Run: "run_child", Role: protocol.ExecutionRole, Model: "test-model", Effort: "low"}}
-	a.helpers = []*helper{child}
+	a.helpers = []*helper{{kind: a.kind}}
 	impact := policyImpact(a, protocol.Inspect{Start: a.start, Request: "request_preview", Policy: testPolicy(2, "medium")})
-	if len(impact.Runs) != 2 || !impact.Runs[0].Changed || !impact.Runs[1].Changed || impact.Why != "" {
-		t.Fatalf("bad inventory %+v", impact)
-	}
-	child.catalog = nil
-	impact = policyImpact(a, protocol.Inspect{Start: a.start, Request: "request_preview", Policy: testPolicy(2, "medium")})
-	if len(impact.Runs) != 1 || impact.Why == "" {
-		t.Fatalf("unknown child reported as zero %+v", impact)
+	if len(impact.Runs) != 1 || !impact.Runs[0].Changed || impact.Why != "" {
+		t.Fatalf("bad impact %+v", impact)
 	}
 }
 
@@ -231,7 +225,7 @@ func TestPauseDuringWorkHoldsPendingApply(t *testing.T) {
 	}
 }
 
-func TestInheritedRoleImpactAndAliasBlock(t *testing.T) {
+func TestChatOnlyPolicyImpactIgnoresBlocksAndNonChatRoles(t *testing.T) {
 	_, a, _, _ := preferenceControl(t)
 	policy := testPolicy(2, "medium")
 	policy.Schema = 2
@@ -256,14 +250,14 @@ func TestInheritedRoleImpactAndAliasBlock(t *testing.T) {
 	next := *policy
 	next.Providers = map[string]map[protocol.Role]protocol.RoleChoice{a.kind.ID: {protocol.ExecutionRole: {Effort: "high"}}}
 	inspect.Policy = &next
-	if !changed() {
-		t.Fatal("native delegation needs to be disabled for the first managed child")
+	if changed() {
+		t.Fatal("non-chat role change triggered chat impact")
 	}
 	inspect.Policy = policy
 	a.catalog = append(a.catalog, agents.ModelInfo{ID: "alias", Canonical: a.runtime.Model})
 	policy.Blocks = []protocol.ModelBlock{{Kind: "exact", ID: "alias"}}
-	if !changed() {
-		t.Fatal("blocked alias was ignored")
+	if changed() {
+		t.Fatal("legacy block triggered chat impact")
 	}
 }
 

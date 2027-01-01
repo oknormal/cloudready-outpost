@@ -60,9 +60,6 @@ func Look(kind settings.Kind) error {
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
 	defer r.Uses()()
-	if job.PolicyRequired() && job.Kind.Way != settings.WayCodex {
-		return agents.PolicyUnsupported(job, "This provider cannot verify product model settings")
-	}
 	if err := Look(job.Kind); err != nil {
 		return err
 	}
@@ -77,10 +74,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	defer place.End()
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
 	for again := false; ; {
-		if err := job.CheckLegacy(ctx); err != nil {
-			return err
-		}
-		s := &Session{Agent: place.Agent(""), place: place, talks: its, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
+		s := r.newSession(place, files, its)
 		s.Agent.HelperStarting = func() {
 			if usage := s.TurnUsage(); usage != nil {
 				usage.Invalidate()
@@ -109,12 +103,6 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 
 // Help is one session with one message. A helper that crashes isn't started once more: the agent that asked hears it, and knows what to do.
 func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error) {
-	if err := job.CheckLegacy(ctx); err != nil {
-		return "", err
-	}
-	if job.PolicyRequired() && job.Kind.Way != settings.WayCodex {
-		return "", agents.PolicyUnsupported(job, "This provider cannot verify product model settings")
-	}
 	defer r.Uses()()
 	if err := Look(job.Kind); err != nil {
 		return "", err
@@ -128,7 +116,7 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 		return "", err
 	}
 	defer place.End()
-	s := &Session{Agent: place.Agent(""), place: place, talks: &talks{}, runner: r, files: files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
+	s := r.newSession(place, files, &talks{})
 	s.lives = func(ctx context.Context) error {
 		if err := s.begin(ctx); err != nil {
 			return err

@@ -57,8 +57,7 @@ func TestLocalAntigravity(t *testing.T) {
 			t.Fatal("expected status or login")
 		}
 		job.Discovery = true // no MCP servers or product connection
-		_, err := r.trial(t.Context(), job, func(string) {}, func(ctx context.Context, _ *tester, p *keep.Place, files []string) error {
-			session := &Session{Agent: p.Agent(""), place: p, runner: &r, files: files, talks: &talks{}}
+		_, err := r.Trial(t.Context(), job, func(string) {}, func(ctx context.Context, session *Session, _ string) error {
 			argv := []string{kind.Command[0], "login", "--status"}
 			streams := keep.Streams{Err: io.Discard}
 			if action == "login" {
@@ -70,7 +69,7 @@ func TestLocalAntigravity(t *testing.T) {
 				streams = keep.Streams{In: tty, Out: tty, Err: tty}
 				argv = []string{kind.Command[0], "acp", "--login"}
 			}
-			cmd, closeBox, e := session.start(ctx, p.Work, argv, streams)
+			cmd, closeBox, e := session.start(ctx, session.place.Work, argv, streams)
 			if e != nil {
 				return errors.New("could not start isolated agy")
 			}

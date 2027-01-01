@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -127,33 +126,21 @@ func TestRoutingRequiresAnAgentIdentity(t *testing.T) {
 	}
 }
 
-func TestPolicyGateUsesTheActualAdapterAndKeepsHelperConstraints(t *testing.T) {
-	p := &protocol.Policy{Schema: 2, Revision: 1, Blocks: []protocol.ModelBlock{{Kind: "family", ID: "gpt-6.2"}}, Providers: map[string]map[protocol.Role]protocol.RoleChoice{"codex": {protocol.ExecutionRole: {Effort: "high"}}}}
+func TestRoutingNeverFailsClosedOnLegacyPolicyBlocksOrRoles(t *testing.T) {
+	p := &protocol.Policy{
+		Schema:    2,
+		Revision:  1,
+		Blocks:    []protocol.ModelBlock{{Kind: "family", ID: "gpt-6.2"}},
+		Providers: map[string]map[protocol.Role]protocol.RoleChoice{"codex": {protocol.ExecutionRole: {Effort: "high"}}, "custom": {protocol.ChatRole: {Effort: "medium"}}},
+	}
 	kinds := Kinds{Own: map[string]Runner{"claude-code": None{}}, Ways: map[settings.Way]Runner{settings.WayACP: None{}, settings.WayCodex: None{}}}
-	job := Job{Kind: settings.Kind{ID: "claude-code", Way: settings.WayOwn}, Policy: p}
-	if _, err := kinds.of(job); err != nil {
-		t.Fatal("foreign choice blocked the built-in adapter", err)
-	}
-	job.Kind.Way = settings.WayACP
-	if _, err := kinds.of(job); err == nil {
-		t.Fatal("lookalike command bypassed verification")
-	}
-	choiceOnly := Job{Kind: job.Kind, Policy: &protocol.Policy{Schema: 2, Providers: map[string]map[protocol.Role]protocol.RoleChoice{"claude-code": {protocol.ExecutionRole: {Effort: "high"}}}}}
-	if _, err := kinds.of(choiceOnly); err == nil {
-		t.Fatal("lookalike command dropped its explicit role choice")
-	}
-
-	job.Kind.ID, job.Kind.Way = "codex", settings.WayCodex
-	job.Role = protocol.ExecutionRole
-	var report protocol.Runtime
-	job.Report = func(r protocol.Runtime) { report = r }
-	if _, err := kinds.of(job); err == nil {
-		t.Fatal("an unverified helper bypassed its policy")
-	}
-	if report.State != "unsupported" || !strings.Contains(report.Detail, "gpt-6.2") || !strings.Contains(report.Detail, "execution model or effort") {
-		t.Fatal("lost actionable policy conflict", report)
-	}
-	if !p.Blocked("gpt-6.2-fast") || len(p.Blocks) != 1 || p.Providers["codex"][protocol.ExecutionRole].Effort != "high" {
-		t.Fatal("ancestor changed its helper's policy")
+	for _, job := range []Job{
+		{Kind: settings.Kind{ID: "claude-code", Way: settings.WayOwn}, Policy: p},
+		{Kind: settings.Kind{ID: "custom", Way: settings.WayACP}, Policy: p},
+		{Kind: settings.Kind{ID: "codex", Way: settings.WayCodex}, Role: protocol.ExecutionRole, Policy: p},
+	} {
+		if _, err := kinds.of(job); err != nil {
+			t.Fatalf("policy blocked launch of %+v: %v", job.Kind, err)
+		}
 	}
 }

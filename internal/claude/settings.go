@@ -2,7 +2,6 @@ package claude
 
 import (
 	"encoding/json/v2"
-	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -126,16 +125,25 @@ func servers(address string) map[string]any {
 
 // arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key.
 func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string, error) {
-	if job.PolicyRequired() {
-		return nil, errors.New("Claude Code cannot verify product model settings before work begins")
-	}
-	has, effort, more := servers(job.Address), legacyChatEffort, map[string]any(thinking)
+	has, effort, model, more := servers(job.Address), legacyChatEffort, "", map[string]any(thinking)
 	if managed {
 		has["cloudready"] = map[string]any{"type": "sdk", "name": "cloudready", "alwaysLoad": true}
 	}
 	if job.Helps != "" { // it does the work itself, and has no chat
 		delete(has, "cloudready")
 		effort, more = legacyHelperEffort, map[string]any{}
+	} else if job.Policy != nil && (job.Role == "" || job.Role == protocol.ChatRole) {
+		provider := job.Kind.ID
+		if provider == "" {
+			provider = protocol.ClaudeCode
+		}
+		choice := job.Policy.Choice(provider, protocol.ChatRole)
+		if choice.Model != nil && choice.Model.ID != "" {
+			model = choice.Model.ID
+		}
+		if choice.Effort != "" {
+			effort = choice.Effort
+		}
 	}
 	agents, err := json.Marshal(more)
 	if err != nil {
@@ -161,6 +169,9 @@ func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string
 		"--strict-mcp-config", "--mcp-config", filepath.Join(dir, "mcp.json"),
 		"--append-system-prompt-file", filepath.Join(dir, "instructions.md"),
 		"--tools", tools(job), "--allowedTools", "mcp__cloudready", "--effort", effort, "--agents", string(agents)}
+	if model != "" {
+		args = append(args, "--model", model)
+	}
 	if job.Sandbox != protocol.SandboxOff {
 		args = append(args, "--restricted") // keeps its own tools for files in the folders
 	}

@@ -51,7 +51,7 @@ func (s *Session) runEach(ctx context.Context) error {
 // when ctx is over, and when it prints nothing for as long as `quiet`. All of it is gone when this returns.
 func (s *Session) Once(ctx context.Context, argv []string, input *string, quiet time.Duration) (p Printed, err error) {
 	// What is around an agent ends with it, so each time has its own. A new place for that is made for each start, also after a crash
-	one := &Session{Agent: s.place.Agent(""), place: s.place, talks: s.talks, runner: s.runner, files: s.files, open: map[int]context.CancelFunc{}, uses: map[string]Use{}, allowed: map[string]bool{}}
+	one := s.runner.newSession(s.place, s.files, s.talks)
 	ctx, over := context.WithCancelCause(ctx)
 	defer over(nil)
 	in, inW, err := os.Pipe()
@@ -165,7 +165,7 @@ func Shown(said string) string { return shown(said) }
 // Trial is a test of an agent that is started for each message. `looks` starts it with Once, and says what came of it.
 func (r *Runner) Trial(ctx context.Context, job agents.Job, doing func(string), looks func(ctx context.Context, s *Session, folder string) error) (agents.Found, error) {
 	return r.trial(ctx, job, doing, func(ctx context.Context, t *tester, place *keep.Place, files []string) error {
-		s := &Session{Agent: place.Agent(""), place: place, talks: &talks{}, runner: r, files: files}
+		s := r.newSession(place, files, &talks{})
 		if err := looks(ctx, s, t.folder); err != nil {
 			if ctx.Err() != nil {
 				return context.Cause(ctx)
