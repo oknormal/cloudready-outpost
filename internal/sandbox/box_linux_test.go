@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -1107,5 +1108,51 @@ func TestPastaStderrAndSandboxDNS(t *testing.T) {
 		if err := cmd3.Wait(); err != nil || strings.TrimSpace(dnsOut.String()) == "" {
 			t.Errorf("DNS resolution inside sandbox failed: err=%v out=%q", err, dnsOut.String())
 		}
+	}
+}
+
+func TestPastaStderrSurvivesClosedExtraFDs(t *testing.T) {
+	_, c := computer(t)
+	cfg := c
+	cfg.Dir = filepath.Join(c.Dir, "../stderr-closed-fds")
+	b, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { b.Close() })
+	lb, ok := b.(*box)
+	if !ok {
+		t.Fatalf("expected *box, got %T", b)
+	}
+	realPasta := lb.pasta
+	wrapper := filepath.Join(t.TempDir(), "pasta-close-fds.sh")
+	// Close FDs 3..9 (where os/exec places ExtraFiles) without closing the shell's own script FD (10+).
+	script := "#!/bin/sh\nexec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-\nexec " + strconv.Quote(realPasta) + " \"$@\"\n"
+	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	lb.pasta = wrapper
+	errFile, err := os.CreateTemp(t.TempDir(), "closed-fds-stderr-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer errFile.Close()
+	cmd := b.Agent("sh", "-c", "echo CLOSED_FDS_ERR >&2")
+	cmd.Stderr = errFile
+	if err := b.Start(cmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	gotErr, err := os.ReadFile(errFile.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(gotErr)) != "CLOSED_FDS_ERR" {
+		t.Errorf("unexpected stderr when wrapper closed FDs >= 3: %q", gotErr)
+	}
+	if matches, _ := filepath.Glob(filepath.Join(lb.Dir, "stderr-*")); len(matches) != 0 {
+		t.Errorf("stderr handoff socket was not cleaned up: %v", matches)
 	}
 }

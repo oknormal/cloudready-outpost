@@ -1,13 +1,15 @@
 package settings
 
 import (
-	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"path/filepath"
 	"testing"
+
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 func TestProductOnlyMigrationKeepsPersonalRulesClosed(t *testing.T) {
 	s := store(t)
-	const folder = "/products/shop"
+	folder := filepath.Join(t.TempDir(), "products", "shop")
 	if _, err := s.Change(func(now *Settings) error {
 		now.Products = []Product{{ID: "shop", Name: "Shop", Folder: folder, Others: protocol.Yes}}
 		now.People = []Own{{ID: "person_restricted", Name: "Restricted", Commands: protocol.Never}}

@@ -595,13 +595,18 @@ func (b *box) Start(cmd *exec.Cmd) error {
 	state := filepath.Join(b.Dir, "state")
 	os.Remove(state)
 	// What pasta or bwrap says when it fails. Keep pasta's own stderr off an
-	// interactive TTY or agent *os.File by passing that file to sandbox-outer
-	// while pasta and bwrap write startup diagnostics into last.
+	// interactive TTY or agent *os.File by handing that file to sandbox-net
+	// over a one-shot Unix socket (SCM_RIGHTS) while pasta and bwrap write
+	// startup diagnostics into last. Using SCM_RIGHTS instead of ExtraFiles
+	// avoids newer pasta versions closing non-standard FDs >= 3 before exec.
 	last := &tail{}
 	if origFile, direct := cmd.Stderr.(*os.File); direct && origFile != nil {
-		fd := 3 + len(cmd.ExtraFiles)
-		cmd.ExtraFiles = append(cmd.ExtraFiles, origFile)
-		cmd.Env = append(slices.Clone(cmd.Env), fmt.Sprintf("%s=%d", agentStderrEnv, fd))
+		sockName, closeStderr, err := serveStderrFD(b.Dir, origFile)
+		if err != nil {
+			return err
+		}
+		defer closeStderr()
+		cmd.Env = append(slices.Clone(cmd.Env), fmt.Sprintf("%s=%s", agentStderrEnv, sockName))
 		cmd.Stderr = last
 	} else if cmd.Stderr == nil {
 		cmd.Stderr = last
@@ -751,8 +756,91 @@ var clean = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
 const (
 	keeperFile     = 100
 	agentErrFile   = 101
-	agentStderrEnv = "OUTPOST_AGENT_STDERR_FD"
+	agentStderrEnv = "OUTPOST_AGENT_STDERR_SOCK"
 )
+
+// serveStderrFD opens a one-shot Unix socket in dir that sends f via SCM_RIGHTS
+// to the first connector (sandbox-net). Calling the returned cleanup function
+// unblocks any pending accept, waits for the goroutine to exit, and removes the
+// socket file.
+func serveStderrFD(dir string, f *os.File) (string, func(), error) {
+	name := "stderr-" + newName()
+	sockPath := filepath.Join(dir, name)
+	l, err := Listen(sockPath)
+	if err != nil {
+		return "", nil, err
+	}
+	ul := l.(*net.UnixListener)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		conn, err := ul.AcceptUnix()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+		sendFD := func(fd int) {
+			rights := unix.UnixRights(fd)
+			_, _, _ = conn.WriteMsgUnix([]byte{1}, rights, nil)
+		}
+		if raw, err := f.SyscallConn(); err == nil {
+			_ = raw.Control(func(fd uintptr) {
+				sendFD(int(fd))
+			})
+		} else {
+			sendFD(int(f.Fd()))
+		}
+		runtime.KeepAlive(f)
+	}()
+	return name, func() {
+		ul.Close()
+		<-done
+		os.Remove(sockPath)
+	}, nil
+}
+
+func dialUnixInDir(dir, name string) (*net.UnixConn, error) {
+	folder, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer folder.Close()
+	addr := &net.UnixAddr{Name: fmt.Sprintf("/proc/self/fd/%d/%s", folder.Fd(), name), Net: "unix"}
+	return net.DialUnix("unix", nil, addr)
+}
+
+func receiveStderrFD(dir, name string) (int, error) {
+	conn, err := dialUnixInDir(dir, name)
+	if err != nil {
+		return -1, err
+	}
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	buf := make([]byte, 1)
+	oob := make([]byte, unix.CmsgSpace(4))
+	_, oobn, _, _, err := conn.ReadMsgUnix(buf, oob)
+	if err != nil {
+		return -1, err
+	}
+	msgs, err := unix.ParseSocketControlMessage(oob[:oobn])
+	if err != nil {
+		return -1, err
+	}
+	for _, msg := range msgs {
+		fds, err := unix.ParseUnixRights(&msg)
+		if err != nil {
+			return -1, err
+		}
+		if len(fds) > 0 {
+			for _, extra := range fds[1:] {
+				unix.Close(extra)
+			}
+			return fds[0], nil
+		}
+	}
+	return -1, errors.New("no stderr file descriptor received")
+}
 
 func isPastaNoiseLine(line string) bool {
 	return line == "Couldn't get any nameserver address" || strings.HasPrefix(line, "No routable interface for IPv")
@@ -868,17 +956,20 @@ func insideNet(dir string, argv []string) error {
 		return err
 	}
 	unix.FcntlInt(keeperFile, unix.F_SETFD, 0)
-	if raw := os.Getenv(agentStderrEnv); raw != "" {
+	if sockName := os.Getenv(agentStderrEnv); sockName != "" {
 		os.Unsetenv(agentStderrEnv)
-		if fd, err := strconv.Atoi(raw); err == nil && fd >= 3 {
-			if fd != agentErrFile {
-				if err := unix.Dup3(fd, agentErrFile, 0); err != nil {
-					return err
-				}
-				unix.Close(fd)
-			}
-			unix.FcntlInt(agentErrFile, unix.F_SETFD, 0)
+		fd, err := receiveStderrFD(dir, sockName)
+		if err != nil {
+			return err
 		}
+		if fd != agentErrFile {
+			if err := unix.Dup3(fd, agentErrFile, 0); err != nil {
+				unix.Close(fd)
+				return err
+			}
+			unix.Close(fd)
+		}
+		unix.FcntlInt(agentErrFile, unix.F_SETFD, 0)
 	}
 	// The keys that the person's session keeps in Linux, such as a login of Kerberos, aren't for the agent. From here on there is an empty place for them.
 	// Where Linux has none or doesn't allow this, nothing is there
