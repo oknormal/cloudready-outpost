@@ -194,6 +194,10 @@ func catalogOf(all []availableModel) []agents.ModelInfo {
 			if entry.Family != "" {
 				entry.Stability = agents.Stable
 				entry.Provider = "openai"
+			} else if major := codexMajor.FindStringSubmatch(m.ID); major != nil {
+				// A major-only name may be a rolling alias. Keep its version
+				// in the picker without ranking it against stable releases.
+				entry.Family, entry.Provider, entry.Stability = "gpt"+major[1], "openai", agents.PinOnly
 			} else if family, preview := ambiguousCodexFamily(m.ID); family != "" {
 				entry.Family, entry.Provider = family, "openai"
 				if preview {
@@ -338,11 +342,6 @@ var codexSuffix = regexp.MustCompile(`^gpt-[0-9]{1,6}\.[0-9]{1,6}(-codex|-astra|
 func ambiguousCodexFamily(id string) (string, bool) {
 	parts := codexSuffix.FindStringSubmatch(id)
 	if parts == nil {
-		// A major-only name may be a rolling alias. It belongs in the
-		// family picker but supplies no evidence for release ordering.
-		if m := codexMajor.FindStringSubmatch(id); m != nil {
-			return "gpt" + m[1], false
-		}
 		return "", false
 	}
 	family := "gpt"

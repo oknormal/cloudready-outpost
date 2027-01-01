@@ -518,6 +518,31 @@ func TestCodexProductChatEffortOnlyAndNonChatRolesDoNotEnforce(t *testing.T) {
 	}
 }
 
+func astraPolicy() *protocol.Policy {
+	p := personalPolicy("test-model", "low")
+	p.Schema = 2
+	p.Providers["codex"] = map[protocol.Role]protocol.RoleChoice{protocol.ChatRole: {Model: &protocol.ModelChoice{Provider: "openai", Family: "gpt-astra"}, Effort: "medium"}}
+	return p
+}
+
+func TestCodexLatestAstraPreflight(t *testing.T) {
+	r := codexHere(t, false, "--policy", "--versioned-models")
+	r.Job().Policy = astraPolicy()
+	r.Job().Role = protocol.ChatRole
+	r.Job().NewRun = func() (string, int64) { return "run_latest", 1 }
+	var report protocol.Runtime
+	r.Job().Report = func(m protocol.Runtime) { report = m }
+	if err := r.Verify(); err != nil {
+		t.Fatal(err)
+	}
+	if report.State != "verified" || report.Model != "gpt-6.3-astra" || report.RequestedModel != report.Model || report.Effort != "medium" || report.RequestedEffort != report.Effort {
+		t.Fatal(report)
+	}
+	if _, err := os.Stat(r.Home() + "/.codex/turn-start.json"); !os.IsNotExist(err) {
+		t.Fatal("verification sent a turn")
+	}
+}
+
 func TestRealCodexPersonalPreflight(t *testing.T) {
 	if os.Getenv("OUTPOST_TEST_CODEX_PREFERENCES") != "1" {
 		t.Skip("isolated installed-client check is opt-in")

@@ -57,3 +57,22 @@ func TestAstraAndSolMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestMajorNamesArePinOnly(t *testing.T) {
+	for _, suffix := range []string{"astra", "sol"} {
+		major, stable := "gpt-6-"+suffix, "gpt-6.3-"+suffix
+		all := catalogOf([]availableModel{{ID: major, Model: major}, {ID: stable, Model: stable}})
+		model := &protocol.ModelChoice{Provider: "openai", Family: "gpt-" + suffix}
+		p := &protocol.Policy{Schema: 2, Providers: map[string]map[protocol.Role]protocol.RoleChoice{"codex": {protocol.ChatRole: {Model: model}}}}
+		if _, err := agents.Resolve(p, "codex", protocol.ChatRole, all[:1], nil); err == nil {
+			t.Fatal("major-only catalog supplied Latest")
+		}
+		if got, err := agents.Resolve(p, "codex", protocol.ChatRole, all, nil); err != nil || got.Model.ID != stable {
+			t.Fatal(got, err)
+		}
+		model.ID = major
+		if got, err := agents.Resolve(p, "codex", protocol.ChatRole, all, nil); err != nil || got.Model.ID != major {
+			t.Fatal(got, err)
+		}
+	}
+}

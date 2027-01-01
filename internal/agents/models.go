@@ -30,6 +30,7 @@ const (
 	Unknown Stability = iota
 	Stable
 	Preview
+	PinOnly // Known rolling name. It neither ranks nor obscures stable releases.
 )
 
 var missingRelease = errors.New("This provider does not report stable model tiers and release order. Choose a specific model ID")
@@ -66,7 +67,7 @@ func Resolve(policy *protocol.Policy, provider string, role protocol.Role, catal
 		var newest int64
 		tied := false
 		for _, m := range catalog {
-			if m.Hidden || m.Family != choice.Model.Family || choice.Model.Provider != "" && m.Provider != choice.Model.Provider || m.Stability == Preview {
+			if m.Hidden || m.Stability == PinOnly || m.Family != choice.Model.Family || choice.Model.Provider != "" && m.Provider != choice.Model.Provider || m.Stability == Preview {
 				continue
 			}
 			if m.Stability != Stable || m.ReleaseOrder <= 0 || m.ID == "" || m.Canonical != m.ID {
@@ -87,7 +88,7 @@ func Resolve(policy *protocol.Policy, provider string, role protocol.Role, catal
 		var newest int64
 		tied := false
 		for _, m := range catalog {
-			if m.Hidden || m.Stability == Preview {
+			if m.Hidden || m.Stability == PinOnly || m.Stability == Preview {
 				continue
 			}
 			if m.Tier == "" {
