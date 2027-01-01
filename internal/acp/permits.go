@@ -244,7 +244,9 @@ var (
 		allowed blocked hidden recursive needed next revise branch view show level detail risk security safety interactive background wait until user model message locale region country`)
 	turned = regexp.MustCompile(`^(-?[\d.]+|true|false|null|"[\d.,:-]*"|\[\]|\{\})$`)
 	// files are the names for one.
-	files = []string{"path", "file_path", "filePath", "absolute_path", "notebook_path", "source", "destination", "old_path", "new_path", "filename", "fileName", "file_name", "file", "target_file", "targetFile", "target"}
+	files = []string{"path", "Path", "file_path", "filePath", "FilePath", "absolute_path", "AbsolutePath", "notebook_path", "source", "destination", "old_path", "new_path", "filename", "fileName", "file_name", "file", "target_file", "targetFile", "TargetFile", "target"}
+	// commandKeys are the names under which agents pass a shell command or argv.
+	commandKeys = []string{"command", "cmd", "CommandLine", "commandLine", "command_line", "cmdline"}
 	// prose are words in the name of a text for people or a model, which can be about a command.
 	prose = []string{"title", "description", "reason", "explanation", "justification", "prompt", "question", "thought", "thinking", "message", "summary", "goal", "note", "topic", "query", "body", "comment", "todo", "todos"}
 	// folders are the last words in the name of one.
@@ -283,7 +285,7 @@ func (u Use) runs(in input, paths []string) bool {
 	if u.Kind == "execute" {
 		return true
 	}
-	if empty(in["command"]) && empty(in["cmd"]) {
+	if !in.hasCommand() {
 		return false
 	}
 	return !(u.changes() || u.Kind == "read" || len(paths) > 0) || !slices.Contains(verbs, in.verb()) || len(in.words()) > 0
@@ -804,9 +806,29 @@ func plain(v jsontext.Value) string {
 	return string(v)
 }
 
+func (in input) hasCommand() bool {
+	for _, name := range commandKeys {
+		if !empty(in[name]) {
+			return true
+		}
+	}
+	return false
+}
+
 // command is a text for a shell, or a program with its arguments.
 func (in input) command() (string, bool) {
-	for _, name := range []string{"command", "cmd"} {
+	var seen string
+	for _, name := range commandKeys {
+		if empty(in[name]) {
+			continue
+		}
+		raw := string(in[name])
+		if seen != "" && seen != raw {
+			return "", false
+		}
+		seen = raw
+	}
+	for _, name := range commandKeys {
 		var argv []string
 		if json.Unmarshal(in[name], &argv) == nil && len(argv) > 0 {
 			if len(in.words()) > 0 {
@@ -815,8 +837,8 @@ func (in input) command() (string, bool) {
 			return commands.Started(argv)
 		}
 	}
-	text := in.text("command", "cmd")
-	if strings.TrimSpace(text) == "" || !empty(in["command"]) && !empty(in["cmd"]) && string(in["command"]) != string(in["cmd"]) {
+	text := in.text(commandKeys...)
+	if strings.TrimSpace(text) == "" {
 		return "", false
 	}
 	joined := text // as a shell reads it when the agent only puts the words behind each other
@@ -873,7 +895,7 @@ func (in input) others(command string) (list []string, clear bool) {
 	is := commands.Look(command)
 	for _, name := range slices.Sorted(maps.Keys(in)) {
 		parts := parts(name)
-		if len(parts) == 0 || empty(in[name]) || slices.Contains([]string{"command", "cmd", "env", "environment"}, name) || slices.Contains(in.words(), name) || isProse(parts) ||
+		if len(parts) == 0 || empty(in[name]) || slices.Contains(commandKeys, name) || slices.Contains([]string{"env", "environment"}, name) || slices.Contains(in.words(), name) || isProse(parts) ||
 			slices.Contains(folders, strings.TrimSuffix(parts[len(parts)-1], "s")) || turned.MatchString(string(in[name])) || name == "shell" && commands.IsShell(in.text(name)) {
 			continue
 		}
@@ -906,7 +928,7 @@ func isProse(parts []string) bool {
 }
 
 func (in input) folder() string {
-	return in.text("cwd", "workdir", "working_directory", "workingDirectory", "directory", "dir_path")
+	return in.text("cwd", "Cwd", "workdir", "working_directory", "workingDirectory", "WorkingDirectory", "directory", "Directory", "dir_path")
 }
 
 // files are what it has under the name of one, also several, and those with more about each. `withFolders`, those count too.
@@ -974,7 +996,7 @@ func (u Use) paths(in input, project string) (list []string) {
 			add(c.Path)
 		}
 	}
-	for _, path := range in.files(u.Kind != "execute" && empty(in["command"]) && empty(in["cmd"])) {
+	for _, path := range in.files(u.Kind != "execute" && !in.hasCommand()) {
 		add(path)
 	}
 	if u.changes() { // whatever is under such a name is a file then

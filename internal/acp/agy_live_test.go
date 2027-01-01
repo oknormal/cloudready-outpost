@@ -88,7 +88,13 @@ func TestLocalAntigravity(t *testing.T) {
 		t.Log("isolated agy auth command completed")
 		return
 	}
-	job.TestCheck = func(c agents.TestCheck) { t.Log(c.ID, c.State) }
+	job.TestCheck = func(c agents.TestCheck) {
+		if len(c.Commands) > 0 {
+			t.Log(c.ID, c.State, c.Commands)
+		} else {
+			t.Log(c.ID, c.State)
+		}
+	}
 	found, err := r.Test(t.Context(), job, func(string) {})
 	t.Log(found.Can)
 	if len(found.Refused) > 0 {

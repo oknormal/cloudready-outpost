@@ -281,7 +281,12 @@ func TestWhatAQuestionIsAbout(t *testing.T) {
 		`{"rawInput":{"command":"ls","env":{"PATH":"/a","DEBUG":1,"X":["/b"]}}}`:            "PATH=/a X='[\"/b\"]' ls||",
 		`{"rawInput":{"command":"ls","env":[["PATH","/a"]]}}`:                               "env='[[\"PATH\",\"/a\"]]' ls||",
 		`{"rawInput":{"command":"ls","environment":[{"name":"PATH","value":"/a"}]}}`:        "PATH=/a ls||",
+		`{"rawInput":{"CommandLine":"git status","Cwd":"/a","WaitMsBeforeAsync":5000,"toolSummary":"Check git"}}`: "git status|/a|",
+		`{"rawInput":{"commandLine":"pwd","WorkingDirectory":"/a"}}`:                                              "pwd|/a|",
+		`{"rawInput":{"command_line":"outpost status"}}`:                                                          "outpost status||",
+		`{"rawInput":{"command":"pwd","CommandLine":"rm -rf /"}}`:                                                 "||",
 		`{"locations":[{"path":"/a/b/c.go"}],"rawInput":{"path":"c.go"}}`:                   "||/a/b/c.go,c.go",
+		`{"rawInput":{"Path":"/a/b.go"}}`:                                                                         "||/a/b.go",
 		`{"locations":[{"path":"/a/b.go","line":3}],"content":[{"type":"diff","path":"/a/c.go"}],"rawInput":{"path":"b.go","file_path":"/a/c.go","new_path":"/d"}}`: "||/a/b.go,/a/c.go,/d",
 	} {
 		var u Use
