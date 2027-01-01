@@ -16,10 +16,12 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -604,7 +606,16 @@ func (b *box) Start(cmd *exec.Cmd) error {
 	} else if cmd.Stderr == nil {
 		cmd.Stderr = last
 	} else {
-		cmd.Stderr = io.MultiWriter(&pastaFilter{dst: cmd.Stderr}, last)
+		stderrDst := cmd.Stderr
+		if sameWriter(cmd.Stdout, cmd.Stderr) {
+			// os/exec only serializes Stdout and Stderr when they are identical.
+			// Wrapping Stderr with pastaFilter breaks that equality, so serialize
+			// both explicitly to preserve os/exec's single-writer guarantee.
+			shared := &lockedWriter{w: cmd.Stdout}
+			cmd.Stdout = shared
+			stderrDst = shared
+		}
+		cmd.Stderr = io.MultiWriter(&pastaFilter{dst: stderrDst}, last)
 	}
 	b.letGo()
 	result := make(chan error)
@@ -760,6 +771,26 @@ func stripPastaNoise(text string) string {
 		kept = append(kept, l)
 	}
 	return strings.TrimSpace(strings.Join(kept, "\n"))
+}
+
+// lockedWriter serializes concurrent writes when Stdout and Stderr share a writer.
+type lockedWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
+}
+
+func sameWriter(a, b io.Writer) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
+	return ta == tb && ta.Comparable() && a == b
 }
 
 // pastaFilter strips pasta's leading network-startup warnings from non-file

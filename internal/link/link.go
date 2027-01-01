@@ -125,7 +125,9 @@ func (l *Link) Renew() {
 
 // Run stays connected until ctx ends, or until there is no use in trying again: ErrLoggedOut or ErrTooOld.
 func (l *Link) Run(ctx context.Context) error {
-	woke, network := l.watch(ctx)
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	woke, network := l.watch(watchCtx)
 	for tries := 0; ; {
 		l.side.Changed(Status{State: Connecting})
 		lasted, err := l.once(ctx, woke)
@@ -142,7 +144,7 @@ func (l *Link) Run(ctx context.Context) error {
 		if errors.Is(err, errRenew) || errors.Is(err, errWoke) {
 			continue
 		}
-		pause := l.times.Pauses[min(tries, len(l.times.Pauses)-1)]
+		pause := l.pauseAt(tries, len(l.times.Pauses)-1)
 		pause = time.Duration(float64(pause) * (0.5 + rand.Float64())) // so that not all computers come back in the same second
 		tries++
 		var wait waitError
@@ -337,7 +339,7 @@ func (l *Link) greeted(answer *http.Response, version int) error {
 				return olderError(older)
 			}
 		}
-		if slices.Max(speaks.Speaks) > protocol.Version {
+		if len(speaks.Speaks) > 0 && slices.Max(speaks.Speaks) > protocol.Version {
 			return ErrTooOld
 		}
 		return waitError{"CloudReady is older than this version of Outpost, and is probably about to be updated", l.times.Wait}
@@ -353,13 +355,20 @@ func (l *Link) pause(answer *http.Response) time.Duration {
 	return l.times.Wait
 }
 
+func (l *Link) pauseAt(tries, capIndex int) time.Duration {
+	if len(l.times.Pauses) == 0 {
+		return time.Second
+	}
+	return l.times.Pauses[min(tries, len(l.times.Pauses)-1, max(capIndex, 0))]
+}
+
 // say sends what is in the outbox, one after another, and a sign of life when there is nothing. It ends with the connection, and says why when it was
 // the one that noticed.
 func (l *Link) say(ctx context.Context, connection string, version int) error {
 	alive := time.NewTimer(l.times.Alive)
 	defer alive.Stop()
 	for {
-		m, changed := l.out.first()
+		m, gen, changed := l.out.first()
 		if m == nil {
 			select {
 			case <-changed:
@@ -375,7 +384,7 @@ func (l *Link) say(ctx context.Context, connection string, version int) error {
 			if err := l.send(ctx, connection, version, m); err != nil {
 				return err
 			}
-			l.out.done()
+			l.out.done(gen)
 		}
 		alive.Reset(l.times.Alive)
 	}
@@ -389,7 +398,7 @@ func (l *Link) send(ctx context.Context, connection string, version int, m proto
 		return nil
 	}
 	for tries := 0; ; tries++ {
-		pause := l.times.Pauses[min(tries, len(l.times.Pauses)-1, 4)]
+		pause := l.pauseAt(tries, 4)
 		status, answer := 0, (*http.Response)(nil)
 		one, done := context.WithTimeout(ctx, l.times.Request)
 		answer, err = l.client.post(one, "/connection/"+connection, data)

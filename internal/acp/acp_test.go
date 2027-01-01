@@ -98,7 +98,7 @@ func (r *try) Project(string) error         { return nil }
 func (r *try) Wake()                        {}
 func (r *try) Interrupted() <-chan struct{} { return r.now }
 func (r *try) Notified() <-chan struct{}    { return r.sent }
-func (r *try) Reconnected() <-chan struct{} { return r.back }
+func (r *try) Reconnected() <-chan struct{} { r.mu.Lock(); defer r.mu.Unlock(); return r.back }
 
 // Ask says what the test wants, or waits until the question is taken back.
 func (r *try) Ask(ctx context.Context, of protocol.Asked, exact, folder string, _ ...protocol.Why) (agents.Answer, error) {

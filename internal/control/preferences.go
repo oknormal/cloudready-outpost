@@ -158,6 +158,10 @@ func (c *Control) inspectPolicy(scope *productLink, m protocol.Inspect) {
 }
 func policyImpact(a *agent, m protocol.Inspect) protocol.Impact {
 	impact := protocol.Impact{Start: m.Start, Request: m.Request, Runs: []protocol.RunImpact{}}
+	if m.Policy == nil {
+		impact.Why = "Product settings are missing"
+		return impact
+	}
 	if a == nil || a.ctx.Err() != nil {
 		impact.Why = "This agent has ended"
 		return impact
@@ -187,7 +191,7 @@ func policyImpact(a *agent, m protocol.Inspect) protocol.Impact {
 }
 func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 	a := c.findOn(scope, m.Start)
-	if a == nil {
+	if a == nil || m.Policy == nil {
 		return
 	}
 	report := func(runtime *protocol.Runtime, role protocol.Role, provider string, refine *protocol.RoleChoice, state, detail string) {
@@ -268,7 +272,7 @@ func (c *Control) applyHeld(a *agent) bool {
 // The controller lock is held. Busy work, approvals and descendants must finish first.
 func (c *Control) applyIfSafe(a *agent) {
 	pending := a.apply
-	if pending == nil || c.applyHeld(a) || a.ctx.Err() != nil || a.working || a.left || len(a.helpers) > 0 || len(a.asks) > 0 || len(a.needs) > 0 || a.state != protocol.Running || a.runtime != nil && a.runtime.State == "paused" {
+	if pending == nil || c.applyHeld(a) || a.ctx.Err() != nil || a.working || a.left || a.due || a.anew || len(a.helpers) > 0 || len(a.asks) > 0 || len(a.needs) > 0 || a.state != protocol.Running || a.runtime != nil && a.runtime.State == "paused" {
 		return
 	}
 	if a.runtime == nil || a.runtime.Run != pending.run {
@@ -323,16 +327,18 @@ func (c *Control) applyIfSafe(a *agent) {
 			}
 			pending.checking = false
 			if err != nil {
-				r := *a.runtime
-				r.Request, r.Replaces = pending.request, ""
-				r.Revision = pending.policy.Revision
-				r.State = "failed"
-				r.Detail = "The replacement could not be verified; the current session was preserved"
-				c.sendFor(a, r)
+				if a.runtime != nil {
+					r := *a.runtime
+					r.Request, r.Replaces = pending.request, ""
+					r.Revision = pending.policy.Revision
+					r.State = "failed"
+					r.Detail = "The replacement could not be verified; the current session was preserved"
+					c.sendFor(a, r)
+				}
 				a.apply = nil
 				return
 			}
-			if c.applyHeld(a) || a.working || a.left || len(a.helpers) > 0 || len(a.asks) > 0 || len(a.needs) > 0 || a.state != protocol.Running || a.runtime == nil || a.runtime.State == "paused" || a.runtime.Run != pending.run {
+			if c.applyHeld(a) || a.working || a.left || a.due || a.anew || len(a.helpers) > 0 || len(a.asks) > 0 || len(a.needs) > 0 || a.state != protocol.Running || a.runtime == nil || a.runtime.State == "paused" || a.runtime.Run != pending.run {
 				return
 			}
 			pending.ready = true

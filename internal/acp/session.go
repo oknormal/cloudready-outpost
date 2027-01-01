@@ -147,6 +147,7 @@ type Session struct {
 	limited  func()        // takes back that it is at its limit
 
 	reading sync.Mutex
+	runID   string                     // active run id for CloudReady tool calls
 	text    strings.Builder            // what it wrote since its last use of a tool
 	last    string                     // the same before that, when it wrote nothing since
 	open    map[int]context.CancelFunc // the questions of this turn
@@ -362,7 +363,7 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 	}()
 	s.offers()
 	s.sockets = map[string]string{}
-	s.tools.Run = func() string { return s.Job.Run }
+	s.tools.Run = s.CurrentRun
 	cloudready := s.tools.Serve
 	if s.Job.Tools != nil {
 		cloudready = s.Job.Tools
@@ -459,7 +460,7 @@ func (s *Session) live(ctx context.Context) error {
 	if err := s.begin(ctx); err != nil {
 		return err
 	}
-	s.Host.Running(s.session)
+	s.Host.Running(s.Before())
 	if _, native := s.way.(NativeTurns); native {
 		turns, err := s.chat.EnableTurns(ctx)
 		if err != nil {
@@ -580,14 +581,12 @@ func (s *Session) first() []chat.Block {
 
 // instructions are those of Outpost and, with `all`, those of the person and of the project after them.
 func (s *Session) instructions(all bool) string {
-	text := func() string { return keep.Instructions(s.Job, s.Found, s.Project.Now(), s.Box, s.Page != nil) }
+	job := s.Job
 	if !all { // the agent writes down what is said to it, and these stay as they are
-		job := s.Job
-		defer func() { s.Job = job }()
-		s.Job.Settings.Prompt, s.Job.Browser.Instructions = "", ""
-		return text()
+		job.Settings.Prompt, job.Browser.Instructions = "", ""
+		return keep.Instructions(job, s.Found, s.Project.Now(), s.Box, s.Page != nil)
 	}
-	whole := keep.WithPrompt(s.Job, text())
+	whole := keep.WithPrompt(job, keep.Instructions(job, s.Found, s.Project.Now(), s.Box, s.Page != nil))
 	if of := s.OfProject(s.Project.Now()); of != "" {
 		whole += "\n" + of + "\n"
 	}

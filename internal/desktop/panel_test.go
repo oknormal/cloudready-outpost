@@ -393,7 +393,9 @@ func TestSettingsCanNotOpen(t *testing.T) {
 func TestAPageOfTheSettings(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p, f := withFrame()
-		if err := p.comes(window.Open{Page: "agents"}); err != nil || !f.apart || f.open || f.opens[0].Page != "agents" {
+		err := p.comes(window.Open{Page: "agents"})
+		synctest.Wait()
+		if err != nil || !f.apart || f.open || f.opens[0].Page != "agents" {
 			t.Errorf("%v %+v", err, f.opens)
 		}
 	})

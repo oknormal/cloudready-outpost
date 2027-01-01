@@ -81,6 +81,16 @@ func (c *Control) restartNext() bool {
 		return true
 	}
 	c.log("Restarting %s", a.about())
+	if a.anew && a.back != nil {
+		// Wait for an in-flight replacement restart rather than overwriting its channel.
+		back := a.back
+		c.mu.Unlock()
+		select {
+		case <-back:
+		case <-a.gone:
+		}
+		return true
+	}
 	back := make(chan struct{})
 	a.back, a.anew = back, true
 	if a.end != nil {

@@ -10,6 +10,7 @@ import (
 // Outbox has the messages that still have to go to CloudReady, in the order in which things happened.
 type Outbox struct {
 	mu      sync.Mutex
+	gen     uint64
 	waiting []protocol.FromComputer
 	changed chan struct{}
 }
@@ -28,6 +29,7 @@ func (o *Outbox) Put(m protocol.FromComputer) {
 func (o *Outbox) Restart(with ...protocol.FromComputer) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.gen++
 	o.waiting = with
 	o.tell()
 }
@@ -49,19 +51,22 @@ func (o *Outbox) Empty(ctx context.Context) {
 	}
 }
 
-// first gives the oldest, if there is one, and a channel that closes when something changes.
-func (o *Outbox) first() (protocol.FromComputer, <-chan struct{}) {
+// first gives the oldest, if there is one, its outbox generation, and a channel that closes when something changes.
+func (o *Outbox) first() (protocol.FromComputer, uint64, <-chan struct{}) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if len(o.waiting) == 0 {
-		return nil, o.changed
+		return nil, o.gen, o.changed
 	}
-	return o.waiting[0], o.changed
+	return o.waiting[0], o.gen, o.changed
 }
 
-func (o *Outbox) done() {
+func (o *Outbox) done(gen uint64) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if o.gen != gen || len(o.waiting) == 0 {
+		return
+	}
 	o.waiting = o.waiting[1:]
 	o.tell()
 }

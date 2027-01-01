@@ -1773,6 +1773,7 @@ func (h host) Running(session string) {
 		h.a.back, h.a.due = nil, false
 		h.c.log("Restarted %s", h.a.about())
 		h.c.tell()
+		h.c.applyIfSafe(h.a)
 	}
 	if h.a.state != protocol.Starting {
 		return

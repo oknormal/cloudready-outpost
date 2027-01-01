@@ -287,7 +287,11 @@ func copied(from, to string) error {
 		return err
 	}
 	_, err = io.Copy(out, in)
-	return errors.Join(err, out.Chmod(0o755), out.Sync(), out.Close())
+	err = errors.Join(err, out.Chmod(0o755), out.Sync(), out.Close())
+	if err != nil {
+		os.Remove(to)
+	}
+	return err
 }
 
 func name() string {

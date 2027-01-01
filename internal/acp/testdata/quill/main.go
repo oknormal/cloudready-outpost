@@ -240,6 +240,10 @@ func (q *quill) got(l line) {
 	}
 	switch l.Method {
 	case "initialize":
+		if has("--crash-on-init") {
+			fmt.Fprintln(os.Stderr, "Authentication required")
+			os.Exit(3)
+		}
 		sessions := map[string]any{}
 		if !has("--forgets") {
 			sessions["resume"] = map[string]any{}
@@ -247,6 +251,15 @@ func (q *quill) got(l line) {
 		q.send(map[string]any{"id": l.ID, "result": map[string]any{"protocolVersion": 1, "agentInfo": map[string]any{"name": "quill", "version": "1.0"},
 			"agentCapabilities": map[string]any{"loadSession": false, "sessionCapabilities": sessions}}})
 	case "session/new":
+		if has("--crash-on-discover") && len(p.Servers) == 0 {
+			fmt.Fprintln(os.Stderr, "Quill crashed during discovery")
+			os.Exit(3)
+		}
+		if has("--hang-on-discover") && len(p.Servers) == 0 {
+			// Sleep until killed so tests can exercise timeout & cancellation cleanly.
+			time.Sleep(time.Hour)
+			return
+		}
 		if _, err := os.ReadFile(filepath.Join(home(), "login")); err != nil {
 			no(-32000, "Authentication required")
 			return
@@ -264,6 +277,10 @@ func (q *quill) got(l line) {
 		q.session = p.Session
 		q.send(map[string]any{"id": l.ID, "result": sessionMeta(map[string]any{})})
 	case "session/set_config_option":
+		if has("--crash-on-config") {
+			fmt.Fprintln(os.Stderr, "Quill crashed during set_config_option")
+			os.Exit(3)
+		}
 		if has("--reject-config") {
 			no(-32602, "config option rejected")
 			return
@@ -276,6 +293,10 @@ func (q *quill) got(l line) {
 		}
 		q.send(map[string]any{"id": l.ID, "result": map[string]any{"configOptions": configOptions()}})
 	case "session/set_model":
+		if has("--crash-on-config") {
+			fmt.Fprintln(os.Stderr, "Quill crashed during set_model")
+			os.Exit(3)
+		}
 		if has("--reject-config") {
 			no(-32602, "model rejected")
 			return
@@ -390,6 +411,14 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				}
 			}
 			q.uses(with)
+			if has("--crash-on-tool") {
+				marker := filepath.Join(home(), "crashed-tool")
+				if _, err := os.Stat(marker); err != nil {
+					os.WriteFile(marker, nil, 0o600)
+					fmt.Fprintln(os.Stderr, "Quill crashed mid-tool-call")
+					os.Exit(3)
+				}
+			}
 			result := q.tool(parts[0], parts[1], parts[2])
 			if m := regexp.MustCompile("joined without spaces, and nothing else: (w[a-z0-9]+) (w[a-z0-9]+)").FindStringSubmatch(result); m != nil && !has("--ignore-queue") {
 				result = m[1] + m[2]

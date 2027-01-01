@@ -360,7 +360,7 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 			w.discover(ctx)
 		}
 		if is.Model != "" && is.Effort != nil {
-			w.Job.Run, w.Job.Generation = w.run, w.generation
+			w.SetRun(w.run)
 			if !w.report("verified", "", is.Model, is.Effort) {
 				is.Model, is.Effort = "", nil
 			}

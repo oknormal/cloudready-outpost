@@ -99,6 +99,26 @@ func (s *Session) Opened(id string, fresh bool) {
 	s.session, s.fresh = id, fresh
 }
 
+// SetRun records the active run id for tool calls without racing with bridge readers.
+func (s *Session) SetRun(run string) {
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	s.runID = run
+}
+
+// CurrentRun returns the active run id for CloudReady tool calls.
+func (s *Session) CurrentRun() string {
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	if s.runID != "" {
+		return s.runID
+	}
+	if s.Agent != nil {
+		return s.Job.Run
+	}
+	return ""
+}
+
 // RunsWith records what the client reported for the session it just opened.
 func (s *Session) RunsWith(runtime chat.Runtime) {
 	s.reading.Lock()
@@ -173,12 +193,12 @@ func (s protocolOf) Prompt(ctx context.Context, blocks []chat.Block) (string, er
 	for _, b := range blocks {
 		prompt = append(prompt, b.Raw)
 	}
-	err := s.Ask(ctx, "session/prompt", map[string]any{"sessionId": s.session, "prompt": prompt}, &end)
+	err := s.Ask(ctx, "session/prompt", map[string]any{"sessionId": s.Before(), "prompt": prompt}, &end)
 	return end.Why, err
 }
 
 func (s protocolOf) Cancel(context.Context) {
-	s.Tell("session/cancel", map[string]any{"sessionId": s.session})
+	s.Tell("session/cancel", map[string]any{"sessionId": s.Before()})
 }
 
 // servers have variables, because the protocol wants a list of them.
@@ -223,7 +243,7 @@ func (s protocolOf) Begin(ctx context.Context) error {
 		return err
 	}
 	session := map[string]any{"cwd": s.Project.Now(), "mcpServers": servers}
-	if s.session != "" {
+	if before := s.Before(); before != "" {
 		how := ""
 		if len(is.Can.Sessions.Resume) > 0 && !slices.Contains([]string{"null", "false"}, string(is.Can.Sessions.Resume)) {
 			how = "session/resume"
@@ -231,12 +251,11 @@ func (s protocolOf) Begin(ctx context.Context) error {
 			how = "session/load"
 		}
 		if how != "" {
-			session["sessionId"] = s.session
+			session["sessionId"] = before
 			var resumed sessionResponse
 			err := s.talk.ask(ctx, how, session, &resumed)
 			if err == nil {
-				s.configureSession(ctx, resumed.Options, resumed.Models)
-				return nil
+				return s.configureSession(ctx, resumed.Options, resumed.Models)
 			}
 			var no *Wrong
 			if !errors.As(err, &no) || no.Code == NeedsLogin {
@@ -254,8 +273,7 @@ func (s protocolOf) Begin(ctx context.Context) error {
 		return errors.New("it opened no session")
 	}
 	s.Opened(made.ID, true)
-	s.configureSession(ctx, made.Options, made.Models)
-	return nil
+	return s.configureSession(ctx, made.Options, made.Models)
 }
 
 // Got is each request and each notification of the agent.
@@ -376,10 +394,22 @@ func extractSessionConfig(options []discoveryOption, models sessionModels) (mode
 }
 
 // configureSession applies optional chat startup preferences and records observed
-// runtime metadata. Missing controls or provider rejections fall back cleanly.
-func (s protocolOf) configureSession(ctx context.Context, options []discoveryOption, models sessionModels) {
+// runtime metadata. Missing controls or provider rejections fall back cleanly,
+// while transport crashes, auth failures, and cancellations propagate.
+func (s protocolOf) configureSession(ctx context.Context, options []discoveryOption, models sessionModels) error {
 	modelOptID, observedModel, effortOptID, observedEffort := extractSessionConfig(options, models)
 	var wantModel, wantEffort string
+	sessionID := s.Before()
+	configErr := func(err error) error {
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
+		var no *Wrong
+		if !errors.As(err, &no) || no.Code == NeedsLogin {
+			return err
+		}
+		return nil
+	}
 	if s.Job.Helps == "" && (s.Job.Role == "" || s.Job.Role == protocol.ChatRole) && (s.Job.Policy != nil || s.Job.Refine != nil) {
 		var choice protocol.RoleChoice
 		if s.Job.Policy != nil {
@@ -403,7 +433,10 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 				var updated struct {
 					Options []discoveryOption `json:"configOptions"`
 				}
-				if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": s.session, "configId": modelOptID, "value": wantModel}, &updated); err != nil {
+				if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": sessionID, "configId": modelOptID, "value": wantModel}, &updated); err != nil {
+					if fatal := configErr(err); fatal != nil {
+						return fatal
+					}
 					s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
 				} else if len(updated.Options) > 0 {
 					options = updated.Options
@@ -412,7 +445,10 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 					observedModel = wantModel
 				}
 			case len(models.Available) > 0 || models.Current != "":
-				if err := s.Ask(ctx, "session/set_model", map[string]any{"sessionId": s.session, "modelId": wantModel}, nil); err != nil {
+				if err := s.Ask(ctx, "session/set_model", map[string]any{"sessionId": sessionID, "modelId": wantModel}, nil); err != nil {
+					if fatal := configErr(err); fatal != nil {
+						return fatal
+					}
 					s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
 				} else {
 					observedModel = wantModel
@@ -426,7 +462,10 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 				var updated struct {
 					Options []discoveryOption `json:"configOptions"`
 				}
-				if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": s.session, "configId": effortOptID, "value": wantEffort}, &updated); err != nil {
+				if err := s.Ask(ctx, "session/set_config_option", map[string]any{"sessionId": sessionID, "configId": effortOptID, "value": wantEffort}, &updated); err != nil {
+					if fatal := configErr(err); fatal != nil {
+						return fatal
+					}
 					s.Host.Log("%s could not set startup reasoning effort %q (%v); continuing with default", s.Job.Kind.Name, wantEffort, err)
 				} else if len(updated.Options) > 0 {
 					options = updated.Options
@@ -453,7 +492,7 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 	if s.Job.Report != nil && observedModel != "" && observedEffort != "" {
 		valid := (protocol.RoleChoice{Model: &protocol.ModelChoice{ID: observedModel}, Effort: observedEffort}).CheckOverride() == nil
 		if valid {
-			run, gen := s.Job.Run, s.Job.Generation
+			run, gen := s.CurrentRun(), s.Job.Generation
 			if s.Job.NewRun != nil {
 				run, gen = s.Job.NewRun()
 			}
@@ -461,7 +500,7 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 				gen = 1
 			}
 			if run != "" {
-				s.Job.Run, s.Job.Generation = run, gen
+				s.SetRun(run)
 				var rev int64
 				if s.Job.Policy != nil {
 					rev = s.Job.Policy.Revision
@@ -503,12 +542,19 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 			}
 		}
 	}
+	return nil
 }
 
 // Discover reads ACP's initial configuration without sending a prompt.
 func (s protocolOf) Discover(ctx context.Context) (protocol.Inventory, error) {
 	var init can
 	if err := s.Ask(ctx, "initialize", map[string]any{"protocolVersion": speaks, "clientInfo": map[string]any{"name": keep.Own, "title": "Outpost", "version": s.runner.Version}, "clientCapabilities": map[string]any{"fs": map[string]any{"readTextFile": false, "writeTextFile": false}, "terminal": false}}, &init); err != nil {
+		if ctx.Err() != nil {
+			return protocol.Inventory{}, context.Cause(ctx)
+		}
+		if why := s.why(err); why != err {
+			return protocol.Inventory{}, why
+		}
 		return protocol.Inventory{}, errors.New("The agent could not initialize discovery")
 	}
 	if init.Version != speaks {
@@ -516,6 +562,14 @@ func (s protocolOf) Discover(ctx context.Context) (protocol.Inventory, error) {
 	}
 	var made sessionResponse
 	if err := s.Ask(ctx, "session/new", map[string]any{"cwd": s.Project.Now(), "mcpServers": []any{}}, &made); err != nil || made.ID == "" {
+		if ctx.Err() != nil {
+			return protocol.Inventory{}, context.Cause(ctx)
+		}
+		if err != nil {
+			if why := s.why(err); why != err {
+				return protocol.Inventory{}, why
+			}
+		}
 		return protocol.Inventory{}, errors.New("The agent could not open a discovery session")
 	}
 	return acpInventory(made.Options, made.Models), nil

@@ -98,7 +98,16 @@ func (a *Agent) Forget() {
 
 // Gate says whether a shell or git may start in the sandbox.
 func (a *Agent) Gate(ctx context.Context, is sandbox.Command) sandbox.Answer {
-	<-a.entered
+	if len(is.Argv) == 0 {
+		return sandbox.Answer{}
+	}
+	if a.entered != nil {
+		select {
+		case <-a.entered:
+		case <-ctx.Done():
+			return sandbox.Answer{}
+		}
+	}
 	is.Argv[0], is.Folder = commands.Named(is.Argv[0]), Resolved(is.Folder)
 	all := strings.Join(is.Argv, " ")
 	var quiet, set []string

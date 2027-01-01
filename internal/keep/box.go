@@ -121,6 +121,7 @@ func (a *Agent) Enter(work string, p Program) (own string, end func(), err error
 		})
 		a.entered = make(chan struct{})
 		if a.Box, err = a.makeBox(dir, p); err != nil {
+			close(a.entered)
 			return "", nil, NoBox(err)
 		}
 		close(a.entered)

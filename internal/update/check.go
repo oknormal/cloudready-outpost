@@ -86,6 +86,10 @@ func (r Release) Get(ctx context.Context, version, folder string, window bool) (
 		attested = attestedByGh
 	}
 	is := map[string]string{}
+	type staged struct {
+		from, to string
+	}
+	var ready []staged
 	for _, one := range assets(window) {
 		file := filepath.Join(came, one.asset)
 		sum, err := fetch(ctx, from+one.asset, file, largestProgram)
@@ -109,10 +113,18 @@ func (r Release) Get(ctx context.Context, version, folder string, window bool) (
 		if err := os.Chmod(file, 0o755); err != nil {
 			return nil, err
 		}
-		if err := os.Rename(file, filepath.Join(folder, one.name)); err != nil {
+		ready = append(ready, staged{from: file, to: filepath.Join(folder, one.name)})
+		is[one.name] = sum
+	}
+	var moved []string
+	for _, one := range ready {
+		if err := os.Rename(one.from, one.to); err != nil {
+			for _, p := range moved {
+				os.Remove(p)
+			}
 			return nil, err
 		}
-		is[one.name] = sum
+		moved = append(moved, one.to)
 	}
 	return is, nil
 }
@@ -189,6 +201,7 @@ func fetch(ctx context.Context, address, to string, most int64) (string, error) 
 		err = file.Sync()
 	}
 	if err = errors.Join(err, file.Close()); err != nil {
+		os.Remove(to)
 		return "", fmt.Errorf("%s couldn't be downloaded: %w", path.Base(address), err)
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
@@ -294,8 +307,15 @@ func unpack(packed, name, program string) error {
 		if err != nil {
 			return err
 		}
-		_, err = io.Copy(to, io.LimitReader(from, largestProgram))
-		return errors.Join(err, to.Close())
+		n, err := io.Copy(to, io.LimitReader(from, largestProgram+1))
+		if err == nil && n > largestProgram {
+			err = errors.New("it is too large")
+		}
+		err = errors.Join(err, to.Close())
+		if err != nil {
+			os.Remove(program)
+		}
+		return err
 	}
 	if strings.HasSuffix(packed, ".zip") {
 		all, err := zip.OpenReader(packed)
@@ -324,6 +344,7 @@ func unpack(packed, name, program string) error {
 	if err != nil {
 		return err
 	}
+	defer plain.Close()
 	for all := tar.NewReader(plain); ; {
 		one, err := all.Next()
 		if errors.Is(err, io.EOF) {

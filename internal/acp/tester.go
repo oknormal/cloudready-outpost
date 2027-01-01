@@ -126,7 +126,7 @@ func (r *Runner) looks(ctx context.Context, t *tester, place *keep.Place, files 
 				return err
 			}
 			t.began()
-			id, found.Version = s.session, cmp.Or(oneLine(s.version), found.Version)
+			id, found.Version = s.Before(), cmp.Or(oneLine(s.version), found.Version)
 			return lives(s)
 		}
 		err := s.run(ctx, place.Work)

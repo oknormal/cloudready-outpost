@@ -562,7 +562,10 @@ func (u *Updater) fetch(ctx context.Context, version string) (*Ready, error) {
 		case <-u.progress:
 		default:
 		}
-		u.progress <- p
+		select {
+		case u.progress <- p:
+		default:
+		}
 	})
 	sums, err := u.Get(ctx, version, folder, window)
 	remove(filepath.Join(folder, "gh"))

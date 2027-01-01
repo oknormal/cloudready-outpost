@@ -94,6 +94,9 @@ func (t *talk) ask(ctx context.Context, method string, params, result any) error
 		t.mu.Unlock()
 		return errGone
 	}
+	if t.waiting == nil {
+		t.waiting = map[string]chan Line{}
+	}
 	t.number++
 	id := fmt.Sprint(t.number)
 	t.waiting[id] = came
