@@ -189,7 +189,7 @@ func (w *way) Begin(ctx context.Context) error {
 			w.Opened(id, false)
 			return nil
 		}
-		if !answered(err) {
+		if w.Refreshing() || !answered(err) {
 			return err
 		}
 		w.Host.Log("Codex can't go on with its session, so it starts anew: %v", err)

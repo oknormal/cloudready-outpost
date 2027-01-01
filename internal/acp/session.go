@@ -48,6 +48,7 @@ const (
 
 // talks is what stays when the agent is started once more: its chat, and what it hasn't done yet.
 type talks struct {
+	refresh *chat.Heard // accepted from the transport but never sent to the client
 	chat    *chat.Chat
 	session string // of the agent, to go on with
 	changed bool   // it has that from an earlier Job, with other settings
@@ -129,22 +130,23 @@ type Session struct {
 	place  *keep.Place
 	files  []string // from the home folder
 
-	pid      int    // of the agent, or of what is around it
-	program  string // what it is, without what starts that
-	talk     *talk
-	way      Way
-	tools    *chat.Tools
-	sockets  map[string]string // by the names of the servers
-	pictures bool              // it takes them
-	fresh    bool              // it hasn't heard yet where it is
-	knows    bool              // the way tells it that when it begins
-	runtime  *chat.Runtime     // reported for this session before its first listen
-	turns    *chat.Turns
-	native   *nativeTurn   // protected by reading
-	steering chan struct{} // protected by reading
-	resets   time.Time     // when its limit is over, as the person was told
-	failed   func()        // takes back that a turn failed
-	limited  func()        // takes back that it is at its limit
+	pid       int    // of the agent, or of what is around it
+	program   string // what it is, without what starts that
+	talk      *talk
+	way       Way
+	tools     *chat.Tools
+	sockets   map[string]string // by the names of the servers
+	resumable bool
+	pictures  bool          // it takes them
+	fresh     bool          // it hasn't heard yet where it is
+	knows     bool          // the way tells it that when it begins
+	runtime   *chat.Runtime // reported for this session before its first listen
+	turns     *chat.Turns
+	native    *nativeTurn   // protected by reading
+	steering  chan struct{} // protected by reading
+	resets    time.Time     // when its limit is over, as the person was told
+	failed    func()        // takes back that a turn failed
+	limited   func()        // takes back that it is at its limit
 
 	reading sync.Mutex
 	runID   string                     // active run id for CloudReady tool calls
@@ -462,6 +464,16 @@ func (s *Session) why(err error) error {
 	return err
 }
 
+func (s *Session) canRefresh() bool {
+	if !s.resumable || s.Before() == "" {
+		return false
+	}
+	if provider, ok := s.way.(interface{ Busy() bool }); ok && provider.Busy() {
+		return false
+	}
+	return true
+}
+
 // live gives it one message after another.
 func (s *Session) live(ctx context.Context) error {
 	if err := s.begin(ctx); err != nil {
@@ -469,6 +481,7 @@ func (s *Session) live(ctx context.Context) error {
 	}
 	s.Host.Running(s.Before())
 	if _, native := s.way.(NativeTurns); native {
+		s.resumable = true
 		turns, err := s.chat.EnableTurns(ctx)
 		if err != nil {
 			return err
@@ -480,6 +493,11 @@ func (s *Session) live(ctx context.Context) error {
 	s.next = time.Time{} // one that was started again tries what is left at once
 	for {
 		var delivery *chat.Delivery
+		if s.refresh != nil {
+			next, delivery = s.refresh.Blocks, s.refresh.Delivery
+			s.refresh = nil
+			s.turn = next
+		}
 		if len(next) == 0 && len(s.left) == 0 {
 			next = s.waits()
 			s.turn = next
@@ -494,6 +512,12 @@ func (s *Session) live(ctx context.Context) error {
 			}
 			if s.Page != nil {
 				s.Page.Heard(heard.Content)
+			}
+			// Never interrupt a running turn or replay one. Carry only an unsubmitted
+			// delivery across the restart, using the existing session and turn sink.
+			if len(heard.Blocks) > 0 && len(s.left) == 0 && s.canRefresh() && s.tools.Changed(ctx) {
+				s.refresh = &heard
+				return errToolRefresh
 			}
 			next = heard.Blocks
 			delivery = heard.Delivery

@@ -88,6 +88,10 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		if errors.As(err, &failure) {
 			return err
 		}
+		if errors.Is(err, errToolRefresh) {
+			host.Log("Resuming %s with updated CloudReady tools", job.Kind.Name)
+			continue
+		}
 		if errors.Is(err, errStuck) { // what it was at is over, so there is nothing to continue
 			host.Log("%s went on after it was stopped, so it was ended, and is started again", job.Kind.Name)
 			its.turn, its.left = nil, nil
@@ -100,6 +104,8 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		its.crashed, again = true, true
 	}
 }
+
+var errToolRefresh = errors.New("CloudReady tools changed")
 
 // Help is one session with one message. A helper that crashes isn't started once more: the agent that asked hears it, and knows what to do.
 func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error) {

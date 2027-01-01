@@ -628,3 +628,26 @@ func TestLaunchCommandFromPATH(t *testing.T) {
 		}
 	})
 }
+
+func TestRefreshCachedToolsBetweenTurns(t *testing.T) {
+	r := computer(t, false)
+	r.ReleaseTools("cron", false)
+	r.start()
+	r.Say("quill cached before")
+	if strings.Contains(r.answers("before"), "retry") {
+		t.Fatal("unexpected one-time fields")
+	}
+	r.ReleaseTools("once", true)
+	r.Say("quill cached after\nquill turns")
+	got := r.answers("after")
+	for _, field := range []string{"propose_schedule", "once", "at", "retry", "resume", "2 turns"} {
+		if !strings.Contains(got, field) {
+			t.Fatal(got)
+		}
+	}
+	r.Say("quill turns")
+	r.answers("3 turns")
+	if strings.Count(strings.Join(r.Said(), "\n"), "after") != 1 {
+		t.Fatal(r.Said())
+	}
+}

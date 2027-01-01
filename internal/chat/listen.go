@@ -154,6 +154,13 @@ func (c *Chat) listen(ctx context.Context, args map[string]any) (h Heard, is str
 		return h, "", errors.New("CloudReady answered something that isn't known")
 	}
 	json.Unmarshal(r.Meta[gives], &is)
+	// The relay may have delivered the notification to a previous connection.
+	var release string
+	if json.Unmarshal(r.Meta["cloudready.dev/tools-release"], &release) == nil && release != "" {
+		if last := c.release.Swap(&release); last == nil || *last != release {
+			c.changes.Add(1)
+		}
+	}
 	h = Heard{Content: r.Content, Blocks: blocks(r.Content)}
 	if said := (Said{}); json.Unmarshal(r.Meta[words], &said) == nil {
 		h.Said = &said

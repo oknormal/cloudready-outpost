@@ -82,12 +82,14 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 			}
 		}
 	}
+	var refresh *incoming
 	resume, restarted := job.Resume, job.Resume != ""
 	for again := false; ; {
 		s := &session{Agent: place.Agent(address), runner: r, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
 			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
 		if turns != nil {
 			s.managed = newManagedChat(cloud, turns)
+			s.managed.refresh = refresh
 			s.Agent.HelperStarting = func() {
 				if usage := s.managed.meter.Load(); usage != nil {
 					usage.Invalidate()
@@ -97,6 +99,19 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if errors.Is(err, errToolRefresh) {
+			host.Log("Resuming Claude Code with updated CloudReady tools")
+			resume, restarted, refresh = s.id, false, s.managed.refresh
+			continue
+		}
+		// A refused resume must not run the delivery against an empty history.
+		// Check the original handoff, even if the prompt already reached stdin.
+		if refresh != nil && (s.id == "" || s.managed.refresh != nil) {
+			return &agents.Failure{Reason: protocol.Crashed, Err: fmt.Errorf("Claude Code could not resume after a tool update: %w", err)}
+		}
+		if s.managed != nil {
+			refresh = s.managed.refresh
 		}
 		var failure *agents.Failure
 		if errors.As(err, &failure) {

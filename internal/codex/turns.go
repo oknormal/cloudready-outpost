@@ -220,6 +220,13 @@ func (w *way) Steer(ctx context.Context, blocks []chat.Block) error {
 	return w.Ask(ctx, "turn/steer", map[string]any{"threadId": w.Before(), "expectedTurnId": turn, "input": input(blocks)}, nil)
 }
 
+// Busy includes native helpers that outlive the main turn.
+func (w *way) Busy() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return len(w.turns) != 0
+}
+
 // Cancel ends the turn, and those of the agents that Codex started itself.
 func (w *way) Cancel(ctx context.Context) {
 	w.mu.Lock()

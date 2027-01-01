@@ -625,3 +625,26 @@ func TestCodexVersionLabelsReachInventory(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestCodexRefreshAcrossRelease(t *testing.T) {
+	r := codexHere(t, false)
+	r.EnableTurns()
+	r.ReleaseTools("legacy-cron", false) // First marker arrives after the client cached its catalog.
+	r.Start()
+	r.Say("quill cached before")
+	if got := r.Answers("before"); !strings.Contains(got, "cron") || strings.Contains(got, "retry") {
+		t.Fatal(got)
+	}
+	fake.Eventually(t, "first completed", func() bool { return strings.Contains(strings.Join(r.Said(), "\n"), `"state":"completed"`) })
+	r.ReleaseTools("once", false)
+	r.Say("quill cached after\nquill turns")
+	got := r.Answers("after")
+	for _, field := range []string{"propose_schedule", "once", "at", "retry", "resume", "2 turns"} {
+		if !strings.Contains(got, field) {
+			t.Fatal(got)
+		}
+	}
+	if strings.Count(strings.Join(r.Said(), "\n"), `"delivery":"delivery-2"`) != 1 {
+		t.Fatal(r.Said())
+	}
+}

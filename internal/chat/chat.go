@@ -43,6 +43,8 @@ type Chat struct {
 	version string // of Outpost
 	http    *http.Client
 	numbers atomic.Int64
+	changes atomic.Uint64
+	release atomic.Pointer[string]
 	silent  time.Duration
 	pauses  []time.Duration
 	turns   atomic.Pointer[Turns]
@@ -237,6 +239,8 @@ func (c *Chat) events(ctx context.Context, from *bufio.Reader, address, session 
 		switch {
 		case err != nil:
 			continue
+		case l.Method == "notifications/tools/list_changed":
+			c.changes.Add(1)
 		case mine(l):
 			return l, nil
 		case l.Method == "ping" && len(l.ID) > 0:

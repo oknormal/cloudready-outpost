@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -26,8 +27,10 @@ type Tools struct {
 	// BeforeCall waits for any native delivery that must precede this tool.
 	BeforeCall func(context.Context) error
 
-	mu    sync.Mutex
-	names []string
+	mu      sync.Mutex
+	names   []string
+	pages   map[string][32]byte
+	checked uint64
 }
 
 // Has says whether that is one of them. Before the agent asked for the list, nobody knows.
@@ -92,6 +95,7 @@ func (t *Tools) list(ctx context.Context, params jsontext.Value) (any, error) {
 	if len(params) == 0 {
 		params = jsontext.Value("{}")
 	}
+	generation := t.Chat.changes.Load()
 	said, err := t.ask(ctx, "tools/list", params)
 	if err != nil {
 		return nil, err
@@ -104,6 +108,18 @@ func (t *Tools) list(ctx context.Context, params jsontext.Value) (any, error) {
 	name := func(tool map[string]jsontext.Value) (name string) { json.Unmarshal(tool["name"], &name); return name }
 	tools = slices.DeleteFunc(tools, func(tool map[string]jsontext.Value) bool { return slices.Contains(hidden, name(tool)) })
 	t.mu.Lock()
+	if t.pages == nil {
+		t.pages = make(map[string][32]byte)
+		t.checked = generation
+	}
+	// Keep only the cursor. Request metadata can include a different progress
+	// token each time, and must not be replayed as part of a probe.
+	var page struct {
+		Cursor string `json:"cursor,omitempty"`
+	}
+	json.Unmarshal(params, &page)
+	key, _ := json.Marshal(page)
+	t.pages[string(key)] = sha256.Sum256(said)
 	for _, tool := range tools { // there can be more than one page of them
 		t.names = append(t.names, name(tool))
 	}
@@ -115,6 +131,54 @@ func (t *Tools) list(ctx context.Context, params jsontext.Value) (any, error) {
 	}
 	list["tools"], err = json.Marshal(tools)
 	return list, err
+}
+
+// Changed compares the pages the runtime actually cached. Check only between
+// turns and only after a release. Failed probes never acknowledge a change.
+func (t *Tools) Changed(ctx context.Context) bool {
+	if t == nil || t.Chat == nil {
+		return false
+	}
+	gen := t.Chat.changes.Load()
+	t.mu.Lock()
+	if t.checked == gen || len(t.pages) == 0 {
+		t.mu.Unlock()
+		return false
+	}
+	pages := make(map[string][32]byte, len(t.pages))
+	for params, sum := range t.pages {
+		pages[params] = sum
+	}
+	t.mu.Unlock()
+	probe, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	for params, sum := range pages {
+		// A read-only probe can also be retried after an ambiguous network failure.
+		var said jsontext.Value
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			said, err = t.ask(probe, "tools/list", jsontext.Value(params))
+			if err == nil || probe.Err() != nil || attempt == 2 {
+				break
+			}
+			select {
+			case <-probe.Done():
+				return false
+			case <-time.After(t.Chat.pauses[min(attempt, len(t.Chat.pauses)-1)]):
+			}
+		}
+		if err != nil {
+			t.Chat.host.Log("Could not check CloudReady tools. Will retry next turn: %v", err)
+			return false
+		}
+		if sha256.Sum256(said) != sum {
+			return true
+		}
+	}
+	t.mu.Lock()
+	t.checked = gen
+	t.mu.Unlock()
+	return false
 }
 
 func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {

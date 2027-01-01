@@ -374,6 +374,11 @@ func (c *codex) does(l string, stop chan struct{}) (said, status string, failure
 			parts[0] += "-chat"
 		}
 		said = c.tool(parts[0], parts[1], parts[2]) + "\n"
+	case "cached":
+		if c.catalog == "" {
+			c.catalog = string(c.servers["cloudready-chat"].ask("tools/list", map[string]any{}).Result)
+		}
+		said = with + " " + c.catalog + "\n"
 	case "turns":
 		data, err := os.ReadFile(c.file(c.session))
 		said = fmt.Sprintf("%d turns %v\n", strings.Count(string(data), "==== turn"), err)

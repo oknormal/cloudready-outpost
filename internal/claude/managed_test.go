@@ -130,3 +130,56 @@ func TestManagedClaudeReportsMeasuredScheduledUsage(t *testing.T) {
 		})
 	}
 }
+
+func TestManagedRefresh(t *testing.T) {
+	t.Run("resume", func(t *testing.T) { managedRefresh(t, false) })
+	t.Run("missing session", func(t *testing.T) { managedRefresh(t, true) })
+}
+
+func managedRefresh(t *testing.T, missing bool) {
+	r := computer(t, false)
+	cloud := fake.NewChat(t)
+	cloud.EnableTurns()
+	cloud.ReleaseTools("cron", false)
+	r.runner.Version = "test"
+	r.write(".claude/version", "2.1.358 (Claude Code)")
+	r.job.Address = cloud.Address("FIRSTKEY")
+	r.host.base = cloud.URL
+	r.start()
+	list := func() string {
+		return r.do(map[string]any{"request": map[string]any{"subtype": "mcp_message", "server_name": "cloudready", "message": map[string]any{"jsonrpc": "2.0", "id": 7, "method": "tools/list", "params": map[string]any{}}}})
+	}
+	wait := func(what string) {
+		fake.Eventually(t, what, func() bool { return strings.Contains(strings.Join(cloud.Said(), "\n"), what) })
+	}
+	cloud.Say("Original")
+	wait(`"state":"started","delivery":"delivery-1"`)
+	if got := list(); !strings.Contains(got, "cron") {
+		t.Fatal(got)
+	}
+	r.says(map[string]any{"type": "system", "subtype": "init", "session_id": "session-1"})
+	r.says(map[string]any{"type": "result", "subtype": "success", "terminal_reason": "completed", "result": "Done"})
+	wait(`"state":"completed"`)
+	if missing {
+		r.write(".claude/forgot/session-1", "forgotten")
+	}
+	cloud.ReleaseTools("once", false)
+	cloud.Say("Follow up")
+	if missing {
+		if r.ends() == nil || len(r.starts()) != 2 || strings.Contains(r.file("heard"), "Follow up") || strings.Contains(strings.Join(cloud.Said(), "\n"), "delivery-2") {
+			t.Fatal("lost session started the pending delivery")
+		}
+		return
+	}
+	wait(`"state":"started","delivery":"delivery-2"`)
+	starts := r.starts()
+	if len(starts) != 2 || !strings.Contains(strings.Join(starts[1].Args, " "), "--resume session-1") {
+		t.Fatalf("starts: %d", len(starts))
+	}
+	if got := list(); !strings.Contains(got, "retry") {
+		t.Fatal(got)
+	}
+	if strings.Count(r.file("heard"), "Follow up") != 1 {
+		t.Fatal(r.file("heard"))
+	}
+}

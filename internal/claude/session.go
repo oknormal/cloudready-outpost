@@ -340,6 +340,8 @@ func (s *session) control(ctx context.Context, what map[string]any) error {
 	}
 }
 
+var errToolRefresh = errors.New("CloudReady tools changed")
+
 // follow does what is needed for each line, until it is over.
 func (s *session) follow(ctx context.Context, lines <-chan message, ended chan error, said *keep.Tail, working *sync.WaitGroup) error {
 	sdk := []string{keep.Own}
@@ -362,7 +364,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 		if s.restarted {
 			s.managed.prefix = keep.RestartedWithTurns(s.Job, s.about, true)
 		}
-		if s.resume != "" && !s.restarted {
+		if s.managed.refresh != nil {
+			s.managed.heard <- *s.managed.refresh
+		} else if s.resume != "" && !s.restarted {
 			begun.Reset(begins)
 			if err := s.managedText("You were started again. If you were in the middle of something, look at how far it got and continue."); err != nil {
 				return err
@@ -472,6 +476,11 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					s.managed.listen(ctx, false, true)
 				}
 				continue
+			}
+			if s.managed.refresh == nil && idle && s.managed.turn == nil && len(s.managed.pending) == 0 &&
+				len(s.news.runs) == 0 && later.IsZero() && s.id != "" && s.managed.tools.Changed(ctx) {
+				s.managed.refresh = &h
+				return errToolRefresh
 			}
 			if s.Page != nil {
 				s.Page.Heard(h.Content)

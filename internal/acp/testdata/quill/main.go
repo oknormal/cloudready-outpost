@@ -115,6 +115,7 @@ type quill struct {
 	model   string
 	effort  string
 	servers map[string]*talk
+	catalog string
 	hello   map[string]string // what each server said first
 	stop    chan struct{}
 }
@@ -433,6 +434,11 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 				waits++
 			}
 			q.say("%s, after %d waits\n", said, waits)
+		case "cached":
+			if q.catalog == "" {
+				q.catalog = string(q.servers["cloudready"].ask("tools/list", map[string]any{}).Result)
+			}
+			q.say("%s %s\n", with, q.catalog)
 		case "tools":
 			q.say("%s\n%s\n", q.hello[with], q.servers[with].ask("tools/list", map[string]any{}).Result)
 		case "may":

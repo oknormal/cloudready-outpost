@@ -16,10 +16,11 @@ import (
 // managedChat adapts Claude Code's native command lifecycle to the shared MCP delivery protocol.
 // Its state is only used by the stream reader. Tools use the same MCP connection through the SDK bridge.
 type managedChat struct {
-	cloud *chat.Chat
-	turns *chat.Turns
-	tools *chat.Tools
-	model string
+	refresh *incoming
+	cloud   *chat.Chat
+	turns   *chat.Turns
+	tools   *chat.Tools
+	model   string
 
 	heard   chan incoming
 	polling bool
@@ -133,6 +134,7 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 		return false
 	}
 	delete(c.pending, id)
+	c.refresh = nil // The runtime has accepted the delivery.
 	if c.turn == nil {
 		c.turn = c.turns.New(delivery)
 		c.meter.Store(c.turn.Usage())

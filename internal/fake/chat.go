@@ -32,6 +32,8 @@ type Chat struct {
 	usage      bool
 	loseUsage  bool
 	deliveries int
+	release    string
+	flake      bool
 }
 
 // Said is what a listen gives. Words are what it says for an agent without tools, see chat.Said.
@@ -59,6 +61,12 @@ func (c *Chat) Address(key string) string {
 }
 
 // Say is a message of the person.
+func (c *Chat) ReleaseTools(release string, flake bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.release, c.flake = release, flake
+}
+
 func (c *Chat) Say(text string) {
 	c.Tell(map[string]any{"text": text}, "<message id=\"m\" type=\"text\">\n"+text+"\n</message>")
 }
@@ -200,6 +208,20 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if c.usage {
 			tools = append(tools, tool("report_usage", "For the runtime", map[string]any{}))
 		}
+		if c.flake {
+			c.flake = false
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if c.release != "" {
+			fields := map[string]any{"expression": map[string]string{"type": "string"}}
+			if c.release != "cron" && c.release != "legacy-cron" {
+				for _, key := range []string{"at", "retry", "resume"} {
+					fields[key] = map[string]any{}
+				}
+			}
+			tools = append(tools, tool("propose_schedule", c.release, fields))
+		}
 		answer(map[string]any{"tools": tools})
 		return
 	case m.Method != "tools/call":
@@ -255,6 +277,9 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c.waiting = c.waiting[1:]
 	result := text(next.Text)
 	meta := map[string]any{"cloudready.dev/listen": next.Gives}
+	if c.release != "" && c.release != "legacy-cron" { // Legacy server sends no release marker or notification.
+		meta["cloudready.dev/tools-release"] = c.release
+	}
 	if next.Words != nil {
 		meta["cloudready.dev/said"] = next.Words
 	}
