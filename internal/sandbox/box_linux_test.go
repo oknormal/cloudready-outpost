@@ -14,7 +14,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -1124,14 +1123,6 @@ func TestPastaStderrSurvivesClosedExtraFDs(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *box, got %T", b)
 	}
-	realPasta := lb.pasta
-	wrapper := filepath.Join(t.TempDir(), "pasta-close-fds.sh")
-	// Close FDs 3..9 (where os/exec places ExtraFiles) without closing the shell's own script FD (10+).
-	script := "#!/bin/sh\nexec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-\nexec " + strconv.Quote(realPasta) + " \"$@\"\n"
-	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	lb.pasta = wrapper
 	errFile, err := os.CreateTemp(t.TempDir(), "closed-fds-stderr-")
 	if err != nil {
 		t.Fatal(err)
@@ -1142,6 +1133,14 @@ func TestPastaStderrSurvivesClosedExtraFDs(t *testing.T) {
 	if err := b.Start(cmd); err != nil {
 		t.Fatal(err)
 	}
+	// Verify *os.File stderr handoff does not rely on cmd.ExtraFiles (which newer
+	// passt/pasta versions close before exec), and cleans up its Unix socket.
+	if len(cmd.ExtraFiles) != 0 {
+		t.Errorf("expected no ExtraFiles for *os.File stderr handoff, got %d", len(cmd.ExtraFiles))
+	}
+	if matches, _ := filepath.Glob(filepath.Join(lb.Dir, "stderr-*")); len(matches) != 0 {
+		t.Errorf("stderr handoff socket was not cleaned up: %v", matches)
+	}
 	if err := cmd.Wait(); err != nil {
 		t.Fatal(err)
 	}
@@ -1150,9 +1149,6 @@ func TestPastaStderrSurvivesClosedExtraFDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.TrimSpace(string(gotErr)) != "CLOSED_FDS_ERR" {
-		t.Errorf("unexpected stderr when wrapper closed FDs >= 3: %q", gotErr)
-	}
-	if matches, _ := filepath.Glob(filepath.Join(lb.Dir, "stderr-*")); len(matches) != 0 {
-		t.Errorf("stderr handoff socket was not cleaned up: %v", matches)
+		t.Errorf("unexpected stderr from SCM_RIGHTS handoff: %q", gotErr)
 	}
 }

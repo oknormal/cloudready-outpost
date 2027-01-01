@@ -155,6 +155,10 @@ func TestThePromptWithACloudReadyThatKeepsNone(t *testing.T) {
 	if hello := r.server.Connected(2); hello.Prompt != "Before." || hello.Protocol != protocol.Sharing {
 		t.Errorf("%+v", hello)
 	}
+	// Wait until Control processes the new Connected event before calling Reload,
+	// otherwise Reload may observe Connecting and call Renew instead of tellPrompt.
+	r.server.Send(protocol.Called{Name: "desk"})
+	fake.Eventually(t, "connected on sharing protocol", func() bool { return r.Look().Called == "desk" })
 	r.change(func(s *settings.Settings) { s.Prompt = gpu }) // somebody writes another one into the file
 	r.Reload()
 	fake.Eventually(t, "it is told", func() bool { return slices.Equal(r.prompts(), []string{gpu}) })
