@@ -639,12 +639,38 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	}
 	ctx = r.inside(ctx, f, a.fetch)
 	to, err := r.reach(ctx, a.fetch, fetching(f), func(at string) error {
-		ctx, from := lacks(ctx, f, at), at
+		lctx, from := lacks(ctx, f, at), at
+		args := []string{"fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head"}
 		if f.partial {
 			from = lacking
+			// Fetch commits and trees first, then missing blobs without a filter. Git 2.43's promisor fetch passes
+			// --filter=blob:none, and upload-pack drops a wanted blob when a tree containing it is wanted in the same batch.
+			args = append(args, "--filter=blob:none")
 		}
-		_, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", from,
-			"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*")
+		if _, err := r.out(lctx, repository, "https:http:ssh", append(args, "--", from,
+			"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*")...); err != nil {
+			return err
+		}
+		if !f.partial {
+			return nil
+		}
+		out, err := r.git(ctx, repository, "rev-list", "--objects", "--missing=print", "--glob=refs/remote/*", "--not", "--glob=refs/folder/*")
+		if err != nil {
+			return err
+		}
+		var missing []string
+		for line := range strings.Lines(out) {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "?"); ok {
+				if oid, _, _ := strings.Cut(rest, " "); oid != "" {
+					missing = append(missing, oid)
+				}
+			}
+		}
+		if len(missing) == 0 {
+			return nil
+		}
+		_, err = r.out(reads(lctx, strings.Join(missing, "\n")+"\n"), repository, "https:http:ssh",
+			"-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--no-filter", "--stdin", "--", from)
 		return err
 	})
 	if err != nil {

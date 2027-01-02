@@ -42,8 +42,6 @@ func lacks(ctx context.Context, f *repository, address string) context.Context {
 	all, _ := ctx.Value(settingsOf{}).([]setting)
 	remote := "remote." + lacking + "."
 	all = append(slices.Clip(all), setting{remote + "url", address}, setting{remote + "promisor", "true"},
-		// All that is new comes at once. With any filter at all, git knows that what is missing after that is no mistake
-		setting{remote + "partialCloneFilter", "blob:limit=1g"},
 		// Otherwise a push sends the whole history when others pushed since, and gets all files of it first
 		setting{"push.negotiate", "true"})
 	return context.WithValue(context.WithValue(ctx, settingsOf{}, all), lazily{}, true)
