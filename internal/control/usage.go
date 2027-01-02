@@ -85,6 +85,12 @@ func (c *Control) measure(ctx context.Context) <-chan struct{} {
 		go func() {
 			began := time.Now()
 			percent, err := machine.Busy(ctx, over)
+			if err != nil { // it can fail at once, such as while no more files can be opened
+				select {
+				case <-time.After(over - time.Since(began)):
+				case <-ctx.Done():
+				}
+			}
 			measured <- load{began, time.Now(), over, percent, err}
 		}()
 	}

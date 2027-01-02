@@ -1,12 +1,14 @@
 package control_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -94,6 +96,29 @@ func TestNothingIsSaidThatCantBeMeasured(t *testing.T) {
 	}
 	m.Does(protocol.Usage{CPU: 50, Memory: 100, Storage: 100})
 	r.heard(1)
+}
+
+// full is a computer on which the first look at the processors fails at once, as when no more files can be opened.
+type full struct {
+	*fake.Machine
+	asked atomic.Int64
+}
+
+func (m *full) Busy(context.Context, time.Duration) (float64, error) {
+	m.asked.Add(1)
+	return 0, errors.New("too many open files")
+}
+
+func TestWhatFailsAtOnceIsNotTriedWithoutAPause(t *testing.T) {
+	m := &full{Machine: fake.NewMachine()}
+	r := &trial{machine: m}
+	r.set(t, nil)
+	r.server.Connected(1)
+	before, began := m.asked.Load(), time.Now()
+	fake.Eventually(t, "it is tried again", func() bool { return m.asked.Load() > before+2 })
+	if most := int64(time.Since(began)/fake.Quick.Measure) + 2; m.asked.Load()-before > most {
+		t.Errorf("tried %d times, and not %d at most", m.asked.Load()-before, most)
+	}
 }
 
 func TestTheProjectsAreOnAnotherDiskNow(t *testing.T) {
