@@ -750,7 +750,7 @@ nav small { font-weight: 700; }
                 area(text, off, 'Instructions for agents: which browser, how to start it, and how to connect', (typed) => { draft = typed; draw(); }),
                 b.wrong && draft !== undefined && el('div', { class: 'wrong', role: 'alert', key: 'wrong' }, el('i', {}), el('span', {}, b.wrong)),
                 !off && draft !== undefined && el('div', { class: 'saves', key: 'saves' },
-                  button('btn blue', 'Save', () => { const value = draft.trim(); permit('other-browser', value, () => act('set', 'other-browser', value)); }, { disabled: !draft.trim() || (!changes && b.preferred.value === 'other') }),
+                  button('btn blue', 'Save', () => { const value = draft = draft.trim(); permit('other-browser', value, () => act('set', 'other-browser', value)); }, { disabled: !draft.trim() || (!changes && b.preferred.value === 'other') }),
                   button('link small', 'Cancel', cancel)),
                 surely('other-browser')));
           })), surely('preferred-browser')),
@@ -894,7 +894,7 @@ nav small { font-weight: 700; }
       if (test?.id !== tested) copiedProblems = undefined;
       tested = test?.id;
       const browser = next.settings.browser; // the text is taken
-      if (browser.preferred.value === 'other' && browser.other === draft?.trim() || browser.about.some((one) => one.value === 'other' && one.cant)) draft = undefined;
+      if (browser.preferred.value === 'other' && browser.other === draft || browser.about.some((one) => one.value === 'other' && one.cant)) draft = undefined;
       later = Math.min(later, next.settings.restart?.agents ?? 0);
       sent.clear();
       draw();

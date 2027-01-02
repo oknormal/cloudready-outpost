@@ -159,3 +159,21 @@ const last = (w, name) => all(w.root).filter((n) => n.nodeType === 1 && n.classN
   w.page.state(apart({ groups, connections: undefined }));
   assert.deepEqual(titles(), ['Sandbox'], 'the page has that name already');
 }
+
+{ // The text about another browser
+  const w = open(true), saved = 'Firefox on port 9222';
+  const browser = (other) => apart({ folders: [], browser: { use: { id: 'browser', label: 'Use', value: 'on', values: [] }, preferred: { label: 'Preferred', value: 'other', values: [{ value: 'other', label: 'Other' }] }, about: [{ value: 'other', text: '' }], other } });
+  const area = () => all(w.root).find((n) => n.nodeName === 'TEXTAREA');
+  w.page.state(browser(saved));
+  w.page.open({ page: 'browser' });
+  w.acts();
+  area().change(`${saved} `);
+  w.page.state(browser(saved));
+  assert.equal(area().value, `${saved} `, 'the next word is glued to this one');
+  area().change(`${saved} with a profile `);
+  w.click(w.button('Save'));
+  assert.deepEqual(w.acts(), [`set other-browser ${saved} with a profile`]);
+  assert.ok(w.button('Save'));
+  w.page.state(browser(`${saved} with a profile`));
+  assert.ok(!w.button('Save'), 'it is saved');
+}
