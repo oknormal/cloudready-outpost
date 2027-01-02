@@ -28,17 +28,17 @@ func TestProtectedUnderOtherNames(t *testing.T) {
 	}
 }
 
-// person says yes to everything that they are asked, and may change something before that.
-type person struct {
+// asker says yes to everything that they are asked, and may change something before that.
+type asker struct {
 	agents.Host
 	may    settings.Settings
 	before func()
 	asked  []protocol.Asked
 }
 
-func (p *person) May() settings.Settings { return p.may }
-func (p *person) Log(string, ...any)     {}
-func (p *person) Ask(_ context.Context, of protocol.Asked, _, _ string, _ ...protocol.Why) (agents.Answer, error) {
+func (p *asker) May() settings.Settings { return p.may }
+func (p *asker) Log(string, ...any)     {}
+func (p *asker) Ask(_ context.Context, of protocol.Asked, _, _ string, _ ...protocol.Why) (agents.Answer, error) {
 	p.asked = append(p.asked, of)
 	if p.before != nil {
 		p.before()
@@ -47,7 +47,7 @@ func (p *person) Ask(_ context.Context, of protocol.Asked, _, _ string, _ ...pro
 }
 
 // decides is an agent in the sandbox with a folder of its own, which has only what decides in it.
-func decides(t *testing.T, p *person) *Agent {
+func decides(t *testing.T, p *asker) *Agent {
 	folder := Resolved(t.TempDir())
 	return &Agent{Keeper: &Keeper{Store: settings.Store{Folder: filepath.Join(Resolved(t.TempDir()), "settings")}}, Host: p, Project: NewProject(folder),
 		Job: agents.Job{Folder: folder, Project: folder, Settings: p.may}, Box: ahead{}, Shared: Resolved(t.TempDir())}
@@ -63,7 +63,7 @@ func put(t *testing.T, path, text string) {
 
 // The sandbox of an agent is as it was at its start, so a command could still change files.
 func TestFilesTakenAway(t *testing.T) {
-	p := &person{may: settings.Defaults()}
+	p := &asker{may: settings.Defaults()}
 	a := decides(t, p)
 	a.Job.By = "Nora Lindqvist"
 	changing := []string{"echo changed > README.md", "rm -f AGENTS.md", "npm test", "git commit -am x", "git add .", "npm publish"}
@@ -98,7 +98,7 @@ func TestFilesTakenAway(t *testing.T) {
 	}
 
 	// The sandbox of one that started without them holds that, and its commands go on
-	p = &person{may: settings.Defaults()}
+	p = &asker{may: settings.Defaults()}
 	p.may.Permissions.Edit = protocol.Never
 	if v := decides(t, p).Command(t.Context(), Bash, "npm test", false); !v.Allow {
 		t.Errorf("without files from the start: %+v", v)
@@ -107,7 +107,7 @@ func TestFilesTakenAway(t *testing.T) {
 
 // Whether hooks of Git run was settled at the start of an agent.
 func TestCommandsTakenAway(t *testing.T) {
-	p := &person{may: settings.Defaults()}
+	p := &asker{may: settings.Defaults()}
 	a := decides(t, p)
 	a.Job.By = "Nora Lindqvist"
 	for _, one := range []struct {
@@ -127,6 +127,7 @@ func TestCommandsTakenAway(t *testing.T) {
 		}
 	}
 }
+
 // /tmp is a folder of its own for an agent on Linux, so a link in there leads somewhere that isn't seen from outside of the sandbox.
 func TestLinksInTheTemporaryFolder(t *testing.T) {
 	if runtime.GOOS != "linux" {
@@ -134,7 +135,7 @@ func TestLinksInTheTemporaryFolder(t *testing.T) {
 	}
 	home := Resolved(t.TempDir())
 	t.Setenv("HOME", home)
-	p := &person{may: settings.Defaults()}
+	p := &asker{may: settings.Defaults()}
 	a := decides(t, p)
 	put(t, filepath.Join(home, ".quill", "login"), "SECRET")
 	put(t, filepath.Join(a.Shared, "own", "notes.txt"), "mine")
