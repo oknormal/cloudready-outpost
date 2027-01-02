@@ -342,6 +342,16 @@ func TestRealWindow(t *testing.T) {
 			t.Fatalf("%s: %v", e.Name, err)
 		}
 	}
+	// A command with thousands of lines, which is higher than any window can be
+	long := example.Well()
+	long.Asks = []window.Question{{ID: "ask_1", Title: "Push to main?", Exact: "git push origin main" + strings.Repeat("\n", 15_000), Answers: []window.Choice{{Value: "no", Label: "Don’t allow"}}}}
+	w.Show(long)
+	for range 2 {
+		if err := w.Open(window.Open{}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond) // it would end just after it opened
+	}
 	w.End()
 	saw.acts = slices.DeleteFunc(saw.acts, func(a window.Action) bool { return a.Do == window.LookAgain }) // the page about agents does that when it opens
 	if len(saw.acts)+len(saw.lost)+len(saw.logs) > 0 {

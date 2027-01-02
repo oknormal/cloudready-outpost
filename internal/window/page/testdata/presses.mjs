@@ -27,3 +27,10 @@ const apart = (more) => ({ ...home([]), settings: { ...structuredClone(settings)
   assert.deepEqual(typed(), [], 'it was taken, so the list is there again');
   assert.ok(text(w.root).includes('Enabled Agents'));
 }
+
+{ // A command with more lines than any screen has
+  const w = open(false);
+  w.root.height = 100_474.5;
+  w.page.state(home([]));
+  assert.deepEqual(w.said.at(-1), { size: { w: 400, h: 100_000 } }, 'the window refuses more, and ends');
+}

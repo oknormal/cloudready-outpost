@@ -829,11 +829,11 @@ nav small { font-weight: 700; }
     measure();
   }
 
-  /** Tells what holds the page how much room it needs. */
+  /** Tells what holds the page how much room it needs. A command can have thousands of lines, and what holds the page takes no more than 100,000 pixels. */
   function measure(always) {
     if (!state || apart) return; // it is empty, and the window can already get its size. That of the settings has one that the person gave it
     root.style.width = `${Math.min(wide, fits ?? wide)}px`;
-    const size = { w: wide, h: Math.ceil(root.getBoundingClientRect().height) }, now = `${size.w} ${size.h}`;
+    const size = { w: wide, h: Math.min(Math.ceil(root.getBoundingClientRect().height), 100_000) }, now = `${size.w} ${size.h}`;
     if (now === said && !always) return;
     said = now;
     say({ size });
