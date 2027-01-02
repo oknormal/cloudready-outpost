@@ -182,6 +182,10 @@ func TestFoldersInATerminal(t *testing.T) {
 	}
 	r.person.Answers <- ask.Yes
 	has(t, r.must("folder", "--product", "notes", "~/dev/notes"), "Agents of Notes work in "+filepath.Join("~", "dev", "notes"))
+	for _, arguments := range [][]string{{"--product=notes", "~/dev/notes"}, {"-product=notes", "~/dev/notes"}, {"~/dev/notes", "--product=notes"}, {"-product", "notes", "~/dev/notes"}} {
+		has(t, r.must(append([]string{"folder"}, arguments...)...), "Agents of Notes work in "+filepath.Join("~", "dev", "notes")+" already")
+	}
+	has(t, r.must("folder", "--product", "notes"), "Notes: "+filepath.Join("~", "dev", "notes")) // no folder that is called so
 	if _, err := r.do("folder", "~/dev/notes", "--product", "nothing"); err == nil {
 		t.Error("there is no such product")
 	}

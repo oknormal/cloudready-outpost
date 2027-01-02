@@ -155,7 +155,7 @@ func (a App) folder(ctx context.Context, arguments []string) error {
 	var wanted *string // it can come before the flags or after them
 	if len(arguments) > 0 && !strings.HasPrefix(arguments[0], "-") {
 		wanted, arguments = &arguments[0], arguments[1:]
-	} else if n := len(arguments); n > 2 && !strings.HasPrefix(arguments[n-1], "-") {
+	} else if n := len(arguments); n > 1 && !strings.HasPrefix(arguments[n-1], "-") && strings.TrimLeft(arguments[n-2], "-") != "product" {
 		wanted, arguments = &arguments[n-1], arguments[:n-1]
 	}
 	var named string
