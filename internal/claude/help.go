@@ -16,7 +16,7 @@ import (
 
 // Help has Claude Code do something for another agent: one message, and the end of that turn. All that holds it is the same as for a chat, which it doesn't have.
 func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (said string, err error) {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	defer func() {
 		if err != nil && ctx.Err() != nil { // what was being started says something else then
 			err = ctx.Err()

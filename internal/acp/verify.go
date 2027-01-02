@@ -12,7 +12,7 @@ import (
 // Verify uses the same launcher and client checks as Run, but never sends a turn.
 // The ephemeral provider session and local files are removed before returning.
 func (r *Runner) Verify(ctx context.Context, job agents.Job, host agents.Host) error {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	if err := Look(job.Kind); err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func (r *Runner) Discover(ctx context.Context, job agents.Job, host agents.Host)
 	if r.Each {
 		return protocol.Inventory{Models: []protocol.ModelEntry{}, ModelReason: "This agent does not report verified model controls", EffortReason: "This agent does not report verified effort controls"}, nil
 	}
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	if err = Look(job.Kind); err != nil {
 		return
 	}

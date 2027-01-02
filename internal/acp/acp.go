@@ -59,7 +59,7 @@ func Look(kind settings.Kind) error {
 }
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	if err := Look(job.Kind); err != nil {
 		return err
 	}
@@ -109,7 +109,7 @@ var errToolRefresh = errors.New("CloudReady tools changed")
 
 // Help is one session with one message. A helper that crashes isn't started once more: the agent that asked hears it, and knows what to do.
 func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, prompt string) (string, error) {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	if err := Look(job.Kind); err != nil {
 		return "", err
 	}

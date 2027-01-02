@@ -63,7 +63,7 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 
 // trial makes all that a test needs around the agent, and `looks` is the test.
 func (r *Runner) trial(ctx context.Context, job agents.Job, doing func(string), looks func(context.Context, *tester, *keep.Place, []string) error) (found agents.Found, err error) {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	ctx, over := context.WithTimeoutCause(ctx, testLasts, errors.New("the test took too long"))
 	defer over()
 	found.Can = settings.Untried()

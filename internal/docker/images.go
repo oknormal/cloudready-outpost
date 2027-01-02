@@ -43,13 +43,16 @@ func (s Store) Of(product string) (string, error) {
 }
 
 // Clean deletes images that weren't used for long or are too many, those that were used last at the end, and programs of other versions of Outpost.
-// Never call it while agents run.
-func (s Store) Clean() {
-	s.clean(time.Now(), all)
+// Products that have agents now are in use: theirs only count, and the programs stay then too.
+func (s Store) Clean(inUse ...string) {
+	s.clean(time.Now(), all, inUse...)
 }
 
-func (s Store) clean(now time.Time, most int64) {
-	programs, _ := os.ReadDir(s.Programs())
+func (s Store) clean(now time.Time, most int64, inUse ...string) {
+	var programs []os.DirEntry
+	if len(inUse) == 0 {
+		programs, _ = os.ReadDir(s.Programs())
+	}
 	for _, e := range programs {
 		if !Supported() || e.Name() != usual().name() && e.Name() != others().name() {
 			os.RemoveAll(filepath.Join(s.Programs(), e.Name()))
@@ -60,10 +63,14 @@ func (s Store) clean(now time.Time, most int64) {
 		used time.Time
 		size int64
 	}
-	list := []one{}
+	list, sum := []one{}, int64(0)
 	entries, _ := os.ReadDir(s.images())
 	for _, e := range entries {
 		o := one{path: filepath.Join(s.images(), e.Name())}
+		if slices.Contains(inUse, e.Name()) {
+			sum += size(o.path)
+			continue
+		}
 		if info, err := e.Info(); err == nil {
 			o.used = info.ModTime()
 		}
@@ -79,7 +86,6 @@ func (s Store) clean(now time.Time, most int64) {
 		list = append(list, o)
 	}
 	slices.SortFunc(list, func(a, b one) int { return b.used.Compare(a.used) })
-	sum := int64(0)
 	for _, o := range list {
 		if sum += o.size; sum > most || now.Sub(o.used) > unused {
 			os.RemoveAll(o.path)

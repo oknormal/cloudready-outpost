@@ -56,7 +56,7 @@ type Runner struct {
 const steady = 10 * time.Minute
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	program, err := find()
 	if err != nil {
 		return err
@@ -226,7 +226,7 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 
 // Discover asks the native client for its account-scoped model list before work.
 func (r *Runner) Discover(ctx context.Context, job agents.Job, host agents.Host) (protocol.Inventory, error) {
-	defer r.Uses()()
+	defer r.Uses(job.Product.ID)()
 	program, err := find()
 	if err != nil {
 		return protocol.Inventory{}, err

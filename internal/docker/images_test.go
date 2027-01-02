@@ -59,6 +59,8 @@ func TestCleaning(t *testing.T) {
 	}
 	s.clean(now, 2500)
 	there("new", "yesterday")
+	s.clean(now.Add(unused), 0, "yesterday")
+	there("yesterday")
 	s.clean(now, 0)
 	there()
 	for _, product := range []string{"", "..", "a/b", "."} {
