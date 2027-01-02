@@ -172,8 +172,25 @@ func listedIn(sums, name string) (string, error) {
 	return found, nil
 }
 
+// silent is how long nothing can come of a download. A proxy can hold one open for good, and nothing else is fetched meanwhile.
+var silent = time.Minute
+
+var errSilent = errors.New("nothing came any more")
+
+// because gives why ctx ended, when that is why something failed.
+func because(ctx context.Context, err error) error {
+	if err != nil && ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return err
+}
+
 // fetch downloads something, and gives its checksum.
 func fetch(ctx context.Context, address, to string, most int64) (string, error) {
+	ctx, over := context.WithCancelCause(ctx)
+	defer over(nil)
+	quiet := time.AfterFunc(silent, func() { over(errSilent) })
+	defer quiet.Stop()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return "", err
@@ -181,7 +198,7 @@ func fetch(ctx context.Context, address, to string, most int64) (string, error) 
 	request.Header.Set("User-Agent", "outpost")
 	answer, err := http.DefaultClient.Do(request)
 	if err != nil {
-		return "", err
+		return "", because(ctx, err)
 	}
 	defer answer.Body.Close()
 	if answer.StatusCode != http.StatusOK {
@@ -197,10 +214,11 @@ func fetch(ctx context.Context, address, to string, most int64) (string, error) 
 	if total < 0 || total > most {
 		total = 0
 	}
-	progress := &downloadReader{Reader: answer.Body, ctx: ctx, progress: Progress{Phase: "downloading", File: path.Base(address), Total: total}}
+	progress := &downloadReader{Reader: answer.Body, ctx: ctx, came: func() { quiet.Reset(silent) }, progress: Progress{Phase: "downloading", File: path.Base(address), Total: total}}
 	report(ctx, progress.progress)
 	n, err := io.Copy(io.MultiWriter(file, hash), io.LimitReader(progress, most+1))
 	report(ctx, progress.progress)
+	err = because(ctx, err)
 	if err == nil && n > most {
 		err = errors.New("it is too large")
 	}

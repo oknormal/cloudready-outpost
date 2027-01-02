@@ -26,6 +26,7 @@ func report(ctx context.Context, p Progress) {
 type downloadReader struct {
 	io.Reader
 	ctx      context.Context
+	came     func() // is called for each piece
 	progress Progress
 	last     time.Time
 }
@@ -33,6 +34,9 @@ type downloadReader struct {
 func (r *downloadReader) Read(b []byte) (int, error) {
 	n, err := r.Reader.Read(b)
 	r.progress.Downloaded += int64(n)
+	if n > 0 {
+		r.came()
+	}
 	if time.Since(r.last) >= 100*time.Millisecond || err != nil {
 		report(r.ctx, r.progress)
 		r.last = time.Now()

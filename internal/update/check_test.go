@@ -179,6 +179,43 @@ func TestWhatGhSays(t *testing.T) {
 	}
 }
 
+func TestASilentDownload(t *testing.T) {
+	silent = time.Second
+	defer func() { silent = time.Minute }()
+	stopped := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pieces := 15
+		if r.URL.Path == "/stops" {
+			pieces = 1
+		}
+		if r.URL.Path == "/never" {
+			pieces = 0
+		}
+		for range pieces {
+			fmt.Fprint(w, "12345678")
+			w.(http.Flusher).Flush()
+			time.Sleep(silent / 10)
+		}
+		if pieces < 15 {
+			select {
+			case <-r.Context().Done():
+			case <-stopped:
+			}
+		}
+	}))
+	defer server.Close()
+	defer close(stopped)
+	for path, want := range map[string]error{"/slow": nil, "/stops": errSilent, "/never": errSilent} {
+		file := filepath.Join(t.TempDir(), "program")
+		if _, err := fetch(t.Context(), server.URL+path, file, 1000); !errors.Is(err, want) {
+			t.Errorf("%s: %v", path, err)
+		}
+		if _, err := os.Stat(file); (err == nil) != (want == nil) {
+			t.Errorf("%s: %v", path, err)
+		}
+	}
+}
+
 func TestDownloadProgress(t *testing.T) {
 	for _, mode := range []string{"known", "unknown", "truncated", "http error", "cancelled", "cancelled during download", "too large"} {
 		t.Run(mode, func(t *testing.T) {

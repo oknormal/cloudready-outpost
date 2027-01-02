@@ -109,6 +109,7 @@ type Ready struct {
 type Failure struct {
 	Version string    `json:"version"`
 	Started bool      `json:"started"`
+	Lost    bool      `json:"lost"` // it couldn't be downloaded
 	Times   int       `json:"times"`
 	At      time.Time `json:"at"`
 	Why     string    `json:"why"`
@@ -165,7 +166,7 @@ type Times struct {
 	Fresh                      time.Duration // how old what it knows of releases can be when it installs one
 	Ask                        time.Duration // out of date for that long, the person is asked
 	AskAgain                   time.Duration
-	Retry                      time.Duration // after a check failed, or a version that didn't start
+	Retry                      time.Duration // after a check failed, or a version that didn't start. After a lost download it begins with Again
 }
 
 const day = 24 * time.Hour
@@ -488,7 +489,7 @@ func (u *Updater) install(ctx context.Context, now time.Time, may bool) {
 	if version == "" || !may && !u.now || u.getting {
 		return
 	}
-	if f := r.Failed; f != nil && f.Version == version && !u.now && (now.Sub(f.At) < u.Times.Retry || f.Started && f.Times >= tries) {
+	if f := r.Failed; f != nil && f.Version == version && !u.now && (now.Sub(f.At) < u.rest(f) || f.Started && f.Times >= tries) {
 		return
 	}
 	if r.Ready != nil && r.Ready.Version != version {
@@ -543,6 +544,14 @@ func (u *Updater) install(ctx context.Context, now time.Time, may bool) {
 	u.Host.Show(u.state(now))
 	u.ended = true
 	u.Host.Restart()
+}
+
+// rest is how long it waits after a failure. After a lost download that is short at first: mostly the network was only away for a moment, as when a laptop is closed.
+func (u *Updater) rest(f *Failure) time.Duration {
+	if !f.Lost || f.Times > 10 {
+		return u.Times.Retry
+	}
+	return min(u.Times.Again<<(f.Times-1), u.Times.Retry)
 }
 
 func (u *Updater) fetch(ctx context.Context, version string) (*Ready, error) {
@@ -600,6 +609,7 @@ func (u *Updater) has(ctx context.Context, g got) {
 	}
 	u.Host.Log("Version %s isn't installed: %v", g.version, g.err)
 	r.Failed = failed(r.Failed, g.version, "Version "+g.version+" "+why, false, now)
+	r.Failed.Lost = !errors.Is(g.err, ErrRefused) && !errors.Is(g.err, ErrUnchecked) // a network that blocks the check would have it downloaded again and again
 	u.save()
 	if u.now && u.agreed == g.version { // and not one that it was fetching by itself
 		u.now = false

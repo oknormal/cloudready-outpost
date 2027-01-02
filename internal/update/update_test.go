@@ -282,10 +282,42 @@ func TestPressAsksFirst(t *testing.T) {
 // Only what was compared and is wrong reads as if somebody had changed it.
 func TestItCannotBeChecked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := start(t, &host{may: "on"}, func(w *world) { w.get = func() error { return fmt.Errorf("the attestation: %w: no network", ErrUnchecked) } })
+		w := start(t, &host{may: "on"}, func(w *world) {
+			w.get = func() error { return fmt.Errorf("the attestation: %w: no network", ErrUnchecked) }
+		})
 		w.pass(time.Hour)
 		if w.restarted != 0 || w.shown.Kind != Failed || w.shown.Why != "Version 0.7.0 couldn’t be checked, so it wasn’t installed. That needs github.com and sigstore.dev." {
 			t.Errorf("restarted %d times, %+v", w.restarted, w.shown)
+		}
+		w.pass(10 * time.Hour)
+		if w.gets != 1 {
+			t.Errorf("downloaded %d times", w.gets)
+		}
+	})
+}
+
+func TestALostDownload(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.get = func() error { return errors.New("connection reset by peer") } })
+		w.pass(30 * time.Minute)
+		if w.gets != 1 || w.shown.Kind != Failed || !strings.Contains(w.shown.Why, "couldn’t be downloaded") {
+			t.Fatalf("fetched %d times, %+v", w.gets, w.shown)
+		}
+		w.set(func() { w.get = func() error { return nil } }) // the network is back
+		w.pass(time.Hour)
+		if w.gets != 2 || w.restarted != 1 {
+			t.Errorf("fetched %d times, restarted %d times, %+v", w.gets, w.restarted, w.shown)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) { // it never comes back
+		w := start(t, &host{may: "on"}, func(w *world) { w.get = func() error { return errors.New("connection reset by peer") } })
+		w.pass(10 * time.Hour)
+		if w.gets != 4 { // after 1, 2 and 4 hours
+			t.Errorf("fetched %d times in 10 hours", w.gets)
+		}
+		w.pass(10 * day)
+		if w.gets > 18 {
+			t.Errorf("fetched %d times in 10 days", w.gets)
 		}
 	})
 }
