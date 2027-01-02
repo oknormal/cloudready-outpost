@@ -244,6 +244,7 @@ type try struct {
 	stop         context.CancelFunc
 	over         chan error
 	steps        int
+	as           agents.Host // in place of host, when it isn't nil
 }
 
 func leaveOut(t *testing.T, why string) {
@@ -378,7 +379,11 @@ func (r *try) start() *try {
 	r.Helper()
 	ctx, stop := context.WithCancel(r.Context())
 	r.stop, r.over = stop, make(chan error, 1)
-	go func() { r.over <- r.runner.Run(ctx, r.job, r.host) }()
+	host := agents.Host(r.host)
+	if r.as != nil {
+		host = r.as
+	}
+	go func() { r.over <- r.runner.Run(ctx, r.job, host) }()
 	r.Cleanup(func() {
 		stop()
 		if r.over == nil {

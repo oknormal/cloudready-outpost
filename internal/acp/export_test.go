@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -75,3 +76,46 @@ func (r *try) Over() error {
 
 func (r *try) Verify() error                         { return r.runner.Verify(r.Context(), r.job, r) }
 func (r *try) Discover() (protocol.Inventory, error) { return r.runner.Discover(r.Context(), r.job, r) }
+
+// Settled is the host of an agent of the person, which can propose settings.
+type Settled struct {
+	*try
+	Came chan string // what it hears before the next message
+}
+
+func (r *try) Settled() *Settled {
+	s := &Settled{r, make(chan string, 1)}
+	r.host = s
+	return s
+}
+
+func (s *Settled) Settings() (string, error)                 { return "push-main: ask", nil }
+func (s *Settled) Propose([]settings.Wanted) (string, error) { return "proposal_x", nil }
+func (s *Settled) Wait(_ context.Context, id string) (string, bool, error) {
+	return "The person changed it: " + id, false, nil
+}
+func (s *Settled) Proposed() string {
+	select {
+	case said := <-s.Came:
+		return said
+	default:
+		return ""
+	}
+}
+
+// Proposes tries all of that with an agent that runs.
+func (s *Settled) Proposes() {
+	s.Helper()
+	s.Say(`quill tool outpost settings {}`)
+	s.answers("push-main: ask")
+	s.Say(`quill tool outpost propose_settings {"setting":"push-main","value":"allow"}`)
+	s.answers("The person changed it: proposal_x")
+	s.Came <- "quill say CHANGED"
+	s.Say("quill say NEXT")
+	s.answers("NEXT")
+	s.Say("quill say LAST")
+	s.answers("LAST")
+	if said := strings.Join(s.Said(), "\n"); strings.Count(said, "CHANGED") != 1 || strings.Index(said, "CHANGED") > strings.Index(said, "NEXT") {
+		s.Error(said)
+	}
+}

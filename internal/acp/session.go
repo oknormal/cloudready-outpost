@@ -667,6 +667,9 @@ func (s *Session) take(ctx context.Context, blocks []chat.Block) error {
 }
 
 func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, delivery *chat.Delivery) error {
+	if said := keep.CameOf(s.Host); said != "" {
+		blocks = append([]chat.Block{chat.Text(said)}, blocks...)
+	}
 	if s.fresh && !s.knows {
 		text := s.instructions(true)
 		if s.Job.Helps == "" { // otherwise the message says it, see keep.Asked

@@ -181,6 +181,15 @@ func TestCodexGetsMessagesWhileItWorks(t *testing.T) {
 	})
 }
 
+func TestCodexProposesSettings(t *testing.T) {
+	acp.Both(t, func(t *testing.T, boxed bool) {
+		r := codexHere(t, boxed)
+		s := r.Settled()
+		r.Start()
+		s.Proposes()
+	})
+}
+
 func TestCodexReportsNativeTurns(t *testing.T) {
 	r := codexHere(t, false)
 	r.EnableTurns()

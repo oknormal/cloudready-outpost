@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/chat"
+	"github.com/oknormal/cloudready-outpost/internal/keep"
 )
 
 // managedChat adapts Claude Code's native command lifecycle to the shared MCP delivery protocol.
@@ -93,6 +94,9 @@ func (s *session) promptManaged(h chat.Heard, priority string) error {
 		return nil
 	}
 	blocks := h.Blocks
+	if said := keep.CameOf(s.Host); said != "" {
+		blocks = append([]chat.Block{chat.Text(said)}, blocks...)
+	}
 	if c.prefix != "" {
 		blocks = append([]chat.Block{chat.Text(c.prefix)}, blocks...)
 		c.prefix = ""

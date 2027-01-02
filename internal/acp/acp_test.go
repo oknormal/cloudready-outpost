@@ -82,6 +82,7 @@ type try struct {
 	sent     chan struct{}
 	helpers  []settings.Kind
 	help     func(ctx context.Context, agent, prompt, folder string) (string, error)
+	host     agents.Host // in place of this one, when it isn't nil
 }
 
 func (r *try) Running(session string) {
@@ -223,7 +224,11 @@ func (r *try) start() *try {
 	r.Helper()
 	ctx, stop := context.WithCancel(r.Context())
 	r.stop, r.over = stop, make(chan error, 1)
-	go func() { r.over <- r.runner.Run(ctx, r.job, r) }()
+	host := agents.Host(r)
+	if r.host != nil {
+		host = r.host
+	}
+	go func() { r.over <- r.runner.Run(ctx, r.job, host) }()
 	r.Cleanup(func() {
 		stop()
 		if r.over != nil {
