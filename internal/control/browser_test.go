@@ -230,6 +230,7 @@ func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
 				<-end
 				return ctx.Err()
 			})
+			waitPairing(t, c, "the local grant can be approved", func(control.State) bool { return lookProduct(c, b.product.ID).CanAllow })
 			c.SetProductAccess(b.product.ID, true)
 			scopedHello(t, b)
 			sendScoped(t, b, scopedStart(b, "start_ledger"))
