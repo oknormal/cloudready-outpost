@@ -366,10 +366,7 @@ func (t *tester) turn(ctx context.Context, s *Session, text string) (string, err
 	s.reading.Unlock()
 	ctx, over := context.WithTimeoutCause(ctx, trying, errSlow)
 	defer over()
-	why, err := s.way.Prompt(ctx, []chat.Block{chat.Text(text)})
-	if err == nil && why == "cancelled" {
-		err = context.Canceled
-	}
+	_, err := s.way.Prompt(ctx, []chat.Block{chat.Text(text)}) // some call a turn cancelled once somebody says no
 	s.withdraw()
 	if errors.Is(err, errSlow) {
 		s.cancels(context.WithoutCancel(ctx), short)

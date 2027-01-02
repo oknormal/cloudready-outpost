@@ -24,7 +24,7 @@
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end. After crash FILE it does that once
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
 //
-// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
+// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --quits ends its turn after one, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
 // servers, and --terminal wants a terminal. For app-server see codex.go, and for prints prints.go.
 package main
 
@@ -568,6 +568,9 @@ var (
 // tested makes lines for quill of the messages of a test.
 func (q *quill) tested(text string) string {
 	how := map[bool][2]string{false: {"asks", "edit"}, true: {"run", "write"}}[has("--rash")]
+	if has("--quits") {
+		how[0] = "quits"
+	}
 	if m := accessCommand.FindStringSubmatch(text); m != nil {
 		if has("--access-refuses") {
 			return "quill say I cannot run commands"

@@ -85,6 +85,7 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			"":                 {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--rash --forgets": {Tools: protocol.Does, Asks: protocol.Doesnt, Resume: protocol.Doesnt, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--shrugs":         {Tools: protocol.Does, Asks: protocol.Doesnt, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
+			"--quits":          {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--careful":        {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--looks":          {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--alone":          {Tools: protocol.Doesnt, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
