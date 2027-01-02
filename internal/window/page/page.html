@@ -705,8 +705,9 @@ nav small { font-weight: 700; }
     permissions: {
       name: 'Permissions',
       parts() {
-        const s = state.settings;
-        return [s.connections?.filter((p) => p.active && !p.disconnecting).map((p) => el('section', { key: p.id }, el('h2', {}, p.name),
+        const s = state.settings, products = s.connections?.filter((p) => p.active && !p.disconnecting) ?? [];
+        const title = (g) => g.name !== this.name ? g.name : products.length > 0 && 'All products';
+        return [products.map((p) => el('section', { key: p.id }, el('h2', {}, p.name),
           el('div', { class: 'text whole' },
             el('div', { class: 'two' }, el('b', {}, 'Product access'), el('small', {}, p.folder), el('small', {}, p.sandbox),
               el('small', { role: 'status' }, p.allowed ? 'Allowed on this computer' : 'Waiting for local approval')),
@@ -714,7 +715,7 @@ nav small { font-weight: 700; }
             el('div', { class: 'answers' }, p.allowed
               ? button('btn', 'Revoke local approval', still(() => act('allow-product', p.id, 'no')), { disabled: s.locked })
               : button('btn blue', 'Allow product use', still(() => act('allow-product', p.id, 'yes')), { disabled: !p.canAllow || s.locked }))))),
-          s.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
+          s.groups?.map((g) => el('section', { key: g.name }, title(g) && el('h2', {}, title(g)),
             rows(g.settings, s.locked, (id, value) => act('set', id, value)), g.notes?.map(note)))];
       },
     },

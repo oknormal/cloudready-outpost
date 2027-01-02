@@ -149,3 +149,13 @@ const last = (w, name) => all(w.root).filter((n) => n.nodeType === 1 && n.classN
   w.page.state(apart({ agents: { changes: true, note: 'Other agents can’t run here.' } }));
   assert.ok(text(w.root).includes('Other agents can’t run here.') && !w.button(pr), 'an Or that belongs to nothing');
 }
+
+{ // What is for all products doesn't look as if it were for the last one
+  const w = open(true), groups = ['Permissions', 'Sandbox'].map((name) => ({ name, settings: [] })), connections = [{ ...settings.connections[0], name: 'Shop', active: true }];
+  const titles = () => all(w.root).filter((n) => n.nodeName === 'H2').map(text);
+  w.page.state(apart({ groups, connections }));
+  w.page.open({});
+  assert.deepEqual(titles(), ['Shop', 'All products', 'Sandbox']);
+  w.page.state(apart({ groups, connections: undefined }));
+  assert.deepEqual(titles(), ['Sandbox'], 'the page has that name already');
+}
