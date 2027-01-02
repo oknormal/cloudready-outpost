@@ -2,6 +2,7 @@ package control
 
 import (
 	"slices"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/update"
@@ -21,7 +22,9 @@ func (c *Control) Busy() (busy bool, working, agents int) {
 			working++
 		}
 	}
-	return working > 0 || c.moving != nil || c.undoing || c.choosing || c.limiting || c.asked != "", working, agents
+	t := c.trial
+	testing := t != nil && (t.Step == Testing || t.Step == Asking && time.Since(t.asked) < time.Hour) // nobody may ever answer
+	return working > 0 || c.moving != nil || c.undoing || c.choosing || c.limiting || c.asked != "" || testing || c.pairing.busy, working, agents
 }
 
 // SetUpdate says what is known about a newer version, for the window and for CloudReady.

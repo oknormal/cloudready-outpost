@@ -270,6 +270,26 @@ func TestWebsitesThatAnAgentNeeds(t *testing.T) {
 	}
 }
 
+func TestAnUpdateWaitsForATest(t *testing.T) {
+	r, quill, _ := tested(t, allows, func(job agents.Job, _ func(string)) (agents.Found, error) {
+		if len(job.Kind.Websites) == 0 {
+			return agents.Found{Refused: []string{"api.quill.example"}}, errors.New("no connection")
+		}
+		return can(protocol.Does), nil
+	})
+	if busy, _, _ := r.Busy(); busy {
+		t.Error("nothing is going on yet")
+	}
+	r.must(r.Try(quill, true, "in the test"))
+	is := r.step(control.Asking)
+	if busy, working, agents := r.Busy(); !busy || working != 0 || agents != 0 {
+		t.Error("an update can end the test:", busy, working, agents)
+	}
+	r.must(r.AnswerTrial(is.ID, is.Website, true))
+	r.step(control.Works)
+	fake.Eventually(t, "nothing that an update waits for", func() bool { busy, _, _ := r.Busy(); return !busy })
+}
+
 func TestFindingAgents(t *testing.T) {
 	fake.Holds(t)
 	there := atomic.Pointer[[]settings.Kind]{}

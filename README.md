@@ -161,7 +161,7 @@ Outpost can update itself. The setup asks whether it may, and an Outpost from be
 
 About once a day it looks for a release that is newer and has been out for at least a day. It downloads that, and checks its checksum and [who built it](docs/installing.md#what-an-update-checks). If a check fails or can't be done, nothing is installed, and the settings say so.
 
-It then waits until no agent works. An agent that only waits for your next message doesn't count as working. One with a command or a subagent in the background does. If agents are never all idle, it keeps waiting. If the new version doesn't start, or doesn't connect to CloudReady, Outpost goes back to the present one with the settings from before.
+It then waits until no agent works and none is being tested. An agent that only waits for your next message doesn't count as working. One with a command or a subagent in the background does. If agents are never all idle, it keeps waiting. If the new version doesn't start, or doesn't connect to CloudReady, Outpost goes back to the present one with the settings from before.
 
 - **After 3 days out of date,** it asks you on your desktop whether to update now, also when it may not update itself. It doesn't ask when the update failed or isn't possible here.
 - **After 7 days,** CloudReady sends you an email if the only reason is that agents are still working. There is at most one for each version.

@@ -62,6 +62,7 @@ type trying struct {
 	keep     bool // it is turned on without another question when it works
 	stop     context.CancelFunc
 	answered chan bool
+	asked    time.Time // about Trial.Website
 	over     chan struct{}
 }
 
@@ -194,7 +195,7 @@ func (c *Control) tests(ctx context.Context, t *trying) {
 			if ctx.Err() != nil || err == nil && found.Can.Tools == protocol.Does || slices.Contains(closed, site) || slices.Contains(kind.Websites, site) {
 				continue
 			}
-			change(func() { t.Step, t.Website = Asking, site })
+			change(func() { t.Step, t.Website, t.asked = Asking, site, time.Now() })
 			select {
 			case <-ctx.Done():
 				return
