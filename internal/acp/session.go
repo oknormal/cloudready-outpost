@@ -224,9 +224,6 @@ func (s *Session) beforeNativeTool(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
-	if s.chat != nil {
-		return s.chat.FlushTurnReports(ctx)
-	}
 	return nil
 }
 
@@ -543,6 +540,7 @@ func (s *Session) live(ctx context.Context) error {
 		}
 		s.said(false)
 		s.Host.Working(true)
+		s.chat.Say(ctx) // without a listen before this turn, the last answer can still wait
 		fresh := s.fresh
 		switch err := s.takeDelivery(ctx, next, delivery); {
 		case errors.Is(err, errLimit):
@@ -760,7 +758,7 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 			hearing, hears = true, over
 			go func() {
 				defer over()
-				h, _ := s.chat.Listen(listening, s.currentRuntime())
+				h, _ := s.chat.Meanwhile(listening, s.currentRuntime())
 				if s.Page != nil {
 					s.Page.Heard(h.Content)
 				}
@@ -911,9 +909,7 @@ func (s *Session) ended(ctx context.Context, why string, err error, stopped bool
 		s.answer = text
 		return nil
 	}
-	if err := s.tools.Reply(ctx, text); err != nil {
-		s.Host.Log("What the agent wrote couldn't be said in the chat: %v", err)
-	}
+	s.tools.Reply(ctx, text)
 	return nil
 }
 

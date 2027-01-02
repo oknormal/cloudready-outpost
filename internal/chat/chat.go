@@ -4,6 +4,7 @@
 //	chat.go    the connection, which is an MCP client over HTTP
 //	listen.go  waits for the person
 //	tools.go   passes on what the agent does with the tools of CloudReady
+//	say.go     says what the agent wrote at the end of a turn
 package chat
 
 import (
@@ -49,6 +50,9 @@ type Chat struct {
 	pauses  []time.Duration
 	turns   atomic.Pointer[Turns]
 
+	saying sync.Mutex // held while it says something
+	unsaid []unsaid
+
 	mu      sync.Mutex // held while it connects
 	address string     // with the key in it, so it is in no log and in no error
 	used    bool       // the key in it has connected once, and doesn't again
@@ -71,7 +75,12 @@ type Error struct {
 	Message string `json:"message"`
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("%s (%d)", e.Message, e.Code) }
+func (e *Error) Error() string {
+	if e.Code == 0 { // a tool said it
+		return e.Message
+	}
+	return fmt.Sprintf("%s (%d)", e.Message, e.Code)
+}
 
 var (
 	// errAway says that a request surely never got to CloudReady, so it can be made again.
@@ -182,6 +191,8 @@ func (c *Chat) ask(ctx context.Context, address, session, method string, params 
 		return nil, "", errLost
 	case s == http.StatusBadGateway, s == http.StatusServiceUnavailable, s == http.StatusTooManyRequests:
 		return nil, "", fmt.Errorf("%w: it answered %s", errAway, response.Status)
+	case s >= 400 && s < 500:
+		return nil, "", &Error{s, "CloudReady doesn't take it: " + http.StatusText(s)}
 	case s != http.StatusOK:
 		return nil, "", fmt.Errorf("CloudReady answered %s", response.Status)
 	}

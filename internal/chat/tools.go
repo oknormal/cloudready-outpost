@@ -6,11 +6,10 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 )
 
 // Ends is what an agent hears that calls listen all the same.
@@ -217,7 +216,16 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 		}
 		return map[string]any{"content": raws(waiting)}, nil
 	}
-	said, err := t.ask(ctx, "tools/call", params)
+	t.Chat.Say(ctx) // an answer from before comes first
+	said, err := t.Chat.patiently(ctx, func() (jsontext.Value, error) {
+		if err := t.Chat.flush(ctx); err != nil { // so the call wasn't made yet, whatever went wrong
+			if !errors.Is(err, errAway) && !errors.Is(err, errRefused) {
+				err = fmt.Errorf("%w: %w", errAway, err)
+			}
+			return nil, err
+		}
+		return t.Chat.Ask(ctx, "tools/call", params)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -237,48 +245,23 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 	return result, nil
 }
 
-// ask makes a request again when it surely never got to CloudReady.
 func (t *Tools) ask(ctx context.Context, method string, params any) (jsontext.Value, error) {
+	return t.Chat.patiently(ctx, func() (jsontext.Value, error) { return t.Chat.Ask(ctx, method, params) })
+}
+
+// patiently makes a request again when it surely never got to CloudReady.
+func (c *Chat) patiently(ctx context.Context, ask func() (jsontext.Value, error)) (jsontext.Value, error) {
 	for end, try := time.Now().Add(patience), 0; ; try++ {
-		said, err := t.Chat.Ask(ctx, method, params)
+		said, err := ask()
 		if !errors.Is(err, errAway) || time.Now().After(end) {
 			return said, err
 		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(t.Chat.pause(try)):
+		case <-time.After(c.pause(try)):
 		}
 	}
-}
-
-// longest is how much a reply can have, in bytes.
-const longest = 12_000
-
-// Reply says something in the chat in place of the agent.
-func (t *Tools) Reply(ctx context.Context, text string) error {
-	if err := t.Chat.FlushTurnReports(ctx); err != nil {
-		return err
-	}
-	if text = strings.TrimSpace(text); len(text) > longest {
-		cut := longest - len("…")
-		for !utf8.RuneStart(text[cut]) {
-			cut--
-		}
-		text = text[:cut] + "…"
-	}
-	said, err := t.ask(ctx, "tools/call", map[string]any{"name": "reply", "arguments": map[string]any{"text": text}})
-	if err != nil {
-		return err
-	}
-	var result struct {
-		Content jsontext.Value `json:"content"`
-		IsError bool           `json:"isError"`
-	}
-	if json.Unmarshal(said, &result) == nil && result.IsError {
-		return errors.New(Heard{Blocks: blocks(result.Content)}.text())
-	}
-	return nil
 }
 
 // Text is a block with only a text.

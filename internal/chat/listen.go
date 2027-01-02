@@ -74,8 +74,17 @@ type Runtime struct {
 }
 
 // Listen waits until there is something for the agent, however long that takes, and through all that breaks meanwhile. It only fails when ctx ends, or when
-// CloudReady refuses the agent.
+// CloudReady refuses the agent. Before it says what is left from Reply, because CloudReady takes an answer for one to what the agent was given last.
 func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
+	return c.hear(ctx, runtime, c.Say)
+}
+
+// Meanwhile is a short Listen while a turn runs. It says nothing, because what is cut off in the middle would be said twice.
+func (c *Chat) Meanwhile(ctx context.Context, runtime *Runtime) (Heard, error) {
+	return c.hear(ctx, runtime, c.flush)
+}
+
+func (c *Chat) hear(ctx context.Context, runtime *Runtime, first func(context.Context) error) (Heard, error) {
 	args := map[string]any{}
 	if runtime != nil {
 		args["runtime"] = runtime
@@ -89,9 +98,9 @@ func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
 		begun := time.Now()
 		var heard Heard
 		var is string
-		var err error
-		if turns := c.turns.Load(); turns != nil {
-			err = turns.flush(ctx)
+		err := first(ctx)
+		if err == nil {
+			err = c.flush(ctx)
 		}
 		if err == nil {
 			heard, is, err = c.listen(ctx, args)

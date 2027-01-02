@@ -67,8 +67,8 @@ func (c *Chat) EnableTurns(ctx context.Context) (*Turns, error) {
 	return c.turns.Load(), nil
 }
 
-// FlushTurnReports lets tools wait for the delivery that gives a reply its chat context.
-func (c *Chat) FlushTurnReports(ctx context.Context) error {
+// flush comes before all that CloudReady ties to what a turn is about.
+func (c *Chat) flush(ctx context.Context) error {
 	if turns := c.turns.Load(); turns != nil {
 		return turns.flush(ctx)
 	}

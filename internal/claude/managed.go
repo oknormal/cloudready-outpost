@@ -44,7 +44,7 @@ type incoming struct {
 
 func newManagedChat(cloud *chat.Chat, turns *chat.Turns) *managedChat {
 	return &managedChat{
-		cloud: cloud, turns: turns, tools: &chat.Tools{Chat: cloud, BeforeCall: cloud.FlushTurnReports, Waits: func() []chat.Block { return nil }, Called: func(string) {}},
+		cloud: cloud, turns: turns, tools: &chat.Tools{Chat: cloud, Waits: func() []chat.Block { return nil }, Called: func(string) {}},
 		heard: make(chan incoming, 2), pending: make(map[string]*chat.Delivery),
 	}
 }
@@ -64,17 +64,18 @@ func (c *managedChat) listen(ctx context.Context, urgent, idle bool) {
 	model := c.model
 	go func() {
 		h := incoming{urgent: urgent}
-		parent := ctx
+		parent, hear := ctx, c.cloud.Listen
 		if urgent || !idle {
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
+			hear = c.cloud.Meanwhile
 		}
 		if urgent {
 			h.Heard, h.err = c.cloud.Urgent(ctx)
 		} else {
 			// Only the model came from the client. A CLI effort flag is not runtime evidence.
-			h.Heard, h.err = c.cloud.Listen(ctx, &chat.Runtime{Model: model})
+			h.Heard, h.err = hear(ctx, &chat.Runtime{Model: model})
 		}
 		// The reader can be between turns when a short poll expires.
 		select {
@@ -176,9 +177,7 @@ func (s *session) managedResult(ctx context.Context, m message, kept bool) bool 
 	if state == "completed" && !c.spoke && !c.stopped {
 		var said string
 		if json.Unmarshal(m.Result, &said) == nil && strings.TrimSpace(said) != "" {
-			if err := c.tools.Reply(ctx, said); err != nil {
-				s.Host.Log("What Claude Code wrote couldn't be said in the chat: %v", err)
-			}
+			c.tools.Reply(ctx, said)
 		}
 	}
 	if c.usage != nil {

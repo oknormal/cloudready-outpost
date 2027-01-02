@@ -39,9 +39,16 @@ func (c cloud) RoundTrip(r *http.Request) (*http.Response, error) {
 		Body: io.NopCloser(strings.NewReader(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%s}`, m.ID, result)))}, nil
 }
 
-type host struct{ agents.Host }
+type host struct {
+	agents.Host
+	log *[]string
+}
 
-func (host) Log(string, ...any)           {}
+func (h host) Log(f string, v ...any) {
+	if h.log != nil {
+		*h.log = append(*h.log, fmt.Sprintf(f, v...))
+	}
+}
 func (host) Reconnected() <-chan struct{} { return nil }
 func (host) Notified() <-chan struct{}    { return nil }
 func (host) NewKey(context.Context) (string, error) {
