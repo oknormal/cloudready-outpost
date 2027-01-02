@@ -624,7 +624,11 @@ func (a App) disconnectProduct(ctx context.Context, p linked) error {
 	bound = slices.DeleteFunc(bound, func(one settings.ProductBinding) bool { return one.Product.ID != p.id })
 	late := false
 	if len(bound) > 0 {
-		late = len(a.disconnect(ctx, bound)) > 0
+		untold, still, why := a.disconnect(ctx, bound)
+		if len(still) > 0 {
+			return fmt.Errorf("this computer is still connected to %s: %w", p.name, why)
+		}
+		late = len(untold) > 0
 	} else if _, err := a.told(local.Leave, p.id, false); err != nil {
 		return err
 	}

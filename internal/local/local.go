@@ -118,7 +118,7 @@ var ErrNotRunning = errors.New("Outpost isn't running")
 var ErrOlder = errors.New("the Outpost that runs is older than this command. Start it again with: outpost stop, outpost start")
 
 // later are those that it had no answer to in an earlier version. Then it closes the connection.
-var later = []string{Pair, PairFolder, PairConnect, PairCancel, Upgrades, Upgrade, Allow, StopAgent, StopAgents, Migrate}
+var later = []string{Pair, PairFolder, PairConnect, PairCancel, Upgrades, Upgrade, Allow, StopAgent, StopAgents, Migrate, Seen}
 
 const patience = 5 * time.Second
 
