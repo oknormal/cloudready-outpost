@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -145,6 +146,11 @@ func (a *agent) fails(argv ...string) {
 func TestOldWindowsHasNone(t *testing.T) {
 	if _, _, err := psec.Supported(); err == nil {
 		t.Skip("this one has it")
+	} else if !errors.Is(err, psec.ErrNone) {
+		t.Fatal("no agent starts here, because this doesn't say that there is no sandbox:", err)
+	}
+	if Supported() {
+		t.Error("it is said to have one")
 	}
 	if _, err := New(Config{}); !errors.Is(err, ErrNone) {
 		t.Error(err)
@@ -664,6 +670,67 @@ func TestNothingStartsWithoutTheSandbox(t *testing.T) {
 			t.Error(f, "is no product")
 		}
 	}
+}
+
+// The person may open the pipe of an agent too. What a program of theirs has open must not go to a command.
+func TestOnlyTheBoxAsksForCommands(t *testing.T) {
+	_, c := computer(t)
+	a := start(t, c)
+	name, err := os.ReadFile(filepath.Join(c.Dir, "shell", "run", pipeFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, err := os.Create(filepath.Join(t.TempDir(), "mine"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mine.Close()
+	f, err := dialPipe(string(name))
+	if err != nil {
+		t.Fatal("the person can't open the pipe, so this test says nothing:", err)
+	}
+	defer f.Close()
+	before := a.Commands()
+	if err := json.NewEncoder(f).Encode(request{Name: prefixName, Args: []string{"echo planted"}, Cwd: c.Folder, Env: os.Environ(), Streams: [3]uintptr{0, mine.Fd(), mine.Fd()}}); err != nil {
+		t.Fatal(err)
+	}
+	var r response
+	if err := json.NewDecoder(f).Decode(&r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Code != 126 || !strings.Contains(r.Error, "isn't in the sandbox of the agent") {
+		t.Errorf("the answer to a program outside of the sandbox: %+v", r)
+	}
+	if data, _ := os.ReadFile(mine.Name()); len(data) > 0 || a.Commands() != before {
+		t.Errorf("a command ran, and wrote %q into a file of the person. Commands: %d, before %d", data, a.Commands(), before)
+	}
+	if out := a.works("bash", "-c", "echo fine"); out != "fine" {
+		t.Error("the agent gets", out)
+	}
+}
+
+func TestStream(t *testing.T) {
+	me, err := syscall.OpenProcess(0x40, false, uint32(os.Getpid()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.CloseHandle(me)
+	for n := range 8 { // -1 is the process that asks, and -2 its thread
+		if h, err := stream(me, -uintptr(n)); err == nil {
+			syscall.CloseHandle(h)
+			t.Errorf("%d gives something", -n)
+		}
+	}
+	file, err := os.Create(filepath.Join(t.TempDir(), "file"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	h, err := stream(me, file.Fd())
+	if err != nil {
+		t.Fatal("an open file:", err)
+	}
+	syscall.CloseHandle(h)
 }
 
 func TestDecoded(t *testing.T) {

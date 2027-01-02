@@ -181,14 +181,36 @@ func toPipe(name string) (port int, err error) {
 	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
-// clientOf is the process at the other end of a pipe.
-func clientOf(h syscall.Handle) (process syscall.Handle, pid uint32, err error) {
+// clientOf is the process at the other end of a pipe that was made for this box. Windows only knows the number that it had when it opened the pipe, and gives the
+// number of a program that ended to another one. So it only counts when it is in the box: what it has open goes to a command.
+func clientOf(h syscall.Handle, box string) (process syscall.Handle, pid uint32, err error) {
 	if ok, _, err := pipeClient.Call(uintptr(h), uintptr(unsafe.Pointer(&pid))); ok == 0 {
 		return 0, 0, err
 	}
-	const duplicate = 0x40
-	process, err = syscall.OpenProcess(duplicate|syscall.SYNCHRONIZE, false, pid)
-	return process, pid, err
+	const duplicate, look = 0x40, 0x1000
+	if process, err = syscall.OpenProcess(duplicate|look|syscall.SYNCHRONIZE, false, pid); err != nil {
+		return 0, 0, err
+	}
+	is, err := identity(process)
+	if err == nil && is != box {
+		err = errors.New("it is in another one")
+	}
+	if err != nil {
+		syscall.CloseHandle(process)
+		return 0, 0, fmt.Errorf("a program that isn't in the sandbox of the agent asked for a command: %w", err)
+	}
+	return process, pid, nil
+}
+
+// stream takes what a program has open at this number. 0 stands for nothing. Windows takes negative numbers for the process or the thread that copies, which
+// is this one and not in a box.
+func stream(from syscall.Handle, number uintptr) (h syscall.Handle, err error) {
+	if int(number) <= 0 {
+		return 0, syscall.EINVAL
+	}
+	me, _ := syscall.GetCurrentProcess()
+	err = syscall.DuplicateHandle(from, syscall.Handle(number), me, &h, 0, false, syscall.DUPLICATE_SAME_ACCESS)
+	return h, err
 }
 
 // names of files have to work in a box: without that, git and Node.js fail in ways that nobody understands.

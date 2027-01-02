@@ -144,7 +144,7 @@ func outer(dir string, argv []string) error {
 	if err != nil {
 		return err
 	}
-	go p.serve(o.answer)
+	go p.serve(func(f *os.File, h syscall.Handle) { o.answer(f, h, agent.identity) })
 	for _, folder := range []string{"cmd", "bin", "run"} {
 		if d := filepath.Join(dir, "shell", folder); exists(d) {
 			if err := os.WriteFile(filepath.Join(d, pipeFile), []byte(p.name), 0o600); err != nil {
@@ -350,8 +350,9 @@ type response struct {
 	Refused bool
 }
 
-func (o *outside) answer(f *os.File, h syscall.Handle) {
-	client, pid, err := clientOf(h)
+// answer hears a request from the box of the agent, which is the only one that the pipe is for.
+func (o *outside) answer(f *os.File, h syscall.Handle, box string) {
+	client, pid, err := clientOf(h, box)
 	var asked request
 	if err == nil {
 		if err = json.NewDecoder(f).Decode(&asked); err != nil {
@@ -456,7 +457,6 @@ func (o *outside) run(r request, client syscall.Handle, pid uint32, gone <-chan 
 	}
 	c.Env = append(env, in.env...)
 
-	me, _ := syscall.GetCurrentProcess()
 	opened := []syscall.Handle{}
 	letGo := func() { // Otherwise the agent waits for the end of its output
 		for _, h := range opened {
@@ -464,7 +464,7 @@ func (o *outside) run(r request, client syscall.Handle, pid uint32, gone <-chan 
 		}
 	}
 	for i, s := range r.Streams {
-		if s == 0 || syscall.DuplicateHandle(client, syscall.Handle(s), me, &c.Streams[i], 0, false, syscall.DUPLICATE_SAME_ACCESS) != nil {
+		if c.Streams[i], err = stream(client, s); err != nil {
 			if c.Streams[i], err = syscall.Open("NUL", syscall.O_RDWR, 0); err != nil {
 				letGo()
 				return response{}, err
