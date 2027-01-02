@@ -237,6 +237,9 @@ func (c *Control) holdsAs(a *agent, kind settings.Kind, from settings.Settings) 
 	if kind.Way != settings.WayOwn && may.Permissions.Edit != from.Permissions.Edit {
 		return fmt.Errorf("%s keeps what it could change at its start", kind.Name)
 	}
+	if may.Permissions.Deploy != protocol.Never && slices.ContainsFunc(from.Logins, func(login string) bool { return !slices.Contains(c.settings.Logins, login) }) {
+		return errors.New("a login that it has for deploying was closed")
+	}
 	if failure := agents.Keeps(kind, may, c.sandbox(may), a.by); failure != nil {
 		return failure
 	}

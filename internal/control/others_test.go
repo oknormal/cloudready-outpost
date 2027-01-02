@@ -292,3 +292,40 @@ func TestAfterTheUpdateWhenNothingCanBeWritten(t *testing.T) {
 	r.server.Send(ofNora(2))
 	r.states("start_2", "failed:not-shared")
 }
+
+func TestALoginThatIsClosedForOthers(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	home, _ = filepath.EvalSymlinks(home)
+	aws, kube, real := filepath.Join(home, ".aws"), filepath.Join(home, ".kube"), filepath.Join(home, "real")
+	for _, folder := range []string{aws, real} {
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(real, kube); err != nil {
+		t.Skip(err)
+	}
+	r := set(t, func(s *settings.Settings) {
+		sharing(s)
+		s.Logins, s.OthersDeploy = []string{aws, kube}, protocol.AskThem
+	})
+	r.server.Connected(1)
+	r.server.Send(ofNora(1))
+	r.server.Send(start(2))
+	r.states("start_1", "starting running")
+	r.states("start_2", "starting running")
+	r.change(func(s *settings.Settings) { s.AgentLimit = 7 })
+	r.Reload()
+	fake.Eventually(t, "the limit counts", func() bool { return r.Look().Settings.AgentLimit == 7 })
+	if n := len(r.Look().Agents); n != 2 {
+		t.Errorf("%d agents after another change", n)
+	}
+	r.change(func(s *settings.Settings) { s.Logins = []string{kube} })
+	r.Reload()
+	r.states("start_1", "starting running stopped")
+	if a := r.Look().Agents; len(a) != 1 || a[0].Start != "start_2" {
+		t.Errorf("%+v", a)
+	}
+}
