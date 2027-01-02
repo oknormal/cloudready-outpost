@@ -217,7 +217,7 @@ func (c *Control) Run(ctx context.Context) {
 	c.log("Outpost %s runs", c.config.Version)
 	c.sweep()
 	unguarded := c.guard()
-	sweepTemporary()
+	sweepTemp(os.TempDir())
 	c.working.Go(func() { c.look(c.life) })
 	c.working.Go(c.dailyCatalogs)
 	online, leave := context.WithCancel(context.WithoutCancel(ctx))

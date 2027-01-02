@@ -16,6 +16,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -441,7 +442,7 @@ func (c *Control) probe(kind settings.Kind, validation, loggedOut bool, run func
 		if err != nil {
 			cancel()
 		} else {
-			defer os.RemoveAll(folder)
+			defer sandbox.Remove(folder)
 		}
 		s.Prompt = ""
 		s.Browser.Use = protocol.Never

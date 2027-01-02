@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/docker"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -249,19 +251,6 @@ func (c *Control) reaches(id string) bool {
 // claiming says that a key for a product is being fetched. The product can be in the settings by then, and the key not.
 func (c *Control) claiming(id string) bool { return c.pairing.busy && c.pairing.product.ID == id }
 
-// sweepTemporary deletes the folders of tests and of looks at the models that were cut off. Another Outpost of this computer can have one now, for 15 minutes at
-// most.
-func sweepTemporary() {
-	for _, name := range []string{"outpost-test-*", "outpost-models-*"} {
-		found, _ := filepath.Glob(filepath.Join(os.TempDir(), name))
-		for _, path := range found {
-			if info, err := os.Lstat(path); err == nil && info.IsDir() && time.Since(info.ModTime()) > time.Hour {
-				os.RemoveAll(path)
-			}
-		}
-	}
-}
-
 // sweep deletes what forgetFiles does, for products that this computer isn't connected to any more. Something can be left when Outpost ended right after a
 // product was disconnected, and versions up to 0.15.2 left all of it for each product with a key of its own, and the product in the settings. That
 // kept its folder from others.
@@ -332,6 +321,27 @@ func (c *Control) sweep() {
 				c.log("The browser or the images of a product couldn't be deleted: %v", err)
 			}
 		}
+	}
+}
+
+// sweepTemp deletes leftover test and model discovery folders that are over an hour old.
+// Another Outpost on this computer shares the temp folder, and sockets of running agents use outpost-*.
+func sweepTemp(tmp string) {
+	found, err := os.ReadDir(tmp)
+	if err != nil {
+		return
+	}
+	for _, one := range found {
+		name := one.Name()
+		if !strings.HasPrefix(name, "outpost-test-") && !strings.HasPrefix(name, "outpost-models-") {
+			continue
+		}
+		path := filepath.Join(tmp, name)
+		info, err := os.Lstat(path)
+		if err != nil || !info.IsDir() || time.Since(info.ModTime()) <= time.Hour {
+			continue
+		}
+		_ = sandbox.Remove(path)
 	}
 }
 

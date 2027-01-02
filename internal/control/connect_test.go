@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/control"
@@ -334,5 +335,60 @@ func TestWithoutASandboxNobodyElseCanUseIt(t *testing.T) {
 	off.Sandbox = protocol.SandboxOff
 	if q, others := j.Question(off, false); !others || !strings.Contains(q.Text, "It is off now") {
 		t.Errorf("%+v", q)
+	}
+}
+
+func TestSweepRemovesOldTempFolders(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	old := time.Now().Add(-2 * time.Hour)
+	mk := func(name string, age time.Time) string {
+		p := filepath.Join(tmp, name)
+		if err := os.Mkdir(p, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(p, age, age); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	oldTest := mk("outpost-test-old", old)
+	ro := filepath.Join(oldTest, "ro")
+	if err := os.Mkdir(ro, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(oldTest, old, old); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(ro, 0o700) })
+	oldModels := mk("outpost-models-old", old)
+	freshTest := mk("outpost-test-fresh", time.Now())
+	freshModels := mk("outpost-models-fresh", time.Now())
+	other := mk("outpost-socket-old", old)
+	target := mk("keep-target", old)
+	link := filepath.Join(tmp, "outpost-test-link")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	os.Chtimes(link, old, old)
+	file := filepath.Join(tmp, "outpost-test-file")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	os.Chtimes(file, old, old)
+
+	r := set(t, nil)
+	r.server.Connected(1)
+	r.quit()
+
+	for _, gone := range []string{oldTest, oldModels} {
+		if _, err := os.Lstat(gone); !os.IsNotExist(err) {
+			t.Errorf("%s should have been removed: %v", filepath.Base(gone), err)
+		}
+	}
+	for _, kept := range []string{freshTest, freshModels, other, target, link, file} {
+		if _, err := os.Lstat(kept); err != nil {
+			t.Errorf("%s should have been kept: %v", filepath.Base(kept), err)
+		}
 	}
 }

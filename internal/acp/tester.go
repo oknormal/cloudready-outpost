@@ -23,6 +23,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/commands"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
+	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -78,7 +79,7 @@ func (r *Runner) trial(ctx context.Context, job agents.Job, doing func(string), 
 	if err != nil {
 		return found, err
 	}
-	defer os.RemoveAll(folder)
+	defer sandbox.Remove(folder)
 	if folder, err = filepath.EvalSymlinks(folder); err != nil {
 		return found, err
 	}
