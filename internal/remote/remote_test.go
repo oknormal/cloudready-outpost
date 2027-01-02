@@ -448,13 +448,16 @@ func TestNamesOfRemotes(t *testing.T) {
 	}
 }
 
-func TestProgramInIncludedSettings(t *testing.T) {
+// Settings that lead to something that never ends hold up nobody: the next agent of the folder waits for all of them.
+func TestLookEndsInTime(t *testing.T) {
 	r := set(t, func(r *try) {
-		os.WriteFile(r.folder+"/more", []byte("[remote \"origin\"]\n\tuploadpack = x\n"), 0o600)
-		hub.Git(t, r.folder, "config", "include.path", "../more")
+		if out, err := exec.Command("mkfifo", r.folder+"/pipe").CombinedOutput(); err != nil {
+			t.Skip(string(out))
+		}
+		hub.Git(t, r.folder, "config", "include.path", "../pipe")
 	})
-	if _, err := r.push("feature", false); err == nil || !strings.Contains(err.Error(), "uploadpack") {
-		t.Error(err)
+	if why := r.Broken(); len(why) != 0 {
+		t.Error(why)
 	}
 }
 

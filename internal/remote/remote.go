@@ -58,7 +58,7 @@ type repository struct {
 	path   string // the folder that belongs to it, or the first worktree when it is elsewhere
 	// broken is why it can't be used. Only who wants to use this one is told.
 	broken error
-	// odd says that it names a program for fetching. No git that is up to date runs it here, but there are older ones.
+	// odd says that it names a program for fetching, which isn't run here.
 	odd     bool
 	remotes map[string]addresses
 	// Where it is, which one that is, and how it names objects.
@@ -176,16 +176,14 @@ func (r *Remotes) read(ctx context.Context, one *repository) (err error) {
 	if to, err := filepath.EvalSymlinks(config); err != nil || !within(to, one.git) && !within(to, r.found.Folder) {
 		return fmt.Errorf("the settings of %s are elsewhere", one.git)
 	}
-	// Only this one file, and no others that it names
+	// Only this one file, and no others that it names: an agent can have them lead to something that never ends
 	out, err := r.git(ctx, "", "config", "--file", config, "--no-includes", "--null", "--list")
 	if err != nil {
 		return fmt.Errorf("git can't read the settings of %s", one.git)
 	}
-	more := false
 	one.format = "sha1"
 	for entry := range strings.SplitSeq(out, "\x00") {
 		key, value, _ := strings.Cut(entry, "\n")
-		more = more || strings.HasPrefix(key, "include")
 		if key == "extensions.objectformat" {
 			one.format = formatOf(value)
 		}
@@ -208,13 +206,6 @@ func (r *Remotes) read(ctx context.Context, one *repository) (err error) {
 			a.fetch = cmp.Or(a.fetch, value)
 		}
 		one.remotes[name] = a
-	}
-	for _, file := range []string{"config", "config.worktree"} {
-		if file == "config" && !more || !regular(filepath.Join(one.git, file)) {
-			continue
-		}
-		out, _ := r.git(ctx, "", "config", "--file", filepath.Join(one.git, file), "--includes", "--name-only", "--get-regexp", oddForm.String())
-		one.odd = one.odd || out != ""
 	}
 	return nil
 }
