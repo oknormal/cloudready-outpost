@@ -299,9 +299,10 @@ func git(args []string, depth int) (f Found) {
 		f.Commit = sub != "symbolic-ref" || len(b.words) > 1 || has(rest, "-d", "--delete")
 		f.Other = true
 	case "switch", "checkout":
-		f.Commit = f.Commit || b.has("b", "B", "c", "C", "create", "force-create", "orphan", "t", "track")
+		creates := b.has("b", "B", "c", "C", "create", "force-create", "orphan", "t", "track")
+		f.Commit = f.Commit || creates || b.open
 		f.Work = !f.Commit
-		f.Files = f.Work && (sub == "checkout" || b.open) || b.has("f", "force", "m", "merge", "discard-changes")
+		f.Files = f.Work && sub == "checkout" || b.open && !creates || b.has("f", "force", "m", "merge", "discard-changes")
 	case "add", "rm", "restore", "reset", "clean":
 		f.Work = true
 		switch sub {

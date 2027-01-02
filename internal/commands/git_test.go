@@ -192,6 +192,28 @@ func TestFilesOfGit(t *testing.T) {
 	}
 }
 
+// Unknown options on checkout or switch can create branches or overwrite files.
+func TestCheckoutOpenOptions(t *testing.T) {
+	for _, command := range []string{
+		`git checkout $(echo -e '\x2db') viaechoe`,
+		`git switch $(echo -e '\x2dc') viaechoe`,
+		`git checkout $x foo`,
+		`git switch $x foo`,
+	} {
+		if f := Look(command); !f.Commit || !f.Files {
+			t.Errorf("%q is %q (files=%v), and not commit with files", command, f, f.Files)
+		}
+	}
+	if f := Look(`git checkout -b "$name"`); !f.Commit || f.Files {
+		t.Errorf(`git checkout -b "$name" is %q (files=%v), and not commit without files`, f, f.Files)
+	}
+	for _, command := range []string{`git checkout -- "$file"`, `git checkout "origin/$branch"`} {
+		if f := Look(command); f.Commit || !f.Work || !f.Files {
+			t.Errorf("%q is %q (files=%v), and not work with files", command, f, f.Files)
+		}
+	}
+}
+
 // Options and folder names that expand outside of quotes must not count as only reading.
 func TestGitOptionsFromFoldersAndHelpers(t *testing.T) {
 	for _, command := range []string{
