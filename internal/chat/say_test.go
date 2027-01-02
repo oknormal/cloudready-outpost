@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"fmt"
 	"net/http"
@@ -104,7 +105,9 @@ func TestAListenMeanwhileSaysNothing(t *testing.T) {
 			return http.StatusServiceUnavailable, "{}"
 		})
 		tools(c).Reply(t.Context(), "It is done")
-		if _, err := c.Meanwhile(t.Context(), nil); err != nil || said != 1 {
+		ctx, over := context.WithTimeout(t.Context(), time.Minute)
+		defer over()
+		if _, err := c.Meanwhile(ctx, nil); err != nil || said != 1 {
 			t.Errorf("it was tried %d times: %v", said, err)
 		}
 	})
