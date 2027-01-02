@@ -15,9 +15,9 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/control"
-	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/local"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -321,7 +321,7 @@ func adding(k settings.Kind, now settings.Settings) (string, error) {
 		}
 		usual := sandbox.Programs()
 		open = slices.DeleteFunc(open, func(path string) bool {
-			return path == program || slices.ContainsFunc(usual, func(folder string) bool { return keep.Within(path, folder) })
+			return path == program || slices.ContainsFunc(usual, func(folder string) bool { return paths.Inside(folder, path) })
 		})
 		if len(open) > 0 {
 			parts = append(parts, fmt.Sprintf("It runs with what is in %s, so its commands can read all of that too.", shown(open)))

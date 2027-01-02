@@ -17,6 +17,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
@@ -36,7 +37,7 @@ func realRun(t *testing.T, claude string, onlyPowerShell bool) {
 	if onlyPowerShell {
 		t.Setenv("PATH", strings.Join(slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(d string) bool {
 			_, err := os.Stat(filepath.Join(d, "..", "usr", "bin"))
-			return err == nil && !keep.Within(d, os.Getenv("ProgramFiles"))
+			return err == nil && !paths.Inside(os.Getenv("ProgramFiles"), d)
 		}), ";"))
 	}
 	r := computer(t, true)
