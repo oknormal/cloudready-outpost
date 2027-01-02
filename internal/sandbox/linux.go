@@ -154,7 +154,7 @@ func (b *box) build() (err error) {
 			system = append(system, bind("--ro-bind", p)...)
 		}
 	}
-	for _, p := range []string{"/usr", "/etc", "/opt", "/nix", "/gnu", "/home/linuxbrew/.linuxbrew"} {
+	for _, p := range []string{"/usr", "/etc", "/opt", "/nix", "/gnu", "/home/linuxbrew/.linuxbrew", "/var/lib/ca-certificates"} { // On openSUSE, the certificates in /etc are links to the last one
 		if _, err := os.Stat(p); err == nil {
 			system = append(system, bind("--ro-bind", p)...)
 		}
