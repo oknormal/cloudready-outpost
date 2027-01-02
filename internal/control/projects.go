@@ -77,6 +77,15 @@ func (p *projects) set(product, path string) error {
 	return p.save()
 }
 
+// forget takes products out of it.
+func (p *projects) forget(products []string) error {
+	before := len(p.all)
+	if p.all = slices.DeleteFunc(p.all, func(one project) bool { return slices.Contains(products, one.Product) }); len(p.all) == before {
+		return nil
+	}
+	return p.save()
+}
+
 // workedIn gives all places where the agents of a product worked, the last one at the end.
 func (p *projects) workedIn(product string) []string {
 	for _, one := range p.all {

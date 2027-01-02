@@ -23,16 +23,26 @@ const (
 type Store struct{ Folder string }
 
 func (s Store) Programs() string { return filepath.Join(s.Folder, "programs") }
-func (s Store) images() string   { return filepath.Join(s.Folder, "images") }
+
+// Images is the folder that has one for each product.
+func (s Store) Images() string { return filepath.Join(s.Folder, "images") }
 
 var plain = regexp.MustCompile(`^[A-Za-z0-9_-]{1,100}$`)
 
-// Of gives the folder with the images of a product, and makes it and the one for the programs. Its agents write there.
-func (s Store) Of(product string) (string, error) {
+// Where says where the images of a product are, also when there are none.
+func (s Store) Where(product string) (string, error) {
 	if !plain.MatchString(product) {
 		return "", fs.ErrInvalid
 	}
-	images := filepath.Join(s.images(), product)
+	return filepath.Join(s.Images(), product), nil
+}
+
+// Of is Where, and makes that folder and the one for the programs. Its agents write there.
+func (s Store) Of(product string) (string, error) {
+	images, err := s.Where(product)
+	if err != nil {
+		return "", err
+	}
 	for _, p := range []string{s.Programs(), images} {
 		if err := os.MkdirAll(p, 0o700); err != nil {
 			return "", err
@@ -64,9 +74,9 @@ func (s Store) clean(now time.Time, most int64, inUse ...string) {
 		size int64
 	}
 	list, sum := []one{}, int64(0)
-	entries, _ := os.ReadDir(s.images())
+	entries, _ := os.ReadDir(s.Images())
 	for _, e := range entries {
-		o := one{path: filepath.Join(s.images(), e.Name())}
+		o := one{path: filepath.Join(s.Images(), e.Name())}
 		if slices.Contains(inUse, e.Name()) {
 			sum += size(o.path)
 			continue

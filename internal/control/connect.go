@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
+	"github.com/oknormal/cloudready-outpost/internal/docker"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -235,7 +236,7 @@ func (c *Control) settleLegacyDisconnects() {
 		return
 	}
 	c.settings = now
-	go c.forgetBrowsers(over, slices.Clone(c.live))
+	go c.forgetFiles(over, slices.Clone(c.live))
 }
 
 // reaches says whether CloudReady can still start agents for a product here: with its key, with one that is claimed or switched to now, or through the login of
@@ -261,33 +262,36 @@ func sweepTemporary() {
 	}
 }
 
-// sweep deletes the profiles of products that this computer isn't connected to any more. One can be left when Outpost ended right after a product was
-// disconnected, and versions up to 0.15.2 left that of each product with a key of its own, and the product in the settings. That kept its folder from others.
+// sweep deletes what forgetFiles does, for products that this computer isn't connected to any more. Something can be left when Outpost ended right after a
+// product was disconnected, and versions up to 0.15.2 left all of it for each product with a key of its own, and the product in the settings. That
+// kept its folder from others.
 func (c *Control) sweep() {
 	keys, broken := c.config.Store.ProductBindings()
 	switching, unread := c.config.Store.ProductMigrations()
 	if broken != nil || unread != nil {
 		return // each of them can be of a product that is connected
 	}
-	stay := map[string]bool{}
-	stays := func(product string) { stay[filepath.Base(c.config.Store.BrowserOf(product))] = true }
+	stay := map[string]bool{} // the products
 	for _, one := range keys {
-		if one.Credential != "" {
-			stays(one.Product.ID)
-		}
+		stay[one.Product.ID] = one.Credential != ""
 	}
 	for _, one := range switching {
-		stays(one.Product.ID)
+		stay[one.Product.ID] = true
+	}
+	for _, one := range keys {
+		if !stay[one.Product.ID] {
+			os.Remove(c.config.Store.ProductStarts(one.ProductConnection))
+		}
 	}
 	c.mu.Lock()
 	if c.legacy { // Which products the account has is only known once it is connected. See has for those that it hasn't
 		for _, p := range c.settings.Products {
-			stays(p.ID)
+			stay[p.ID] = true
 		}
 	}
 	gone := func(p settings.Product) bool { // one that never had a key was of the account, which can be logged in again
-		had := func(one settings.ProductBinding) bool { return one.Product.ID == p.ID }
-		return slices.ContainsFunc(keys, had) && !stay[filepath.Base(c.config.Store.BrowserOf(p.ID))]
+		stays, had := stay[p.ID]
+		return had && !stays
 	}
 	if slices.ContainsFunc(c.settings.Products, gone) {
 		now, err := c.config.Store.Change(func(s *settings.Settings) error {
@@ -304,14 +308,29 @@ func (c *Control) sweep() {
 			c.settings = now
 		}
 	}
-	c.mu.Unlock()
-	found, _ := os.ReadDir(c.config.Store.Browser()) // mostly there is none
-	for _, one := range found {
-		if stay[one.Name()] {
-			continue
+	var over []string
+	for _, one := range c.projects.all {
+		if !stay[one.Product] && c.settings.Product(one.Product) == nil {
+			over = append(over, one.Product)
 		}
-		if err := os.RemoveAll(filepath.Join(c.config.Store.Browser(), one.Name())); err != nil {
-			c.log("The browser of a product couldn't be deleted: %v", err)
+	}
+	c.forgetProjects(over...)
+	c.mu.Unlock()
+	profiles, images := map[string]bool{}, map[string]bool{}
+	for id, stays := range stay {
+		if stays {
+			profiles[filepath.Base(c.config.Store.BrowserOf(id))], images[id] = true, true
+		}
+	}
+	for folder, stay := range map[string]map[string]bool{c.config.Store.Browser(): profiles, c.images().Images(): images} {
+		found, _ := os.ReadDir(folder) // mostly there is none
+		for _, one := range found {
+			if stay[one.Name()] {
+				continue
+			}
+			if err := os.RemoveAll(filepath.Join(folder, one.Name())); err != nil {
+				c.log("The browser or the images of a product couldn't be deleted: %v", err)
+			}
 		}
 	}
 }
@@ -348,12 +367,12 @@ func (c *Control) forget(products []string, locally bool) error {
 		return err
 	}
 	c.settings = now
-	go c.forgetBrowsers(products, live)
+	go c.forgetFiles(products, live)
 	return nil
 }
 
-// forgetUnreached deletes where the person signed in for products that nothing connects any more, such as after the account was logged out. Their folders stay
-// in the settings, for the next login.
+// forgetUnreached does forgetFiles for products that nothing connects any more, such as after the account was logged out. Their folders stay in the settings, for
+// the next login.
 func (c *Control) forgetUnreached() {
 	if credential, err := c.config.Store.Credential(); err != nil || credential != "" {
 		return // somebody logged in again meanwhile
@@ -364,38 +383,63 @@ func (c *Control) forgetUnreached() {
 			over = append(over, p.ID)
 		}
 	}
-	go c.forgetBrowsers(over, slices.Clone(c.live))
+	go c.forgetFiles(over, slices.Clone(c.live))
 }
 
-// forgetBrowsers deletes where the person signed in for the agents of these products. Those that are `live` can have it open until they end.
-func (c *Control) forgetBrowsers(products []string, live []*agent) {
+// forgetFiles deletes what Outpost keeps for the agents of these products: where the person signed in for them, the images that they built, which have the code
+// in them, and what is remembered of them. Those that are `live` can use it until they end.
+func (c *Control) forgetFiles(products []string, live []*agent) {
 	for _, a := range live {
 		if slices.Contains(products, a.product.ID) {
 			<-a.gone
 		}
 	}
 	for _, id := range products {
-		c.forgetBrowser(id)
+		c.forgetFilesOf(id)
 	}
 }
 
-// forgetBrowser deletes the profile of a product, unless that was connected again meanwhile: another agent can have it open then. It is put aside first, so
-// that one that starts right after this gets a new one. What stays of it when Outpost ends goes with sweep.
-func (c *Control) forgetBrowser(product string) {
-	profile := c.config.Store.BrowserOf(product)
-	aside := profile + "-" + rand.Text()
+// forgetFilesOf does that for one product, unless it was connected again meanwhile: another agent can use them then. Folders are put aside first, so that one
+// that starts right after this gets new ones. What stays of them when Outpost ends goes with sweep.
+func (c *Control) forgetFilesOf(product string) {
+	folders := []string{c.config.Store.BrowserOf(product)}
+	if images, err := c.images().Where(product); err == nil {
+		folders = append(folders, images)
+	}
+	var aside []string
 	c.mu.Lock()
 	if c.reaches(product) || slices.ContainsFunc(c.live, func(a *agent) bool { return a.product.ID == product }) {
 		c.mu.Unlock()
 		return
 	}
-	err := os.Rename(profile, aside)
-	c.mu.Unlock()
-	if err == nil {
-		err = os.RemoveAll(aside)
+	for _, folder := range folders {
+		to := folder + "-" + rand.Text()
+		if err := os.Rename(folder, to); err == nil {
+			aside = append(aside, to)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			c.log("The browser or the images of a product couldn't be deleted: %v", err)
+		}
 	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		c.log("The browser of a product couldn't be deleted: %v", err)
+	if p := c.productLinks[product]; p != nil {
+		os.Remove(c.config.Store.ProductStarts(p.record.ProductConnection))
+	}
+	if c.settings.Product(product) == nil {
+		c.forgetProjects(product)
+	}
+	c.mu.Unlock()
+	for _, folder := range aside {
+		if err := os.RemoveAll(folder); err != nil {
+			c.log("The browser or the images of a product couldn't be deleted: %v", err)
+		}
+	}
+}
+
+func (c *Control) images() docker.Store { return docker.Store{Folder: c.config.Store.Docker()} }
+
+// forgetProjects takes products out of the list of projects.
+func (c *Control) forgetProjects(products ...string) {
+	if err := c.projects.forget(products); err != nil {
+		c.log("The list of projects couldn't be saved: %v", err)
 	}
 }
 

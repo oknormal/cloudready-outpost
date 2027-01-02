@@ -38,12 +38,12 @@ func TestCleaning(t *testing.T) {
 	}
 	there := func(want ...string) {
 		t.Helper()
-		got, _ := filepath.Glob(filepath.Join(s.images(), "*"))
+		got, _ := filepath.Glob(filepath.Join(s.Images(), "*"))
 		if len(got) != len(want) {
 			t.Error(got)
 		}
 		for _, w := range want {
-			inside, _ := os.ReadDir(filepath.Join(s.images(), w))
+			inside, _ := os.ReadDir(filepath.Join(s.Images(), w))
 			if len(inside) != 1 || inside[0].Name() != usual().name() {
 				t.Error(w, inside)
 			}

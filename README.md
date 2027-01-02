@@ -517,7 +517,7 @@ On Linux, agents have a `docker` of their own in the sandbox. A project that nee
 
 - **It is Docker's own program,** and runs in [gVisor](https://gvisor.dev), a kernel that is a program like any other. So it needs no more rights than the other commands of an agent. Builds and containers can't open your other files and logins, and the rules for websites count for them too.
 - **Outpost downloads it once,** when an agent uses it the first time: about 230 MB from Docker, Google and GitHub, checked against checksums that are part of Outpost. Building images for another kind of processor takes about 90 MB more.
-- **Images are kept for each product,** in `~/.cache/cloudready-outpost`: up to 10 GB for one product and 30 GB for all. Those that weren't used for 14 days are deleted. While an agent runs, its images can take 20 GB, or half of what is free.
+- **Images are kept for each product,** in `~/.cache/cloudready-outpost`: up to 10 GB for one product and 30 GB for all. Those that weren't used for 14 days are deleted, and those of a product when it is disconnected, or when this computer is logged out. While an agent runs, its images can take 20 GB, or half of what is free.
 - **`docker push` is a deploy,** with the same permission. A push that is hidden in a script is refused.
 - **What doesn't work:** `-p`, networks of your own and Docker Compose. Containers have the network of the sandbox, so their servers are at `127.0.0.1` with their own ports. They can only mount folders of the product and `/tmp`, and write there as root, which makes files that are yours. Images for another kind of processor can be built, and not started.
 

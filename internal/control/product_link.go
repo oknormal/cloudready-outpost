@@ -179,7 +179,7 @@ func (t *productTransport) retire(recoverRotation bool) {
 			c.log("%s isn't connected to this computer any more", t.record.Product.Name)
 		}
 		if retired && !(c.legacy && c.accountMayHave(p.id())) {
-			c.forget([]string{p.id()}, false) // says itself in the log what went wrong, and then the next start deletes the browser
+			c.forget([]string{p.id()}, false) // says itself in the log what went wrong, and then the next start deletes what is left
 		}
 		if err != nil {
 			p.accessError = "CloudReady rejected the key, but Outpost could not clear it from this computer."

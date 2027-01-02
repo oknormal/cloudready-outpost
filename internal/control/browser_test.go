@@ -3,8 +3,10 @@ package control_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -222,6 +224,41 @@ func signedIn(t *testing.T, store settings.Store, product string) string {
 	return file
 }
 
+// kept puts something into each place where Outpost keeps what the agents of a product did, and gives those.
+func kept(t *testing.T, store settings.Store, connection settings.ProductConnection) []string {
+	t.Helper()
+	files := []string{filepath.Join(store.Docker(), "images", connection.Product.ID, "v1", "layer"), store.ProductStarts(connection)}
+	for _, file := range files {
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("[]"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return files
+}
+
+// workedOn writes a list of projects with one of each product, and workedOnly says whether one is left of this one alone.
+func workedOn(t *testing.T, store settings.Store, folder string, products ...string) {
+	t.Helper()
+	list := ""
+	for _, id := range products {
+		list += fmt.Sprintf(`,{"product":%q,"path":%q,"before":[]}`, id, filepath.ToSlash(folder))
+	}
+	if err := os.MkdirAll(store.Folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(store.Projects(), []byte("["+strings.TrimPrefix(list, ",")+"]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func workedOnly(store settings.Store, product string) bool {
+	data, _ := os.ReadFile(store.Projects())
+	return strings.Count(string(data), `"product"`) == 1 && strings.Contains(string(data), `"`+product+`"`)
+}
+
 func isThere(path string) bool { _, err := os.Stat(path); return err == nil }
 
 func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
@@ -237,11 +274,15 @@ func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
 			a, b := mockProduct("shop", "Shop", "AB3CD-EF5GH"), mockProduct("ledger", "Ledger", "JK6MN-PQ7RS")
 			ready := make(chan settings.Store, 1)
 			server := mockScopedServer(t, ready, a, b)
-			c, store, runner, _ := pairingControl(t, settings.Store{}, server.URL, folderA, nil, folderB)
+			store := settings.Store{Folder: filepath.Join(t.TempDir(), "outpost")}
+			workedOn(t, store, folderA, a.product.ID, b.product.ID)
+			c, _, runner, _ := pairingControl(t, store, server.URL, folderA, nil, folderB)
 			ready <- store
 			reviewPairing(t, c, a.code, folderA)
 			reviewPairing(t, c, b.code, folderB)
 			stays, goes := signedIn(t, store, a.product.ID), signedIn(t, store, b.product.ID)
+			stay := kept(t, store, storedBinding(t, store, a.product.ID).ProductConnection)
+			gone := kept(t, store, storedBinding(t, store, b.product.ID).ProductConnection)
 			began, end := make(chan struct{}), make(chan struct{})
 			runner.Before(func(ctx context.Context, _ agents.Job) error { // it has the browser open until it ends, which takes a while
 				close(began)
@@ -263,6 +304,12 @@ func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
 			fake.Eventually(t, "nothing of the profile is left", func() bool { left, _ := os.ReadDir(store.Browser()); return len(left) == 1 })
 			if !isThere(stays) {
 				t.Error("that of the other product is gone too")
+			}
+			fake.Eventually(t, "its images, starts and projects are gone", func() bool {
+				return !slices.ContainsFunc(gone, isThere) && workedOnly(store, a.product.ID)
+			})
+			if !isThere(stay[0]) || !isThere(stay[1]) {
+				t.Error("something of the other product is gone too")
 			}
 			if now, err := store.Load(); err != nil || now.Product(b.product.ID) != nil || now.Before(b.product.ID) != folderB {
 				t.Errorf("its folder isn't suggested when it comes back: %+v %v", now.Products, err)
@@ -300,10 +347,19 @@ func TestTheProfilesOfDisconnectedProductsGoAtTheStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	left, old, stays := signedIn(t, store, gone.ID), signedIn(t, store, "old"), signedIn(t, store, switching.ID)
+	images := func(product string) string {
+		return kept(t, store, settings.ProductConnection{Server: server.URL, Product: protocol.Product{ID: product}})[0]
+	}
+	oldImages, imagesStay := images("old"), images(switching.ID)
+	over := kept(t, store, storedBinding(t, store, gone.ID).ProductConnection)
+	workedOn(t, store, folder, "other", switching.ID)
 	pairingControl(t, store, server.URL, folder, list)
 	fake.Eventually(t, "those of disconnected products are gone", func() bool { return !isThere(left) && !isThere(old) })
-	if !isThere(stays) {
-		t.Error("the profile of a product whose key is being switched is gone")
+	fake.Eventually(t, "so are their images, starts and projects", func() bool {
+		return !isThere(oldImages) && !slices.ContainsFunc(over, isThere) && workedOnly(store, switching.ID)
+	})
+	if !isThere(stays) || !isThere(imagesStay) {
+		t.Error("the profile or the images of a product whose key is being switched are gone")
 	}
 	now, err := store.Load()
 	if err != nil || now.Product(gone.ID) != nil || now.Before(gone.ID) != folder {
