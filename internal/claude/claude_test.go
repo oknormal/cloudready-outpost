@@ -1323,7 +1323,7 @@ func TestPushToMainThatAsks(t *testing.T) {
 	if text, ok := r.tool("push", map[string]any{"branch": "main"}); !ok || h.Has() != "main:second" {
 		t.Error(text, h.Has())
 	}
-	if q := r.questions(); len(q) != 2 || q[1] != "pushMain: git push "+h.Address+" main" {
+	if q := r.questions(); len(q) != 2 || q[1] != "pushMain: git push "+h.Address+" "+mainAt(t, r.folder) {
 		t.Error(q)
 	}
 	if text, ok := r.use("push", map[string]any{"branch": "main"}); ok {

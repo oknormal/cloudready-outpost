@@ -147,7 +147,7 @@ func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value
 	if err != nil {
 		return No("%v", err)
 	}
-	if does != nil {
+	if does != nil && does.Permission != "" {
 		if !does.Asked {
 			if v := a.Permitted(ctx, does.Permission, does.Exact, does.Folder); !v.Allow {
 				return v
@@ -160,8 +160,10 @@ func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value
 	return Verdict{Allow: true}
 }
 
-// grantFor is what the person allowed. Two repositories can have the same address and branch, so which one it is belongs to it.
-func grantFor(does *remote.Action) string { return does.Folder + "\n" + does.Exact }
+// grantFor is what the person allowed. Two repositories can have the same address and branch, so which one it is belongs to it, and so does the commit.
+func grantFor(does *remote.Action) string {
+	return does.Folder + "\n" + does.Exact + "\n" + does.Commit
+}
 
 // use runs a tool. It is checked once more: this doesn't rely on Claude Code having asked.
 func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (string, error) {
@@ -194,10 +196,12 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 			a.granted = slices.Delete(a.granted, i, i+1)
 		}
 		a.mu.Unlock()
-		if i < 0 || a.Host.May().Of(does.Permission) == protocol.Never {
-			return "", errors.New("this wasn't allowed")
+		if set := a.Host.May().Of(does.Permission); does.Permission != "" && (set == protocol.Never || i < 0 && set != protocol.Allow) {
+			return "", errors.New("this wasn't allowed. If the branch has changed since it was asked about, call it again")
 		}
-		a.Host.Log("Running for the agent: %s", does.Exact)
+		if does.Exact != "" {
+			a.Host.Log("Running for the agent: %s", does.Exact)
+		}
 		done, err = does.Do(ctx)
 	}
 	if err != nil {

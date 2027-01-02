@@ -1,7 +1,6 @@
 package remote
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -52,7 +51,7 @@ func TestARepositoryOutsideOfTheFolder(t *testing.T) {
 	}
 	r.Everywhere(home + "/settings")
 	a, err := r.Push(t.Context(), r.folder+"/src/deep", "origin", "main", false)
-	if err != nil || a.Permission != protocol.AskedPushMain || a.Folder != r.folder || a.Exact != "git push "+r.hub.Address+" main" {
+	if err != nil || a.Permission != protocol.AskedPushMain || a.Folder != r.folder || a.Exact != "git push "+r.hub.Address+" "+named(t, r.folder, "main") {
 		t.Fatal(a, err)
 	}
 	if r.hub.Has() != "main:first" {
@@ -106,6 +105,7 @@ func TestAWorktreeOfOneOutsideOfTheFolder(t *testing.T) {
 func TestARepositoryThatIsMadeLaterWithoutTheSandbox(t *testing.T) {
 	r, home := elsewhere(t, nil)
 	r.Everywhere(home + "/settings")
+	program(t, `{"state":"OPEN","headRefOid":"`+head+`"}`)
 	for _, at := range []string{home + "/clone", home + "/dev/clone"} {
 		hub.Git(t, home, "clone", "-q", r.hub.Folder+"/shop.git", at)
 		hub.Git(t, at, "switch", "-qc", filepath.Base(filepath.Dir(at)))
@@ -116,7 +116,7 @@ func TestARepositoryThatIsMadeLaterWithoutTheSandbox(t *testing.T) {
 		// What it says at this moment counts, also for a remote that was used before
 		branch := filepath.Base(filepath.Dir(at))
 		hub.Git(t, at, "remote", "add", "hub", r.hub.Address)
-		if a, err := r.Push(t.Context(), at, "hub", branch, false); err != nil || a.Folder != at || a.Exact != "git push "+r.hub.Address+" "+branch {
+		if a, err := r.Push(t.Context(), at, "hub", branch, false); err != nil || a.Folder != at || a.Exact != "git push "+r.hub.Address+" "+named(t, at, branch) {
 			t.Error(a, err)
 		}
 		hub.Git(t, at, "remote", "set-url", "hub", "git@github.com:sam/other.git")
@@ -137,15 +137,16 @@ func TestARepositoryThatIsMadeLaterWithoutTheSandbox(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	// Another one in the place of the one that was allowed
+	// Another one in the place of the one that was allowed changes nothing about what is pushed
 	hub.Git(t, home, "clone", "-q", home+"/clone", "clone-2")
+	hub.Git(t, home+"/clone-2", "commit", "-q", "--allow-empty", "-m", "of another one")
 	branch := filepath.Base(home)
 	a, err := r.Push(t.Context(), home+"/clone", "hub", branch, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r.shell(home, "mv clone was && mv clone-2 clone")
-	if _, err := a.Do(t.Context()); !errors.Is(err, errOther) || r.hub.Has() != "main:first" {
+	if _, err := a.Do(t.Context()); err != nil || r.hub.Has() != branch+":first main:first" {
 		t.Error("what was allowed for one repository was done with another", err, r.hub.Has())
 	}
 }

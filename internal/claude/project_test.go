@@ -103,7 +103,9 @@ func TestAnAnswerIsForOneRepository(t *testing.T) {
 	other := filepath.Join(r.job.Folder, "shop-2")
 	hub.Git(t, r.job.Folder, "clone", "-q", r.folder, other)
 	hub.Git(t, other, "remote", "set-url", "origin", h.Address)
+	r.job.Settings.Permissions.PullRequest = protocol.Ask
 	r.start()
+	r.answers <- true
 	if may := r.may("mcp__outpost__push", map[string]any{"branch": "feature"}); may != "yes" {
 		t.Fatal(may)
 	}

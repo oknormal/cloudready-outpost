@@ -75,13 +75,39 @@ func (r *try) then(d Done) {
 	}
 }
 
+// named is how a question names what is pushed.
+func named(t *testing.T, folder, branch string) string {
+	return hub.Git(t, folder, "rev-parse", "--short=12", branch) + ":" + branch
+}
+
+// program puts a stand-in for gh on the PATH, which gives the answer to "gh pr view" and writes down the rest, and git. It gives the file with that.
+func program(t *testing.T, view string) (said string) {
+	t.Helper()
+	tools := t.TempDir()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Symlink(git, tools+"/git")
+	if view != "" {
+		script := "#!/bin/sh\ncase \"$2\" in view) echo '" + view + "'; exit;; esac\nprintf '%s|' \"$@\" >> " + tools + "/said\necho https://github.com/sam/shop/pull/7\n"
+		if err := os.WriteFile(tools+"/gh", []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", tools)
+	return tools + "/said"
+}
+
+const head = "0123456789abcdef0123456789abcdef01234567"
+
 func TestPush(t *testing.T) {
 	r := set(t, nil)
 	a, err := r.Push(t.Context(), r.folder, "origin", "feature", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Permission != protocol.AskedPullRequest || a.Exact != "git push "+r.hub.Address+" feature" {
+	if a.Permission != protocol.AskedPullRequest || a.Exact != "git push "+r.hub.Address+" "+named(t, r.folder, "feature") {
 		t.Error(a.Permission, a.Exact)
 	}
 	if r.hub.Has() != "main:first" {
@@ -560,33 +586,45 @@ func TestLoginInTheAddress(t *testing.T) {
 
 func TestPullRequests(t *testing.T) {
 	r := set(t, func(r *try) { hub.Git(t, r.folder, "remote", "add", "hub", "git@github.com:sam/shop.git") })
-	a, err := r.PullRequest(t.Context(), "", "hub", "feature", "main", "It's done", "First line\nSecond", false)
-	if err != nil {
-		t.Fatal(err)
+	ask := func() *Action {
+		t.Helper()
+		a, err := r.PullRequest(t.Context(), "", "hub", "feature", "main", "It's done", "First line\nSecond", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
 	}
+	// Without gh there is only a link, and nobody has to allow that
+	program(t, "")
+	a := ask()
+	done, err := a.Do(t.Context())
+	if err != nil || a.Permission != "" || !strings.Contains(done.Text, "https://github.com/sam/shop/compare/main...feature?expand=1&title=It%27s+done") {
+		t.Error(a, done, err)
+	}
+	if _, err := r.Merge(t.Context(), "", "hub", 7, "squash"); err == nil || !strings.Contains(err.Error(), "the person has to merge it") {
+		t.Error("it was asked about without gh", err)
+	}
+
+	said := program(t, `{"state":"OPEN","headRefOid":"`+head+`"}`)
+	a = ask()
 	if want := `gh pr create --repo github.com/sam/shop --head feature "--title=It's done" $'--body=First line\nSecond' --base main`; a.Exact != want {
 		t.Errorf("%s", a.Exact)
 	}
-	tools := t.TempDir()
-	git, _ := exec.LookPath("git")
-	os.Symlink(git, tools+"/git")
-	t.Setenv("PATH", tools)
-	done, err := a.Do(t.Context())
-	if err != nil || !strings.Contains(done.Text, "https://github.com/sam/shop/compare/main...feature?expand=1&title=It%27s+done") {
+	if done, err := a.Do(t.Context()); err != nil || a.Permission != protocol.AskedPullRequest || !strings.Contains(done.Text, "/pull/7") {
 		t.Error(done, err)
 	}
+	if said, _ := os.ReadFile(said); !strings.Contains(string(said), "--title=It's done|--body=First line\nSecond|") {
+		t.Errorf("%s", said)
+	}
+	// What is merged is what the pull request had when it was asked about
 	m, err := r.Merge(t.Context(), "", "hub", 7, "squash")
-	if err != nil || m.Permission != protocol.AskedPushMain || m.Exact != "gh pr merge 7 --repo github.com/sam/shop --squash" {
+	if err != nil || m.Permission != protocol.AskedPushMain || m.Exact != "gh pr merge 7 --repo github.com/sam/shop --squash --match-head-commit "+head {
 		t.Fatal(m, err)
 	}
-	if _, err := m.Do(t.Context()); err == nil {
-		t.Error("it was merged without gh")
+	if _, err := m.Do(t.Context()); err != nil {
+		t.Error(err)
 	}
-	os.WriteFile(tools+"/gh", []byte("#!/bin/sh\nprintf '%s|' \"$@\" >> "+tools+"/said\necho https://github.com/sam/shop/pull/7\n"), 0o755)
-	if done, err := a.Do(t.Context()); err != nil || !strings.Contains(done.Text, "/pull/7") {
-		t.Error(done, err)
-	}
-	if said, _ := os.ReadFile(tools + "/said"); !strings.Contains(string(said), "--title=It's done|--body=First line\nSecond|") {
+	if said, _ := os.ReadFile(said); !strings.HasSuffix(string(said), "--squash|--match-head-commit|"+head+"|") {
 		t.Errorf("%s", said)
 	}
 	for _, bad := range [][3]string{{"hub", "--web", "x"}, {"hub", "feature", " "}, {"nowhere", "feature", "x"}} {
@@ -596,6 +634,43 @@ func TestPullRequests(t *testing.T) {
 	}
 	if _, err := r.Merge(t.Context(), "", "hub", 0, ""); err == nil {
 		t.Error("no number")
+	}
+	program(t, `{"state":"CLOSED","headRefOid":"`+head+`"}`)
+	if _, err := r.Merge(t.Context(), "", "hub", 7, ""); err == nil || !strings.Contains(err.Error(), "isn't open") {
+		t.Error(err)
+	}
+}
+
+// A yes counts for the commits that were there when it was asked, and for no others.
+func TestNothingMoreAfterTheYes(t *testing.T) {
+	r := set(t, nil)
+	hub.Git(t, r.folder, "switch", "-q", "main")
+	asked, err := r.Push(t.Context(), "", "origin", "main", false)
+	if err != nil || asked.Commit != hub.Git(t, r.folder, "rev-parse", "main") {
+		t.Fatal(asked, err)
+	}
+	// Something that the agent left in the background, while the person reads the question
+	hub.Git(t, r.folder, "commit", "-q", "--allow-empty", "-m", "made after the question")
+	again, err := r.Push(t.Context(), "", "origin", "main", false)
+	if err != nil || again.Exact == asked.Exact || again.Commit == asked.Commit {
+		t.Error("it is the same question", again, err)
+	}
+	if _, err := asked.Do(t.Context()); err != nil || r.hub.Has() != "main:second" {
+		t.Error(err, r.hub.Has())
+	}
+}
+
+// Nobody is asked about what can't work.
+func TestWhatIsSeenBeforeTheQuestion(t *testing.T) {
+	r := set(t, nil)
+	if _, err := r.Push(t.Context(), "", "origin", "nowhere", false); err == nil || !strings.Contains(err.Error(), "Is it there?") {
+		t.Error(err)
+	}
+	if _, err := r.push("feature", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Push(t.Context(), "", "origin", "feature", true); err == nil || !strings.Contains(err.Error(), "haven't fetched") {
+		t.Error(err)
 	}
 }
 

@@ -25,6 +25,11 @@ func away(t *testing.T, boxed bool) (r *try, h *hub.Hub, tools string) {
 	return r, h, tools
 }
 
+// mainAt is how a question names a push of that branch.
+func mainAt(t *testing.T, folder string) string {
+	return hub.Git(t, folder, "rev-parse", "--short=12", "main") + ":main"
+}
+
 func path(of string) map[string]any { return map[string]any{"file_path": of} }
 
 func TestWithoutTheSandboxAgentsWorkEverywhere(t *testing.T) {
@@ -50,7 +55,7 @@ func TestWithoutTheSandboxAgentsWorkEverywhere(t *testing.T) {
 	if text, ok := r.tool("push", in("main")); !ok || h.Has() != "feature:third main:second" {
 		t.Error(text, h.Has())
 	}
-	if q := r.questions(); len(q) != 2 || q[1] != "pushMain: git push "+h.Address+" main" || r.askedIn[1] != tools {
+	if q := r.questions(); len(q) != 2 || q[1] != "pushMain: git push "+h.Address+" "+mainAt(t, tools) || r.askedIn[1] != tools {
 		t.Error(q, r.askedIn)
 	}
 	if text, ok := r.use("push", in("main")); ok {
@@ -89,6 +94,11 @@ func TestWithoutTheSandboxAgentsWorkEverywhere(t *testing.T) {
 
 func TestPermissionsCountEverywhere(t *testing.T) {
 	r, h, tools := away(t, false)
+	gh := t.TempDir()
+	if err := os.WriteFile(gh+"/gh", []byte("#!/bin/sh\necho '{\"state\":\"OPEN\",\"headRefOid\":\"0123456789abcdef0123456789abcdef01234567\"}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", gh+string(os.PathListSeparator)+os.Getenv("PATH"))
 	r.job.Settings.Permissions.PushMain, r.job.Settings.Permissions.PullRequest, r.job.Settings.Permissions.Edit = protocol.Never, protocol.Never, protocol.Ask
 	hub.Git(t, tools, "remote", "add", "hub", "git@github.com:sam/shop.git")
 	r.start()
@@ -211,7 +221,7 @@ func TestAnAnswerIsForOneAddress(t *testing.T) {
 	// The next question names the new one
 	r.answers <- false
 	r.may("mcp__outpost__push", in)
-	if q := r.questions(); len(q) != 2 || q[1] != "pushMain: git push "+other.Address+" main" {
+	if q := r.questions(); len(q) != 2 || q[1] != "pushMain: git push "+other.Address+" "+mainAt(t, tools) {
 		t.Error(q)
 	}
 }

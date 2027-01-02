@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -67,10 +68,12 @@ type addresses struct{ push, fetch string }
 
 // Action is something that was checked, and not done yet.
 type Action struct {
-	// Permission is the one that counts for it, and Exact is what will run.
+	// Permission is the one that counts for it, or empty when it does nothing that anybody has to allow. Exact is what will run.
 	Permission protocol.Asked
 	Exact      string
 	Folder     string // of the repository
+	// Commit is the one that it is about. Exact has only the start of it, and an agent can make two that start alike.
+	Commit string
 	// Asked is that somebody said yes to exactly this already, because it is for an address that wasn't used before.
 	Asked bool
 	Do    func(context.Context) (Done, error)
@@ -421,12 +424,17 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if !branchFits(branch) {
 		return nil, errors.New("give the name of one branch, such as fix-login. Tags and deleting branches are up to the person")
 	}
+	// Taken before anybody is asked: a yes counts for this commit, and not for what comes onto the branch meanwhile
+	commit, err := r.at(ctx, f, "refs/heads/"+branch)
+	if err != nil {
+		return nil, fmt.Errorf("the branch %s couldn't be read. Is it there? %w", branch, err)
+	}
 	args := []string{"push"}
 	if replace {
 		args = append(args, "--force-with-lease")
 	}
 	needs := &use{permission: protocol.AskedPullRequest, folder: f.path, exact: func(address string) string {
-		return quoted(append([]string{"git"}, append(args, address, branch)...))
+		return quoted(append([]string{"git"}, append(args, address, fmt.Sprintf("%.12s:%s", commit, branch))...))
 	}}
 	if isMain(branch) {
 		needs.permission = protocol.AskedPushMain
@@ -439,7 +447,7 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if err != nil {
 		return nil, err
 	}
-	action := &Action{Permission: protocol.AskedPullRequest, Folder: f.path}
+	action := &Action{Permission: protocol.AskedPullRequest, Folder: f.path, Commit: commit}
 	if isMain(branch) || branch == main {
 		action.Permission = protocol.AskedPushMain
 		if replace {
@@ -451,35 +459,19 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	}
 	action.Exact = needs.exact(shown(to))
 	action.Asked = needs.saidTo(action)
+	// Hooks of the folder can't run: this is another repository. Settings of the person that would push more than this branch are off
+	push := []string{"-c", "push.followTags=false", "push", "--quiet", "--no-verify", "--recurse-submodules=no"}
+	if had := there[branch]; replace && had != "" {
+		// What the agent saw last is what may be replaced, so that it doesn't throw away what others pushed since
+		if seen, err := r.at(ctx, f, "refs/remotes/"+name+"/"+branch); err != nil || seen != had {
+			return nil, errors.New("there are commits on the remote that you haven't fetched. Fetch, look at them, and then try again")
+		}
+		push = append(push, "--force-with-lease=refs/heads/"+branch+":"+had)
+	}
 	action.Do = func(ctx context.Context) (Done, error) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		repository, err := r.ownFor(ctx, f)
-		if err != nil {
-			return Done{}, err
-		}
-		if _, err := r.take(ctx, repository, f, "+refs/heads/"+branch+":refs/agent/push"); err != nil {
-			return Done{}, fmt.Errorf("the branch %s couldn't be read. Is it there? %w", branch, err)
-		}
-		commit, err := r.git(ctx, repository, "rev-parse", "--verify", "refs/agent/push")
-		if err != nil {
-			return Done{}, err
-		}
-		commit = strings.TrimSpace(commit)
-		// Hooks of the folder can't run: this is another repository. Settings of the person that would push more than this branch are off
-		push := []string{"-c", "push.followTags=false", "push", "--quiet", "--no-verify", "--recurse-submodules=no"}
-		if had := there[branch]; replace && had != "" {
-			// What the agent saw last is what may be replaced, so that it doesn't throw away what others pushed since
-			seen := ""
-			if _, err := r.take(ctx, repository, f, "+refs/remotes/"+name+"/"+branch+":refs/agent/seen"); err == nil {
-				seen, _ = r.git(ctx, repository, "rev-parse", "--verify", "refs/agent/seen")
-			}
-			if strings.TrimSpace(seen) != had {
-				return Done{}, errors.New("there are commits on the remote that you haven't fetched. Fetch, look at them, and then try again")
-			}
-			push = append(push, "--force-with-lease=refs/heads/"+branch+":"+had)
-		}
-		said, err := r.out(ctx, repository, "https:http:ssh", append(push, "--", to, "refs/agent/push:refs/heads/"+branch)...)
+		said, err := r.out(ctx, r.path(f), "https:http:ssh", append(push, "--", to, commit+":refs/heads/"+branch)...)
 		if err != nil {
 			return Done{}, err
 		}
@@ -490,6 +482,21 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 		}, nil
 	}
 	return action, nil
+}
+
+// at takes a branch from the folder, and says which commit it has.
+func (r *Remotes) at(ctx context.Context, f *repository, ref string) (string, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	repository, err := r.ownFor(ctx, f)
+	if err != nil {
+		return "", err
+	}
+	if _, err := r.take(ctx, repository, f, "+"+ref+":refs/agent/at"); err != nil {
+		return "", err
+	}
+	commit, err := r.git(ctx, repository, "rev-parse", "--verify", "refs/agent/at")
+	return strings.TrimSpace(commit), err
 }
 
 func isMain(branch string) bool {
@@ -673,31 +680,28 @@ func (r *Remotes) PullRequest(ctx context.Context, path, name, branch, base, tit
 	if draft {
 		args = append(args, "--draft")
 	}
-	return r.onIts(ctx, a.push, &Action{Permission: protocol.AskedPullRequest, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
-		if find("gh") == "" {
-			link := url.URL{Scheme: "https", Path: "/" + repository + "/compare/"}
-			link.Host, link.Path, _ = strings.Cut(repository, "/")
-			link.Path = "/" + link.Path + "/compare/"
-			if base != "" {
-				link.Path += base + "..."
-			}
-			link.Path += branch
-			link.RawQuery = url.Values{"expand": {"1"}, "title": {title}}.Encode()
-			return Done{Text: "There is no pull request yet: GitHub's program \"gh\" isn't installed on this computer. Give the person this link, where they can create it: " + link.String()}, nil
+	if find("gh") == "" { // a link does nothing, so nobody has to allow it
+		link := url.URL{Scheme: "https"}
+		link.Host, link.Path, _ = strings.Cut(repository, "/")
+		link.Path = "/" + link.Path + "/compare/"
+		if base != "" {
+			link.Path += base + "..."
 		}
+		link.Path += branch
+		link.RawQuery = url.Values{"expand": {"1"}, "title": {title}}.Encode()
+		text := "There is no pull request yet: GitHub's program \"gh\" isn't installed on this computer. Give the person this link, where they can create it: " + link.String()
+		return &Action{Folder: f.path, Do: func(context.Context) (Done, error) { return Done{Text: text}, nil }}, nil
+	}
+	action := &Action{Permission: protocol.AskedPullRequest, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
 		said, err := r.hub(ctx, args...)
 		return Done{Text: "Created: " + said}, err
-	}})
-}
-
-// onIts gives an action on the server of an address, once somebody agreed to that one.
-func (r *Remotes) onIts(ctx context.Context, address string, a *Action) (*Action, error) {
-	u := &use{permission: a.Permission, folder: a.Folder, exact: func(string) string { return a.Exact }}
-	if err := r.allow(ctx, address, u); err != nil {
+	}}
+	needs := &use{permission: action.Permission, folder: f.path, exact: func(string) string { return action.Exact }}
+	if err := r.allow(ctx, a.push, needs); err != nil {
 		return nil, err
 	}
-	a.Asked = u.saidTo(a)
-	return a, nil
+	action.Asked = needs.saidTo(action)
+	return action, nil
 }
 
 // Merge checks merging a pull request. It is as much as a push to main.
@@ -714,14 +718,44 @@ func (r *Remotes) Merge(ctx context.Context, path, name string, number int, how 
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"pr", "merge", fmt.Sprint(number), "--repo", repository, "--" + how}
-	return r.onIts(ctx, a.push, &Action{Permission: protocol.AskedPushMain, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
-		if find("gh") == "" {
-			return Done{}, errors.New("GitHub's program \"gh\" isn't installed on this computer, so the person has to merge it")
-		}
+	if find("gh") == "" {
+		return nil, errors.New("GitHub's program \"gh\" isn't installed on this computer, so the person has to merge it")
+	}
+	if err := r.allow(ctx, a.push, &use{permission: protocol.AskedPullRequest, folder: f.path, exact: func(string) string {
+		return quoted([]string{"gh", "pr", "view", fmt.Sprint(number), "--repo", repository})
+	}}); err != nil {
+		return nil, err
+	}
+	is, err := r.pull(ctx, repository, number)
+	if err != nil {
+		return nil, err
+	}
+	if is.State != "OPEN" {
+		return nil, fmt.Errorf("pull request %d isn't open. Its state is %s", number, strings.ToLower(is.State))
+	}
+	// What is merged is what it has now, and not what somebody pushes to its branch after the yes
+	args := []string{"pr", "merge", fmt.Sprint(number), "--repo", repository, "--" + how, "--match-head-commit", is.Commit}
+	return &Action{Permission: protocol.AskedPushMain, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
 		said, err := r.hub(ctx, args...)
 		return Done{Text: strings.TrimSpace("Merged. " + said)}, err
-	}})
+	}}, nil
+}
+
+// pull is what GitHub says about a pull request.
+type pull struct {
+	State  string `json:"state"`
+	Commit string `json:"headRefOid"`
+}
+
+func (r *Remotes) pull(ctx context.Context, repository string, number int) (is pull, err error) {
+	said, err := r.hub(ctx, "pr", "view", fmt.Sprint(number), "--repo", repository, "--json", "state,headRefOid")
+	if err != nil {
+		return is, err
+	}
+	if err := json.Unmarshal([]byte(said), &is); err != nil || !validOID(is.Commit) {
+		return is, errors.New("gh didn't say which commit this pull request has")
+	}
+	return is, nil
 }
 
 // onHub is a repository as gh wants it: host/owner/name.
