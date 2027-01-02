@@ -932,7 +932,7 @@ func TestTheLogHasNoTextOfAPullRequest(t *testing.T) {
 	r.server.Connected(1)
 	r.server.Send(start(1))
 	a := r.runner.Agent(t, 1)
-	for _, command := range []string{
+	commands := []string{
 		`gh pr create --repo shop/web --title=Fix $'--body=It\'s what\nthe customer wrote' --draft`,
 		`gh pr create --repo shop/web --title=Fix '--body=what the customer wrote' --draft`,
 		`gh pr create --title Fix --body "what the \"customer\" wrote" --draft`,
@@ -941,16 +941,28 @@ func TestTheLogHasNoTextOfAPullRequest(t *testing.T) {
 		`gh pr create --repo shop/web --title=Fix '--body=it'\''s what the customer wrote' --draft`,
 		`gh issue create --title Fix --body-file=/tmp/customer-note.txt`,
 		`gh issue create --title Fix -F /tmp/customer-note.txt`,
-	} {
+		`gh pr create --title Fix -bSECRET-CUSTOMER-TEXT`,
+		`gh pr create --title Fix -b$SECRET_VAR`,
+		`gh pr create --title Fix -b$(cat /tmp/secret.txt)`,
+		`gh issue create --title Fix -F/tmp/secret-note.txt`,
+		`gh -R shop/web pr create --title Fix --body "SECRET-CUSTOMER-TEXT"`,
+		`gh --repo shop/web pr create --title Fix --body "SECRET-CUSTOMER-TEXT"`,
+		`gh pr create --title Fix -rb "SECRET-CUSTOMER-TEXT"`,
+		`gh pr create -Rshop/backend --title "Fix -b bug" --body "SECRET-CUSTOMER-TEXT"`,
+	}
+	for _, command := range commands {
 		a.Host.Log("Running for the agent: %s", command)
 	}
 	log := r.log()
-	for _, secret := range []string{"customer", "wrote", "quoted", "EOF", "note.txt"} {
+	for _, secret := range []string{"customer", "wrote", "quoted", "EOF", "note.txt", "SECRET", "secret.txt", "secret-note.txt"} {
 		if strings.Contains(log, secret) {
 			t.Errorf("the log contains %q: %s", secret, log)
 		}
 	}
-	if strings.Count(log, "Fix") != 8 {
+	if strings.Count(log, "Fix") != len(commands) {
 		t.Errorf("the log lost titles: %s", log)
+	}
+	if !strings.Contains(log, `Fix -b bug`) {
+		t.Errorf("the log cut inside a quoted title: %s", log)
 	}
 }

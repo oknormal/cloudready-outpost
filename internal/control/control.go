@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -444,11 +443,156 @@ func (c *Control) read() {
 	c.lookAgain()
 }
 
-// bodies drops everything from the body flag of a gh pr or gh issue command to the end, because shell quoting and heredocs can hide any characters inside.
-var bodies = regexp.MustCompile(`(?s)(\bgh\s+(?:pr|issue)\b.*?(?:\s|["'])(?:--body(?:-file)?|-b|-F)(?:[=\s"']|$)).*`)
+// stripBody drops everything from the body flag of a gh pr or gh issue command to the end, because shell quoting and heredocs can hide any characters inside.
+func stripBody(s string) string {
+	type tok struct {
+		start, end int
+		raw        string
+	}
+	nextTok := func(i int) (tok, int, bool) {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r') {
+			i++
+		}
+		if i >= len(s) {
+			return tok{}, i, false
+		}
+		start := i
+		if s[i] == '\n' || s[i] == ';' || s[i] == '|' || s[i] == '&' {
+			if i+1 < len(s) && s[i] != '\n' && s[i+1] == s[i] {
+				return tok{start, i + 2, s[i : i+2]}, i + 2, true
+			}
+			return tok{start, i + 1, s[i : i+1]}, i + 1, true
+		}
+		quote := byte(0)
+		for i < len(s) {
+			ch := s[i]
+			if quote != 0 {
+				if quote == '"' && ch == '\\' && i+1 < len(s) {
+					i += 2
+					continue
+				}
+				if quote == '\'' && ch == '\'' {
+					quote = 0
+				} else if quote == '"' && ch == '"' {
+					quote = 0
+				}
+				i++
+				continue
+			}
+			if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == ';' || ch == '|' || ch == '&' {
+				break
+			}
+			if ch == '\\' && i+1 < len(s) {
+				i += 2
+				continue
+			}
+			if ch == '\'' || ch == '"' {
+				quote = ch
+			}
+			i++
+		}
+		return tok{start, i, s[start:i]}, i, true
+	}
+	unquotePrefix := func(t tok) (string, int) {
+		if strings.HasPrefix(t.raw, "$'") {
+			return t.raw[2:], t.start + 2
+		}
+		if len(t.raw) > 0 && (t.raw[0] == '\'' || t.raw[0] == '"') {
+			return t.raw[1:], t.start + 1
+		}
+		return t.raw, t.start
+	}
+	bodyCut := func(t tok) int {
+		flag, off := unquotePrefix(t)
+		for _, long := range []string{"--body-file", "--body"} {
+			if strings.HasPrefix(flag, long) {
+				rest := flag[len(long):]
+				if rest == "" {
+					return off + len(long)
+				}
+				if rest[0] == '=' {
+					return off + len(long) + 1
+				}
+				if rest[0] == '"' || rest[0] == '\'' || rest[0] == '$' {
+					return off + len(long)
+				}
+			}
+		}
+		if strings.HasPrefix(flag, "-") && !strings.HasPrefix(flag, "--") && len(flag) > 1 && !strings.HasPrefix(flag, "-R") {
+			for j := 1; j < len(flag); j++ {
+				if flag[j] == 'b' || flag[j] == 'F' {
+					return off + j + 1
+				}
+			}
+		}
+		return -1
+	}
+	isGh := func(raw string) bool {
+		if strings.HasPrefix(raw, "$'") && len(raw) > 3 {
+			raw = raw[2:]
+		}
+		raw = strings.Trim(raw, `"'`)
+		if i := strings.LastIndexAny(raw, `/\`); i >= 0 {
+			raw = raw[i+1:]
+		}
+		raw = strings.TrimSuffix(raw, ".exe")
+		return raw == "gh"
+	}
+	sep := func(raw string) bool {
+		return raw == "\n" || raw == ";" || raw == "|" || raw == "&" || raw == "||" || raw == "&&"
+	}
+	i := 0
+	for {
+		t, next, ok := nextTok(i)
+		if !ok {
+			return s
+		}
+		i = next
+		if !isGh(t.raw) {
+			continue
+		}
+		// Skip global gh flags (such as -R/--repo/--hostname and their values) before pr/issue.
+		for {
+			nt, after, ok := nextTok(i)
+			if !ok || sep(nt.raw) {
+				i = after
+				t = tok{}
+				break
+			}
+			flag, _ := unquotePrefix(nt)
+			if flag == "-R" || flag == "--repo" || flag == "--hostname" {
+				_, after, _ = nextTok(after)
+				i = after
+				continue
+			}
+			if strings.HasPrefix(flag, "-") && flag != "-" && flag != "--" {
+				i = after
+				continue
+			}
+			t, i = nt, after
+			break
+		}
+		if t.raw != "pr" && t.raw != "issue" {
+			continue
+		}
+		for {
+			nt, after, ok := nextTok(i)
+			if !ok {
+				return s
+			}
+			i = after
+			if sep(nt.raw) {
+				break
+			}
+			if cut := bodyCut(nt); cut >= 0 {
+				return s[:cut] + "…"
+			}
+		}
+	}
+}
 
 func (c *Control) log(format string, values ...any) {
-	c.config.Journal.Write("%s", bodies.ReplaceAllString(fmt.Sprintf(format, values...), "${1}…"))
+	c.config.Journal.Write("%s", stripBody(fmt.Sprintf(format, values...)))
 }
 
 // Log is for the connection.
