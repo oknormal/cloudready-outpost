@@ -227,6 +227,10 @@ func At(path string) (Place, error) {
 		if from(git, line(filepath.Join(git, "gitdir"))) != dot || from(git, line(filepath.Join(git, "commondir"))) != common {
 			return p, unknown
 		}
+		// All of these can be in the folder of the agent, when it only has the right name. Then this would open what is above it
+		if !isGit(common) {
+			return p, unknown
+		}
 		p.Git, p.Common, p.Worktree = git, common, true
 		return p, nil
 	}
@@ -235,6 +239,20 @@ func At(path string) (Place, error) {
 	}
 	p.Git, p.Common = git, git // A submodule, or a repository with its Git folder elsewhere
 	return p, nil
+}
+
+// isGit says whether a folder is where Git keeps a repository.
+func isGit(folder string) bool {
+	head, err := os.Lstat(filepath.Join(folder, "HEAD"))
+	if err != nil || !head.Mode().IsRegular() {
+		return false
+	}
+	for _, name := range []string{"objects", "refs"} {
+		if info, err := os.Lstat(filepath.Join(folder, name)); err != nil || !info.IsDir() {
+			return false
+		}
+	}
+	return true
 }
 
 // Of gives the known one that a path is in. A worktree that was made since counts, when it is one of a known repository.

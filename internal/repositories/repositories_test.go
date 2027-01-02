@@ -286,3 +286,24 @@ func TestIn(t *testing.T) {
 		t.Error("the same folder with another name isn't found")
 	}
 }
+
+// An agent can write all that a worktree needs when its folder is in one that is called worktrees. What is above that isn't a repository.
+func TestFolderCalledWorktrees(t *testing.T) {
+	home, dev := folder(t)
+	shop := filepath.Join(dev, "worktrees", "shop")
+	tree := filepath.Join(shop, "p")
+	write(t, filepath.Join(tree, ".git"), "gitdir: "+shop)
+	write(t, filepath.Join(shop, "gitdir"), filepath.Join(tree, ".git"))
+	write(t, filepath.Join(shop, "commondir"), "../..")
+	if p, err := At(tree); err == nil || p.Common != "" {
+		t.Errorf("%s is opened for the next agent: %+v", p.Common, p)
+	}
+	// Many people have their worktrees in the bare repository that they belong to
+	bare := filepath.Join(dev, "shop")
+	git(t, home, "clone", "-q", "--bare", repository(t, filepath.Join(home, "from")), bare)
+	git(t, bare, "worktree", "add", "-q", "-b", "fix", filepath.Join(bare, "fix"))
+	git(t, bare, "pack-refs", "--all")
+	if p, err := At(filepath.Join(bare, "fix")); err != nil || !p.Worktree || p.Common != bare {
+		t.Error(p, err)
+	}
+}
