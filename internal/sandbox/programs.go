@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// Folders in the home folder that only have programs in them.
-var knownPrograms = []string{".nvm/versions", ".rustup", ".pyenv", ".asdf", ".volta/bin", ".volta/tools", ".sdkman/candidates", ".bun/bin", ".deno/bin",
+// Folders in the home folder that only have programs in them, and files that say which version of one counts.
+var knownPrograms = []string{".nvm/versions", ".rustup", ".pyenv", ".rbenv", ".asdf", ".tool-versions", ".volta/bin", ".volta/tools", ".volta/layout.v4", ".sdkman/candidates", ".bun/bin", ".deno/bin",
 	".local/share/uv/python", ".local/share/uv/tools", ".local/share/mise/installs", ".local/share/pipx/venvs", ".local/pipx/venvs",
 	".cache/ms-playwright", "Library/Caches/ms-playwright",
 	"AppData/Local/Programs", "AppData/Local/ms-playwright", "AppData/Local/Microsoft/WinGet/Packages", "AppData/Roaming/npm", "AppData/Roaming/nvm", "scoop/apps"}
@@ -64,7 +64,7 @@ func installation(dir, home string) string {
 	if filepath.Base(dir) != "bin" || strings.HasPrefix(filepath.Base(up), ".") {
 		return dir
 	}
-	// The source of a program, with all that is beside it. ~/.rbenv is a repository too, but the versions in it are programs
+	// The source of a program, with all that is beside it. ~/.pyenv is a repository too, but the versions in it are programs
 	for at := up; at != home && within(at, home) && !strings.HasPrefix(filepath.Base(at), "."); at = filepath.Dir(at) {
 		if exists(filepath.Join(at, ".git")) {
 			return dir

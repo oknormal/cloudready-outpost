@@ -201,7 +201,8 @@ func TestPrograms(t *testing.T) {
 	}
 	for _, p := range []string{".nvm/versions/node/v22/bin/node", ".nvm/versions/node/v22/lib/npm", ".local/bin/tool", ".local/share/keyrings/login", ".local/share/claude/versions/2",
 		".cargo/bin/cargo", ".cargo/credentials.toml", ".local/go/bin/go", ".local/go/pkg/tool/x", "dev/other/secret", "dev/tool/bin/tool", "dev/tool/.git/config",
-		".rbenv/.git/HEAD", ".rbenv/versions/3/bin/ruby", ".rbenv/versions/3/lib/x", "sdk/go1/bin/go", "sdk/go1/pkg/tool/x", "work/bin/deploy", "work/lib/x", "work/customers/.git/HEAD",
+		".rbenv/.git/HEAD", ".rbenv/versions/3/bin/ruby", ".asdf/shims/node", ".tool-versions", ".volta/bin/node", ".volta/layout.v4", ".volta/log/x",
+		".own/.git/HEAD", ".own/versions/3/bin/x", ".own/versions/3/lib/x", "sdk/go1/bin/go", "sdk/go1/pkg/tool/x", "work/bin/deploy", "work/lib/x", "work/customers/.git/HEAD",
 		"dev/many/.git/HEAD", "dev/many/packages/cli/bin/cli.js", "dev/many/packages/cli/lib/x", "dev/many/packages/cli/.env"} {
 		file(p)
 	}
@@ -210,14 +211,14 @@ func TestPrograms(t *testing.T) {
 	}
 	os.Symlink(home+"/dev/many/packages/cli/bin/cli.js", home+"/.local/bin/cli") // as "npm link" makes it
 	path := []string{home}
-	for _, p := range []string{".nvm/versions/node/v22/bin", ".local/bin", ".cargo/bin", ".local/go/bin", "gone/bin", "dev/tool/bin", ".rbenv/versions/3/bin", "sdk/go1/bin", "work/bin"} {
+	for _, p := range []string{".nvm/versions/node/v22/bin", ".local/bin", ".cargo/bin", ".local/go/bin", "gone/bin", "dev/tool/bin", ".rbenv/shims", ".own/versions/3/bin", "sdk/go1/bin", "work/bin"} {
 		path = append(path, filepath.Join(home, p))
 	}
 	t.Setenv("PATH", strings.Join(path, string(filepath.ListSeparator)))
 	got := Programs()
 	slices.Sort(got)
 	want := []string{}
-	for _, p := range []string{".cargo/bin", ".local/bin", ".local/go", ".local/share/claude/versions/2", ".nvm/versions", ".rbenv/versions/3", "dev/many/packages/cli/bin/cli.js", "dev/tool/bin", "sdk/go1", "work/bin"} {
+	for _, p := range []string{".asdf", ".cargo/bin", ".local/bin", ".local/go", ".local/share/claude/versions/2", ".nvm/versions", ".own/versions/3", ".rbenv", ".tool-versions", ".volta/bin", ".volta/layout.v4", "dev/many/packages/cli/bin/cli.js", "dev/tool/bin", "sdk/go1", "work/bin"} {
 		want = append(want, filepath.Join(home, p))
 	}
 	if !slices.Equal(got, want) {
