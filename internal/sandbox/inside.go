@@ -105,12 +105,9 @@ func runCommand(file, program string, args []string) error {
 	if err != nil {
 		return err
 	}
-	used, err := os.OpenFile(filepath.Join(in.Dir, "used"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
+	if err := counted(in.Dir); err != nil {
 		return err
 	}
-	used.WriteString(".")
-	used.Close()
 	p, args, set, err := in.asked(p, args)
 	if err != nil {
 		return err

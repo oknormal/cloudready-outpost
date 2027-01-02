@@ -1050,7 +1050,7 @@ func insideOuter(dir string, argv []string) error {
 	if out, err := probe.CombinedOutput(); err != nil {
 		return errors.New(strings.TrimPrefix(cmp.Or(string(bytes.TrimSpace(out)), err.Error()), said))
 	}
-	os.Remove(filepath.Join(dir, "used"))
+	os.Truncate(filepath.Join(dir, "used"), 0)
 
 	agent := exec.Command(argv[0], argv[1:]...)
 	agent.Stdin, agent.Stdout, agent.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -1119,20 +1119,16 @@ func (in *inside) enter(p payload, once bool) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(in.Dir, "command-")
+	// In memory, because a command has to run when the disk is full too: it can be the one that makes room. It stays open at exec
+	fd, err := unix.MemfdCreate("command", 0)
 	if err != nil {
 		return err
 	}
-	os.Remove(f.Name())
+	f := os.NewFile(uintptr(fd), "command")
 	if _, err := f.Write(data); err != nil {
 		return err
 	}
 	if _, err := f.Seek(0, 0); err != nil {
-		return err
-	}
-	// The same file, without closing at exec
-	fd, err := syscall.Dup(int(f.Fd()))
-	if err != nil {
 		return err
 	}
 	then := []string{self, "sandbox-enter", strconv.Itoa(fd)}

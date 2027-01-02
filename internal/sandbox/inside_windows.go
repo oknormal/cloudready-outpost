@@ -405,11 +405,8 @@ func (o *outside) run(r request, client syscall.Handle, pid uint32, gone <-chan 
 			return response{}, err
 		}
 	}
-	if used, err := os.OpenFile(filepath.Join(o.dir, "used"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err != nil {
+	if err := counted(o.dir); err != nil {
 		return response{}, err
-	} else {
-		used.WriteString(".")
-		used.Close()
 	}
 	if unusable {
 		return response{}, fmt.Errorf("the installed %s doesn't start in the sandbox of Windows. Use %s for commands", r.Name, o.shell)
