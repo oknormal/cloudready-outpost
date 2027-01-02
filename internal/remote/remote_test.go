@@ -614,3 +614,23 @@ func TestOddAddressOnHub(t *testing.T) {
 		t.Error("it was taken")
 	}
 }
+
+// The question about a push names the server that git connects to, or the address is refused.
+func TestShownIsWhereItGoes(t *testing.T) {
+	for address, want := range map[string]string{
+		"https://github.com/sam/shop.git": "https://github.com/sam/shop.git", "https://sam:pw@github.com/sam/shop.git": "https://github.com/sam/shop.git",
+		"ssh://git@github.com:22/sam/shop.git": "ssh://github.com:22/sam/shop.git", "http://[::1]:3000/a/b.git": "http://[::1]:3000/a/b.git", "git@github.com:sam/shop.git": "git@github.com:sam/shop.git",
+		"https://sam@corp.example@dev.example/x": "https://dev.example/x", "https://x@github.com@evil.example/sam/shop.git": "https://evil.example/sam/shop.git",
+		"https://x:y@github.com/@evil.example/a.git": "https://github.com/@evil.example/a.git", "https://github.com%2Fsam@evil.example/shop.git": "https://evil.example/shop.git",
+		"https://evil.example#@github.com/sam/shop.git": "", "https://evil.example?@github.com/sam/shop.git": "", "https://evil.example?x=@github.com/sam/shop.git": "",
+		"https://evil.example:443#@github.com/sam/shop.git": "", "ssh://evil.example#@github.com/sam/shop.git": "", `https://github.com\@evil.example/a.git`: "", "http://127.0.0.1:8080/api/status?x=": "",
+	} {
+		if is := away(address); is != (want != "") || is && shown(address) != want {
+			t.Errorf("%s: %t, shown as %s", address, is, shown(address))
+		}
+	}
+	// What git itself says can have a login in the middle
+	if s := shown("fatal: unable to access 'https://sam:pw@github.com/sam/shop.git/': gone"); s != "fatal: unable to access 'https://github.com/sam/shop.git/': gone" {
+		t.Error(s)
+	}
+}

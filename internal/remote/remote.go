@@ -253,7 +253,7 @@ var (
 	branchForm = regexp.MustCompile(`^[A-Za-z0-9_][\w./+#@=-]*$`)
 	oddForm    = regexp.MustCompile(`^remote\..*\.(uploadpack|vcs)$`)
 	hostForm   = regexp.MustCompile(`^([\w.-]+@)?([\w-][\w.-]+):[^:]`)
-	logins     = regexp.MustCompile(`://[^/@\s]+@`)
+	logins     = regexp.MustCompile(`://[^/\s]+@`) // up to the last @, as git reads it
 )
 
 func branchFits(b string) bool {
@@ -262,18 +262,22 @@ func branchFits(b string) bool {
 }
 
 // away says that an address leads to another computer. A path on this one is refused: a push there runs the hooks of that repository, and an agent
-// can have made it.
+// can have made it. One with a ? or # is refused too: what comes after that can look like the address of another server.
 func away(address string) bool {
 	if strings.HasPrefix(address, "-") {
 		return false
 	}
 	if strings.Contains(address, "://") {
+		if strings.ContainsAny(address, "?#") {
+			return false
+		}
 		u, err := url.Parse(address)
 		return err == nil && u.Hostname() != "" && !strings.HasPrefix(u.Hostname(), "-") && slices.Contains([]string{"https", "http", "ssh"}, u.Scheme)
 	}
 	return hostForm.MatchString(address) // such as git@github.com:sam/shop.git. "C:\shop" has only one letter
 }
 
+// shown is an address without the login in it, or a text with addresses.
 func shown(address string) string { return logins.ReplaceAllString(address, "://") }
 
 // repository gives the one that a folder is in. Without a folder, it is the only one that there is. Whatever an agent does to the folders meanwhile, this
@@ -400,7 +404,7 @@ func (r *Remotes) find(ctx context.Context, path, name string) (*repository, add
 	a.push = cmp.Or(a.push, a.fetch)
 	a.fetch = cmp.Or(a.fetch, a.push)
 	if !away(a.push) || !away(a.fetch) {
-		return f, a, errors.New("Outpost only works with remotes that have an https, http or ssh address")
+		return f, a, errors.New("Outpost only works with remotes that have an https, http or ssh address, without a ? or # in it")
 	}
 	return f, a, nil
 }
