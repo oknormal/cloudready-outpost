@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox/psec"
 )
 
@@ -70,7 +71,7 @@ func New(c Config) (Box, error) {
 	}
 	for _, f := range []string{c.Folder} {
 		for _, name := range []string{"SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData", "PUBLIC"} {
-			if p := os.Getenv(name); p != "" && (within(f, p) || within(p, f)) {
+			if p := os.Getenv(name); p != "" && (paths.Inside(p, f) || paths.Inside(f, p)) {
 				return nil, fmt.Errorf("%s is too much for an agent", f)
 			}
 		}
@@ -331,7 +332,7 @@ func realShells(used map[string]string) (dirs []string) {
 		if root := gitRoot(filepath.Join(d, "x")); root != "" {
 			add(root)
 		}
-		if exists(filepath.Join(d, "pwsh.exe")) && !within(os.Getenv("SystemRoot"), d) {
+		if exists(filepath.Join(d, "pwsh.exe")) && !paths.Inside(d, os.Getenv("SystemRoot")) {
 			add(filepath.Join(d, "pwsh.exe"))
 		}
 	}
@@ -353,7 +354,7 @@ func installed(not []string) (found []string) {
 	home, _ := os.UserHomeDir()
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		dir, err := filepath.EvalSymlinks(dir)
-		if err != nil || !filepath.IsAbs(dir) || within(dir, os.Getenv("SystemRoot")) {
+		if err != nil || !filepath.IsAbs(dir) || paths.Inside(os.Getenv("SystemRoot"), dir) {
 			continue
 		}
 		if root := gitRoot(filepath.Join(dir, "x")); root != "" {
@@ -361,7 +362,7 @@ func installed(not []string) (found []string) {
 		} else {
 			dir = installation(dir, home)
 		}
-		if filepath.Dir(dir) == dir || slices.Contains(found, dir) || slices.ContainsFunc(not, func(n string) bool { return within(n, dir) || within(dir, n) }) {
+		if filepath.Dir(dir) == dir || slices.Contains(found, dir) || slices.ContainsFunc(not, func(n string) bool { return paths.Inside(dir, n) || paths.Inside(n, dir) }) {
 			continue
 		}
 		found = append(found, dir)
@@ -373,7 +374,7 @@ func installed(not []string) (found []string) {
 func showInHome(from, dir, home string, open []string) error {
 	for _, p := range open {
 		rel, err := filepath.Rel(from, p)
-		if err != nil || !filepath.IsLocal(rel) || within(p, dir) {
+		if err != nil || !filepath.IsLocal(rel) || paths.Inside(dir, p) {
 			continue
 		}
 		link := filepath.Join(home, rel)

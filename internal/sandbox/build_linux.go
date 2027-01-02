@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/docker"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 )
 
 // stand puts this program where the agent looks for shells and git. The inner box is made from what is in the outer one, so
@@ -55,7 +56,7 @@ func (b *box) build() (err error) {
 		}
 	}
 	for _, p := range slices.Concat(c.Agent, c.AgentRead, []string{b.Dir}) {
-		if within(p, "/tmp") && !within(p, b.Home) {
+		if paths.Inside("/tmp", p) && !paths.Inside(b.Home, p) {
 			return fmt.Errorf("%s can't be in /tmp, which the agent shares with its commands", p)
 		}
 	}
@@ -89,7 +90,7 @@ func (b *box) build() (err error) {
 		}
 	}
 	// Scripts and virtual environments have the home folder as it is named, such as /home/ada for /data/home/ada. What is in a folder from above is there already
-	if named, err := os.UserHomeDir(); err == nil && filepath.Clean(named) != b.Home && !slices.ContainsFunc(system, func(m mount) bool { return within(named, m.to) }) {
+	if named, err := os.UserHomeDir(); err == nil && filepath.Clean(named) != b.Home && !slices.ContainsFunc(system, func(m mount) bool { return paths.Inside(m.to, named) }) {
 		system = append(system, mount{"--symlink", b.Home, filepath.Clean(named)})
 	}
 	// Whoever reaches the service of Nix can have it download something, with all that is open to that service
@@ -267,7 +268,7 @@ func (b *box) build() (err error) {
 		opened = append(opened, m.to)
 	}
 	b.Closed = slices.DeleteFunc(b.Closed, func(p string) bool {
-		return slices.ContainsFunc(opened, func(o string) bool { return within(o, p) })
+		return slices.ContainsFunc(opened, func(o string) bool { return paths.Inside(p, o) })
 	})
 	if c.Own == nil {
 		b.followNames(now, named)
@@ -283,7 +284,7 @@ func (b *box) forPnpm() (files []string, err error) {
 		return nil, err
 	}
 	data := cmp.Or(os.Getenv("PNPM_HOME"), filepath.Join(cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share")), "pnpm"))
-	if !within(data, home) { // It isn't writable here
+	if !paths.Inside(home, data) { // It isn't writable here
 		return nil, nil
 	}
 	store := filepath.Join(data, "store")
@@ -363,7 +364,7 @@ func (b *box) docker() (outer, inner []mount, err error) {
 		}
 	}
 	for _, p := range []string{find("docker"), "/usr/bin/docker", "/usr/local/bin/docker"} {
-		if p, err := filepath.EvalSymlinks(p); err == nil && filepath.IsAbs(p) && filepath.Base(p) == "docker" && !within(p, b.Home) {
+		if p, err := filepath.EvalSymlinks(p); err == nil && filepath.IsAbs(p) && filepath.Base(p) == "docker" && !paths.Inside(b.Home, p) {
 			outer = append(outer, mount{"--ro-bind", b.config.Helper, p})
 		}
 	}
@@ -412,7 +413,7 @@ func (b *box) arrange(args []string, mounts []mount) ([]string, error) {
 				break
 			}
 			rel, _ := filepath.Rel(up, m.to)
-			private := within(base.from, b.Dir)
+			private := paths.Inside(b.Dir, base.from)
 			parts, from, to := strings.Split(rel, "/"), base.from, up
 			for i, part := range parts {
 				from, to = filepath.Join(from, part), filepath.Join(to, part)

@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -149,20 +150,20 @@ func newBox(c Config) (b *box, err error) {
 	if c.Found.Folder != c.Folder {
 		return nil, fmt.Errorf("the repositories are those of %s, and not of %s", c.Found.Folder, c.Folder)
 	}
-	if !within(c.Start, c.Folder) || !folder(c.Start) {
+	if !paths.Inside(c.Folder, c.Start) || !folder(c.Start) {
 		return nil, fmt.Errorf("%s isn't a folder in %s", c.Start, c.Folder)
 	}
 	b = &box{config: c, inside: inside{Folder: c.Folder, Start: c.Start}}
 	folders := append([]string{c.Folder}, b.outside()...)
 	secret := slices.Concat(c.Agent, c.AgentRead, []string{c.Dir})
 	for _, f := range folders {
-		if within(home, f) || within(os.TempDir(), f) || slices.Contains([]string{"/usr", "/etc", "/proc", "/dev", "/run", "/tmp", "/var"}, f) {
+		if paths.Inside(f, home) || paths.Inside(f, os.TempDir()) || slices.Contains([]string{"/usr", "/etc", "/proc", "/dev", "/run", "/tmp", "/var"}, f) {
 			return nil, fmt.Errorf("%s is too much for an agent", f)
 		}
 	}
 	for _, open := range slices.Concat(folders, c.Open.Read, c.Open.Write, c.Once.Read, c.Once.Write) {
 		for _, s := range secret {
-			if within(s, open) || within(open, s) {
+			if paths.Inside(open, s) || paths.Inside(s, open) {
 				return nil, fmt.Errorf("%s can't be open to commands, because of %s", open, s)
 			}
 		}
@@ -182,7 +183,7 @@ func newBox(c Config) (b *box, err error) {
 		place = p
 	}
 	for _, open := range slices.Concat(folders, c.Agent, c.AgentRead, c.Open.Read, c.Open.Write, c.Once.Read, c.Once.Write) {
-		if within(place, open) || within(open, place) {
+		if paths.Inside(open, place) || paths.Inside(place, open) {
 			return nil, fmt.Errorf("%s can't be open to an agent: the settings of Outpost are in %s", open, place)
 		}
 	}
@@ -190,18 +191,18 @@ func newBox(c Config) (b *box, err error) {
 	taken := slices.Concat(folders, secret, []string{place}, c.Open.Read, c.Open.Write, c.Once.Read, c.Once.Write)
 	for p := range links {
 		links[p] = slices.DeleteFunc(links[p], func(at string) bool {
-			return slices.ContainsFunc(taken, func(t string) bool { return within(at, t) || within(t, at) })
+			return slices.ContainsFunc(taken, func(t string) bool { return paths.Inside(t, at) || paths.Inside(at, t) })
 		})
 	}
 	c.Programs = slices.DeleteFunc(slices.Clone(c.Programs), func(p string) bool {
 		p, _ = filepath.EvalSymlinks(p)
-		return within(place, p) || within(p, place)
+		return paths.Inside(p, place) || paths.Inside(place, p)
 	})
 	programs := []string{}
 	for _, p := range c.Programs {
 		p, err := filepath.EvalSymlinks(p)
-		if err != nil || within(home, p) || slices.ContainsFunc(secret, func(s string) bool { return within(s, p) || within(p, s) }) ||
-			slices.ContainsFunc(folders, func(f string) bool { return within(p, f) || within(f, p) }) {
+		if err != nil || paths.Inside(p, home) || slices.ContainsFunc(secret, func(s string) bool { return paths.Inside(p, s) || paths.Inside(s, p) }) ||
+			slices.ContainsFunc(folders, func(f string) bool { return paths.Inside(f, p) || paths.Inside(p, f) }) {
 			continue // Nothing to open, or something that has to stay closed
 		}
 		programs = append(programs, p)
@@ -241,7 +242,7 @@ func (b *box) finish(opened []string) error {
 	// Of what was asked for, nothing that was opened on purpose. This is the last look before the check at the start
 	for _, c := range b.config.Closed {
 		for _, o := range opened {
-			if within(c, o) {
+			if paths.Inside(o, c) {
 				return fmt.Errorf("%s has to be closed, but %s was opened", c, o)
 			}
 		}
@@ -352,7 +353,7 @@ func (b *box) Lend(command, folder string, read []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !within(at, b.Folder) {
+	if !paths.Inside(b.Folder, at) {
 		return "", fmt.Errorf("%s isn't in %s", folder, b.Folder)
 	}
 	store, err := settings.Place()
@@ -367,7 +368,7 @@ func (b *box) Lend(command, folder string, read []string) (string, error) {
 		if p, err = filepath.EvalSymlinks(p); err != nil {
 			return "", err
 		}
-		if slices.ContainsFunc(never, func(n string) bool { return within(p, n) || within(n, p) }) {
+		if slices.ContainsFunc(never, func(n string) bool { return paths.Inside(n, p) || paths.Inside(p, n) }) {
 			return "", fmt.Errorf("%s can't be open to a command", p)
 		}
 	}
@@ -457,7 +458,7 @@ func (c Config) ofGitHere(home string) (env []string) {
 	}
 	// The keys for signing are closed, so each commit of somebody who signs them would fail
 	if !slices.ContainsFunc(slices.Concat(c.Open.Read, c.Open.Write), func(p string) bool {
-		return within(p, filepath.Join(home, ".ssh")) || within(p, filepath.Join(home, ".gnupg"))
+		return paths.Inside(filepath.Join(home, ".ssh"), p) || paths.Inside(filepath.Join(home, ".gnupg"), p)
 	}) {
 		set = append(set, "commit.gpgSign=false", "tag.gpgSign=false")
 	}
@@ -525,12 +526,6 @@ func names(env []string) (names []string) {
 	return names
 }
 
-// within says whether p is dir, or in it.
-func within(p, dir string) bool {
-	rel, err := filepath.Rel(dir, p)
-	return err == nil && filepath.IsLocal(rel)
-}
-
 func folder(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && info.IsDir()
@@ -539,7 +534,7 @@ func folder(p string) bool {
 // siblings lists what is in dir besides the opened paths, and goes into folders that have an opened path in them.
 // In the home folder, that is everything that commands must not see: other products, logins and settings.
 func siblings(dir string, opened []string) (closed []string) {
-	if slices.ContainsFunc(opened, func(o string) bool { return within(dir, o) }) {
+	if slices.ContainsFunc(opened, func(o string) bool { return paths.Inside(o, dir) }) {
 		return nil
 	}
 	entries, err := os.ReadDir(dir)
@@ -549,8 +544,8 @@ func siblings(dir string, opened []string) (closed []string) {
 	for _, e := range entries {
 		p := filepath.Join(dir, e.Name())
 		switch {
-		case slices.ContainsFunc(opened, func(o string) bool { return within(p, o) }):
-		case folder(p) && slices.ContainsFunc(opened, func(o string) bool { return within(o, p) }): // Or a link to one
+		case slices.ContainsFunc(opened, func(o string) bool { return paths.Inside(o, p) }):
+		case folder(p) && slices.ContainsFunc(opened, func(o string) bool { return paths.Inside(p, o) }): // Or a link to one
 			closed = append(closed, siblings(p, opened)...)
 		case runtime.GOOS == "darwin" && e.Type()&fs.ModeSymlink != 0: // Where it leads counts
 		default:

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 	"syscall"
 
 	"github.com/oknormal/cloudready-outpost/internal/hold"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 )
 
 // A sandbox of Seatbelt probably can't be started in another one. So only the commands are in it, each in one with the same
@@ -110,7 +112,7 @@ func (b *box) build() error {
 	// Commands have a home folder of their own, because they can't write to the real one. What is open is there as a link
 	for _, p := range slices.Concat(s.read, s.write, c.Once.Read, c.Once.Write) {
 		for _, at := range append([]string{p}, b.links[p]...) {
-			if rel, err := filepath.Rel(b.Home, at); err == nil && filepath.IsLocal(rel) && !within(p, b.Dir) {
+			if rel, err := filepath.Rel(b.Home, at); err == nil && filepath.IsLocal(rel) && !paths.Inside(b.Dir, p) {
 				link := filepath.Join(home, rel)
 				if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 					return err
@@ -200,10 +202,10 @@ func (b *box) keeps(opened []string) (list []keep, frozen []string) {
 		}
 		list[i].dirs = append(list[i].dirs, dir)
 	}
-	for _, dir := range slices.Sorted(keys(begin)) {
+	for _, dir := range slices.Sorted(maps.Keys(begin)) {
 		add(dir)
 	}
-	for _, dir := range slices.Sorted(keys(exact)) {
+	for _, dir := range slices.Sorted(maps.Keys(exact)) {
 		if begin[dir] == nil {
 			add(dir)
 		}

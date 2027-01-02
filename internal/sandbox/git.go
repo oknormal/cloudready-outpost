@@ -1,11 +1,13 @@
 package sandbox
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 )
 
@@ -61,7 +63,7 @@ func (b *box) gitFolders() (list []string) {
 // outside are the Git folders that aren't in the folder of the agent, because only a worktree is.
 func (b *box) outside() (list []string) {
 	for _, p := range b.config.Found.Places {
-		if p.Common != "" && p.Broken == nil && !within(p.Common, b.Folder) && !slices.Contains(list, p.Common) {
+		if p.Common != "" && p.Broken == nil && !paths.Inside(b.Folder, p.Common) && !slices.Contains(list, p.Common) {
 			list = append(list, p.Common)
 		}
 	}
@@ -93,21 +95,11 @@ func (b *box) inRoots() (list []spot) {
 			p = filepath.Join(root, p)
 			in[filepath.Dir(p)] = append(in[filepath.Dir(p)], filepath.Base(p))
 		}
-		for _, dir := range slices.Sorted(keys(in)) {
+		for _, dir := range slices.Sorted(maps.Keys(in)) {
 			list = append(list, spot{base: root, dir: dir, names: in[dir]})
 		}
 	}
 	return list
-}
-
-func keys(m map[string][]string) func(func(string) bool) {
-	return func(yield func(string) bool) {
-		for k := range m {
-			if !yield(k) {
-				return
-			}
-		}
-	}
 }
 
 // inGit is what is protected in Git folders, for systems whose rules are about full paths.
@@ -171,7 +163,7 @@ func (b *box) closed(p string) {
 // top is the folder that is opened and has p in it.
 func top(opened []string, p string) (top string) {
 	for _, o := range opened {
-		if within(p, o) && len(o) > len(top) {
+		if paths.Inside(o, p) && len(o) > len(top) {
 			top = o
 		}
 	}

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 )
 
 // Folders in the home folder that only have programs in them, and files that say which version of one counts.
@@ -25,7 +27,7 @@ func Programs() (found []string) {
 		return nil
 	}
 	add := func(p string) {
-		if p != home && within(p, home) && !slices.Contains(found, p) {
+		if p != home && paths.Inside(home, p) && !slices.Contains(found, p) {
 			if _, err := os.Stat(p); err == nil {
 				found = append(found, p)
 			}
@@ -36,14 +38,14 @@ func Programs() (found []string) {
 	}
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		dir, err := filepath.EvalSymlinks(dir)
-		if err != nil || !filepath.IsAbs(dir) || !within(dir, home) || dir == home {
+		if err != nil || !filepath.IsAbs(dir) || !paths.Inside(home, dir) || dir == home {
 			continue
 		}
 		add(installation(dir, home))
 		entries, _ := os.ReadDir(dir)
 		for _, e := range entries {
 			// Such as ~/.local/bin/claude, which is a link to ~/.local/share/claude/versions/2.1.356
-			if p, err := filepath.EvalSymlinks(filepath.Join(dir, e.Name())); err == nil && !within(p, dir) {
+			if p, err := filepath.EvalSymlinks(filepath.Join(dir, e.Name())); err == nil && !paths.Inside(dir, p) {
 				if whole := installation(filepath.Dir(p), home); whole != filepath.Dir(p) {
 					add(whole)
 				} else {
@@ -54,7 +56,7 @@ func Programs() (found []string) {
 	}
 	// What is in another one is open already
 	return slices.DeleteFunc(slices.Clone(found), func(p string) bool {
-		return slices.ContainsFunc(found, func(o string) bool { return o != p && within(p, o) })
+		return slices.ContainsFunc(found, func(o string) bool { return o != p && paths.Inside(o, p) })
 	})
 }
 
@@ -65,7 +67,7 @@ func installation(dir, home string) string {
 		return dir
 	}
 	// The source of a program, with all that is beside it. ~/.pyenv is a repository too, but the versions in it are programs
-	for at := up; at != home && within(at, home) && !strings.HasPrefix(filepath.Base(at), "."); at = filepath.Dir(at) {
+	for at := up; at != home && paths.Inside(home, at) && !strings.HasPrefix(filepath.Base(at), "."); at = filepath.Dir(at) {
 		if exists(filepath.Join(at, ".git")) {
 			return dir
 		}
@@ -102,7 +104,7 @@ func Program(path string) (start, real string, open []string, err error) {
 	}
 	add(real)
 	by := interpreter(real)
-	for next, links := by, 0; next != "" && within(next, home) && links < 40; links++ { // each link on the way has to be there
+	for next, links := by, 0; next != "" && paths.Inside(home, next) && links < 40; links++ { // each link on the way has to be there
 		add(next)
 		to, err := os.Readlink(next)
 		if err != nil {
@@ -121,11 +123,11 @@ func Program(path string) (start, real string, open []string, err error) {
 
 // packageOf is the folder that a file needs to run, when it is in one: all of its node_modules, its package, or the installation that its bin is in.
 func packageOf(file, home string) string {
-	if !within(file, home) {
+	if !paths.Inside(home, file) {
 		return ""
 	}
-	for dir := filepath.Dir(file); dir != home && within(dir, home); dir = filepath.Dir(dir) {
-		if before, _, ok := strings.Cut(filepath.ToSlash(dir)+"/", "/node_modules/"); ok && within(before, home) {
+	for dir := filepath.Dir(file); dir != home && paths.Inside(home, dir); dir = filepath.Dir(dir) {
+		if before, _, ok := strings.Cut(filepath.ToSlash(dir)+"/", "/node_modules/"); ok && paths.Inside(home, before) {
 			return filepath.Join(before, "node_modules")
 		}
 		for _, sign := range []string{"package.json", "pyvenv.cfg"} {

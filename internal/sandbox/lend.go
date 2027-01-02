@@ -15,6 +15,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 )
 
 // A command of Box.Lend gets a login that nothing else of the agent may have, and so does one of Box.Once on Linux. So nothing of it is in the
@@ -243,7 +245,7 @@ func (b *box) bring(read []string) error {
 	bring = func(p, to string, in []string) error {
 		p, err := filepath.EvalSymlinks(p)
 		// What a link leads to is only brought when it is a part of the login
-		if err != nil || slices.Contains(in, p) || !slices.ContainsFunc(from, func(f string) bool { return within(p, f) }) {
+		if err != nil || slices.Contains(in, p) || !slices.ContainsFunc(from, func(f string) bool { return paths.Inside(f, p) }) {
 			return nil
 		}
 		info, err := os.Stat(p)

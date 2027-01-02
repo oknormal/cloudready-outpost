@@ -23,6 +23,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox/psec"
 )
 
@@ -203,7 +204,7 @@ func (o *outside) env(env []string, home string) (own []string) {
 			continue
 		}
 		if strings.EqualFold(name, "PATH") {
-			dirs := slices.DeleteFunc(filepath.SplitList(value), func(d string) bool { return within(d, filepath.Join(o.dir, "shell")) })
+			dirs := slices.DeleteFunc(filepath.SplitList(value), func(d string) bool { return paths.Inside(filepath.Join(o.dir, "shell"), d) })
 			e = name + "=" + strings.Join(dirs, ";")
 		}
 		own = append(own, e)
@@ -727,7 +728,7 @@ func (o *outside) lend(name string) (l *lentRoom, err error) {
 	look := o.inside
 	look.Start = l.Folder
 	look.Closed = slices.DeleteFunc(slices.Clone(o.Closed), func(p string) bool {
-		return slices.ContainsFunc(append(read, l.dir), func(open string) bool { return within(p, open) || within(open, p) })
+		return slices.ContainsFunc(append(read, l.dir), func(open string) bool { return paths.Inside(open, p) || paths.Inside(p, open) })
 	})
 	// The variables of Outpost, and not of the agent: with another PATH, the command would start other programs
 	l.env = append(o.env(o.forCommands(os.Environ()), home), homeOf(home, temp, o.plan.Shells["cmd"])...)

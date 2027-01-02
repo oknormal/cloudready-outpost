@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 )
 
 // The profile for sandbox-exec of macOS, for the commands of an agent. It is made on every system, so that its tests run everywhere.
@@ -357,7 +359,7 @@ func (s seatbelt) String() string {
 
 // above lists the folders between a path and the folder that it is in, and the path: renaming one of them would move it.
 func above(p, folder string) (list []string) {
-	for ; p != folder && within(p, folder); p = filepath.Dir(p) {
+	for ; p != folder && paths.Inside(folder, p); p = filepath.Dir(p) {
 		list = append(list, p)
 	}
 	return list

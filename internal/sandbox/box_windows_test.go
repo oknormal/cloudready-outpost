@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/filter"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox/psec"
 )
 
@@ -787,7 +788,7 @@ func TestClaudeCode(t *testing.T) {
 				// With a Git Bash that is too old for a sandbox, or none
 				tool = "PowerShell"
 				t.Setenv("PATH", strings.Join(slices.DeleteFunc(filepath.SplitList(os.Getenv("PATH")), func(d string) bool {
-					return gitRoot(filepath.Join(d, "x")) != "" && !within(d, os.Getenv("ProgramFiles"))
+					return gitRoot(filepath.Join(d, "x")) != "" && !paths.Inside(os.Getenv("ProgramFiles"), d)
 				}), ";"))
 			}
 			home, c := computer(t)

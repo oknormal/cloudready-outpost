@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 )
 
@@ -117,7 +118,7 @@ func TestSubmodulesOfWorktreesAreProtected(t *testing.T) {
 			if git(t, tree, "status"); exists(ran) {
 				t.Error("a command of the sandbox ran outside of it")
 			}
-			if within(tree, c.Folder) {
+			if paths.Inside(c.Folder, tree) {
 				const commit = "git -c user.name=T -c user.email=t commit -qm x --allow-empty && git status"
 				a.works("cd " + tree + " && " + commit + " && cd lib && " + commit + " && cd inner && " + commit)
 			}

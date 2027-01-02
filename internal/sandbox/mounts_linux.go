@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox/fence"
 )
 
@@ -30,7 +31,7 @@ func (b *box) planned() (m mounts, err error) {
 	// The Git folder of a submodule is in that of its repository
 	all := b.gitFolders()
 	for _, git := range all { // The outer ones come first
-		outer := slices.IndexFunc(m.Fences, func(f fence.Folder) bool { return within(git, f.Path) })
+		outer := slices.IndexFunc(m.Fences, func(f fence.Folder) bool { return paths.Inside(f.Path, git) })
 		if outer < 0 {
 			outer = len(m.Fences)
 			m.Fences = append(m.Fences, fence.Folder{Path: git})
@@ -50,7 +51,7 @@ func (b *box) planned() (m mounts, err error) {
 		}
 	}
 	for _, s := range b.inGitNow() {
-		f := &m.Fences[slices.IndexFunc(m.Fences, func(f fence.Folder) bool { return within(s.dir, f.Path) })]
+		f := &m.Fences[slices.IndexFunc(m.Fences, func(f fence.Folder) bool { return paths.Inside(f.Path, s.dir) })]
 		for _, name := range s.names {
 			b.closed(filepath.Join(s.dir, name))
 			if s.dir != s.base { // A worktree. With submodules it has names of its own in the fence, which count in place of those of "*"
@@ -116,7 +117,7 @@ func (b *box) planned() (m mounts, err error) {
 	}
 	// A mount can't be renamed, but what it is in can. A fence takes care of that by itself
 	fenced := func(p string) bool {
-		for ; within(p, b.Folder); p = filepath.Dir(p) {
+		for ; paths.Inside(b.Folder, p); p = filepath.Dir(p) {
 			if s, ok := steps[p]; ok && s.Kind != still {
 				return s.Kind == behind
 			}
@@ -125,7 +126,7 @@ func (b *box) planned() (m mounts, err error) {
 	}
 	for _, s := range slices.Collect(maps.Values(steps)) {
 		base := top(m.Shared, s.Path)
-		for up := filepath.Dir(s.Path); up != base && within(up, base); up = filepath.Dir(up) {
+		for up := filepath.Dir(s.Path); up != base && paths.Inside(base, up); up = filepath.Dir(up) {
 			if _, ok := steps[up]; !ok && !fenced(up) {
 				steps[up] = step{still, up, 0}
 			}
