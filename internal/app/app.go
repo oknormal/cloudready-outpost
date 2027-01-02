@@ -1082,6 +1082,8 @@ func (a App) status(ctx context.Context, arguments []string) error {
 				state = "waits for you. Run: outpost approve"
 			} else if one.Restarting {
 				state = "restarting"
+			} else if one.Proposes != nil && len(one.Yours) == 0 && (one.Asks > 0 || one.Needs == protocol.Safeguard) {
+				state = "asks you something in the chat, and to change settings. Run: outpost approve"
 			} else if len(one.Yours) > 0 || one.Proposes != nil {
 				state = "asks you something. Run: outpost approve"
 			} else if one.By != "" && (one.Asks > 0 || one.Needs != "" && one.Needs != protocol.UsageLimit) {
