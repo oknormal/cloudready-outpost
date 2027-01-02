@@ -14,6 +14,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/loose"
 )
 
 const word = "bridge"
@@ -104,7 +106,7 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 				} `json:"_meta"`
 			} `json:"params"`
 		}
-		if json.Unmarshal(line, &m) != nil || m.Method == "" {
+		if line, err = loose.Unmarshal(line, &m); err != nil || m.Method == "" {
 			continue
 		}
 		if len(m.ID) == 0 {
@@ -134,7 +136,7 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 					})
 				})
 			}
-			data, err := json.Marshal(answer(one, line))
+			data, err := loose.Marshal(answer(one, line))
 			mu.Lock()
 			defer mu.Unlock()
 			// Stop progress before a waiting writer can send another notification.

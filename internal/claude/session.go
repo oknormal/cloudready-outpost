@@ -20,6 +20,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/loose"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
@@ -253,13 +254,13 @@ func (s *session) read(ctx context.Context, from io.Reader, to chan<- message) {
 			}
 		}
 		var m message
-		if err := json.Unmarshal(line, &m); err != nil {
+		if _, err := loose.Unmarshal(line, &m); err != nil {
 			// Something else than expected. When it was a request, Claude Code waits for an answer, so it gets a no
 			var least struct {
 				Type      string `json:"type"`
 				RequestID string `json:"request_id"`
 			}
-			if json.Unmarshal(line, &least) == nil && least.Type == "control_request" {
+			if json.Unmarshal(line, &least, jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true)) == nil && least.Type == "control_request" {
 				s.answer(least.RequestID, nil, errors.New("not understood"))
 			}
 			continue
@@ -273,7 +274,7 @@ func (s *session) read(ctx context.Context, from io.Reader, to chan<- message) {
 }
 
 func (s *session) send(what any) error {
-	data, err := json.Marshal(what)
+	data, err := loose.Marshal(what)
 	if err != nil {
 		return err
 	}
@@ -295,12 +296,14 @@ func uuid() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
+// answer always sends one, because Claude Code waits for it for as long as it takes.
 func (s *session) answer(id string, with any, err error) {
-	r := map[string]any{"subtype": "success", "request_id": id, "response": with}
-	if err != nil {
-		r = map[string]any{"subtype": "error", "request_id": id, "error": err.Error()}
+	if err == nil {
+		err = s.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "success", "request_id": id, "response": with}})
 	}
-	s.send(map[string]any{"type": "control_response", "response": r})
+	if err != nil {
+		s.send(map[string]any{"type": "control_response", "response": map[string]any{"subtype": "error", "request_id": id, "error": err.Error()}})
+	}
 }
 
 // order asks something of Claude Code itself, whatever comes of it.

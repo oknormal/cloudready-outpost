@@ -5,27 +5,34 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-func TestManagedClaudeDeliversPromptsAndReportsNativeTurns(t *testing.T) {
-	r := computer(t, false)
-	cloud := fake.NewChat(t)
+// managed is an agent whose chat Outpost holds. wait waits until CloudReady heard that.
+func managed(t *testing.T, change ...func(*try)) (r *try, cloud *fake.Chat, wait func(text string)) {
+	r, cloud = computer(t, false), fake.NewChat(t)
 	cloud.EnableTurns()
 	r.runner.Version = "test"
 	r.write(".claude/version", "2.1.358 (Claude Code)")
 	r.job.Address = cloud.Address("FIRSTKEY")
 	r.host.base = cloud.URL
+	for _, one := range change {
+		one(r)
+	}
 	r.start()
-	wait := func(text string) {
+	return r, cloud, func(text string) {
 		t.Helper()
-		fake.Eventually(t, text, func() bool {
+		fake.EventuallyWithin(t, 20*time.Second, text, func() bool {
 			return slices.ContainsFunc(cloud.Said(), func(s string) bool { return strings.Contains(s, text) })
 		})
 	}
+}
 
+func TestManagedClaudeDeliversPromptsAndReportsNativeTurns(t *testing.T) {
+	r, cloud, wait := managed(t)
 	cloud.Say("First prompt")
 	wait(`"state":"started","delivery":"delivery-1"`)
 	if heard := r.file("heard"); !strings.Contains(heard, "First prompt") || strings.Contains(heard, first) {
@@ -55,6 +62,22 @@ func TestManagedClaudeDeliversPromptsAndReportsNativeTurns(t *testing.T) {
 	if strings.Contains(r.needed(), "+turn-failed") {
 		t.Fatal(r.needed())
 	}
+}
+
+// Programs in JavaScript cut a text between the two halves of an emoji, and write the half that is left.
+func TestManagedClaudeWithHalfAnEmoji(t *testing.T) {
+	r, cloud, wait := managed(t)
+	raw := func(line string) string { return r.do(map[string]any{"raw": []byte(line)}) }
+	cloud.Say("First prompt")
+	wait(`"state":"started","delivery":"delivery-1"`)
+	if got := raw(`{"type":"control_request","request_id":"STEP","request":{"subtype":"can_use_tool","tool_name":"Bash","tool_use_id":"b1","input":{"command":"echo \ud83d"}}}`); !strings.Contains(got, "echo \ufffd") {
+		t.Error(got)
+	}
+	raw(`{"type":"control_request","request_id":"STEP","request":{"subtype":"mcp_message","server_name":"cloudready","message":{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"reply","arguments":{"text":"It works \ud83d"}}}}}`)
+	wait("It works \ufffd")
+	raw(`{"type":"result","subtype":"success","terminal_reason":"completed","result":"All done \ud83d"}`)
+	wait("All done \ufffd")
+	wait(`"state":"completed"`)
 }
 
 func TestManagedClaudeReportsMeasuredScheduledUsage(t *testing.T) {

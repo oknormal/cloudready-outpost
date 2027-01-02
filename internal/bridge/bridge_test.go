@@ -63,3 +63,24 @@ func TestProgress(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+func TestHalfAnEmoji(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "s")
+	end, err := Serve(t.Context(), socket, func(_ context.Context, message jsontext.Value) any {
+		return map[string]any{"got": message, "git": "said \xe4"}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer end()
+	c, err := dial(socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	defer time.AfterFunc(10*time.Second, func() { c.Close() }).Stop()
+	c.Write([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"text":"Done \ud83d"}}` + "\n"))
+	if line, err := Line(bufio.NewReader(c)); err != nil || !strings.Contains(string(line), "Done \ufffd") || !strings.Contains(string(line), "said \ufffd") {
+		t.Fatalf("%q, %v", line, err)
+	}
+}

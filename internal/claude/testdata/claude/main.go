@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -26,6 +27,7 @@ type step struct {
 	Request jsontext.Value `json:"request,omitzero"` // asks Outpost, and waits for the answer
 	Cancel  string         `json:"cancel,omitzero"`  // takes the request of that step back
 	Line    jsontext.Value `json:"line,omitzero"`    // says this
+	Raw     []byte         `json:"raw,omitzero"`     // writes this as it is. With STEP as its id in it, it is a request like the first
 	Run     string         `json:"run,omitzero"`     // a command, as Claude Code starts it
 	Own     string         `json:"own,omitzero"`     // reads a file by itself
 	Reach   string         `json:"reach,omitzero"`   // opens a website by itself
@@ -207,6 +209,17 @@ func do(name string, s step) {
 		mu.Unlock()
 		say(map[string]any{"type": "control_request", "request_id": name, "request": s.Request})
 		done(name, string(<-c))
+	case s.Raw != nil:
+		c := make(chan jsontext.Value, 1)
+		mu.Lock()
+		waiting[name] = c
+		os.Stdout.Write(append(bytes.ReplaceAll(s.Raw, []byte("STEP"), []byte(name)), '\n'))
+		mu.Unlock()
+		said := ""
+		if bytes.Contains(s.Raw, []byte("STEP")) {
+			said = string(<-c)
+		}
+		done(name, said)
 	case s.Cancel != "":
 		say(map[string]any{"type": "control_cancel_request", "request_id": s.Cancel})
 		done(name, "")

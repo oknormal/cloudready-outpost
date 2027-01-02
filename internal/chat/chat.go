@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/loose"
 )
 
 const (
@@ -201,8 +202,14 @@ func (c *Chat) ask(ctx context.Context, address, session, method string, params 
 	var l line
 	if kind, _, _ := mime.ParseMediaType(response.Header.Get("Content-Type")); kind == "text/event-stream" {
 		l, err = c.events(ctx, body, address, session, mine)
-	} else if err = json.UnmarshalRead(body, &l); err == nil && !mine(l) {
-		err = errors.New("CloudReady answered something else")
+	} else {
+		var data []byte
+		if data, err = io.ReadAll(body); err == nil {
+			_, err = loose.Unmarshal(data, &l)
+		}
+		if err == nil && !mine(l) {
+			err = errors.New("CloudReady answered something else")
+		}
 	}
 	if err != nil {
 		return nil, "", fmt.Errorf("the answer of CloudReady didn't come: %w", err)
@@ -247,7 +254,7 @@ func (c *Chat) events(ctx context.Context, from *bufio.Reader, address, session 
 			continue
 		}
 		var l line
-		err = json.Unmarshal(data, &l)
+		_, err = loose.Unmarshal(data, &l)
 		data = nil
 		switch {
 		case err != nil:
@@ -267,7 +274,7 @@ func (c *Chat) events(ctx context.Context, from *bufio.Reader, address, session 
 }
 
 func (c *Chat) post(ctx context.Context, address, session string, what any) (*http.Response, error) {
-	body, err := json.Marshal(what)
+	body, err := loose.Marshal(what)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/bridge"
+	"github.com/oknormal/cloudready-outpost/internal/loose"
 )
 
 // talk is JSON-RPC with the agent: a line for each message, in both directions.
@@ -64,7 +65,7 @@ var errGone = errors.New("it stopped talking")
 
 func (t *talk) write(what map[string]any) error {
 	what["jsonrpc"] = "2.0"
-	data, err := json.Marshal(what)
+	data, err := loose.Marshal(what)
 	if err != nil {
 		return err
 	}
@@ -143,7 +144,7 @@ func (t *talk) read(from io.Reader, got func(Line)) error {
 			return err
 		}
 		var l Line
-		if json.Unmarshal(text, &l) != nil {
+		if _, err := loose.Unmarshal(text, &l); err != nil {
 			if t.other.Len() < 2000 { // some write a text for people on their way to the start
 				t.other.Write(text)
 				t.other.WriteByte('\n')

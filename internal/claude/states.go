@@ -2,9 +2,9 @@ package claude
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 
+	"github.com/oknormal/cloudready-outpost/internal/loose"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
@@ -30,7 +30,7 @@ func states(said []byte) (map[int]protocol.Waits, error) {
 		Status string `json:"status"`
 		For    string `json:"waitingFor"`
 	}
-	if json.Unmarshal(said, &all) != nil {
+	if _, err := loose.Unmarshal(said, &all); err != nil {
 		return nil, errors.New("Claude Code lists its sessions in another way than expected")
 	}
 	waiting := map[int]protocol.Waits{}
