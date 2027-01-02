@@ -276,7 +276,7 @@ func (m mounts) fix(dir, p string) error {
 
 // insideKeep answers for the fences, and protects files again that somebody outside replaced.
 func insideKeep(dir string) error {
-	in, err := load(filepath.Join(dir, "box.json"))
+	in, err := load(filepath.Join(dir, "box.gob"))
 	if err != nil {
 		return err
 	}

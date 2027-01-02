@@ -324,6 +324,21 @@ func TestHomeFolderBehindALink(t *testing.T) {
 	}
 }
 
+func TestNamesThatAreNotUTF8(t *testing.T) {
+	_, c := computer(t)
+	odd := c.Folder + "/caf\xe9"
+	write(t, odd+"/code", "x")
+	git(t, odd, "init", "-q")
+	a := start(t, c)
+	a.works("cat $'caf\\xe9/code'")
+	a.fails("echo x > $'caf\\xe9/.git/config'")
+	// And in a command, which comes as it was given
+	got, ok := a.do("agent", `python3|-c|import os, subprocess; os.chdir(b'caf\xe9'); print(subprocess.run([b'bash', b'-c', b'cat code; printf "%s" "caf\xe9" X=$X ^ od -An -tx1'.replace(b'^', b'\x7c')], env={**os.environb, b'X': b'\xe9'}, stdout=subprocess.PIPE).stdout.decode())`)
+	if want := "x 63 61 66 e9 58 3d e9"; !ok || got != want {
+		t.Errorf("%q and not %q", got, want)
+	}
+}
+
 func TestPipeInARepository(t *testing.T) {
 	_, c := computer(t)
 	os.MkdirAll(c.Folder+"/.git/worktrees/x", 0o755)
@@ -646,8 +661,8 @@ func TestNothingStartsWithoutTheSandbox(t *testing.T) {
 			if name == "variable" { // As if it wasn't taken away
 				b.Closed = append(b.Closed, "/etc/passwd")
 			}
-			data, _ := json.Marshal(b.inside)
-			os.WriteFile(b.Dir+"/box.json", data, 0o600)
+			data, _ := encode(b.inside)
+			os.WriteFile(b.Dir+"/box.gob", data, 0o600)
 			cmd := made.Agent("touch", c.Folder+"/STARTED")
 			if err := made.Start(cmd); err == nil {
 				t.Error("it started")

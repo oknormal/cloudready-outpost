@@ -67,7 +67,7 @@ type room struct {
 func (o *outside) program() string { return filepath.Join(o.dir, "shell", "box", "box.exe") }
 
 func outer(dir string, argv []string) error {
-	in, err := load(filepath.Join(dir, "box.json"))
+	in, err := load(filepath.Join(dir, "box.gob"))
 	if err != nil {
 		return err
 	}

@@ -241,11 +241,11 @@ func (b *box) finish(opened []string) error {
 	slices.Sort(b.Closed)
 	b.Closed = slices.Compact(b.Closed)
 	b.Given, b.Same = b.given(b.env)
-	data, err := json.Marshal(b.inside)
+	data, err := encode(b.inside)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(b.Dir, "box.json"), data, 0o600)
+	return os.WriteFile(filepath.Join(b.Dir, "box.gob"), data, 0o600)
 }
 
 func (b *box) Prefix() string { return b.inside.Prefix }

@@ -185,7 +185,7 @@ func TestCommandsOnlySeeTheProduct(t *testing.T) {
 	if out, ok := a.do("bash", "-c", "kill -SEGV $$"); ok || !strings.Contains(out, "139") {
 		t.Error("a crash isn't told:", out)
 	}
-	for _, p := range []string{".ssh/id", ".agent/login", ".aws/credentials", "dev/other/code", "AppData/Local/cloudready-outpost/settings.json", "AppData/Roaming/app/login", "AppData/Local/cloudready-outpost/agents/a/box.json", "AppData/Local/cloudready-outpost/agents/a/plan.json"} {
+	for _, p := range []string{".ssh/id", ".agent/login", ".aws/credentials", "dev/other/code", "AppData/Local/cloudready-outpost/settings.json", "AppData/Roaming/app/login", "AppData/Local/cloudready-outpost/agents/a/box.gob", "AppData/Local/cloudready-outpost/agents/a/plan.json"} {
 		a.fails("bash", "-c", "cat '"+filepath.ToSlash(filepath.Join(home, p))+"'")
 	}
 	for _, d := range []string{home, filepath.Join(home, "dev"), filepath.Join(home, "dev", "other")} {

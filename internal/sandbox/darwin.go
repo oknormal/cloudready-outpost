@@ -5,7 +5,6 @@ package sandbox
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -212,7 +211,7 @@ func (b *box) Agent(argv ...string) *exec.Cmd {
 func (b *box) Start(cmd *exec.Cmd) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	data, err := json.Marshal(b.inside)
+	data, err := encode(b.inside)
 	if err != nil {
 		return err
 	}

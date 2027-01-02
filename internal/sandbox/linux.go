@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"debug/elf"
+	"encoding/gob"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -119,7 +120,7 @@ func (b *box) build() (err error) {
 		}
 	}
 	c := b.config
-	for name, content := range map[string]string{"resolv.conf": "nameserver " + dns + "\n", "box.json": ""} {
+	for name, content := range map[string]string{"resolv.conf": "nameserver " + dns + "\n", "box.gob": ""} {
 		if err := os.WriteFile(filepath.Join(b.Dir, name), []byte(content), 0o700); err != nil {
 			return err
 		}
@@ -287,7 +288,7 @@ func (b *box) build() (err error) {
 		hidden = append(hidden, mount{"--tmpfs", "", p})
 	}
 	outer := slices.Concat(system, devices, []mount{{"--tmpfs", "", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, bind("--bind", b.Dir),
-		bind("--ro-bind", b.Dir+"/box.json"), []mount{{"--ro-bind", b.Dir + "/box.json", boxFile}},
+		bind("--ro-bind", b.Dir+"/box.gob"), []mount{{"--ro-bind", b.Dir + "/box.gob", boxFile}},
 		shared, once, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), hidden, standing, ways)
 	// The inner box is made in the outer one, where this program is elsewhere
 	inner := slices.Concat(system, []mount{{"--ro-bind", self, self}, {"--ro-bind", self, b.inside.Prefix}, {"--bind", b.Dir + "/home", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, shared, back)
@@ -937,7 +938,7 @@ func (f *pastaFilter) Write(p []byte) (int, error) {
 }
 
 func insideNet(dir string, argv []string) error {
-	in, err := load(filepath.Join(dir, "box.json"))
+	in, err := load(filepath.Join(dir, "box.gob"))
 	if err != nil {
 		return err
 	}
@@ -988,7 +989,7 @@ func insideNet(dir string, argv []string) error {
 }
 
 func insideOuter(dir string, argv []string) error {
-	in, err := load(filepath.Join(dir, "box.json"))
+	in, err := load(filepath.Join(dir, "box.gob"))
 	if err != nil {
 		return err
 	}
@@ -1050,7 +1051,7 @@ func insideOuter(dir string, argv []string) error {
 		return err
 	}
 	// In the way that the agent will use, and in the same box
-	data, err := json.Marshal(in)
+	data, err := encode(in)
 	if err != nil {
 		return err
 	}
@@ -1124,7 +1125,7 @@ func insideHold() error {
 }
 
 func (in *inside) enter(p payload, once bool) error {
-	data, err := json.Marshal(p)
+	data, err := encode(p)
 	if err != nil {
 		return err
 	}
@@ -1168,7 +1169,7 @@ func insideEnter() error {
 	}
 	f := os.NewFile(uintptr(fd), "command")
 	var p payload
-	if err := json.NewDecoder(f).Decode(&p); err != nil {
+	if err := gob.NewDecoder(f).Decode(&p); err != nil {
 		return err
 	}
 	f.Close()

@@ -1,6 +1,8 @@
 package sandbox
 
 import (
+	"bytes"
+	"encoding/gob"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,9 +22,9 @@ import (
 const (
 	prefixName = "run-command"
 	said       = "Outpost's sandbox: "
-	self       = "/run/cloudready-outpost"      // Linux: this program, in both boxes
-	pipeFile   = "cloudready-outpost-pipe"      // Windows: beside this program, where it stands in for a shell
-	boxFile    = "/run/cloudready-outpost.json" // Linux: box.json, only in the outer box
+	self       = "/run/cloudready-outpost"     // Linux: this program, in both boxes
+	pipeFile   = "cloudready-outpost-pipe"     // Windows: beside this program, where it stands in for a shell
+	boxFile    = "/run/cloudready-outpost.gob" // Linux: box.gob, only in the outer box
 )
 
 // CommandHelper is the Outpost executable visible to commands in the Linux sandbox.
@@ -45,7 +47,7 @@ func Hook() {
 	case runtime.GOOS == "linux" && program != self && exists(boxFile): // It is where a shell or git was. See stand
 		err = runCommand(boxFile, program, os.Args)
 	case filepath.Base(os.Args[0]) == prefixName:
-		err = runCommand(filepath.Join(filepath.Dir(os.Args[0]), "box.json"), "", os.Args[1:])
+		err = runCommand(filepath.Join(filepath.Dir(os.Args[0]), "box.gob"), "", os.Args[1:])
 	case len(os.Args) > 2 && strings.HasPrefix(os.Args[1], "sandbox-"):
 		err = runInside(os.Args[1], os.Args[2:])
 	default:
@@ -70,10 +72,19 @@ func exists(p string) bool {
 func load(file string) (in inside, err error) {
 	data, err := os.ReadFile(file)
 	if err == nil {
-		err = json.Unmarshal(data, &in)
+		err = decode(data, &in)
 	}
 	return in, err
 }
+
+// encode is for what has paths and commands in it. Names of files can have any bytes, and JSON makes others of those that aren't UTF-8.
+func encode(v any) ([]byte, error) {
+	var b bytes.Buffer
+	err := gob.NewEncoder(&b).Encode(v)
+	return b.Bytes(), err
+}
+
+func decode(data []byte, v any) error { return gob.NewDecoder(bytes.NewReader(data)).Decode(v) }
 
 // What to run in the box of a command. It goes over a file and not as arguments: others on the computer can see those.
 type payload struct {
@@ -163,7 +174,7 @@ func check(args []string) error {
 	var in inside
 	data, err := io.ReadAll(os.Stdin)
 	if err == nil {
-		err = json.Unmarshal(data, &in)
+		err = decode(data, &in)
 	}
 	if err != nil {
 		return err
