@@ -31,13 +31,61 @@ type scope struct {
 	wrote map[*syntax.CmdSubst]string
 }
 
-// Words in front of names of variables that change these.
-var sets = []string{"read", "mapfile", "readarray", "printf", "getopts", "unset"}
-
 func newScope(file *syntax.File) *scope {
 	s := &scope{map[string]expand.Variable{}, map[*syntax.CmdSubst]string{}}
 	times := map[string]int{}
 	anything := false // another text runs here, and can set all of them
+	markVar := func(name string) {
+		if i := strings.IndexByte(name, '['); i >= 0 {
+			name = name[:i]
+		}
+		if name != "" {
+			times[name] += 2
+		}
+	}
+	markWord := func(w *syntax.Word) {
+		if name, ok := plainWord(w); ok {
+			markVar(name)
+		} else {
+			anything = true
+		}
+	}
+	markDecl := func(variant string, flags []string, words []*syntax.Word, assigns []*syntax.Assign) {
+		if variant == "nameref" {
+			anything = true
+		}
+		transform := false
+		for _, fl := range flags {
+			if strings.ContainsRune(fl, 'n') {
+				anything = true
+			}
+			if strings.ContainsAny(fl, "iluc") {
+				transform = true
+			}
+		}
+		for _, a := range assigns {
+			if a.Name != nil && transform {
+				times[a.Name.Value] += 2
+			}
+		}
+		for _, w := range words {
+			val, ok := plainWord(w)
+			if !ok {
+				anything = true
+			} else if lhs, _, hasEq := strings.Cut(val, "="); hasEq {
+				markVar(strings.TrimSuffix(lhs, "+"))
+			} else if transform {
+				markVar(val)
+			}
+		}
+	}
+	markArithmLHS := func(x syntax.ArithmExpr) {
+		if w, ok := x.(*syntax.Word); ok {
+			markWord(w)
+		} else {
+			anything = true
+		}
+	}
 	syntax.Walk(file, func(n syntax.Node) bool {
 		switch n := n.(type) {
 		case *syntax.Assign:
@@ -51,13 +99,269 @@ func newScope(file *syntax.File) *scope {
 			if n.Name != nil {
 				times[n.Name.Value] += max(len(n.Items), 1)
 			}
-		case *syntax.CallExpr:
-			if len(n.Args) > 0 && (n.Args[0].Lit() == "eval" || n.Args[0].Lit() == "source" || n.Args[0].Lit() == ".") {
-				anything = true
+		case *syntax.ParamExp:
+			if n.Exp != nil && (n.Exp.Op == syntax.AssignUnset || n.Exp.Op == syntax.AssignUnsetOrNull) {
+				if n.Param != nil && !n.Excl && n.NestedParam == nil {
+					times[n.Param.Value] += 2
+				} else {
+					anything = true
+				}
 			}
-			if len(n.Args) > 0 && slices.Contains(sets, n.Args[0].Lit()) {
-				for _, w := range n.Args[1:] {
-					times[w.Lit()] += 2
+		case *syntax.BinaryArithm:
+			if isArithmAssign(n.Op) {
+				markArithmLHS(n.X)
+			}
+		case *syntax.UnaryArithm:
+			if n.Op == syntax.Inc || n.Op == syntax.Dec {
+				markArithmLHS(n.X)
+			}
+		case *syntax.LetClause:
+			for _, expr := range n.Exprs {
+				if w, ok := expr.(*syntax.Word); ok {
+					if val, ok := plainWord(w); !ok || strings.ContainsRune(val, ',') {
+						anything = true
+						continue
+					} else if name, ok := letTarget(val); ok {
+						markVar(name)
+					} else if strings.ContainsAny(val, "=") || strings.Contains(val, "++") || strings.Contains(val, "--") {
+						anything = true
+					}
+				}
+			}
+		case *syntax.DeclClause:
+			var flags []string
+			var words []*syntax.Word
+			ended := false
+			for _, a := range n.Args {
+				if a.Name != nil {
+					ended = true
+					continue
+				}
+				if a.Value == nil {
+					continue
+				}
+				if !ended {
+					if val, ok := plainWord(a.Value); ok {
+						if val == "--" {
+							ended = true
+							continue
+						}
+						if strings.HasPrefix(val, "-") && val != "-" {
+							flags = append(flags, val[1:])
+							continue
+						}
+						ended = true
+					}
+				}
+				words = append(words, a.Value)
+			}
+			variant := ""
+			if n.Variant != nil {
+				variant = n.Variant.Value
+			}
+			markDecl(variant, flags, words, n.Args)
+		case *syntax.CallExpr:
+			i := 0
+			for i < len(n.Args) {
+				cmd, ok := plainWord(n.Args[i])
+				if !ok {
+					return true
+				}
+				if cmd == "builtin" {
+					i++
+					if i < len(n.Args) {
+						if w, ok := plainWord(n.Args[i]); ok && w == "--" {
+							i++
+						}
+					}
+					continue
+				}
+				if cmd == "command" {
+					j := i + 1
+					for j < len(n.Args) {
+						w, ok := plainWord(n.Args[j])
+						if !ok || !strings.HasPrefix(w, "-") || w == "-" {
+							break
+						}
+						if w == "--" {
+							j++
+							break
+						}
+						if strings.ContainsAny(w, "vV") {
+							return true
+						}
+						if w == "-p" {
+							j++
+							continue
+						}
+						break
+					}
+					i = j
+					continue
+				}
+				break
+			}
+			if i >= len(n.Args) {
+				return true
+			}
+			cmd, ok := plainWord(n.Args[i])
+			if !ok {
+				return true
+			}
+			rest := n.Args[i+1:]
+			switch cmd {
+			case "eval", "source", ".", "let":
+				anything = true
+			case "declare", "typeset", "local", "export", "readonly", "nameref":
+				var flags []string
+				var words []*syntax.Word
+				ended := false
+				for _, w := range rest {
+					if !ended {
+						if val, ok := plainWord(w); ok {
+							if val == "--" {
+								ended = true
+								continue
+							}
+							if strings.HasPrefix(val, "-") && val != "-" {
+								flags = append(flags, val[1:])
+								continue
+							}
+							ended = true
+						}
+					}
+					words = append(words, w)
+				}
+				markDecl(cmd, flags, words, nil)
+			case "read":
+				wrote, ended := false, false
+				for j := 0; j < len(rest); j++ {
+					if !ended {
+						val, ok := plainWord(rest[j])
+						if !ok {
+							anything = true
+							wrote = true
+							continue
+						}
+						if val == "--" {
+							ended = true
+							continue
+						}
+						if strings.HasPrefix(val, "-") && val != "-" {
+							for k := 1; k < len(val); k++ {
+								switch val[k] {
+								case 'a':
+									if k+1 < len(val) {
+										markVar(val[k+1:])
+									} else if j+1 < len(rest) {
+										j++
+										markWord(rest[j])
+									}
+									wrote = true
+									k = len(val)
+								case 'd', 'i', 'n', 'N', 'p', 't', 'u':
+									if k+1 == len(val) && j+1 < len(rest) {
+										j++
+									}
+									k = len(val)
+								}
+							}
+							continue
+						}
+						ended = true
+					}
+					markWord(rest[j])
+					wrote = true
+				}
+				if !wrote {
+					times["REPLY"] += 2
+				}
+			case "mapfile", "readarray":
+				wrote, ended := false, false
+				for j := 0; j < len(rest); j++ {
+					if !ended {
+						val, ok := plainWord(rest[j])
+						if !ok {
+							anything = true
+							wrote = true
+							continue
+						}
+						if val == "--" {
+							ended = true
+							continue
+						}
+						if strings.HasPrefix(val, "-") && val != "-" {
+							for k := 1; k < len(val); k++ {
+								if strings.ContainsRune("dnOsucC", rune(val[k])) {
+									if k+1 == len(val) && j+1 < len(rest) {
+										j++
+									}
+									break
+								}
+							}
+							continue
+						}
+						ended = true
+					}
+					markWord(rest[j])
+					wrote = true
+				}
+				if !wrote {
+					times["MAPFILE"] += 2
+				}
+			case "printf":
+				for j := 0; j < len(rest); j++ {
+					val, ok := plainWord(rest[j])
+					if !ok {
+						anything = true
+						break
+					}
+					if val == "--" || !strings.HasPrefix(val, "-") || val == "-" {
+						break
+					}
+					if val == "-v" {
+						if j+1 < len(rest) {
+							j++
+							markWord(rest[j])
+						} else {
+							anything = true
+						}
+					} else if strings.HasPrefix(val, "-v") {
+						markVar(val[2:])
+					}
+				}
+			case "getopts":
+				var pos []*syntax.Word
+				ended := false
+				for _, w := range rest {
+					if !ended {
+						if val, ok := plainWord(w); ok && val == "--" {
+							ended = true
+							continue
+						}
+						ended = true
+					}
+					pos = append(pos, w)
+				}
+				if len(pos) >= 2 {
+					markWord(pos[1])
+				}
+			case "unset":
+				ended := false
+				for _, w := range rest {
+					if !ended {
+						if val, ok := plainWord(w); ok {
+							if val == "--" {
+								ended = true
+								continue
+							}
+							if strings.HasPrefix(val, "-") && val != "-" {
+								continue
+							}
+							ended = true
+						}
+					}
+					markWord(w)
 				}
 			}
 		}
@@ -103,6 +407,79 @@ func newScope(file *syntax.File) *scope {
 
 // places are variables with a folder.
 var places = []string{"HOME", "PWD", "OLDPWD", "TMPDIR"}
+
+// plainWord returns the unquoted text of w when no expansion can happen in it.
+func plainWord(w *syntax.Word) (string, bool) {
+	if w == nil {
+		return "", false
+	}
+	var b strings.Builder
+	for _, part := range w.Parts {
+		switch p := part.(type) {
+		case *syntax.Lit:
+			unescapeLit(&b, p.Value, false)
+		case *syntax.SglQuoted:
+			if p.Dollar {
+				return "", false
+			}
+			b.WriteString(p.Value)
+		case *syntax.DblQuoted:
+			for _, inner := range p.Parts {
+				l, ok := inner.(*syntax.Lit)
+				if !ok {
+					return "", false
+				}
+				unescapeLit(&b, l.Value, true)
+			}
+		default:
+			return "", false
+		}
+	}
+	return b.String(), true
+}
+
+func unescapeLit(b *strings.Builder, s string, quoted bool) {
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' || i+1 >= len(s) {
+			b.WriteByte(s[i])
+			continue
+		}
+		next := s[i+1]
+		if next == '\n' {
+			i++
+			continue
+		}
+		if !quoted || strings.ContainsRune("$`\"\\", rune(next)) {
+			b.WriteByte(next)
+			i++
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+}
+
+func isArithmAssign(op syntax.BinAritOperator) bool {
+	switch op {
+	case syntax.Assgn, syntax.AddAssgn, syntax.SubAssgn, syntax.MulAssgn, syntax.QuoAssgn, syntax.RemAssgn,
+		syntax.AndAssgn, syntax.OrAssgn, syntax.XorAssgn, syntax.ShlAssgn, syntax.ShrAssgn,
+		syntax.AndBoolAssgn, syntax.OrBoolAssgn, syntax.XorBoolAssgn, syntax.PowAssgn:
+		return true
+	}
+	return false
+}
+
+var arithmTarget = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\]\s*)?(?:[+\-*/%&|^]?=|<<=|>>=|&&=|\|\|=|\^\^=|\*\*=|\+\+|--)|^(?:\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*)`)
+
+func letTarget(s string) (string, bool) {
+	m := arithmTarget.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return "", false
+	}
+	if m[1] != "" {
+		return m[1], true
+	}
+	return m[2], true
+}
 
 // Get is for expand, which asks for each variable here.
 func (s *scope) Get(name string) expand.Variable {

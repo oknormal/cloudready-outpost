@@ -220,6 +220,80 @@ func TestEscapesInSubstitutions(t *testing.T) {
 	}
 }
 
+func TestMutatedVariablesNotConstant(t *testing.T) {
+	for _, command := range []string{
+		`: ${x:=push}; git $x; x=status`,
+		`: ${x=push}; git $x; x=status`,
+		`\read x <<< push; git $x; x=status`,
+		`builtin read x <<< push; git $x; x=status`,
+		`command read x <<< push; git $x; x=status`,
+		`command -p read x <<< push; git $x; x=status`,
+		`"read" x <<< push; git $x; x=status`,
+		`r""ead x <<< push; git $x; x=status`,
+		`read -r -p "ok? " x <<< push; git $x; x=status`,
+		`read -a x <<< push; git ${x[0]}; x=(status)`,
+		`read <<< push; git $REPLY; REPLY=status`,
+		`mapfile -t x <<< push; git ${x[0]}; x=(status)`,
+		`readarray -t x <<< push; git ${x[0]}; x=(status)`,
+		`mapfile <<< push; git ${MAPFILE[0]}; MAPFILE=(status)`,
+		`printf -v x push; git $x; x=status`,
+		`printf -v 'x' push; git $x; x=status`,
+		`printf -vx push; git $x; x=status`,
+		`printf -v "$v" push; git $x; x=status`,
+		`getopts "p" x -p; git $x; x=status`,
+		`declare -n y=x; y=push; git $x; x=status`,
+		`typeset -n y=x; y=push; git $x; x=status`,
+		`local -n y=x; y=push; git $x; x=status`,
+		`builtin declare -n y=x; y=push; git $x; x=status`,
+		`declare "x=push"; git $x; x=status`,
+		`export "x=push"; git $x; x=status`,
+		`declare -l x; x=PUSH; git $x`,
+		`\eval 'x=push'; git $x; x=status`,
+		`builtin eval 'x=push'; git $x; x=status`,
+		`command source f.sh; git $x; x=status`,
+		`\. f.sh; git $x; x=status`,
+		`echo ${!r:=push}; git $x; x=status`,
+		`select x in push; do git $x; break; done; x=status`,
+		`unset 'x'; git $x; x=status`,
+		`((x=0)); git $x; x=status`,
+		`((x++)); git $x; x=status`,
+		`let "x=0"; git $x; x=status`,
+		`let "a=1, x=2"; git $x; x=status`,
+	} {
+		f := Look(command)
+		if !f.Other {
+			t.Errorf("%q is %q, and not other", command, f)
+		}
+		if strings.Contains(command, "push") && !strings.Contains(command, "PUSH") && !f.Push {
+			t.Errorf("%q is %q, and no push", command, f)
+		}
+	}
+	for _, command := range []string{
+		`((x=0)); git $x; x=status`,
+		`((x++)); git $x; x=status`,
+		`let "x=0"; git $x; x=status`,
+		`let "a=1, x=2"; git $x; x=status`,
+		`unset 'x'; git $x; x=status`,
+		`declare -u x; x=status; git $x`,
+	} {
+		if f := Look(command); f.Read || !f.Other {
+			t.Errorf("%q is %q, and still treated x as constant", command, f)
+		}
+	}
+	if f := Look(`x=status; git $x`); !f.Read || f.Push {
+		t.Errorf("plain constant x=status: %q", f)
+	}
+	if f := Look(`x=push; git $x`); !f.Push {
+		t.Errorf("plain constant x=push: %q", f)
+	}
+	if f := Look(`c="git push"; $c`); !f.Push {
+		t.Errorf("dynamic command var: %q", f)
+	}
+	if f := Look(`x=status; printf '%s\n' "$x"; git $x`); !f.Read || f.Push {
+		t.Errorf("printf reading var without -v: %q", f)
+	}
+}
+
 // No text takes long, however much is in itself.
 func TestLongTexts(t *testing.T) {
 	values := "x0=aaaaaaaa; "
