@@ -411,6 +411,10 @@ func newScope(file *syntax.File) *scope {
 		}
 		return true
 	})
+	if times["IFS"] > 0 {
+		clear(s.known)
+		return s
+	}
 	for _, w := range dynamicCmds {
 		name, ok := simpleParam(w)
 		if !ok {

@@ -269,6 +269,13 @@ func TestMutatedVariablesNotConstant(t *testing.T) {
 		`trap 'x=push' DEBUG; true; git $x; x=status`,
 		`$(echo read) x <<< push; git $x; x=status`,
 		`let "y=x=0"; git $x; x=status`,
+		`IFS=:; c=eval:; $c 'x=push'; git $x; x=status`,
+		`IFS=:; c=read:; $c x <<< push; git $x; x=status`,
+		`IFS=q; c=evalq; $c 'x=push'; git $x; x=status`,
+		`IFS=:; builtin:eval 'x=push'; git $x; x=status`,
+		`IFS=:; command:eval 'x=push'; git $x; x=status`,
+		`IFS=:; getopts:p: opt -p push; git $OPTARG; OPTARG=status`,
+		`IFS=:; let:y=x=0; git $x; x=status`,
 	} {
 		f := Look(command)
 		if !f.Other {
