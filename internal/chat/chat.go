@@ -86,6 +86,8 @@ var (
 func New(host agents.Host, address, version string) *Chat {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DisableCompression = true // a compressed answer could hold back what comes
+	// All requests share one line, also those after one that broke. When the network changed, nothing else tells for many minutes that it is dead
+	transport.HTTP2 = &http.HTTP2Config{SendPingTimeout: 30 * time.Second, PingTimeout: 15 * time.Second}
 	return &Chat{host: host, address: address, version: version, silent: silent, pauses: pauses, http: &http.Client{
 		Transport: transport,
 		// The key in the address must not end up elsewhere
