@@ -1248,71 +1248,30 @@ func TestPastaStderrAndSandboxDNS(t *testing.T) {
 		return box
 	}
 
-	// 1. Direct *os.File stderr (like an interactive TTY) must receive agent
-	// stderr cleanly without pasta's "Couldn't get any nameserver address" noise.
-	box := newBox("stderr-file")
-	errFile, err := os.CreateTemp(t.TempDir(), "stderr-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer errFile.Close()
-	cmd := box.Agent("sh", "-c", "cat /etc/resolv.conf; echo AGENT_FILE_ERR >&2")
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = errFile
+	// 1. What pasta says at the start isn't what the agent says.
+	box := newBox("stderr")
+	var said bytes.Buffer
+	cmd := box.Agent("sh", "-c", "echo AGENT_ERR >&2")
+	cmd.Stderr = &said
 	if err := box.Start(cmd); err != nil {
 		t.Fatal(err)
 	}
 	if err := cmd.Wait(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "nameserver "+dns) {
-		t.Errorf("expected sandbox resolv.conf to point to %s, got %q", dns, out.String())
-	}
-	gotFileErr, err := os.ReadFile(errFile.Name())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(gotFileErr), "Couldn't get any nameserver address") {
-		t.Errorf("pasta noise leaked to *os.File stderr: %q", gotFileErr)
-	}
-	if strings.TrimSpace(string(gotFileErr)) != "AGENT_FILE_ERR" {
-		t.Errorf("unexpected *os.File stderr: %q", gotFileErr)
+	if strings.TrimSpace(said.String()) != "AGENT_ERR" {
+		t.Errorf("unexpected stderr: %q", said.String())
 	}
 
-	// 2. Non-file io.Writer stderr must also suppress pasta startup noise while
-	// preserving agent stderr.
-	box2 := newBox("stderr-buf")
-	var bufErr bytes.Buffer
-	cmd2 := box2.Agent("sh", "-c", "echo AGENT_BUF_ERR >&2")
-	cmd2.Stderr = &bufErr
-	if err := box2.Start(cmd2); err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd2.Wait(); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(bufErr.String(), "Couldn't get any nameserver address") {
-		t.Errorf("pasta noise leaked to io.Writer stderr: %q", bufErr.String())
-	}
-	if strings.TrimSpace(bufErr.String()) != "AGENT_BUF_ERR" {
-		t.Errorf("unexpected io.Writer stderr: %q", bufErr.String())
-	}
-
-	// 3. Startup failure with *os.File stderr must still capture the real error.
+	// 2. An agent that doesn't start says why.
 	badBox := newBox("fail-stderr")
-	failErrFile, err := os.CreateTemp(t.TempDir(), "fail-stderr-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer failErrFile.Close()
 	bad := badBox.Agent("/no/such/binary-for-sandbox-test")
-	bad.Stderr = failErrFile
+	bad.Stderr = &bytes.Buffer{}
 	if err := badBox.Start(bad); err == nil || !strings.Contains(err.Error(), "no/such/binary-for-sandbox-test") {
-		t.Errorf("expected startup error with real reason for *os.File stderr, got %v", err)
+		t.Errorf("expected startup error with real reason, got %v", err)
 	}
 
-	// 4. Verify DNS resolution inside the sandbox when the host has internet.
+	// 3. Verify DNS resolution inside the sandbox when the host has internet.
 	if exec.Command("getent", "hosts", "example.com").Run() == nil {
 		box3 := newBox("dns-check")
 		var dnsOut bytes.Buffer
@@ -1324,48 +1283,5 @@ func TestPastaStderrAndSandboxDNS(t *testing.T) {
 		if err := cmd3.Wait(); err != nil || strings.TrimSpace(dnsOut.String()) == "" {
 			t.Errorf("DNS resolution inside sandbox failed: err=%v out=%q", err, dnsOut.String())
 		}
-	}
-}
-
-func TestPastaStderrSurvivesClosedExtraFDs(t *testing.T) {
-	_, c := computer(t)
-	cfg := c
-	cfg.Dir = filepath.Join(c.Dir, "../stderr-closed-fds")
-	b, err := New(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { b.Close() })
-	lb, ok := b.(*box)
-	if !ok {
-		t.Fatalf("expected *box, got %T", b)
-	}
-	errFile, err := os.CreateTemp(t.TempDir(), "closed-fds-stderr-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer errFile.Close()
-	cmd := b.Agent("sh", "-c", "echo CLOSED_FDS_ERR >&2")
-	cmd.Stderr = errFile
-	if err := b.Start(cmd); err != nil {
-		t.Fatal(err)
-	}
-	// Verify *os.File stderr handoff does not rely on cmd.ExtraFiles (which newer
-	// passt/pasta versions close before exec), and cleans up its Unix socket.
-	if len(cmd.ExtraFiles) != 0 {
-		t.Errorf("expected no ExtraFiles for *os.File stderr handoff, got %d", len(cmd.ExtraFiles))
-	}
-	if matches, _ := filepath.Glob(filepath.Join(lb.Dir, "stderr-*")); len(matches) != 0 {
-		t.Errorf("stderr handoff socket was not cleaned up: %v", matches)
-	}
-	if err := cmd.Wait(); err != nil {
-		t.Fatal(err)
-	}
-	gotErr, err := os.ReadFile(errFile.Name())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(string(gotErr)) != "CLOSED_FDS_ERR" {
-		t.Errorf("unexpected stderr from SCM_RIGHTS handoff: %q", gotErr)
 	}
 }

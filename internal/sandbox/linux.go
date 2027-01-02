@@ -17,12 +17,10 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"reflect"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -656,33 +654,11 @@ func (b *box) Start(cmd *exec.Cmd) error {
 	defer b.mu.Unlock()
 	state := filepath.Join(b.Dir, "state")
 	os.Remove(state)
-	// What pasta or bwrap says when it fails. Keep pasta's own stderr off an
-	// interactive TTY or agent *os.File by handing that file to sandbox-net
-	// over a one-shot Unix socket (SCM_RIGHTS) while pasta and bwrap write
-	// startup diagnostics into last. Using SCM_RIGHTS instead of ExtraFiles
-	// avoids newer pasta versions closing non-standard FDs >= 3 before exec.
-	last := &tail{}
-	if origFile, direct := cmd.Stderr.(*os.File); direct && origFile != nil {
-		sockName, closeStderr, err := serveStderrFD(b.Dir, origFile)
-		if err != nil {
-			return err
-		}
-		defer closeStderr()
-		cmd.Env = append(slices.Clone(cmd.Env), fmt.Sprintf("%s=%s", agentStderrEnv, sockName))
-		cmd.Stderr = last
-	} else if cmd.Stderr == nil {
+	last := &tail{} // What pasta or bwrap says when it fails
+	if cmd.Stderr == nil {
 		cmd.Stderr = last
 	} else {
-		stderrDst := cmd.Stderr
-		if sameWriter(cmd.Stdout, cmd.Stderr) {
-			// os/exec only serializes Stdout and Stderr when they are identical.
-			// Wrapping Stderr with pastaFilter breaks that equality, so serialize
-			// both explicitly to preserve os/exec's single-writer guarantee.
-			shared := &lockedWriter{w: cmd.Stdout}
-			cmd.Stdout = shared
-			stderrDst = shared
-		}
-		cmd.Stderr = io.MultiWriter(&pastaFilter{dst: stderrDst}, last)
+		cmd.Stderr = io.MultiWriter(&pastaFilter{dst: cmd.Stderr}, last)
 	}
 	b.letGo()
 	result := make(chan error)
@@ -815,95 +791,7 @@ func runInside(mode string, args []string) error {
 // clean is for what starts between the agent and a box. None of what a project set may have a say there.
 var clean = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}
 
-// keeperFile and agentErrFile are fd numbers reserved across bwrap exec.
-const (
-	keeperFile     = 100
-	agentErrFile   = 101
-	agentStderrEnv = "OUTPOST_AGENT_STDERR_SOCK"
-)
-
-// serveStderrFD opens a one-shot Unix socket in dir that sends f via SCM_RIGHTS
-// to the first connector (sandbox-net). Calling the returned cleanup function
-// unblocks any pending accept, waits for the goroutine to exit, and removes the
-// socket file.
-func serveStderrFD(dir string, f *os.File) (string, func(), error) {
-	name := "stderr-" + newName()
-	sockPath := filepath.Join(dir, name)
-	l, err := Listen(sockPath)
-	if err != nil {
-		return "", nil, err
-	}
-	ul := l.(*net.UnixListener)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		conn, err := ul.AcceptUnix()
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		sendFD := func(fd int) {
-			rights := unix.UnixRights(fd)
-			_, _, _ = conn.WriteMsgUnix([]byte{1}, rights, nil)
-		}
-		if raw, err := f.SyscallConn(); err == nil {
-			_ = raw.Control(func(fd uintptr) {
-				sendFD(int(fd))
-			})
-		} else {
-			sendFD(int(f.Fd()))
-		}
-		runtime.KeepAlive(f)
-	}()
-	return name, func() {
-		ul.Close()
-		<-done
-		os.Remove(sockPath)
-	}, nil
-}
-
-func dialUnixInDir(dir, name string) (*net.UnixConn, error) {
-	folder, err := os.Open(dir)
-	if err != nil {
-		return nil, err
-	}
-	defer folder.Close()
-	addr := &net.UnixAddr{Name: fmt.Sprintf("/proc/self/fd/%d/%s", folder.Fd(), name), Net: "unix"}
-	return net.DialUnix("unix", nil, addr)
-}
-
-func receiveStderrFD(dir, name string) (int, error) {
-	conn, err := dialUnixInDir(dir, name)
-	if err != nil {
-		return -1, err
-	}
-	defer conn.Close()
-	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-	buf := make([]byte, 1)
-	oob := make([]byte, unix.CmsgSpace(4))
-	_, oobn, _, _, err := conn.ReadMsgUnix(buf, oob)
-	if err != nil {
-		return -1, err
-	}
-	msgs, err := unix.ParseSocketControlMessage(oob[:oobn])
-	if err != nil {
-		return -1, err
-	}
-	for _, msg := range msgs {
-		fds, err := unix.ParseUnixRights(&msg)
-		if err != nil {
-			return -1, err
-		}
-		if len(fds) > 0 {
-			for _, extra := range fds[1:] {
-				unix.Close(extra)
-			}
-			return fds[0], nil
-		}
-	}
-	return -1, errors.New("no stderr file descriptor received")
-}
+const keeperFile = 100 // Its number, also after bwrap
 
 func isPastaNoiseLine(line string) bool {
 	return line == "Couldn't get any nameserver address" || strings.HasPrefix(line, "No routable interface for IPv")
@@ -924,28 +812,7 @@ func stripPastaNoise(text string) string {
 	return strings.TrimSpace(strings.Join(kept, "\n"))
 }
 
-// lockedWriter serializes concurrent writes when Stdout and Stderr share a writer.
-type lockedWriter struct {
-	mu sync.Mutex
-	w  io.Writer
-}
-
-func (l *lockedWriter) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.w.Write(p)
-}
-
-func sameWriter(a, b io.Writer) bool {
-	if a == nil || b == nil {
-		return false
-	}
-	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
-	return ta == tb && ta.Comparable() && a == b
-}
-
-// pastaFilter strips pasta's leading network-startup warnings from non-file
-// stderr writers before forwarding the agent's own stderr unchanged.
+// pastaFilter passes on what the agent says on stderr, without what pasta says about the network before that.
 type pastaFilter struct {
 	dst  io.Writer
 	buf  []byte
@@ -1019,21 +886,6 @@ func insideNet(dir string, argv []string) error {
 		return err
 	}
 	unix.FcntlInt(keeperFile, unix.F_SETFD, 0)
-	if sockName := os.Getenv(agentStderrEnv); sockName != "" {
-		os.Unsetenv(agentStderrEnv)
-		fd, err := receiveStderrFD(dir, sockName)
-		if err != nil {
-			return err
-		}
-		if fd != agentErrFile {
-			if err := unix.Dup3(fd, agentErrFile, 0); err != nil {
-				unix.Close(fd)
-				return err
-			}
-			unix.Close(fd)
-		}
-		unix.FcntlInt(agentErrFile, unix.F_SETFD, 0)
-	}
 	// The keys that the person's session keeps in Linux, such as a login of Kerberos, aren't for the agent. From here on there is an empty place for them.
 	// Where Linux has none or doesn't allow this, nothing is there
 	runtime.LockOSThread() // it counts for the thread that becomes the next program
@@ -1050,11 +902,6 @@ func insideOuter(dir string, argv []string) error {
 		return errors.New("no agent")
 	}
 	syscall.CloseOnExec(keeperFile)
-	var agentErr *os.File
-	if _, err := unix.FcntlInt(agentErrFile, unix.F_GETFD, 0); err == nil {
-		syscall.CloseOnExec(agentErrFile)
-		agentErr = os.NewFile(agentErrFile, "stderr")
-	}
 	go lost(os.NewFile(keeperFile, "keeper"))
 	for _, p := range in.Settings {
 		if exists(p) {
@@ -1117,17 +964,11 @@ func insideOuter(dir string, argv []string) error {
 
 	agent := exec.Command(argv[0], argv[1:]...)
 	agent.Stdin, agent.Stdout, agent.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if agentErr != nil {
-		agent.Stderr = agentErr
-	}
 	if err := agent.Start(); err != nil {
 		return err
 	}
 	os.Stdin.Close()
 	os.Stdout.Close()
-	if agentErr != nil {
-		agentErr.Close()
-	}
 	if err := os.WriteFile(filepath.Join(dir, "state"), []byte("ok"), 0o600); err != nil {
 		return err
 	}
