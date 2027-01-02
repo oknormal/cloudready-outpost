@@ -304,7 +304,7 @@ func (b *box) build() (err error) {
 		hidden = append(hidden, mount{"--tmpfs", "", p})
 	}
 	outer := slices.Concat(system, devices, []mount{{"--tmpfs", "", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, bind("--bind", b.Dir),
-		bind("--ro-bind", b.Dir+"/box.gob", b.gitCopy("")), []mount{{"--ro-bind", b.Dir + "/box.gob", boxFile}},
+		bind("--ro-bind", b.Dir+"/box.gob", b.Dir+"/resolv.conf", b.gitCopy("")), []mount{{"--ro-bind", b.Dir + "/box.gob", boxFile}},
 		shared, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), hidden, standing, ways)
 	// The inner box is made in the outer one, where this program is elsewhere
 	inner := slices.Concat(system, []mount{{"--ro-bind", self, self}, {"--ro-bind", self, b.inside.Prefix}, {"--bind", b.Dir + "/home", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, shared, back)

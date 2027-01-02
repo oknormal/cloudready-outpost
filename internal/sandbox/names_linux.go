@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -49,11 +50,23 @@ func (b *box) followNames(names func() string, before string) {
 				return
 			case <-time.After(namesWait):
 			}
-			if now := names(); now != before && os.WriteFile(filepath.Join(b.Dir, "resolv.conf"), []byte(now), 0o700) == nil {
+			if now := names(); now != before && writeNames(filepath.Join(b.Dir, "resolv.conf"), []byte(now)) == nil {
 				before = now
 			}
 		}
 	}(b.gone)
+}
+
+func writeNames(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o700)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	return err
 }
 
 // nameservers are those in a resolv.conf that don't run on this computer.
