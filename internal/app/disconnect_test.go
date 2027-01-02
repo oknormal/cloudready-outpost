@@ -140,12 +140,11 @@ func TestLogoutOfAnAccountAndProducts(t *testing.T) {
 	impatient(t)
 	r := installed(t)
 	blog := r.pair("prod_blog", "Blog")
-	r.must("limit", "5") // has it read what is connected
-	blog.Connected(1)
 	if err := r.Store.ChangeProductBinding(r.binding("prod_blog"), func(b *settings.ProductBinding) { b.Approved = true }); err != nil {
 		t.Fatal(err)
 	}
-	r.must("limit", "6")
+	r.must("limit", "5") // has it read what is connected
+	blog.Connected(1)
 	blog.Send(protocol.Start{Start: "start_1", Chat: "chat_1", Product: protocol.Product{ID: "prod_blog", Name: "Blog"}, By: protocol.Person{ID: "start_1", Name: "Product"},
 		Key: fake.Key, Lasts: 600_000, Agent: protocol.ClaudeCode, Browser: protocol.ForBrowser{Mode: protocol.BrowserOff}})
 	agent := r.Runner.(*fake.Runner).Agent(t, 1)
