@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
+	"github.com/oknormal/cloudready-outpost/internal/moves"
 	"github.com/oknormal/cloudready-outpost/internal/private"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -153,7 +153,7 @@ func startsIn(ctx context.Context, config Config, remembered []string, folder st
 			return found
 		}
 	}
-	want := plain(product.Name)
+	want := moves.Plain(product.Name)
 	if config.Repositories == nil || want == "" {
 		return folder
 	}
@@ -162,21 +162,11 @@ func startsIn(ctx context.Context, config Config, remembered []string, folder st
 		log("The repositories in %s couldn't be listed: %v", settings.Show(folder), err)
 		return folder
 	}
-	named := slices.DeleteFunc(slices.Clone(all), func(path string) bool { return plain(filepath.Base(path)) != want })
+	named := slices.DeleteFunc(slices.Clone(all), func(path string) bool { return moves.Plain(filepath.Base(path)) != want })
 	if len(named) == 1 {
 		if found, err := within(folder, named[0]); err == nil {
 			return found
 		}
 	}
 	return folder
-}
-
-// plain is what counts when a folder is compared with a product: its letters and digits, so that "Status Page" is "status-page".
-func plain(name string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			return unicode.ToLower(r)
-		}
-		return -1
-	}, name)
 }

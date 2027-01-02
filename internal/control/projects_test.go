@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/oknormal/cloudready-outpost/internal/moves"
 	"github.com/oknormal/cloudready-outpost/internal/private"
 )
 
@@ -31,7 +32,7 @@ func TestTheListOfProjectsHasALimit(t *testing.T) {
 
 func TestPlainNames(t *testing.T) {
 	for name, want := range map[string]string{"Status Page": "statuspage", "status-page": "statuspage", "Shop_2": "shop2", "Büro": "büro", "—": ""} {
-		if got := plain(name); got != want {
+		if got := moves.Plain(name); got != want {
 			t.Errorf("%q is %q", name, got)
 		}
 	}

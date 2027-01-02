@@ -12,6 +12,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -158,12 +159,7 @@ func (c *Control) halfMoved(folder string) error {
 }
 
 // around says whether one of two folders is in the other.
-func around(a, b string) bool { return under(a, b) || under(b, a) }
-
-func under(folder, path string) bool {
-	rel, err := filepath.Rel(folder, path)
-	return err == nil && filepath.IsLocal(rel)
-}
+func around(a, b string) bool { return paths.Inside(a, b) || paths.Inside(b, a) }
 
 // settle is the last step of a move: the settings and the list of projects say where things are now. It can come twice for the same one.
 func (c *Control) settle(r moves.Record) error {
