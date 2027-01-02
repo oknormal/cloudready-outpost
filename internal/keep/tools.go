@@ -85,6 +85,11 @@ type wanted struct {
 
 // check finds out what a call would do, without doing it. A nil action needs no permission.
 func (a *Agent) check(ctx context.Context, name string, input jsontext.Value) (w wanted, does *remote.Action, err error) {
+	switch name {
+	case "push", "pull_request", "merge", "fetch":
+	default:
+		return w, nil, fmt.Errorf("there is no tool %q", name)
+	}
 	if len(input) > 0 {
 		if err := json.Unmarshal(input, &w, json.RejectUnknownMembers(true)); err != nil {
 			return w, nil, errors.New("this call has a field that the tool doesn't have, or a value of another type. Look at its schema, and call it again")
@@ -105,8 +110,6 @@ func (a *Agent) check(ctx context.Context, name string, input jsontext.Value) (w
 		does, err = a.Remotes.Merge(ctx, w.Folder, w.Remote, w.Number, w.How)
 	case "fetch":
 		err = a.Remotes.MayFetch(ctx, w.Folder, w.Remote)
-	default:
-		err = fmt.Errorf("there is no tool %q", name)
 	}
 	return w, does, err
 }

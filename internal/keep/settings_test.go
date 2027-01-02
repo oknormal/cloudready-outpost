@@ -110,7 +110,7 @@ func TestOnlyAnAgentOfThePersonHasTheSettings(t *testing.T) {
 			}
 			for _, input := range []string{`{"setting":"deploy","value":"allow"}`, `{"wait":"proposal_x"}`} {
 				verdict, now := a.AllowTool(t.Context(), ProposeSettings, jsontext.Value(input)), 0
-				if text, wrong := calls(t, a, ProposeSettings, input); verdict.Allow || !wrong || text == "" || host.looked != now {
+				if text, wrong := calls(t, a, ProposeSettings, input); verdict.Allow || !wrong || !strings.Contains(text, `there is no tool "propose_settings"`) || host.looked != now {
 					t.Error(verdict, wrong, text, host.looked)
 				}
 			}
