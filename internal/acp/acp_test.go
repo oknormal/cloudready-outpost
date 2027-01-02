@@ -448,6 +448,42 @@ func TestATurnFails(t *testing.T) {
 	}
 }
 
+// What it wrote before is no answer then, and nothing at all isn't one either.
+func TestATurnEndsTooEarly(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	for i, one := range []struct{ does, said, needs string }{
+		{"quill say Now I run the tests\nquill ends max_turn_requests", "Now I run the tests", "It reached the limit of steps for one turn."},
+		{"quill ends max_tokens", "", "It reached the limit of what it can write in one turn."},
+		{"quill ends refusal", "", "Its model refused to go on."},
+		{"quill ends cancelled", "", "It ended its turn before it was done."},
+		{"quill turns\nquill ends something", "turns", ""},
+		{"quill ends end_turn", "", "It ended its turn and said nothing."},
+		{"quill tool cloudready ask {\"text\":\"Which one?\"}", "Which one?", ""},
+	} {
+		r.mu.Lock()
+		r.needs = nil
+		r.mu.Unlock()
+		said := len(r.Said())
+		r.Say(one.does)
+		fake.Eventually(t, "it is through", func() bool { return r.Listens() > i+1 && !r.busy() })
+		var now []string
+		r.mu.Lock()
+		for _, n := range r.needs {
+			if n != "-turn-failed" { // of the one before
+				now = append(now, strings.TrimPrefix(n, "+turn-failed "))
+			}
+		}
+		r.mu.Unlock()
+		if got := strings.Join(now, ", "); got != one.needs {
+			t.Errorf("%q: %q", one.does, got)
+		}
+		if got := strings.Join(r.Said()[said:], " "); !strings.Contains(got, one.said) || one.said == "" && got != "" {
+			t.Errorf("%q: %q", one.does, got)
+		}
+	}
+}
+
 // It goes on by itself, with what the limit stopped. A message in between is a try too.
 func TestAUsageLimit(t *testing.T) {
 	r := computer(t, false)

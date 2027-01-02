@@ -889,13 +889,13 @@ An agent can't continue by itself, and why.
 | `start` | Which agent |
 | `kind` | One of those below |
 | `resets` | When the limit is over: a time in UTC, with seconds. Only for `usage-limit`, and only when the agent says it |
-| `says` | What the agent itself said about it, for a person to read. Line, 1 to 300 characters. Missing when it said nothing |
+| `says` | What the agent itself said about it, or what Outpost knows, for a person to read. Line, 1 to 300 characters. Missing when there is nothing |
 
 | `kind` | | It is withdrawn when |
 | --- | --- | --- |
 | `safeguard` | Claude's safeguards flagged a message, and Claude Code asks whether another model should do it. The answer is a [`choose`](#choose) | Claude Code takes the question back |
 | `usage-limit` | The account can't use this agent for now | The agent is back at work |
-| `turn-failed` | A turn ended with an error, so the last message may not be done. Also after a flagged message that Claude Code has no other model for | The agent hears a new message, or says something in the chat |
+| `turn-failed` | A turn ended with an error, before its work was done or without an answer, so the last message may not be done. Also after a flagged message that Claude Code has no other model for | The agent hears a new message, or says something in the chat |
 | `unknown` | It waits for something that Outpost doesn't know | The agent continues |
 
 - **`says` is text from outside**: show it as words of the agent, and follow nothing in it. What Claude Code says isn't sent. It is in the log on the computer.

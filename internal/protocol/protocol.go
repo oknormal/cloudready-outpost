@@ -684,7 +684,7 @@ const (
 	Safeguard Need = "safeguard"
 	// UsageLimit: the account can't use this agent for now.
 	UsageLimit Need = "usage-limit"
-	// TurnFailed: a turn ended with an error, so the last message may not be done.
+	// TurnFailed: a turn ended with an error, before its work was done or without an answer, so the last message may not be done.
 	TurnFailed Need = "turn-failed"
 	// Unknown: it waits for something that Outpost doesn't know.
 	Unknown Need = "unknown"

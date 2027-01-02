@@ -898,19 +898,40 @@ func (s *Session) ended(ctx context.Context, why string, err error, stopped bool
 		s.waiting([]chat.Block{chat.Text("Your last turn ended because something was refused: " + strings.Join(nos, " ") + " Go on without it, or say in the chat what you can't do.")})
 		return nil
 	}
-	if stopped || !s.silent() {
+	if stopped {
 		return nil
 	}
-	if text == "" {
+	early := unfinished[why]
+	if why == "cancelled" && len(nos) > 0 { // what it wrote says how it goes on without that
+		early = ""
+	}
+	if s.silent() && text == "" {
 		s.Host.Log("A turn ended (%s), and the agent said nothing", why)
-		return nil
+		if early == "" && slices.ContainsFunc(s.turn, func(b chat.Block) bool { return strings.Contains(b.Text, "<message ") }) { // all else can need no answer
+			early = "It ended its turn and said nothing."
+		}
 	}
 	if s.Job.Helps != "" {
-		s.answer = text
+		if said := strings.TrimSpace(text + "\n\n" + early); said != "" && s.silent() {
+			s.answer = said
+		}
 		return nil
 	}
-	s.tools.Reply(ctx, text)
+	if s.silent() && text != "" {
+		s.tools.Reply(ctx, text)
+	}
+	if early != "" {
+		s.failed = s.Host.Needs(protocol.TurnFailed, time.Time{}, early)
+	}
 	return nil
+}
+
+// unfinished is what the person reads when a turn ended before the work was done, by the reason that the agent gives.
+var unfinished = map[string]string{
+	"max_tokens":        "It reached the limit of what it can write in one turn.",
+	"max_turn_requests": "It reached the limit of steps for one turn.",
+	"refusal":           "Its model refused to go on.",
+	"cancelled":         "It ended its turn before it was done.",
 }
 
 // serve answers for the tools of Outpost. Each call is asked about before it runs.

@@ -23,6 +23,7 @@
 //	quill wait                   goes on until it is stopped
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end. After crash FILE it does that once
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
+//	quill ends WHY               end the turn for this reason of the protocol
 //
 // It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --quits ends its turn after one, --always offers no yes for once, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
 // servers, and --terminal wants a terminal. For app-server see codex.go, and for prints prints.go.
@@ -378,6 +379,8 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("Gemini auth override: <%s>; trial trust: <%s>", os.Getenv("GEMINI_CLI_AUTH_OVERRIDE"), os.Getenv("GEMINI_CLI_TRUSTED_FOLDERS_PATH"))
 		case "say":
 			q.say("%s", with)
+		case "ends":
+			why = with
 		case "access":
 			u := map[string]any{"toolCallId": "access", "title": "shell", "kind": "execute", "rawInput": map[string]any{"command": with}, "status": "pending"}
 			u["sessionUpdate"] = "tool_call"
