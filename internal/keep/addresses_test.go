@@ -229,3 +229,27 @@ func TestNobodyIsAskedWithoutThePermission(t *testing.T) {
 		t.Error(said, asked)
 	}
 }
+
+// Without the sandbox, the program of an agent gets the files of its fetches also when it was started again.
+func TestFetchAfterARestart(t *testing.T) {
+	r := set(t)
+	p, err := r.k.NewPlace(t.Context(), agents.Job{Start: "start_1", Folder: r.home + "/dev", Project: r.home + "/dev/shop", Settings: r.s, Sandbox: protocol.SandboxOff},
+		person{t: t, s: &r.s, says: &r.says, asked: &r.all})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.End()
+	r.says = true
+	for _, news := range []string{"one", "two"} {
+		a := p.Agent("")
+		_, end, err := a.Enter(p.Work, Program{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hub.Git(t, r.hub.Folder+"/shop.git", "branch", news, "main")
+		if said, ok, _ := r.call(a, "fetch", r.home+"/dev/shop", ""); !ok || !strings.Contains(said, "/shared/outpost-1/") {
+			t.Errorf("%s: %s", news, said)
+		}
+		end()
+	}
+}

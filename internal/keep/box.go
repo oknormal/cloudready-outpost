@@ -139,6 +139,10 @@ func (a *Agent) Enter(work string, p Program) (own string, end func(), err error
 	} else {
 		a.Page = nil
 		a.Shared, a.Seen = filepath.Join(work, "shared"), filepath.Join(work, "shared")
+		// What a program before this one got, whose names come again. With the sandbox its folder is new each time
+		if err := os.RemoveAll(a.Shared); err != nil {
+			return "", nil, err
+		}
 		for _, d := range []string{own, a.Shared} {
 			if err := os.MkdirAll(d, 0o700); err != nil {
 				return "", nil, err
