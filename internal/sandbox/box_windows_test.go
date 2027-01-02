@@ -499,6 +499,27 @@ func TestNoPortsAndNoLocal(t *testing.T) {
 	}
 }
 
+// Without internet, a command still reaches what the agent started, and not with the filter that is only for the agent itself.
+func TestOwnServersWithoutInternet(t *testing.T) {
+	_, c := computer(t)
+	c.Internet, c.Ports = Never, 0
+	c.Own = filter.New(filter.Config{Allowed: func(name string) bool { return name == "github.com" }})
+	free, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := free.Addr().(*net.TCPAddr).Port
+	free.Close()
+	a := start(t, c)
+	if out := a.works("bash", "-c", "env"); strings.Contains(strings.ToLower(out), "_proxy=") {
+		t.Error("a command has the address of a filter that is closed to it:", out)
+	}
+	a.works("bash", "-c", fmt.Sprintf("node -e '%s' %d 127.0.0.1 >/dev/null 2>&1 &", server, port))
+	if out := a.works("bash", "-c", fmt.Sprintf("curl -s -m 60 --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:%d/own", port)); out != "page /own" {
+		t.Errorf("a command gets %q", out)
+	}
+}
+
 func TestInternet(t *testing.T) {
 	_, c := computer(t)
 	for _, internet := range []Internet{Allow, Never, Listed} {
