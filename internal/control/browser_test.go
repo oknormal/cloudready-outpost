@@ -285,6 +285,13 @@ func TestTheProfilesOfDisconnectedProductsGoAtTheStart(t *testing.T) {
 	if !isThere(stays) {
 		t.Error("the profile of a product whose key is being switched is gone")
 	}
+	now, err := store.Load()
+	if err != nil || now.Product(gone.ID) != nil || now.Before(gone.ID) != folder {
+		t.Errorf("a product that is disconnected keeps its folder from others: %+v %v", now.Products, err)
+	}
+	if now.Product("old") == nil || now.Product(switching.ID) == nil {
+		t.Errorf("a product that can come back is gone: %+v", now.Products)
+	}
 }
 
 // Without the keys, nobody knows which products are connected.

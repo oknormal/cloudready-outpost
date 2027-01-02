@@ -248,12 +248,8 @@ func (c *Control) reaches(id string) bool {
 func (c *Control) claiming(id string) bool { return c.pairing.busy && c.pairing.product.ID == id }
 
 // sweep deletes the profiles of products that this computer isn't connected to any more. One can be left when Outpost ended right after a product was
-// disconnected, and versions up to 0.15.2 left that of each product with a key of its own, and the product in the settings.
+// disconnected, and versions up to 0.15.2 left that of each product with a key of its own, and the product in the settings. That kept its folder from others.
 func (c *Control) sweep() {
-	found, _ := os.ReadDir(c.config.Store.Browser()) // mostly there is none
-	if len(found) == 0 {
-		return
-	}
 	keys, broken := c.config.Store.ProductBindings()
 	switching, unread := c.config.Store.ProductMigrations()
 	if broken != nil || unread != nil {
@@ -275,7 +271,27 @@ func (c *Control) sweep() {
 			stays(p.ID)
 		}
 	}
+	gone := func(p settings.Product) bool { // one that never had a key was of the account, which can be logged in again
+		had := func(one settings.ProductBinding) bool { return one.Product.ID == p.ID }
+		return slices.ContainsFunc(keys, had) && !stay[filepath.Base(c.config.Store.BrowserOf(p.ID))]
+	}
+	if slices.ContainsFunc(c.settings.Products, gone) {
+		now, err := c.config.Store.Change(func(s *settings.Settings) error {
+			for _, p := range slices.Clone(s.Products) {
+				if gone(p) {
+					s.Forget(p.ID)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			c.log("The settings couldn't be changed: %v", err)
+		} else {
+			c.settings = now
+		}
+	}
 	c.mu.Unlock()
+	found, _ := os.ReadDir(c.config.Store.Browser()) // mostly there is none
 	for _, one := range found {
 		if stay[one.Name()] {
 			continue
