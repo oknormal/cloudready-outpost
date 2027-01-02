@@ -87,8 +87,10 @@ func TestPageKnowsAll(t *testing.T) {
 		for i := range of.NumField() {
 			name, _, _ := strings.Cut(of.Field(i).Tag.Get("json"), ",")
 			// Old protocol readers may still send these; the desktop no longer displays people.
+			// Pairing.ProductID is used by the CLI to address a product without putting its name in a command.
 			if (of == reflect.TypeFor[window.Settings]() && (name == "users" || name == "own")) ||
-				(of == reflect.TypeFor[window.ProductAccess]() && (name == "users" || name == "operator" || name == "grant")) {
+				(of == reflect.TypeFor[window.ProductAccess]() && (name == "users" || name == "operator" || name == "grant")) ||
+				(of == reflect.TypeFor[window.Pairing]() && name == "productId") {
 				continue
 			}
 			if !regexp.MustCompile(`\.` + name + `\b`).MatchString(source) {
