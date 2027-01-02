@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/local"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -186,6 +188,10 @@ func TestFromInstallToUninstall(t *testing.T) {
 	has(t, r.must("websites", "--add", "https://docs.example.com/x", "--remove", "gitlab.com"), "Added docs.example.com", "Removed gitlab.com")
 	if got := r.must("websites"); !strings.Contains(got, "docs.example.com\n") || strings.Contains(got, "gitlab.com") {
 		t.Error(got)
+	}
+	if said, err := local.Ask(r.Store.Socket(), local.Look, "", false); err != nil || !slices.Contains(said.State.Settings.Websites, "docs.example.com") ||
+		slices.Contains(said.State.Settings.Websites, "gitlab.com") {
+		t.Errorf("the one that runs has the earlier websites: %v, %v", said.State.Settings.Websites, err)
 	}
 	if hello := r.server.Connected(2); hello.Permissions.Deploy != protocol.Never || hello.Permissions.NewChat != protocol.Ask {
 		t.Errorf("%+v", hello.Permissions)

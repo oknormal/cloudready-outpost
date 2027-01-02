@@ -864,6 +864,9 @@ func (a App) websites(_ context.Context, arguments []string) error {
 	if now.Permissions.Internet != protocol.Listed || now.Sandbox == protocol.SandboxOff || noSandbox() {
 		fmt.Fprintln(a.Out, "\nThe list doesn't count now. It does with the sandbox on, and with: outpost permissions --internet listed")
 	}
+	if len(changes) > 0 {
+		return a.poke()
+	}
 	return nil
 }
 
