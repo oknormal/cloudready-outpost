@@ -17,26 +17,40 @@ func LookPowerShell(command string) Found { return shown(powershell(command, 0),
 var (
 	silent = regexp.MustCompile(`(^|[&|(\n])[\s@;,=(]+`)
 	apart  = strings.NewReplacer("^", "", ";", " ", ",", " ", "=", " ")
+	// in front of a command there
+	whether = regexp.MustCompile(`(?i)(^|[&|(\n])[\s@]*if\s+(?:/i\s+)?(?:not\s+)?(?:exist\s+\S+|defined\s+\S+|errorlevel\s+\d+|\S+?\s*(?:==|\sequ\s|\sneq\s|\slss\s|\sleq\s|\sgtr\s|\sgeq\s)\s*\S+)`)
+	each    = regexp.MustCompile(`(?i)\bfor\s[^()\n]*\([^()\n]*\)\s*do\b`)
 )
 
 // LookEither is for a command that can be of bash, of PowerShell or of cmd.exe. It finds what any of them would.
 func LookEither(command string) Found {
 	f := Look(command)
-	f.and(LookPowerShell(command))
-	f.and(Look(apart.Replace(silent.ReplaceAllString(command, "$1 "))))
+	f.and(atPrompt(command, 0))
 	return shown(f, command)
+}
+
+// atPrompt is what a text does in cmd.exe, which is close to PowerShell. What is behind "if" and "for" is a command there too.
+func atPrompt(text string, depth int) Found {
+	f := powershell(text, depth)
+	f.and(look(apart.Replace(silent.ReplaceAllString(whether.ReplaceAllString(each.ReplaceAllString(text, "&"), "$1"), "$1 ")), depth))
+	return f
 }
 
 // word is one of a command, without its quotes.
 type word struct {
 	text   string
 	quoted bool // All or a part of it was in quotes
+	bare   bool // and a part of it wasn't
+	filled bool // There is a variable in its quotes
+	calls  bool // "(" is right behind it, as in "$x.Delete("
+	loose  bool // It can turn out to be git, as in "&(Get-Command git)"
 }
 
 // line is one command of a text.
 type line struct {
 	words  []word
 	called bool // It starts with "&" or ".", so the first word is a program, whatever it looks like
+	table  bool // It is in "@{ … }", where a name can have a value
 }
 
 // script is a text of PowerShell, taken apart.
@@ -48,23 +62,31 @@ type script struct {
 
 	now      line
 	word     strings.Builder
-	has      bool // There is a word, which can be empty
-	quoted   bool
-	redirect bool // The next word is where a redirect leads
+	has      bool   // There is a word, which can be empty
+	is       word   // What is known of it so far
+	redirect bool   // The next word is where a redirect leads
+	braces   []bool // Those that are open, and whether each is a table
 }
 
 func (s *script) add(r ...rune) {
 	s.word.WriteString(string(r))
-	s.has = true
+	s.has, s.is.bare = true, true
+}
+
+// put is add in quotes.
+func (s *script) put(r ...rune) {
+	s.word.WriteString(string(r))
+	s.has, s.is.quoted = true, true
 }
 
 func (s *script) endWord() {
 	if !s.has {
 		return
 	}
-	w := word{s.word.String(), s.quoted}
+	w := s.is
+	w.text = s.word.String()
 	s.word.Reset()
-	s.has, s.quoted = false, false
+	s.has, s.is = false, word{}
 	switch {
 	case s.redirect:
 		s.redirect = false
@@ -79,13 +101,15 @@ func (s *script) endWord() {
 func (s *script) endLine() {
 	s.endWord()
 	if len(s.now.words) > 0 {
+		s.now.table = len(s.braces) > 0 && s.braces[len(s.braces)-1]
 		s.lines = append(s.lines, s.now)
 		s.now = line{}
 	}
 }
 
 // PowerShell takes these as quotes and dashes too.
-var alike = strings.NewReplacer("‘", "'", "’", "'", "‚", "'", "‛", "'", "“", `"`, "”", `"`, "„", `"`, "–", "-", "—", "-", "―", "-", "\r\n", "\n")
+var alike = strings.NewReplacer("‘", "'", "’", "'", "‚", "'", "‛", "'", "“", `"`, "”", `"`, "„", `"`, "–", "-", "—", "-", "―", "-", "\r\n", "\n", "\r", "\n", "\u0085", "\n", "\u2028", "\n",
+	"\u2029", "\n")
 
 func parse(text string) *script {
 	s := &script{}
@@ -111,9 +135,48 @@ func parse(text string) *script {
 			default:
 				s.add(next)
 			}
-		case c == '\n' || c == ';' || c == '|' || c == '(' || c == ')' || c == '}':
+		case c == '(' && !s.has && s.now.called && len(s.now.words) == 0: // what it starts is in brackets, as in "&('git') push"
+			end := min(closing(t, i), len(t))
+			inner := string(t[i+1 : end])
+			s.inner = append(s.inner, inner)
+			w := word{text: unknown, bare: true, loose: strings.Contains(strings.ToLower(inner), "git")}
+			if len(inner) < longestPart {
+				if one := parse(inner).lines; len(one) == 1 && len(one[0].words) == 1 && one[0].words[0].value() {
+					w = one[0].words[0]
+				}
+			}
+			s.now.words = append(s.now.words, w)
+			i = end
+		case c == '(':
+			if len(s.now.words) == 0 && !s.is.quoted && s.word.String() == "$" {
+				s.word.Reset()
+				s.has = false
+				s.endLine()
+				continue
+			}
+			if len(s.now.words) > 0 && !slices.Contains(keywords, strings.ToLower(s.now.words[0].text)) {
+				if s.has && !s.is.quoted && (s.word.String() == "$" || s.word.String() == "@") {
+					s.word.Reset()
+					s.has = false
+				}
+				s.is.calls = s.has
+				s.endWord()
+				s.now.words = append(s.now.words, word{text: unknown, bare: true})
+				s.endLine()
+				continue
+			}
+			s.is.calls = s.has
 			s.endLine()
+		case c == '}':
+			s.endLine()
+			if len(s.braces) > 0 {
+				s.braces = s.braces[:len(s.braces)-1]
+			}
 		case c == '{':
+			table := strings.HasSuffix(s.word.String(), "@")
+			s.endLine()
+			s.braces = append(s.braces, table)
+		case c == '\n' || c == ';' || c == '|' || c == ')':
 			s.endLine()
 		case c == '&':
 			if at(i+1) == '&' {
@@ -141,7 +204,7 @@ func parse(text string) *script {
 			i += len([]rune(string(t[i:])[:end])) + 1
 		case c == '>':
 			// What is before it can be the number of a stream, as in "2>"
-			if before := s.word.String(); s.has && !s.quoted && (before == "*" || len(before) == 1 && before >= "1" && before <= "6") {
+			if before := s.word.String(); s.has && !s.is.quoted && (before == "*" || len(before) == 1 && before >= "1" && before <= "6") {
 				s.word.Reset()
 				s.has = false
 			}
@@ -159,7 +222,7 @@ func parse(text string) *script {
 				s.add(t[i])
 			}
 			s.add('}')
-		case c == '=' && s.has && !s.quoted && strings.HasPrefix(s.word.String(), "$"):
+		case c == '=' && s.has && !s.is.quoted && strings.HasPrefix(s.word.String(), "$"):
 			name := strings.TrimRight(s.word.String(), "+-*/%?")
 			s.word.Reset()
 			s.add([]rune(name)...)
@@ -185,25 +248,31 @@ func parse(text string) *script {
 // quote reads a string that begins at i, and gives where it ends.
 func (s *script) quote(t []rune, i int) int {
 	mark := t[i]
-	s.has, s.quoted = true, true
+	s.put()
 	for i++; i < len(t); i++ {
 		c := t[i]
 		switch {
 		case c == mark && i+1 < len(t) && t[i+1] == mark: // Twice is once
-			s.add(mark)
+			s.put(mark)
 			i++
 		case c == mark:
 			return i
 		case mark == '"' && c == '`' && i+1 < len(t):
 			i++
-			s.add(t[i])
+			s.put(t[i])
 		case mark == '"' && c == '$' && i+1 < len(t) && t[i+1] == '(':
 			end := closing(t, i+1)
 			s.inner = append(s.inner, string(t[i+2:end]))
-			s.add(t[i:min(end+1, len(t))]...)
+			s.is.filled = true
+			if w := s.word.String(); w == "" || strings.HasPrefix(w, "-") && !strings.Contains(w, "=") {
+				s.put([]rune(unknown)...)
+			} else {
+				s.put([]rune(named)...)
+			}
 			i = end
 		default:
-			s.add(c)
+			s.is.filled = s.is.filled || mark == '"' && c == '$'
+			s.put(c)
 		}
 	}
 	s.broken = true
@@ -249,9 +318,9 @@ func (s *script) here(t []rune, i int) int {
 		return len(t)
 	}
 	body := []rune(strings.TrimPrefix(rest[:end], "\n"))
-	s.add(body...)
-	s.quoted = true
+	s.put(body...)
 	if mark == `"` {
+		s.is.filled = slices.Contains(body, '$')
 		for j := 0; j+1 < len(body); j++ {
 			if body[j] == '$' && body[j+1] == '(' && (j == 0 || body[j-1] != '`') {
 				e := closing(body, j+1)
@@ -267,10 +336,90 @@ func (s *script) here(t []rune, i int) int {
 var keywords = []string{"if", "elseif", "else", "while", "do", "until", "try", "catch", "finally", "foreach", "return", "exit", "throw", "break", "continue"}
 
 var (
-	// A lone "$" or "@" is what is left in front of "(" or "{"
-	variable = regexp.MustCompile(`^([$@]|\$(\{[^}]*\}|[\w:]+|[?^$]))$`)
-	amount   = regexp.MustCompile(`^-?\d+(\.\d+)?([kmg]b)?$`)
+	// A lone "$" or "@" is what is left in front of "(" or "{". What is in another drive than these can be a function, or a file.
+	variable = regexp.MustCompile(`(?i)^!?([$@]|\$(\{((env|global|script|local|private|using):)?[^}:]*\}|((env|global|script|local|private|using):)?\w+|[?^$])(\.\w+)*)$`)
+	amount   = regexp.MustCompile(`^-?\d+(\.\d+)?([kmg]b)?(\.\.(-?\d+|\$\w+))?$`)
+	kind     = regexp.MustCompile(`^\[[\w.]+(\[[\w.\[\]]*\])?\]$`)
+	operator = regexp.MustCompile(`(?i)^([-+*/%]|\.\.|-not|-(and|or|xor|band|bor|bxor|bnot|shl|shr|f|is|isnot|as|join)|-[ci]?(eq|ne|gt|ge|lt|le|(not)?(like|match|contains|in)|replace|split))$`)
+	leading  = regexp.MustCompile(`(?i)^(!|-|-not|-bnot|-split|-join)$`)
+	// A variable where one is set, and one in a word
+	settable = regexp.MustCompile(`(?i)^\$(\{((global|script|local|private):)?[^}:]*\}|((global|script|local|private):)?\w+)$`)
+	expands  = regexp.MustCompile(`\$(\{[^}]*\}|[\w:]*\w|[?^$])`)
+	// Methods that run what they get
+	invoking = regexp.MustCompile(`(?i)(\.(begin)?invoke\w*|::(create|start)|\.start)$`)
 )
+
+// value says that a word is only a value, and runs nothing.
+func (w word) value() bool {
+	if w.quoted {
+		return !w.bare && !w.calls
+	}
+	return !w.calls && (variable.MatchString(w.text) || amount.MatchString(w.text) || kind.MatchString(w.text))
+}
+
+// calculates says that a line is a value by itself or an expression, such as "$x -eq 0".
+func calculates(words []word) bool {
+	return (words[0].value() || !words[0].quoted && leading.MatchString(words[0].text)) &&
+		!slices.ContainsFunc(words[1:], func(w word) bool { return !w.value() && (w.quoted || !operator.MatchString(w.text)) })
+}
+
+// changing are words that change variables in another way.
+var changing = regexp.MustCompile(`(?i)^(set-variable|sv|new-variable|nv|set|-ov|-outvariable|\[ref\].*|iex|invoke-expression)$`)
+
+// constants are the variables of a text that have the same value wherever they are in it, and those that can hold git. Upper and lower case don't matter.
+func (s *script) constants() (map[string]string, map[string]bool) {
+	all, often, maybeGit := map[string]string{}, map[string]int{}, map[string]bool{}
+	for _, l := range s.lines {
+		for i, w := range l.words {
+			if changing.MatchString(w.text) {
+				return nil, maybeGit
+			}
+			if i+1 >= len(l.words) || w.quoted || !strings.HasPrefix(w.text, "$") || l.words[i+1].quoted || l.words[i+1].text != "=" && l.words[i+1].text != "in" {
+				continue
+			}
+			name := nameOf(w.text)
+			often[name]++
+			for _, v := range l.words[i+2:] {
+				if strings.Contains(strings.ToLower(v.text), "git") {
+					maybeGit[name] = true
+				}
+			}
+			if i+3 == len(l.words) && l.words[i+1].text == "=" {
+				if v := l.words[i+2]; v.quoted && !v.bare && !v.filled && len(v.text) <= longestValue {
+					all[name] = v.text
+				}
+			}
+		}
+	}
+	for name, n := range often {
+		if n > 1 {
+			delete(all, name)
+		}
+	}
+	return all, maybeGit
+}
+
+// nameOf is the name of a variable without what is around it.
+func nameOf(variable string) string { return strings.ToLower(strings.Trim(variable, "${}")) }
+
+// argument is what a program gets for a word, with the variables that are known.
+func (w word) argument(known map[string]string) string {
+	if w.quoted && !w.bare && !w.filled {
+		return w.text
+	}
+	if !w.quoted && len(w.text) > 1 && w.text[0] == '@' { // all that is in a variable
+		return unknown
+	}
+	return expands.ReplaceAllStringFunc(w.text, func(v string) string {
+		if value, ok := known[nameOf(v)]; ok {
+			return value
+		}
+		if w.quoted && !strings.HasPrefix(w.text, v) && (!strings.HasPrefix(w.text, "-") || strings.Contains(strings.SplitN(w.text, v, 2)[0], "=")) {
+			return named
+		}
+		return unknown
+	})
+}
 
 func powershell(text string, depth int) (f Found) {
 	if depth > deepest {
@@ -278,53 +427,58 @@ func powershell(text string, depth int) (f Found) {
 	}
 	s := parse(text)
 	if s.broken {
-		f = roughly(text)
+		f = roughly(text, depth)
 	}
 	f.Other = f.Other || s.writes
 	for _, one := range s.inner {
 		f.and(powershell(one, depth+1))
 	}
+	known, maybeGit := s.constants()
 	for _, l := range s.lines {
 		words := l.words
-		value := func(w word) bool { return w.quoted || variable.MatchString(w.text) || amount.MatchString(w.text) }
-		// What only puts a value somewhere runs nothing. What comes after "=" can be a command
-		// A type can stand in front, such as "[string] $x". In a table, a name without "$" is put there
-		for len(words) > 1 && !l.called && !words[0].quoted && strings.HasPrefix(words[0].text, "[") && strings.HasSuffix(words[0].text, "]") {
+		for _, w := range words { // in a command too, what a method does isn't known
+			if w.calls && strings.ContainsAny(w.text, "$:.") && w.text != "$" {
+				f.Other = true
+				f.hidden = f.hidden || invoking.MatchString(w.text)
+			}
+		}
+		// A type can stand in front, such as "[string] $x"
+		for len(words) > 1 && !l.called && !words[0].quoted && kind.MatchString(words[0].text) {
 			words = words[1:]
 		}
-		for len(words) > 1 && !l.called && words[1].text == "=" && !words[1].quoted {
-			// Variables of the environment can make a program start another one
-			f.Other = f.Other || strings.HasPrefix(strings.ToLower(strings.TrimLeft(words[0].text, "${")), "env:")
+		// What only puts a value somewhere runs nothing. What comes after "=" can be a command. In a table, a name without "$" is put there.
+		for len(words) > 1 && !l.called && words[1].text == "=" && !words[1].quoted && (l.table || strings.HasPrefix(words[0].text, "$")) {
+			// Variables of the environment can make a program start another one, and those of other drives are functions and files
+			f.Other = f.Other || strings.HasPrefix(words[0].text, "$") && !settable.MatchString(words[0].text)
 			words = words[2:]
-			if len(words) == 1 && value(words[0]) {
-				words = nil
-			}
 		}
 		for !l.called && len(words) > 0 && !words[0].quoted && slices.Contains(keywords, strings.ToLower(words[0].text)) {
 			words = words[1:]
 		}
-		if len(words) == 0 {
-			continue
+		if len(words) > 1 && !l.called && words[0].value() && strings.EqualFold(words[1].text, "in") { // of foreach
+			words = words[2:]
 		}
-		if !l.called {
-			// An expression, such as "$x", "$x -eq 0" or "$x in $all", or a value by itself
-			if variable.MatchString(words[0].text) && (len(words) == 1 || strings.HasPrefix(words[1].text, "-") || words[1].text == "in") {
-				continue
-			}
-			if len(words) == 1 && value(words[0]) {
-				continue
-			}
+		if len(words) == 0 || !l.called && calculates(words) {
+			continue
 		}
 		args := make([]string, len(words))
 		for i, w := range words {
-			args[i] = w.text
-			if i > 0 && variable.MatchString(w.text) {
-				args[i] = unknown
-			}
+			args[i] = w.argument(known)
+		}
+		if at := words[0].text; strings.ContainsAny(at, `/\`) && ordinary(at) { // such as one in $env:ProgramFiles
+			args[0] = at
 		}
 		called := call(args, depth)
+		if l.called && (words[0].loose || maybeGit[nameOf(words[0].text)]) {
+			called.loose = true
+		}
+		f.hidden = f.hidden || called.fed
+		called.fed = false
 		called.written(text)
 		f.and(called)
+	}
+	if f.hidden {
+		f.more(hints(text, f.loose))
 	}
 	return f
 }
@@ -340,13 +494,20 @@ func values(args []string) (all []string) {
 }
 
 // commandPrompt is what cmd.exe gets. Git Bash writes "//c" for "/c".
-func commandPrompt(args []string, depth int) Found {
+func commandPrompt(args []string, depth int) (f Found) {
+	args = slices.Clone(args)
 	for i, a := range args {
-		if flag := strings.ToLower(strings.TrimLeft(a, "/")); strings.HasPrefix(a, "/") && (flag == "c" || flag == "k" || flag == "r") {
-			return powershell(strings.ReplaceAll(strings.Join(args[i+1:], " "), "^", ""), depth)
+		if !strings.HasPrefix(a, "/") {
+			break
 		}
+		args[i] = "/" + strings.TrimLeft(a, "/")
 	}
-	return Found{}
+	text, _, ok := prompt(strings.Join(args, " "))
+	if !ok {
+		f.fed = true
+		return f
+	}
+	return atPrompt(strings.ReplaceAll(text, "^", ""), depth)
 }
 
 // option says whether a is a short form of the option of PowerShell with that name.
@@ -364,6 +525,7 @@ func toPowerShell(args []string, depth int) (f Found) {
 		switch {
 		case option(a, "command") || option(a, "commandwithargs") || strings.EqualFold(a, "-cwa"):
 			f.and(powershell(strings.Join(args[i+1:], " "), depth))
+			f.fed = i+2 == len(args) && args[i+1] == "-"
 			return f
 		case option(a, "encodedcommand") || strings.EqualFold(a, "-ec"):
 			if i+1 >= len(args) {
@@ -389,6 +551,7 @@ func toPowerShell(args []string, depth int) (f Found) {
 			return f
 		}
 	}
+	f.fed = true
 	return f
 }
 
@@ -447,19 +610,25 @@ func startedPowerShell(argv []string) (text string, ok bool) {
 
 // Prompt takes the rest of a line apart that starts cmd.exe, and gives what that runs. It isn't ok when it would read commands from its input.
 func Prompt(rest string) (text string, ok bool) {
+	text, stays, ok := prompt(rest)
+	if !ok || stays {
+		return "", false
+	}
+	return text, strings.TrimSpace(text) != "" && !strings.ContainsAny(text, "\r\n")
+}
+
+// prompt is Prompt, which also says whether it stays there for more commands.
+func prompt(rest string) (text string, stays, ok bool) {
 	strips := false
 	for {
 		rest = strings.TrimLeft(rest, " \t")
 		if len(rest) < 2 || rest[0] != '/' {
-			return "", false
+			return "", false, false
 		}
 		option := rest[1] | 0x20
 		rest = rest[2:]
-		if option == 'c' || option == 'r' {
+		if stays = option == 'k'; stays || option == 'c' || option == 'r' {
 			break
-		}
-		if option == 'k' {
-			return "", false
 		}
 		strips = strips || option == 's'
 		if end := strings.IndexAny(rest, " \t/"); end >= 0 { // some have a value, such as /v:on
@@ -479,7 +648,7 @@ func Prompt(rest string) (text string, ok bool) {
 			}
 		}
 	}
-	return text, strings.TrimSpace(text) != "" && !strings.ContainsAny(text, "\r\n")
+	return text, stays, true
 }
 
 // startProcess is what Start-Process, or "start" of cmd.exe, starts.

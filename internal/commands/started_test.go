@@ -50,7 +50,7 @@ func TestStarted(t *testing.T) {
 		}
 	}
 	// What the person sees is looked at in the same way
-	for argv, want := range map[string]bool{"bash|-c|$0 -m x|git commit": false, "bash|-c|git commit -m \"$1\"|x|y": true, "git|commit|-m|x": true, "env|git|commit": true} {
+	for argv, want := range map[string]bool{"bash|-c|$0 -m x|git commit": true, "bash|-c|git commit -m \"$1\"|x|y": true, "git|commit|-m|x": true, "env|git|commit": true} {
 		text, _ := Started(strings.Split(argv, "|"))
 		if got := Look(text).Commit; got != want {
 			t.Errorf("%s: %v", argv, got)

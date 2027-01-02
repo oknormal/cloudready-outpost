@@ -76,8 +76,8 @@ func Unwrapped(line string) string {
 	if !ok || len(call.Assigns)+len(one.Redirs) > 0 || one.Background || one.Negated || one.Coprocess {
 		return line
 	}
-	argv := words(call.Args)
-	if len(argv) == 0 || slices.Contains(argv, unknown) || !slices.Contains(shells, program(path.Base(argv[0]))) {
+	argv := newScope(file).words(call.Args)
+	if len(argv) == 0 || slices.ContainsFunc(argv, hazy) || !slices.Contains(shells, program(path.Base(argv[0]))) {
 		return line
 	}
 	if text, ok := Started(argv); ok {
@@ -263,9 +263,9 @@ func Git(argv []string) (in, folder string, reads, ok bool) {
 		reads = len(rest) == 1 && (!strings.HasPrefix(rest[0], "-") && strings.Contains(rest[0], ".") || rest[0] == "--list" || rest[0] == "-l") ||
 			len(rest) == 2 && slices.Contains([]string{"--get", "--get-all", "--get-regexp", "get"}, rest[0]) && !strings.HasPrefix(rest[1], "-")
 	case slices.Contains(looks, sub):
-		reads = !slices.ContainsFunc(rest, oddOption) && !starting(rest, "--filters")
+		reads = !read(rest, options[sub]).odd
 	default:
-		f := git(args)
+		f := git(args, 0)
 		reads = f.Read && !f.Push && !f.Commit && !f.Work && !f.Other
 	}
 	return in, folder, reads, true

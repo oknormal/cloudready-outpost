@@ -23,6 +23,8 @@ type Found struct {
 	Deploy                   bool
 	// Commit makes commits or branches. Work only changes which files and changes are at hand, such as "git add".
 	Commit, Work bool
+	// Files says that the files at hand change or go with it, such as with "git restore", and not only what the next commit has.
+	Files bool
 	// Read only looks at something, and starts no other program.
 	Read bool
 	// Other is everything else that runs.
@@ -34,6 +36,10 @@ type Found struct {
 	Outposts []string
 	// The words of those that aren't looked up in the text yet.
 	deploys, commits [][]string
+	// hidden says that something runs here that can't be read, such as "$x", and loose that it is a command of git. Then all that is written in the text counts.
+	hidden, loose bool
+	// fed says that it takes commands from its input.
+	fed bool
 }
 
 // And is what is in either of them.
@@ -49,11 +55,19 @@ func (f *Found) and(o Found) {
 	f.Deploy = f.Deploy || o.Deploy
 	f.Commit = f.Commit || o.Commit
 	f.Work = f.Work || o.Work
+	f.Files = f.Files || o.Files
 	f.Read = f.Read || o.Read
 	f.Other = f.Other || o.Other
 	f.Deploys, f.Commits = append(f.Deploys, o.Deploys...), append(f.Commits, o.Commits...)
 	f.Outposts = append(f.Outposts, o.Outposts...)
 	f.deploys, f.commits = append(f.deploys, o.deploys...), append(f.commits, o.commits...)
+	f.hidden, f.loose, f.fed = f.hidden || o.hidden, f.loose || o.loose, f.fed || o.fed
+}
+
+// more is and, for what something else starts: that runs in any case, so only what has a permission of its own counts.
+func (f *Found) more(o Found) {
+	o.Work, o.Files, o.Read, o.Other = false, false, false, false
+	f.and(o)
 }
 
 // longestPart is how long one of Deploys and Commits can be.
@@ -75,7 +89,7 @@ func (f *Found) written(text string) {
 
 // piece is the shortest part of the text from the first of the words to the last one, within one command and one line. Empty when there is none.
 func piece(text string, words []string) string {
-	first, last := words[0], words[len(words)-1]
+	first, last := certain(words[0]), certain(words[len(words)-1])
 	for from := 0; first != "" && from < len(text); {
 		i := strings.Index(text[from:], first)
 		if i < 0 {
@@ -97,6 +111,16 @@ func piece(text string, words []string) string {
 		}
 	}
 	return ""
+}
+
+// certain is the longest part of a word that is known.
+func certain(word string) (part string) {
+	for _, p := range strings.FieldsFunc(word, func(r rune) bool { return hazy(string(r)) }) {
+		if p = strings.TrimLeft(p, "/"); len(p) > len(part) {
+			part = p
+		}
+	}
+	return part
 }
 
 // deepest is how many commands in commands are followed, as in sh -c "sh -c …".
@@ -122,18 +146,48 @@ func look(text string, depth int) (f Found) {
 	if depth > deepest {
 		return Found{Other: true}
 	}
+	text = strings.ReplaceAll(text, named, unknown) // in a command in a command, it isn't in quotes any more
 	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(text), "")
 	if err != nil { // such as one for PowerShell
-		return roughly(text)
+		return roughly(text, depth)
 	}
+	s := newScope(file)
+	inputs := map[*syntax.CallExpr]input{}
 	syntax.Walk(file, func(n syntax.Node) bool {
 		switch n := n.(type) {
+		case *syntax.Stmt:
+			if slices.ContainsFunc(n.Redirs, func(r *syntax.Redirect) bool { return r.Hdoc != nil || r.Op == syntax.WordHdoc || r.Op == syntax.RdrIn }) {
+				feed(n, input{redirects: n.Redirs}, inputs)
+			}
+		case *syntax.BinaryCmd:
+			if n.Op == syntax.Pipe || n.Op == syntax.PipeAll {
+				feed(n.Y, input{from: n.X}, inputs)
+			}
 		case *syntax.CallExpr:
-			args := words(n.Args)
+			args := s.words(n.Args)
 			if len(n.Assigns) > 0 { // variables can make a program start another one, also those that come after it
 				f.Other = true
 			}
+			in, has := inputs[n]
+			if has && len(args) > 0 && program(path.Base(args[0])) == "xargs" {
+				if given, ok := s.given(in); ok {
+					args = filled(args, given)
+				} else if len(args) > 1 {
+					args = append(args, unknown)
+				}
+			}
 			called := call(args, depth)
+			if called.fed && has {
+				switch given, ok := s.given(in); {
+				case ok:
+					called.and(look(given, depth+1))
+				case in.file() != nil:
+					called.goes(strings.Join(s.words([]*syntax.Word{in.file()}), ""))
+				default:
+					called.hidden = true
+				}
+			}
+			called.fed = false
 			called.written(text[n.Pos().Offset():min(int(n.End().Offset()), len(text))])
 			f.and(called)
 		case *syntax.Redirect:
@@ -151,7 +205,89 @@ func look(text string, depth int) (f Found) {
 		}
 		return true
 	})
+	if f.hidden {
+		f.more(hints(text, f.loose))
+	}
 	return f
+}
+
+// input is where a command reads from: what comes through a pipe, or what redirects give it.
+type input struct {
+	from      *syntax.Stmt
+	redirects []*syntax.Redirect
+}
+
+// feed says for each command in a statement what its input is.
+func feed(one *syntax.Stmt, in input, all map[*syntax.CallExpr]input) {
+	switch c := one.Cmd.(type) {
+	case *syntax.CallExpr:
+		all[c] = in // what is further inside comes later, and counts
+	case *syntax.BinaryCmd:
+		feed(c.X, in, all)
+		if c.Op == syntax.AndStmt || c.Op == syntax.OrStmt {
+			feed(c.Y, in, all)
+		}
+	case *syntax.Subshell:
+		for _, s := range c.Stmts {
+			feed(s, in, all)
+		}
+	case *syntax.Block:
+		for _, s := range c.Stmts {
+			feed(s, in, all)
+		}
+	}
+}
+
+// file is the one that an input is from.
+func (in input) file() *syntax.Word {
+	for _, r := range in.redirects {
+		if r.Op == syntax.RdrIn {
+			return r.Word
+		}
+	}
+	return nil
+}
+
+// given is the text of an input, when that is clear before the command runs.
+func (s *scope) given(in input) (text string, known bool) {
+	if in.from != nil {
+		return s.says([]*syntax.Stmt{in.from})
+	}
+	for _, r := range in.redirects {
+		switch {
+		case r.Hdoc != nil:
+			text, known = s.text(r.Hdoc, expand.Document), true
+		case r.Op == syntax.WordHdoc:
+			text, known = s.text(r.Word, expand.Literal), true
+		}
+	}
+	return text, known
+}
+
+// filled is the command of xargs with what that gets.
+func filled(args []string, given string) []string {
+	for i, a := range args {
+		mark, start := "", 0
+		switch {
+		case a == "-I" && i+1 < len(args):
+			mark, start = args[i+1], i+2
+		case strings.HasPrefix(a, "-I") && len(a) > 2:
+			mark, start = a[2:], i+1
+		default:
+			continue
+		}
+		all := slices.Clone(args[:start])
+		text := strings.TrimSpace(given)
+		for _, one := range args[start:] {
+			if one == mark {
+				all = append(all, strings.Fields(text)...)
+			} else {
+				all = append(all, strings.ReplaceAll(one, mark, text))
+			}
+		}
+		return all
+	}
+	return append(slices.Clone(args), strings.Fields(given)...)
 }
 
 // counter is how the variable of a loop is called that no program goes by. "path" is PATH in zsh.
@@ -160,64 +296,33 @@ var counter = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // setting are ends of ${x…} that set a variable or read its text again.
 var setting = []syntax.ParExpOperator{syntax.OtherParamOps, syntax.AssignUnset, syntax.AssignUnsetOrNull}
 
+// stream is what stands for an output that is open already, as in "2>&1".
+var stream = regexp.MustCompile(`^(\d+-?|-)$`)
+
 // writes says whether a redirect changes a file.
 func writes(r *syntax.Redirect) bool {
 	switch r.Op {
-	case syntax.RdrIn, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc, syntax.DplIn, syntax.DplOut:
+	case syntax.RdrIn, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc, syntax.DplIn:
 		return false
+	case syntax.DplOut: // with anything else behind it, ">&" is for a file
+		if r.Word != nil && stream.MatchString(r.Word.Lit()) {
+			return false
+		}
 	}
 	return r.Word == nil || r.Word.Lit() != "/dev/null"
 }
 
-// unknown stands for a word that is only known when the command runs, such as "$x".
-const unknown = "\x00"
-
-func words(all []*syntax.Word) (args []string) {
-	for _, w := range all {
-		known := true
-		syntax.Walk(w, func(n syntax.Node) bool {
-			switch n.(type) {
-			case *syntax.ParamExp, *syntax.CmdSubst, *syntax.ProcSubst, *syntax.ArithmExp:
-				known = false
-			}
-			return known
-		})
-		if known {
-			// Without the names of files, "*" stays as it is
-			if fields, err := expand.Fields(&expand.Config{Env: expand.ListEnviron()}, w); err == nil {
-				args = append(args, fields...)
-				continue
-			}
-		}
-		args = append(args, unknown)
-	}
-	return args
-}
-
-// Programs that only start what comes after them.
-var starters = []string{"env", "timeout", "nohup", "nice", "ionice", "command", "builtin", "exec", "time", "stdbuf", "setsid", "xargs", "sudo", "doas", "npx", "bunx",
-	"pnpx", "uvx", "caffeinate", "watch", "parallel", "wsl", "winpty", "call"}
-
 var shells = []string{"sh", "bash", "zsh", "dash", "ksh", "fish"}
 
-// Programs that run a file, which can have a name that says what it is for.
-var runners = []string{"node", "deno", "bun", "tsx", "ts-node", "python", "python3", "ruby", "perl", "php", "source", ".", "invoke-item", "ii"}
-
 var reads = []string{"ls", "cat", "head", "tail", "wc", "pwd", "grep", "cd", "true", "echo", "test", "[", "which", "basename", "dirname"}
+
+// glued is cmd.exe with its first option right behind it, as in "cmd/c".
+var glued = regexp.MustCompile(`(?i)^cmd(\.exe)?/`)
 
 var (
 	assignment = regexp.MustCompile(`^\w+=`)
 	duration   = regexp.MustCompile(`^\d+(\.\d+)?[smhd]?$`)
-	runs       = regexp.MustCompile(`^-[a-zA-Z]*c$`)
-	// A name with one of these words in it, as in "scripts/deploy-prod.sh" or "deploy:prod"
-	live  = regexp.MustCompile(`(?i)(^|[^a-z])(deploy|publish)([^a-z]|$)|(^|[a-z0-9])(Deploy|Publish)`)
-	tried = regexp.MustCompile(`(?i)(^|[^a-z])(test|tests|spec)([^a-z]|$)`)
 )
-
-func goesLive(name string) bool {
-	name = path.Base(strings.ReplaceAll(name, `\`, "/"))
-	return (live.MatchString(name) || name == "release") && !tried.MatchString(name)
-}
 
 func call(args []string, depth int) (f Found) {
 	if len(args) == 0 {
@@ -226,9 +331,21 @@ func call(args []string, depth int) (f Found) {
 	if depth > deepest {
 		return Found{Other: true}
 	}
-	file := strings.TrimSuffix(path.Base(strings.ReplaceAll(args[0], `\`, "/")), ".exe")
+	if glued.MatchString(args[0]) { // cmd.exe needs no space there
+		args = append([]string{"cmd", args[0][strings.Index(args[0], "/"):]}, args[1:]...)
+	}
+	file := path.Base(strings.ReplaceAll(args[0], `\`, "/"))
+	if hazy(file) {
+		return Found{Other: true, hidden: true}
+	}
+	file = strings.TrimSuffix(file, ".exe")
 	name := program(file)
 	rest := args[1:]
+	if started, ok := other(name, rest, depth+1); ok {
+		f.Other = true
+		f.more(started)
+		return f
+	}
 	switch {
 	case name == "cmd":
 		f.Other = true
@@ -238,33 +355,38 @@ func call(args []string, depth int) (f Found) {
 		f.and(toPowerShell(rest, depth+1))
 	case name == "invoke-expression" || name == "iex":
 		f.Other = true
-		f.and(powershell(strings.Join(values(rest), " "), depth+1))
+		if given := strings.Join(values(rest), " "); given != "" {
+			f.and(powershell(given, depth+1))
+		} else {
+			f.fed = true
+		}
+	case name == "set-alias" || name == "new-alias" || name == "sal" || name == "nal":
+		f.Other, f.hidden, f.loose = true, true, has(rest, "git")
 	case name == "start-process" || name == "saps" || name == "start":
 		f.Other = true
 		f.and(startProcess(rest, depth+1))
-	case slices.Contains(starters, name):
+	case starters[name] != nil:
 		f.Other = true
-		started(rest, depth, &f)
+		f.and(started(name, rest, depth))
 	case slices.Contains(shells, name):
 		f.Other = true
-		for i, a := range rest {
-			if runs.MatchString(a) && i+1 < len(rest) {
-				f.and(look(rest[i+1], depth+1))
-				return f
-			}
-		}
-		f.goes(first(rest))
+		f.and(inShell(rest, depth+1))
 	case name == "eval":
 		f.Other = true
-		f.and(look(strings.Join(rest, " "), depth+1))
-	case slices.Contains(runners, name):
+		f.and(text(strings.Join(rest, " "), depth+1))
+	case runners[name] != nil:
 		f.Other = true
-		f.goes(first(rest))
-	case name == "git" || name == "gh":
-		if name == "git" {
-			f = git(rest)
-		} else {
-			f = hub(rest)
+		f.runs(name, rest, depth)
+	case name == "git" || name == "gh" || name == "glab" || name == "hub" || strings.HasPrefix(name, "git-"):
+		switch {
+		case name == "hub" && first(rest) == "pull-request":
+			f = Found{PullRequest: true}
+		case name == "git" || name == "hub": // which is git with a few more
+			f = git(rest, depth)
+		case name == "gh" || name == "glab":
+			f = hub(name, rest, depth)
+		default: // the commands of git are programs too
+			f = git(append([]string{name[len("git-"):]}, rest...), depth)
 		}
 		if !ordinary(args[0]) { // it can do anything
 			f.Read, f.Other = false, true
@@ -276,16 +398,15 @@ func call(args []string, depth int) (f Found) {
 		return Found{Read: true}
 	default:
 		f.Other = true
-		if goesLive(file) {
+		if started, ok := launched(name, rest, depth); ok {
+			f.more(started)
+		} else if goesLive(file) {
 			f.deploying(args[0])
-		} else if word, ok := deploys(name, rest); ok {
-			f.deploying(args[0], word)
+		} else {
+			f.tool(name, args, depth)
 		}
 		if name == "outpost" && !showsOutpost(rest) {
 			f.Outposts = append(f.Outposts, args[0])
-		}
-		if slices.Contains([]string{"npm", "pnpm", "yarn"}, name) && len(rest) > 1 && slices.Contains([]string{"exec", "dlx", "x"}, first(rest)) {
-			started(rest[slices.Index(rest, first(rest))+1:], depth, &f)
 		}
 	}
 	return f
@@ -299,7 +420,7 @@ var (
 // onlyTests says that no shell takes a word of "[ … ]" for something to work out: zsh does that with what is next to -eq.
 func onlyTests(words []string) bool {
 	for i, w := range words {
-		if strings.Contains(w, "[") || strings.Contains(w, unknown) {
+		if strings.Contains(w, "[") || hazy(w) {
 			return false
 		}
 		if numbers.MatchString(w) && (i+1 >= len(words) || !number.MatchString(words[i+1]) || w != "-t" && (i == 0 || !number.MatchString(words[i-1]))) {
@@ -309,42 +430,15 @@ func onlyTests(words []string) bool {
 	return true
 }
 
-// deploying says that it is a Deploy, because of these words.
-func (f *Found) deploying(words ...string) {
-	f.Deploy = true
-	f.deploys = append(f.deploys, words)
-}
-
-// goes is deploying when the name of a script says that it goes live.
-func (f *Found) goes(script string) {
-	if goesLive(script) {
-		f.deploying(script)
-	}
-}
-
 // program is the name of a program without what Windows adds to it. There, upper and lower case don't matter.
 func program(file string) string {
 	name := strings.ToLower(file)
-	for _, ending := range []string{".exe", ".cmd", ".bat", ".com"} {
+	for _, ending := range []string{".exe", ".cmd", ".bat", ".com", ".ps1"} {
 		if short, ok := strings.CutSuffix(name, ending); ok {
 			return short
 		}
 	}
 	return name
-}
-
-// started finds the command that another one starts, behind the options of that one.
-func started(args []string, depth int, f *Found) {
-	found := false
-	for i, a := range args {
-		name := program(path.Base(strings.ReplaceAll(a, `\`, "/")))
-		plain := !strings.HasPrefix(a, "-") && !assignment.MatchString(a) && !duration.MatchString(a)
-		// An option can have a value of its own, so what is known counts further behind too
-		if plain && !found || name == "git" || name == "gh" || slices.Contains(shells, name) {
-			f.and(call(args[i:], depth+1))
-			found = true
-		}
-	}
 }
 
 // first is the first word that isn't an option.
@@ -361,238 +455,45 @@ func has(args []string, any ...string) bool {
 	return slices.ContainsFunc(args, func(a string) bool { return slices.Contains(any, a) })
 }
 
-// starting says whether one of the words starts like that.
-func starting(args []string, any ...string) bool {
-	return slices.ContainsFunc(args, func(a string) bool {
-		return slices.ContainsFunc(any, func(p string) bool { return strings.HasPrefix(a, p) })
-	})
-}
+var (
+	pushes = regexp.MustCompile(`(?i)\bgit(\.exe)?["']?\s([^;|&\n]*\s)?["']?push\b`)
+	begins = regexp.MustCompile(`[;|&\n{}()]+`)
+	// where a command can begin in a text, also in quotes and as the value of a variable
+	anywhere = regexp.MustCompile("[;|&\\n{}()\"'`=$]+")
+	pushing  = regexp.MustCompile(`\bpush\b`)
+	saving   = regexp.MustCompile(`\b(commit|merge|rebase|cherry-pick|revert|pull)\b`)
+)
 
-// oddOption finds options of git that write a file or start another program. git also takes the beginning of a name, such as --upload-p.
-func oddOption(a string) bool {
-	name, _, _ := strings.Cut(a, "=")
-	return len(name) > 2 && slices.ContainsFunc([]string{"--output", "--open-files-in-pager", "--ext-diff", "--textconv", "--upload-pack", "--exec"}, func(o string) bool {
-		return strings.HasPrefix(o, name)
-	})
-}
+// Words that can be in front of a command in a text.
+var before = []string{"if", "then", "elif", "else", "while", "until", "do", "!", "time", "exec", "command", "builtin", "echo", "printf", "sudo"}
 
-// behindTheRemote is what "git fetch" gets from there.
-func behindTheRemote(args []string) []string {
-	for i := 0; i < len(args); i++ {
-		if slices.Contains([]string{"--depth", "--deepen", "-j", "--jobs", "-o", "--server-option", "--shallow-since", "--shallow-exclude"}, args[i]) {
-			i++ // its value
-		} else if !strings.HasPrefix(args[i], "-") {
-			return args[i+1:]
+// roughly is for what isn't written for bash. Then the words between the usual separators have to do.
+func roughly(text string, depth int) Found {
+	f := Found{Other: true, Push: pushes.MatchString(text)}
+	for _, part := range begins.Split(text, -1) {
+		args := strings.Fields(strings.NewReplacer(`"`, "", `'`, "", "`", "").Replace(part))
+		for len(args) > 0 && slices.Contains(before, args[0]) {
+			args = args[1:]
 		}
-	}
-	return nil
-}
-
-// toABranch finds what "git fetch" makes or moves, as in "main:other". A branch of a remote only says what is there.
-func toABranch(a string) bool {
-	_, to, both := strings.Cut(a, ":")
-	return both && !strings.HasPrefix(a, "-") && to != "" && !strings.HasPrefix(to, "//") && !strings.HasPrefix(to, "refs/remotes/")
-}
-
-func git(args []string) (f Found) {
-	odd := false // options in front can make git start other programs
-	i := 0
-	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		switch args[i] {
-		case "--no-pager", "-P", "--no-optional-locks", "--version", "--help":
-		case "-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env":
-			odd = true
-			setting := args[i] == "-c" || args[i] == "--config-env" // the others have a folder or a name after them, which can have any word in it
-			i++
-			if setting && i < len(args) && strings.Contains(args[i], "push") {
-				f.Push = true // such as an alias
-			}
-		default:
-			odd = true
-		}
-	}
-	if i >= len(args) {
-		f.Read, f.Other = !odd, odd
-		return f
-	}
-	sub, rest := args[i], args[i+1:]
-	f.Other = odd
-	switch sub {
-	case "push", "send-pack", "http-push":
-		f.Push = true
-	case "status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "ls-tree", "describe", "shortlog", "rev-list", "merge-base", "name-rev", "for-each-ref",
-		"grep", "reflog", "count-objects", "fetch", "ls-remote", "version", "help":
-		// These can write a file, or start another program
-		if starting(rest, "-O", unknown) || slices.ContainsFunc(rest, oddOption) || sub == "reflog" && has(rest, "expire", "delete", "drop", "write") {
-			f.Other = true
-		} else if sub == "fetch" && starting(rest, "--std") { // it reads there what comes where
-			f.Other = true
-		} else if sub == "fetch" && (starting(rest, "--refm") || slices.ContainsFunc(behindTheRemote(rest), toABranch)) {
-			f.Commit = true
-		} else {
-			f.Read = true
-		}
-	case "branch", "tag":
-		if first(rest) == "" || has(rest, "--list", "-l", "--contains", "--merged", "--no-merged", "--points-at") {
-			f.Read = true
-		} else {
-			f.Commit = true
-		}
-	case "remote", "stash", "worktree":
-		if has([]string{first(rest)}, "", "list", "show", "get-url") && !(sub == "stash" && first(rest) == "") {
-			f.Other = f.Other || starting(rest, "-O", unknown) || slices.ContainsFunc(rest, oddOption)
-			f.Read = !f.Other
-		} else if sub == "remote" {
-			f.Other = true
-		} else {
-			f.Work = sub == "stash"
-			f.Commit = sub == "worktree"
-		}
-	case "commit", "merge", "cherry-pick", "revert", "am", "pull", "commit-tree", "update-ref", "init", "notes":
-		f.Commit = true
-		f.Other = f.Other || sub == "init" && starting(rest, "--te", unknown) // with a template, it has settings that start something
-	case "rebase":
-		f.Commit = true
-		f.Other = f.Other || starting(rest, "-x", "--exec", "-i", "--interactive")
-	case "switch", "checkout":
-		f.Commit = starting(rest, "-c", "-C", "--create", "--force-create", "-b", "-B", "--orphan")
-		f.Work = !f.Commit
-	case "add", "rm", "mv", "restore", "reset", "clean", "apply":
-		f.Work = true
-	default:
-		f.Other = true
-	}
-	if f.Commit {
-		f.commits = append(f.commits, []string{"git", sub})
+		called := call(args, depth+1)
+		called.written(part)
+		f.and(called)
 	}
 	return f
 }
 
-func hub(args []string) Found {
-	what := strings.Join(args[:min(len(args), 2)], " ")
-	switch {
-	case what == "pr create":
-		return Found{PullRequest: true}
-	case what == "pr merge":
-		return Found{Merge: true}
-	case what == "release create" || what == "workflow run":
-		f := Found{Other: true}
-		f.deploying("gh", args[1])
-		return f
-	case first(args) == "api" && slices.ContainsFunc(args, func(a string) bool { return strings.HasSuffix(a, "/merge") || strings.HasSuffix(a, "/merges") }):
-		return Found{Merge: true}
-	}
-	return Found{Other: true}
-}
-
-// For each program, the words that go live. The first ones that aren't options are compared: "kubectl -n shop apply" has one in between.
-var tools = map[string][]string{
-	"terraform": {"apply", "destroy"}, "tofu": {"apply", "destroy"}, "terragrunt": {"apply", "destroy", "run-all"}, "pulumi": {"up", "update", "destroy"},
-	"cdk": {"deploy", "destroy", "publish-assets"}, "sst": {"deploy", "remove"}, "serverless": {"deploy", "remove"}, "sls": {"deploy", "remove"}, "sam": {"deploy", "delete", "sync"},
-	"kubectl": {"apply", "create", "delete", "replace", "patch", "edit", "scale", "set", "rollout", "run", "expose", "drain"},
-	"helm":    {"install", "upgrade", "uninstall", "rollback"}, "netlify": {"deploy"}, "wrangler": {"deploy", "publish", "rollback"}, "firebase": {"deploy"},
-	"fly": {"deploy", "launch", "scale"}, "flyctl": {"deploy", "launch", "scale"}, "railway": {"up", "deploy", "redeploy"}, "eb": {"deploy", "create", "terminate"},
-	"heroku": {"container:release", "releases:rollback", "pipelines:promote"}, "gcloud": {"deploy", "delete"}, "az": {"deploy", "up", "delete"}, "cap": {"deploy"},
-	"cdk-assets": {"publish"}, "skaffold": {"run", "deploy"}, "argocd": {"sync"},
-	"cargo": {"publish"}, "poetry": {"publish"}, "uv": {"publish"}, "hatch": {"publish"}, "twine": {"upload"}, "gem": {"push"}, "goreleaser": {"release"},
-	"npm": {"publish", "unpublish"}, "pnpm": {"publish", "deploy"}, "yarn": {"publish"}, "bun": {"publish"}, "lerna": {"publish"}, "changeset": {"publish"},
-}
-
-var changes = regexp.MustCompile(`^(create|update|delete|put|deploy|start|stop|terminate|run|publish|invoke|execute|send|modify|attach|detach|remove|register|deregister)(-|$)`)
-
-// deploys says whether this program goes live with these arguments, and which of them says so, besides the name of the program.
-func deploys(name string, args []string) (word string, ok bool) {
-	plain := []string{}
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
-			plain = append(plain, a)
+// hints finds what a text has of commands anywhere in it. It is for one where something runs that can't be read. When that is a command of git, a word is enough.
+func hints(text string, loose bool) (f Found) {
+	f.Push = pushes.MatchString(text) || loose && pushing.MatchString(text)
+	f.Commit = loose && saving.MatchString(text)
+	for _, part := range anywhere.Split(text, -1) {
+		args := strings.Fields(part)
+		for len(args) > 0 && slices.Contains(before, args[0]) {
+			args = args[1:]
 		}
-	}
-	at := plain[:min(len(plain), 4)]
-	// the first of the words that fits
-	one := func(words []string, fits func(string) bool) (string, bool) {
-		if i := slices.IndexFunc(words, fits); i >= 0 {
-			return words[i], true
-		}
-		return "", false
-	}
-	listed := func(a string) bool { return slices.Contains(tools[name], a) }
-	if word, ok := Uploads(name, args); ok {
-		return word, true
-	}
-	switch name {
-	case "make", "just", "task", "rake", "gulp", "grunt", "mage", "ant", "mvn", "gradle", "gradlew", "mvnw":
-		return one(plain, goesLive)
-	case "vercel":
-		return "", !has(at[:min(len(at), 1)], "dev", "build", "env", "ls", "list", "logs", "inspect", "whoami", "link", "pull", "help") && !has(args, "--help", "--version")
-	case "ansible-playbook":
-		return "", !has(args, "--check", "--syntax-check")
-	case "aws":
-		if len(at) > 1 && at[0] == "s3" {
-			return at[1], has(at[1:2], "sync", "cp", "rm", "mv", "rb", "mb")
-		}
-		if len(at) > 1 {
-			return one(at[1:], changes.MatchString)
-		}
-		return "", false
-	case "npm", "pnpm", "yarn", "bun":
-		if len(plain) > 1 && has(plain[:1], "run", "run-script", "rum") {
-			return plain[1], goesLive(plain[1])
-		}
-		if name == "yarn" || name == "pnpm" || name == "bun" { // They run a script without "run" too
-			script := first(plain)
-			return script, goesLive(script)
-		}
-	}
-	return one(at, listed)
-}
-
-// Programs that upload images, besides Docker and those that take the same words.
-var registries = map[string][]string{
-	"skopeo": {"copy", "sync", "delete"}, "crane": {"push", "copy", "cp", "append", "mutate", "rebase", "tag", "delete"}, "oras": {"push", "copy", "cp", "attach", "tag", "delete"},
-	"regctl": {"copy", "cp", "import", "mod", "put", "delete"}, "ko": {"build", "publish", "apply", "create", "resolve"}, "buildctl": nil,
-	"docker": nil, "podman": nil, "nerdctl": nil, "buildah": nil, "docker-compose": nil, "podman-compose": nil, "docker-buildx": nil, "buildx": nil,
-}
-
-// Uploads says whether an image or a part of it goes to a registry, and which word says so. All words count and not only the first ones, because there can
-// be any number of options with values before that one, and a build can push as well.
-func Uploads(name string, args []string) (word string, ok bool) {
-	words, known := registries[name]
-	if !known {
-		return "", false
-	}
-	for i, a := range args {
-		if a == "push" || slices.Contains(words, a) || a == "create" && slices.Contains(args[:i], "imagetools") ||
-			a == "--push" || strings.HasPrefix(a, "--push=") && a != "--push=false" {
-			return a, true
-		}
-		option, value, has := strings.Cut(a, "=")
-		if !has && i+1 < len(args) {
-			value = args[i+1]
-		}
-		if strings.HasPrefix(a, "-o") && a != "-o" { // such as -otype=registry
-			option, value = "-o", a[2:]
-		}
-		if slices.Contains([]string{"-o", "--output", "--cache-to", "--export-cache"}, option) && (strings.Contains(value, "registry") || strings.Contains(value, "push")) {
-			return a, true
-		}
-	}
-	return "", false
-}
-
-var (
-	pushes = regexp.MustCompile(`(?i)\bgit(\.exe)?\s([^;|&\n]*\s)?["']?push\b`)
-	begins = regexp.MustCompile(`[;|&\n{}()]+`)
-)
-
-// roughly is for what isn't written for bash. Then the words between the usual separators have to do.
-func roughly(text string) Found {
-	f := Found{Other: true, Push: pushes.MatchString(text)}
-	for _, part := range begins.Split(text, -1) {
-		args := strings.Fields(strings.NewReplacer(`"`, "", `'`, "", "`", "").Replace(part))
 		called := call(args, deepest)
 		called.written(part)
-		f.and(called)
+		f.more(called)
 	}
 	return f
 }

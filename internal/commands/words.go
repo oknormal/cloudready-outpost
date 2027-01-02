@@ -1,0 +1,378 @@
+package commands
+
+import (
+	"io"
+	"regexp"
+	"slices"
+	"strings"
+
+	"mvdan.cc/sh/v3/expand"
+	"mvdan.cc/sh/v3/syntax"
+)
+
+// What stands in a word for text that is only known when the command runs, such as "$x". For the parser of bash they are letters.
+const (
+	unknown = "\uE000" // any text: it can be an option, or several words. It is also in front of a word that begins with a wildcard.
+	named   = "\uE001" // any text that is no option and no other word, such as the name of a branch, or what comes behind other text in quotes
+)
+
+// unsure says that a word can turn out to be an option or several words.
+func unsure(a string) bool { return strings.Contains(a, unknown) }
+
+// hazy says that a part of a word isn't known.
+func hazy(a string) bool { return strings.ContainsAny(a, unknown+named) }
+
+// longestValue is how much of a variable is followed.
+const longestValue = 4096
+
+// scope is what a text says by itself about its words: which variables have the same value wherever they are in it, and what its commands write.
+type scope struct {
+	known map[string]expand.Variable
+	wrote map[*syntax.CmdSubst]string
+}
+
+// Words in front of names of variables that change these.
+var sets = []string{"read", "mapfile", "readarray", "printf", "getopts", "unset"}
+
+func newScope(file *syntax.File) *scope {
+	s := &scope{map[string]expand.Variable{}, map[*syntax.CmdSubst]string{}}
+	times := map[string]int{}
+	anything := false // another text runs here, and can set all of them
+	syntax.Walk(file, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.Assign:
+			if n.Name != nil && (!n.Naked || n.Value != nil) {
+				times[n.Name.Value]++
+				if n.Append || n.Index != nil {
+					times[n.Name.Value]++
+				}
+			}
+		case *syntax.WordIter:
+			if n.Name != nil {
+				times[n.Name.Value] += max(len(n.Items), 1)
+			}
+		case *syntax.CallExpr:
+			if len(n.Args) > 0 && (n.Args[0].Lit() == "eval" || n.Args[0].Lit() == "source" || n.Args[0].Lit() == ".") {
+				anything = true
+			}
+			if len(n.Args) > 0 && slices.Contains(sets, n.Args[0].Lit()) {
+				for _, w := range n.Args[1:] {
+					times[w.Lit()] += 2
+				}
+			}
+		}
+		return true
+	})
+	if anything {
+		return s
+	}
+	keep := func(name string, v expand.Variable) {
+		if times[name] == 1 && len(v.Str) < longestValue && len(strings.Join(v.List, " ")) < longestValue {
+			v.Set = true
+			s.known[name] = v
+		}
+	}
+	syntax.Walk(file, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.Assign:
+			switch {
+			case n.Name == nil || n.Naked && n.Value == nil:
+			case n.Array != nil:
+				var items []*syntax.Word
+				for _, e := range n.Array.Elems {
+					if e.Index != nil || e.Value == nil {
+						return true
+					}
+					items = append(items, e.Value)
+				}
+				keep(n.Name.Value, expand.Variable{Kind: expand.Indexed, List: s.words(items)})
+			default:
+				keep(n.Name.Value, expand.Variable{Kind: expand.String, Str: s.text(n.Value, expand.AssignValue)})
+			}
+		case *syntax.WordIter:
+			if n.Name != nil && len(n.Items) == 1 {
+				if all := s.words(n.Items); len(all) == 1 && !hazy(all[0]) {
+					keep(n.Name.Value, expand.Variable{Kind: expand.String, Str: all[0]})
+				}
+			}
+		}
+		return true
+	})
+	return s
+}
+
+// places are variables with a folder.
+var places = []string{"HOME", "PWD", "OLDPWD", "TMPDIR"}
+
+// Get is for expand, which asks for each variable here.
+func (s *scope) Get(name string) expand.Variable {
+	value := unknown
+	if v, ok := s.known[name]; ok {
+		return v
+	}
+	switch {
+	case name == "IFS":
+		return expand.Variable{}
+	case slices.Contains(places, name), strings.HasPrefix(name, "HOME "):
+		value = "/" + named
+	case len(name) == 1 && strings.Contains("?#$!", name):
+		value = named
+	}
+	return expand.Variable{Set: true, Kind: expand.String, Str: value}
+}
+
+// Each is for expand too, which needs none of them.
+func (s *scope) Each(func(string, expand.Variable) bool) {}
+
+func (s *scope) config() *expand.Config {
+	return &expand.Config{Env: s, CmdSubst: func(w io.Writer, c *syntax.CmdSubst) error {
+		_, err := io.WriteString(w, s.writes(c))
+		return err
+	}}
+}
+
+// writes is what a command in "$(…)" gives.
+func (s *scope) writes(c *syntax.CmdSubst) string {
+	text, done := s.wrote[c]
+	if !done {
+		s.wrote[c] = unknown // it can't be in itself, so this is only for the time until it is there
+		text, done = s.says(c.Stmts)
+		if text = strings.TrimRight(text, "\n"); !done || len(text) > longestValue {
+			text = unknown
+		}
+		s.wrote[c] = text
+	}
+	return text
+}
+
+// words are those of a command, in the way that it gets them, without the names of files for wildcards.
+func (s *scope) words(all []*syntax.Word) (args []string) {
+	for _, w := range all {
+		fields, err := expand.Fields(s.config(), &syntax.Word{Parts: s.plain(w.Parts, false, false)})
+		if err != nil {
+			args = append(args, unknown)
+			continue
+		}
+		if matching(w) && len(fields) > 0 {
+			fields[0] = unknown + fields[0]
+		}
+		args = append(args, fields...)
+	}
+	return args
+}
+
+// text is a word as the value of a variable, or with expand.Document what is in a here-document.
+func (s *scope) text(w *syntax.Word, as func(*expand.Config, *syntax.Word) (string, error)) string {
+	if w == nil {
+		return ""
+	}
+	text, err := as(s.config(), &syntax.Word{Parts: s.plain(w.Parts, true, false)})
+	if err != nil {
+		return unknown
+	}
+	return text
+}
+
+// plain puts unknown or named in place of each part that can't be worked out here. In quotes and behind other text, it can't become an option any more.
+func (s *scope) plain(parts []syntax.WordPart, whole, quoted bool) (all []syntax.WordPart) {
+	begun := false
+	for _, part := range parts {
+		lit, is := part.(*syntax.Lit)
+		whole = whole || is && strings.Contains(lit.Value, "{") && !quoted // which can make several words
+	}
+	for _, part := range parts {
+		stands := unknown
+		if begun && quoted && !whole {
+			stands = named
+		}
+		switch p := part.(type) {
+		case *syntax.Lit:
+			begun = begun || p.Value != ""
+		case *syntax.SglQuoted:
+			begun = begun || p.Value != ""
+		case *syntax.DblQuoted:
+			inner := s.plain(p.Parts, whole, true)
+			if begun && !whole {
+				for i, one := range inner {
+					if l, is := one.(*syntax.Lit); is && l.Value == unknown {
+						inner[i] = &syntax.Lit{Value: named}
+					}
+				}
+			}
+			for _, one := range inner {
+				l, is := one.(*syntax.Lit)
+				begun = begun || is && l.Value != "" && l.Value != unknown
+			}
+			part = &syntax.DblQuoted{Dollar: p.Dollar, Parts: inner}
+		case *syntax.ParamExp:
+			if !s.follows(p) {
+				part = &syntax.Lit{Value: stands}
+			} else if !quoted && !whole && p.Param != nil && strings.Contains(s.Get(p.Param.Value).Str, "/"+named) {
+				part = &syntax.Lit{Value: unknown}
+			}
+		case *syntax.CmdSubst:
+			if text := s.writes(p); text == unknown {
+				part = &syntax.Lit{Value: stands}
+			} else if !quoted && !whole && strings.Contains(text, "/"+named) {
+				part = &syntax.Lit{Value: unknown}
+			}
+		case *syntax.ArithmExp:
+			part = &syntax.Lit{Value: named}
+		case *syntax.ProcSubst:
+			part = &syntax.Lit{Value: "/dev/fd/" + named}
+		}
+		all = append(all, part)
+	}
+	return all
+}
+
+// follows says that the value of "$x" or "${x…}" comes from what is known here.
+func (s *scope) follows(p *syntax.ParamExp) bool {
+	if p.Param == nil || p.Excl || p.NestedParam != nil || p.Flags != nil {
+		return false
+	}
+	if _, ok := s.known[p.Param.Value]; ok {
+		return true
+	}
+	if p.Exp != nil && p.Index == nil { // what is used when there is a value
+		return p.Exp.Op == syntax.AlternateUnset || p.Exp.Op == syntax.AlternateUnsetOrNull
+	}
+	return p.Exp == nil && p.Index == nil && p.Slice == nil && p.Repl == nil && p.Names == 0 && !p.Length && !p.Width && !p.IsSet && s.Get(p.Param.Value).Str != unknown
+}
+
+// matching says that the names of files come in place of a word, and the first can begin with anything: in a folder with a file "-Osh", "git grep -e x *" runs sh.
+func matching(w *syntax.Word) bool {
+	for _, part := range w.Parts {
+		switch part := part.(type) {
+		case *syntax.Lit:
+			return part.Value != "" && (part.Value[0] == '*' || part.Value[0] == '?' || part.Value[0] == '[' && strings.Contains(part.Value, "]"))
+		case *syntax.SglQuoted:
+			if part.Value != "" {
+				return false
+			}
+		case *syntax.DblQuoted:
+			if len(part.Parts) > 0 {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// short are programs of the system that write one line that doesn't begin with "-", however they are called.
+var short = []string{"uname", "nproc", "whoami", "hostname", "arch"}
+
+// says is what commands write, when that is clear before they run.
+func (s *scope) says(all []*syntax.Stmt) (text string, known bool) {
+	var b strings.Builder
+	for _, one := range all {
+		part, ok := s.said(one)
+		if !ok {
+			return "", false
+		}
+		b.WriteString(part)
+	}
+	return b.String(), true
+}
+
+func (s *scope) said(one *syntax.Stmt) (text string, known bool) {
+	given, has := "", false // its input
+	for _, r := range one.Redirs {
+		switch r.Op {
+		case syntax.Hdoc, syntax.DashHdoc:
+			given, has = s.text(r.Hdoc, expand.Document), true
+		case syntax.WordHdoc:
+			given, has = s.text(r.Word, expand.Literal)+"\n", true
+		case syntax.RdrIn, syntax.DplIn:
+			return "", false
+		default:
+			if r.N == nil || r.N.Value == "1" { // it goes elsewhere
+				return "", true
+			}
+		}
+	}
+	switch c := one.Cmd.(type) {
+	case *syntax.Block:
+		return s.says(c.Stmts)
+	case *syntax.Subshell:
+		return s.says(c.Stmts)
+	case *syntax.BinaryCmd:
+		if c.Op == syntax.AndStmt || c.Op == syntax.OrStmt {
+			return s.says([]*syntax.Stmt{c.X, c.Y})
+		}
+	case *syntax.CallExpr:
+		if len(c.Args) == 0 {
+			return "", true
+		}
+		args := s.words(c.Args)
+		if len(args) == 0 {
+			return "", false
+		}
+		rest := args[1:]
+		switch {
+		case args[0] == "cd" || args[0] == "true" || args[0] == "set" || args[0] == "export":
+			return "", true
+		case args[0] == "echo":
+			for len(rest) > 0 && echoes.MatchString(rest[0]) {
+				rest = rest[1:]
+			}
+			return strings.ReplaceAll(strings.Join(rest, " "), `\n`, "\n") + "\n", true
+		case args[0] == "printf":
+			return printed(rest), true
+		case args[0] == "cat" && has && len(values(rest)) == 0:
+			return given, true
+		case args[0] == "which" && len(rest) == 1, args[0] == "command" && len(rest) == 2 && rest[0] == "-v", args[0] == "type" && len(rest) == 2 && strings.EqualFold(rest[0], "-p"):
+			return rest[len(rest)-1], true
+		case args[0] == "pwd", args[0] == "mktemp" && len(values(rest)) == 0:
+			return "/" + named, true
+		case slices.Contains(short, args[0]), args[0] == "date" && !slices.ContainsFunc(rest, func(a string) bool { return !dates.MatchString(a) }):
+			return named, true
+		case args[0] == "git" && oneName.MatchString(strings.Join(rest, " ")):
+			return named, true
+		case args[0] == "git" && onePath.MatchString(strings.Join(rest, " ")):
+			return "/" + named, true
+		}
+	}
+	return "", false
+}
+
+var (
+	echoes = regexp.MustCompile(`^-[neE]+$`)
+	dates  = regexp.MustCompile(`^(-u|\+[%\w].*)$`)
+	// What makes git write one name or one hash
+	oneName = regexp.MustCompile(`^(branch --show-current|merge-base( [\w/.][\w/.~^@{}-]*){2}|rev-parse( (--abbrev-ref|--short(=\d+)?|--verify|-q|[\w/.][\w/.~^@{}-]*))+)$`)
+	onePath = regexp.MustCompile(`^rev-parse( (--show-toplevel|--git-dir|--git-common-dir|-q))+$`)
+)
+
+// printed is what printf makes of its words.
+func printed(args []string) string {
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) == 0 {
+		return ""
+	}
+	format, rest := strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\"`, `"`).Replace(args[0]), args[1:]
+	var b strings.Builder
+	for {
+		used := false
+		b.WriteString(slots.ReplaceAllStringFunc(format, func(at string) string {
+			if at == "%%" {
+				return "%"
+			}
+			if len(rest) == 0 {
+				return ""
+			}
+			one := rest[0]
+			rest, used = rest[1:], true
+			return one
+		}))
+		if len(rest) == 0 || !used || b.Len() > longestValue {
+			return b.String()
+		}
+	}
+}
+
+var slots = regexp.MustCompile(`%(%|[-+ #0-9.]*[a-zA-Z])`)

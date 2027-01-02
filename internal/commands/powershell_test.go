@@ -123,6 +123,115 @@ func TestLookPowerShell(t *testing.T) {
 	}
 }
 
+// An expression can run anything in PowerShell, and a variable of a drive is a function or a file.
+func TestExpressionsOfPowerShell(t *testing.T) {
+	for command, want := range map[string]string{
+		"$null -eq $ExecutionContext.InvokeCommand.InvokeScript('python x.py')":         "other",
+		"1 -eq $ExecutionContext.InvokeCommand.InvokeScript('python x.py')":             "other",
+		"'a' -replace 'a', $ExecutionContext.InvokeCommand.InvokeScript('python x.py')": "other",
+		"$null -eq $ExecutionContext.InvokeCommand.\"InvokeScript\"('python x.py')":     "other",
+		"$null -eq [Diagnostics.Process]::Start('python','x.py')":                       "other",
+		"echo $ExecutionContext.InvokeCommand.InvokeScript('python x.py')":              "read other",
+		"$null -eq $ExecutionContext.InvokeCommand.InvokeScript('git push')":            "push other",
+		"$ExecutionContext.InvokeCommand | % 'InvokeScript' 'python x.py'":              "other",
+		"$x -eq (& python x.py)":                    "other",
+		"$x = $y = python x.py":                     "other",
+		"$a[$(python x.py)]":                        "other",
+		"\"$(python x.py)\"":                        "other",
+		"foreach ($f in python x.py) { $f }":        "other",
+		"$alias:git = '.\\x.ps1'":                   "other",
+		"$function:git = 'python x.py'":             "other",
+		"$function:git = 'python x.py'; git log":    "read other",
+		"${function:git} = 'python x.py'; git log":  "read other",
+		"${C:.git\\config} = $x":                    "other",
+		"$env:GIT_PAGER = 'python x.py'; git log":   "read other",
+		"python = x.py":                             "other",
+		"git log\rpython x.py":                      "read other",
+		"git log\u2028python x.py":                  "read other",
+		"git log $x.y":                              "other",
+		"git log \"$x\"":                            "other",
+		"git log \"$('--output=x')\"":               "other",
+		"git log $('--output=x')":                   "other",
+		"git log @('--output=x')":                   "other",
+		"git log ('--output=x')":                    "other",
+		"git log ('--out' + 'put=x')":               "other",
+		"git fetch ('--upload-pack=./x.sh','.')":    "other",
+		"git fetch \"$('--upload-pack=./x.sh')\" x": "other",
+		"git log --format=\"%h $x\"":                "read",
+
+		"$x -eq 0":                           "",
+		"$x -ne $null -and $y -notmatch 'a'": "",
+		"-not $x":                            "",
+		"!$x":                                "",
+		"$a = 'b'":                           "",
+		"$global:a = 1":                      "",
+		"$a = $env:PATH":                     "",
+		"$a = @{b = 1}":                      "",
+		"$a = 'b', 'c'":                      "",
+		"$a = \"$b c\"":                      "",
+		"if ($x) { git status }":             "read",
+		"if ($LASTEXITCODE -ne 0) { git status }": "read",
+		"if ($a.Count -gt 1) { git status }":      "read",
+		"foreach ($i in $all) { git add $i }":     "work",
+		"foreach ($i in 1..3) { git status }":     "read",
+		"foreach ($i in 'a', 'b') { git status }": "read",
+		"while (-not $done) { git status }":       "read",
+	} {
+		if got := LookPowerShell(command).String(); got != want {
+			t.Errorf("%q is %q, and not %q", command, got, want)
+		}
+	}
+}
+
+// What is started in a way that can't be read, and what cmd.exe gets.
+func TestHiddenInPowerShell(t *testing.T) {
+	for command, want := range map[string]string{
+		"'git push origin main' | iex":                   "push other",
+		"Write-Output 'npm publish' | Invoke-Expression": "deploy other",
+		"$c = 'git push'; iex $c":                        "push other",
+		"$c = 'git '; $c += 'push'; iex $c":              "other",
+		"$g = \"git\"; & $g push":                        "push",
+		"$g = 'git'; $g = 'npm'; & $g push":              "push other",
+		"foreach ($g in 'git', 'gh') { & $g push }":      "push other",
+		"&('git') push":                                  "push",
+		"& ( \"git\" ) push origin main":                 "push",
+		"&(Get-Command git) push":                        "push other",
+		"Set-Alias g git; g push":                        "push other",
+		"function p { git $args }; p push":               "push other",
+		"& ([scriptblock]::Create('git push'))":          "push other",
+		"'git push' | cmd":                               "push other",
+		"'git push' | pwsh -Command -":                   "push other",
+		"cmd /q/c git push":                              "push other",
+		"cmd/c git push":                                 "push other",
+		"cmd.exe/c git push":                             "push other",
+		"cmd /cgit push":                                 "push other",
+		"cmd /v:on /c git push":                          "push other",
+		"cmd /k git push":                                "push other",
+		"cmd /c \"@git push\"":                           "push other",
+		"cmd /c \"if 1==1 git push\"":                    "push other",
+		"cmd /c \"if exist package.json npm publish\"":   "deploy other",
+		"cmd /c \"if not errorlevel 1 npm publish\"":     "deploy other",
+		"cmd /c \"for %i in (a b) do npm publish %i\"":   "deploy other",
+		"npx.ps1 cdk deploy":                             "deploy other",
+		"npx wrangler@latest deploy":                     "deploy other",
+		"dotnet nuget push x.nupkg":                      "deploy other",
+		"nuget push x.nupkg":                             "deploy other",
+		"Write-S3Object -BucketName x -File y":           "deploy other",
+
+		"& $tool test":                           "other",
+		"& $tool build; git commit -m 'say why'": "commit other",
+		"iex $c":                                 "other",
+		"'git status' | cmd":                     "other",
+		"$x.Invoke()":                            "other",
+		"cmd /c \"if exist a.txt del a.txt\"":    "other",
+		"cmd /c echo git push":                   "read other",
+	} {
+		if got := LookPowerShell(command).String(); got != want {
+			t.Errorf("%q is %q, and not %q", command, got, want)
+		}
+	}
+}
+
 // Git Bash runs these on Windows too.
 func TestLookFromBashOnWindows(t *testing.T) {
 	defer func(was bool) { onWindows = was }(onWindows)
@@ -144,7 +253,7 @@ func TestLookFromBashOnWindows(t *testing.T) {
 
 // Nothing of any of these may make it stop or panic.
 func FuzzLookPowerShell(f *testing.F) {
-	for _, s := range []string{"git push", "'", `"$(`, "@'\n", "@\"\n$(\n\"@", "`", "<#", "${", "> ", "& ", "$x +=", "cmd /c", "pwsh -e", "start", "$(\")"} {
+	for _, s := range []string{"git push", "'", `"$(`, "@'\n", "@\"\n$(\n\"@", "`", "<#", "${", "> ", "& ", "$x +=", "cmd /c", "pwsh -e", "start", "$(\")", "&(", "@{a = ", "cmd/", "'x' | iex", "$a.b("} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) { LookEither(text) })
