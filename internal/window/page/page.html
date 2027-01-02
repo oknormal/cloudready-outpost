@@ -143,6 +143,7 @@ nav small { font-weight: 700; }
 .page > .question { padding: 0 var(--side) 8px; }
 .right > .ask { flex: none; margin: 12px var(--side) 16px; padding: 14px 16px; border-radius: 8px; }
 .right > .ask .btn { flex: none; }
+.right > .text { flex: none; justify-items: stretch; }
 .right > .set { flex: none; padding: 12px var(--side); border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (forced-colors: active) { header .status i, .wrong i, .kind i { forced-color-adjust: none; } input[type='checkbox'] { appearance: auto; } }
@@ -814,7 +815,7 @@ nav small { font-weight: 700; }
         return el('button', { type: 'button', key: id, class: mark && 'held', 'aria-current': id === page && 'page', disabled: !!q, press: () => turn(id) }, one.name, mark && el('small', { class: 'held' }, mark));
       })),
       el('div', { key: 'right', class: 'right' }, q ? el('div', { class: 'page', key: 'question', tabindex: '-1' }, asks(q))
-        : [el('div', { class: 'page', key: page + productFor, tabindex: '-1' }, page === 'folders' && productBreadcrumbs(s), open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
+        : [el('div', { class: 'page', key: page + productFor, tabindex: '-1' }, page === 'folders' && productBreadcrumbs(s), open.title?.() !== null && el('h1', {}, open.title?.() || open.name), open.parts()), s.wrong && el('div', { class: 'text', key: 'unsaved' }, wrong(s.wrong)), s.restart && page !== 'general' && offer(s.restart, s.locked)]),
     ];
   }
 

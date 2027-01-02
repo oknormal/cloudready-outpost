@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -391,6 +392,35 @@ func TestQuestionsInTheSettings(t *testing.T) {
 }
 
 // Both windows are gone then, so the person hears why in another way.
+func TestAChangeThatCanNotBeSaved(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p, f := withFrame()
+		p.hands.Control = nobody(t)
+		p.comes(window.Open{Settings: true})
+		p.act(window.Apart, window.Action{Do: window.Stop, ID: "start_1"})
+		if got := f.settings().Wrong; got != "" {
+			t.Error("an agent that ended just now is no mistake in the settings:", got)
+		}
+		p.act(window.Apart, window.Action{Do: window.Limit, Value: "1000"})
+		if got := f.settings().Wrong; !strings.HasPrefix(got, "That couldn’t be saved: ") {
+			t.Errorf("it goes back without a word: %q", got)
+		}
+		p.act(window.Apart, window.Action{Do: window.LookAgain})
+		if f.settings().Wrong == "" {
+			t.Error("nobody pressed anything since")
+		}
+		p.act(window.Apart, window.Action{Do: window.Limit, Value: "4"})
+		if got := f.settings().Wrong; got != "" {
+			t.Error(got)
+		}
+		p.act(window.Apart, window.Action{Do: window.Limit, Value: "1000"})
+		f.turns(window.Apart, false)
+		if got := f.settings().Wrong; got != "" {
+			t.Error("it is there when the settings open again:", got)
+		}
+	})
+}
+
 func TestSettingsCanNotOpen(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p, f := withFrame()

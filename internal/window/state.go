@@ -257,6 +257,8 @@ type Settings struct {
 	Shared  string   `json:"shared,omitempty"`
 	// FolderWrong is why a request to disconnect a product failed.
 	FolderWrong string `json:"folderWrong,omitempty"`
+	// Wrong is why the last change couldn't be saved. What has a text of its own for that, such as FolderWrong, isn't here.
+	Wrong string `json:"wrong,omitempty"`
 	// Moves are projects that moved into the folder of their product, and that can move back.
 	Moves []Moved `json:"moves,omitempty"`
 	// Refused are websites that agents couldn't open. The person can add each to the list.

@@ -6,6 +6,7 @@ import { all, open, text } from './dom.mjs';
 const { settings } = JSON.parse(readFileSync(new URL('products-state.json', import.meta.url), 'utf8'));
 const agent = (id, more) => ({ id, name: id, doing: { text: 'Working' }, chat: true, ...more });
 const home = (agents, more) => ({ name: 'sam-desktop', line: '', status: { text: 'Connected' }, products: [{ name: 'Shop', agents }], settings: structuredClone(settings), ...more });
+const browser = (other) => ({ use: { id: 'browser', label: 'Use', value: 'on', values: [] }, preferred: { label: 'Preferred', value: 'other', values: [{ value: 'other', label: 'Other' }] }, about: [{ value: 'other', text: '' }], other });
 const apart = (more) => ({ ...home([]), settings: { ...structuredClone(settings), ...more } });
 /** The last button of each row in a list. */
 const last = (w, name) => all(w.root).filter((n) => n.nodeType === 1 && n.className.split(' ').includes(name)).map((n) => all(n).filter((one) => one.nodeName === 'BUTTON').at(-1)).filter(Boolean);
@@ -162,18 +163,30 @@ const last = (w, name) => all(w.root).filter((n) => n.nodeType === 1 && n.classN
 
 { // The text about another browser
   const w = open(true), saved = 'Firefox on port 9222';
-  const browser = (other) => apart({ folders: [], browser: { use: { id: 'browser', label: 'Use', value: 'on', values: [] }, preferred: { label: 'Preferred', value: 'other', values: [{ value: 'other', label: 'Other' }] }, about: [{ value: 'other', text: '' }], other } });
+  const typed = (other) => apart({ folders: [], browser: browser(other) });
   const area = () => all(w.root).find((n) => n.nodeName === 'TEXTAREA');
-  w.page.state(browser(saved));
+  w.page.state(typed(saved));
   w.page.open({ page: 'browser' });
   w.acts();
   area().change(`${saved} `);
-  w.page.state(browser(saved));
+  w.page.state(typed(saved));
   assert.equal(area().value, `${saved} `, 'the next word is glued to this one');
   area().change(`${saved} with a profile `);
   w.click(w.button('Save'));
   assert.deepEqual(w.acts(), [`set other-browser ${saved} with a profile`]);
   assert.ok(w.button('Save'));
-  w.page.state(browser(`${saved} with a profile`));
+  w.page.state(typed(`${saved} with a profile`));
   assert.ok(!w.button('Save'), 'it is saved');
+}
+
+{ // A change that couldn't be saved is said on each page
+  const w = open(true), why = 'That couldn’t be saved: the disk is full.';
+  w.page.state(apart({ wrong: why, browser: browser() }));
+  w.page.open({});
+  for (const page of ['General', 'Products', 'Agents', 'Permissions', 'Browser']) {
+    w.click(w.button(page));
+    assert.ok(text(w.root).includes(why), page);
+  }
+  w.page.state(apart({ browser: browser() }));
+  assert.ok(!text(w.root).includes(why));
 }

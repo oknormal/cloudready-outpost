@@ -51,6 +51,7 @@ type panel struct {
 	wrong       string // why the text about the other browser wasn't taken, until something else is pressed
 	unfit       string // the same for what was typed about an agent
 	folderWrong string // why a product could not be disconnected
+	unsaved     string // why any other change of the settings failed
 }
 
 // side is what one of the windows asks.
@@ -97,7 +98,7 @@ func (p *panel) draw() {
 		s.Question = p.state.Settings.Split()
 	}
 	s.Settings.Question, s.Settings.FolderWrong = p.settings.question(), p.folderWrong
-	s.Settings.Browser.Wrong, s.Settings.Agents.Wrong = p.wrong, p.unfit
+	s.Settings.Browser.Wrong, s.Settings.Agents.Wrong, s.Settings.Wrong = p.wrong, p.unfit, p.unsaved
 	p.window.Show(s)
 }
 
@@ -305,7 +306,7 @@ func (p *panel) act(in window.Which, a window.Action) {
 	if a.Do == window.LookAgain { // nobody pressed that
 		return
 	}
-	if p.wrong, p.unfit, p.folderWrong = "", "", ""; err != nil { // what was typed is still there, so the page says it
+	if p.wrong, p.unfit, p.folderWrong, p.unsaved = "", "", "", ""; err != nil { // what was typed is still there, so the page says it
 		first, size := utf8.DecodeRuneInString(err.Error())
 		why := string(unicode.ToUpper(first)) + err.Error()[size:] + "."
 		switch {
@@ -315,6 +316,8 @@ func (p *panel) act(in window.Which, a window.Action) {
 			p.folderWrong = why
 		case a.Do == window.AddAgent, a.Do == window.TurnOn, a.Do == window.TestAgent:
 			p.unfit = why
+		case slices.Contains([]window.Do{window.Set, window.SetFor, window.AsOthers, window.Limit, window.AddSite, window.TurnOff, window.RemoveAgent, window.MakeDefault}, a.Do):
+			p.unsaved = "That couldn’t be saved: " + err.Error() + "."
 		}
 	}
 	p.draw() // the window goes on with what counts, also when nothing came of it
@@ -335,7 +338,7 @@ func (p *panel) shown(in window.Which, open bool) {
 		p.alone, p.home = false, false
 	} else {
 		p.from = window.Small
-		p.wrong, p.unfit, p.folderWrong = "", "", ""
+		p.wrong, p.unfit, p.folderWrong, p.unsaved = "", "", "", ""
 	}
 	p.draw()
 	p.mu.Unlock()
