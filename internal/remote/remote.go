@@ -638,8 +638,8 @@ func onHub(address string) (string, error) {
 	host, path := "", ""
 	if u, err := url.Parse(address); err == nil && strings.Contains(address, "://") {
 		host, path = u.Hostname(), u.Path
-	} else if at := strings.Index(address, ":"); at > 0 {
-		host, path = address[strings.Index(address, "@")+1:at], address[at+1:]
+	} else if before, after, ok := strings.Cut(address, ":"); ok {
+		host, path = before[strings.LastIndex(before, "@")+1:], after
 	}
 	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
 	owner, name, ok := strings.Cut(path, "/")

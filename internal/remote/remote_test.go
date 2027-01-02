@@ -598,3 +598,19 @@ func TestPullRequests(t *testing.T) {
 		t.Error("no number")
 	}
 }
+
+// An agent can write any address into a repository. An odd one is an error of that call, and nothing else.
+func TestOddAddressOnHub(t *testing.T) {
+	for address, want := range map[string]string{
+		"git@github.com:sam/shop.git": "github.com/sam/shop", "github.com:sam/shop": "github.com/sam/shop", "ssh://git@github.com/sam/shop.git": "github.com/sam/shop",
+		"https://sam:pw@github.com/sam/shop.git": "github.com/sam/shop", "github.com:a@b/c.git": "", "git@github.com:a:b@c/d": "", ":": "", "@:": "", "": "",
+	} {
+		if got, err := onHub(address); got != want || (err == nil) != (want != "") {
+			t.Errorf("%s: %q %v", address, got, err)
+		}
+	}
+	r := set(t, func(r *try) { hub.Git(t, r.folder, "remote", "add", "odd", "github.com:a@b/c.git") })
+	if _, err := r.Merge(t.Context(), "", "odd", 1, ""); err == nil {
+		t.Error("it was taken")
+	}
+}
