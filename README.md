@@ -387,7 +387,7 @@ An agent of yours keeps the permissions that it started with. What you take away
 
 This is what every agent is told first, before the messages of its chat. It has two parts: yours, which you write in CloudReady, and Outpost's, which you can read with `outpost prompt`.
 
-**Your part** is one text for this computer, of up to 4,000 characters. Tell agents what it has and what they can try, such as "This computer has an RTX 4090. Use it for training and for rendering videos." You change it in CloudReady, in the settings of a product under Outposts. CloudReady keeps it and sends it with each agent that it starts here. Outpost doesn't store it.
+**Your part** is one text for this computer, of up to 4,000 characters. Tell agents what it has and what they can try, such as "This computer has an RTX 4090. Use it for training and for rendering videos." You change it in CloudReady, in the settings of a product under Outposts. CloudReady keeps it and sends it with each agent that it starts here. Outpost doesn't store it, but agents write what they were told into the record of their session: see [Files](#files).
 
 - **It is for all agents here**, in every product, yours and those of others.
 - **Everyone who can use this Outpost can read it** in CloudReady, in every product. Don't put passwords or keys in it.
@@ -581,6 +581,8 @@ Run `outpost help` for all commands and options.
 The folder contains the settings, the credential for CloudReady and a local log. After an update, the settings of an earlier form are kept beside them: `settings-2.json` from Outpost 0.3, and `settings-3.json` from 0.4 and 0.5. Projects that you moved are listed in `moves.json`, so that you can undo it. `browser` has a profile for each product whose agents used Chrome Debugger. It is deleted when the product is disconnected, or when this computer is logged out. `update.json` has what Outpost knows about a newer version. While an update is prepared, its files are in a folder `.outpost-<version>` beside the program. Only your user account can read the credential. On Windows it is also encrypted.
 
 On Linux, `~/.cache/cloudready-outpost` has the [Docker](#docker) of the agents and their images. You can delete it while no agent runs.
+
+Agents keep their own record of each session, with what was said in the chat, what they ran and what they read, also for agents of others: Claude Code in `~/.claude/projects`, and Codex in `~/.codex/sessions`. Claude Code deletes its own after 30 days, or after the days that you set as `cleanupPeriodDays` in `~/.claude/settings.json`. Codex keeps them. Outpost deletes none of these files, also not when it is uninstalled. CloudReady can't delete them either.
 
 ## Building from source
 

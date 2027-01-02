@@ -637,6 +637,66 @@ func TestTheSettingsOfClaudeCode(t *testing.T) {
 	}
 }
 
+// Claude Code deletes old sessions as it does in a terminal. Those of the person are in the same folder, so never earlier than they want.
+func TestOldSessionsGo(t *testing.T) {
+	r := computer(t, false)
+	for content, want := range map[string]int{"": 30, "{}": 30, `{"cleanupPeriodDays":365}`: 365, `{"cleanupPeriodDays":7,"model":"opus"}`: 7,
+		`{"cleanupPeriodDays":"365"}`: 0, `{"cleanupPeriodDays":0}`: 0, `{"cleanupPeriodDays":-1}`: 0, `{"cleanupPeriodDays":null}`: 0, `{"cleanupPeriodDays":365`: 0} {
+		if content != "" {
+			r.write(".claude/settings.json", content)
+		} else if err := os.Remove(filepath.Join(r.home, ".claude", "settings.json")); err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		if _, err := arguments(r.job, dir, "", "", false); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := strings.Contains(string(data), fmt.Sprintf(`"cleanupPeriodDays":%d`, want))
+		if want == 0 {
+			has = !strings.Contains(string(data), "cleanupPeriodDays")
+		}
+		if !has {
+			t.Errorf("%q: %s", content, data)
+		}
+	}
+}
+
+func TestTheSessionOfAnAgentThatWaitsStays(t *testing.T) {
+	r := computer(t, false)
+	const id = "0b6f1f6e-6a0c-4c0e-9d0e-0123456789ab"
+	old := time.Now().Add(-40 * 24 * time.Hour)
+	age := func(path string) time.Duration {
+		info, err := os.Stat(filepath.Join(r.home, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return time.Since(info.ModTime())
+	}
+	mine, other := ".claude/projects/-dev-shop/"+id+".jsonl", ".claude/projects/-dev-shop/1b6f1f6e-6a0c-4c0e-9d0e-0123456789ab.jsonl"
+	for _, one := range []string{mine, other, "elsewhere"} {
+		r.write(one, "{}")
+		if err := os.Chtimes(filepath.Join(r.home, one), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if runtime.GOOS != "windows" { // an agent made this one
+		os.Mkdir(filepath.Join(r.home, ".claude/projects/-dev-other"), 0o700)
+		if err := os.Symlink(filepath.Join(r.home, "elsewhere"), filepath.Join(r.home, ".claude/projects/-dev-other", id+".jsonl")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stillThere("*")
+	stillThere("")
+	stillThere(id)
+	if age(mine) > time.Hour || age(other) < 24*time.Hour || age("elsewhere") < 24*time.Hour {
+		t.Error(age(mine), age(other), age("elsewhere"))
+	}
+}
+
 func TestPermissions(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {
 		r := computer(t, boxed)

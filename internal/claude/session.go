@@ -409,6 +409,8 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 	odd := time.NewTimer(time.Hour) // since when it may wait for something unknown
 	odd.Stop()
 	defer odd.Stop()
+	daily := time.NewTicker(12 * time.Hour) // twice, for who keeps sessions for one day
+	defer daily.Stop()
 	patient := cmp.Or(s.runner.Grace, grace)
 	known := func() { // it goes on
 		odd.Stop()
@@ -562,7 +564,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					if s.managed != nil {
 						s.managed.model = m.Model
 					}
-					if err := gone(s.written); err != nil { // it has the starting prompt in it, which is kept on no disk
+					if err := gone(s.written); err != nil { // it has the starting prompt in it, which Outpost doesn't store
 						s.Host.Log("The file with its instructions is still there: %v", err)
 					}
 					if s.id != m.Session { // told again with each turn
@@ -745,6 +747,8 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				case <-ctx.Done():
 				}
 			})
+		case <-daily.C:
+			stillThere(cmp.Or(s.id, s.resume))
 		case <-odd.C:
 			if left := s.holds(patient); left > 0 {
 				odd.Reset(left)

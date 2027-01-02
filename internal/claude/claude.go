@@ -188,7 +188,7 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 		return keep.InstructionsWithTurns(job, s.Found, s.Project.Now(), s.Box, s.Page != nil, s.managed != nil)
 	}
 	text, bare := keep.WithPrompt(s.Job, outposts(s.Job)), s.Job
-	bare.Settings.Prompt, bare.Browser.Instructions = "", "" // Claude Code writes down what is said to it, and what CloudReady keeps is on no disk
+	bare.Settings.Prompt, bare.Browser.Instructions = "", "" // it has them from its start, and writes down what it is told
 	s.about = outposts(bare)
 	if of := s.OfProject(s.Project.Now()); of != "" {
 		text += "\n" + of + "\n"

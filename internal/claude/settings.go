@@ -2,11 +2,15 @@ package claude
 
 import (
 	"encoding/json/v2"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
@@ -37,6 +41,7 @@ type settingsFile struct {
 	// How long that question waits. Otherwise Claude Code takes it back after 5 minutes.
 	DialogExpiry string      `json:"dialogExpiry"`
 	Permissions  permissions `json:"permissions"`
+	CleanupDays  int         `json:"cleanupPeriodDays,omitzero"`
 	Sandbox      struct {
 		Enabled bool `json:"enabled"`
 	} `json:"sandbox"`
@@ -57,7 +62,7 @@ type permissions struct {
 // isn't in here comes to it as well: see decide.
 func settingsFor(job agents.Job) settingsFile {
 	boxed := job.Sandbox != protocol.SandboxOff
-	s := settingsFile{DisableAllHooks: true, DialogExpiry: "never", Permissions: permissions{
+	s := settingsFile{DisableAllHooks: true, DialogExpiry: "never", CleanupDays: cleanupDays(), Permissions: permissions{
 		DefaultMode: "default", DisableBypass: "disable", DisableAuto: "disable", BlockReads: boxed, BlockWrites: boxed,
 		Allow: []string{}, Ask: []string{"Bash", "PowerShell", "Monitor"}, Deny: []string{"AskUserQuestion"},
 	}}
@@ -85,6 +90,46 @@ func settingsFor(job agents.Job) settingsFile {
 		s.Permissions.Deny = append(s.Permissions.Deny, "WebFetch", "WebSearch")
 	}
 	return s
+}
+
+// cleanupDays is after how many days Claude Code deletes old sessions. It has no number of its own without the settings of the person, and then keeps all of them
+// for good. Theirs from terminals are in the same folder, so it has to be their number. It is 0, which deletes nothing, when that can't be read.
+func cleanupDays() int {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return 0
+	}
+	has := struct {
+		Days int `json:"cleanupPeriodDays"`
+	}{30} // what it is in Claude Code when they chose none
+	data, err := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return has.Days
+	}
+	if err != nil || json.Unmarshal(data, &has) != nil {
+		return 0
+	}
+	return max(has.Days, 0)
+}
+
+var isSession = regexp.MustCompile(`^[0-9a-f-]{36}$`)
+
+// stillThere keeps Claude Code from deleting the session of an agent that is here. It goes by when something was last written there, and an agent can wait for a
+// message for longer than that. Without its session it couldn't go on after a change of its settings or tools.
+func stillThere(session string) {
+	home, err := os.UserHomeDir()
+	if err != nil || !isSession.MatchString(session) {
+		return
+	}
+	root, err := os.OpenRoot(filepath.Join(home, ".claude", "projects")) // agents can write there, so a link leads nowhere else
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	files, _ := fs.Glob(root.FS(), "*/"+session+".jsonl")
+	for _, file := range files {
+		root.Chtimes(file, time.Time{}, time.Now())
+	}
 }
 
 // below is how the rule for files in a folder begins. It starts with two slashes: with one, it would be the folder of the settings file. For a name that has a
