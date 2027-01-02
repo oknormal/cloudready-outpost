@@ -434,7 +434,7 @@ func (a App) install(ctx context.Context, arguments []string) error {
 	a.journal().Write("Connected to the account %s, with the folder %s", found.Account, settings.Show(folder))
 	fmt.Fprintf(a.Out, "This computer is connected to CloudReady as %s.\nAgents work in %s. %s\n\n", found.Account, settings.Show(folder), place.Says)
 	if len(now.Products) > 0 {
-		fmt.Fprintf(a.Out, "%s\n\n", folderLine(now))
+		fmt.Fprintf(a.Out, "%s\n\n", a.folderLine(now))
 	}
 	a.show(now)
 	a.advise(now)
@@ -1114,7 +1114,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 			fmt.Fprintln(a.Out, line)
 		}
 	}
-	fmt.Fprintf(a.Out, "\n%s\n\n", folderLine(now))
+	fmt.Fprintf(a.Out, "\n%s\n\n", a.folderLine(now))
 	a.show(now)
 	fmt.Fprintf(a.Out, "\nSettings: %s\nLog:      %s\n", a.Store.File(), a.Store.Log())
 	a.lacking(ctx, now)

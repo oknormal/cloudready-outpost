@@ -171,3 +171,19 @@ func TestLogoutOfAnAccountAndProducts(t *testing.T) {
 	blog.Refuse(nil)
 	fake.Eventually(t, "it is told later", func() bool { return left(blog, "prod_blog") && r.keys() == "" })
 }
+
+func TestFoldersSayWhoCanUseAProduct(t *testing.T) {
+	r := set(t)
+	r.pair("prod_shop", "Shop")
+	r.pair("prod_blog", "Blog")
+	if err := r.Store.ChangeProductBinding(r.binding("prod_blog"), func(b *settings.ProductBinding) { b.Approved = true }); err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range []string{"status", "folder"} {
+		said := r.must(command)
+		has(t, said, "prod_shop, for nobody until you allow it", "prod_blog, for its members in CloudReady")
+		if strings.Contains(said, "only for you") {
+			t.Errorf("%s: %s", command, said)
+		}
+	}
+}

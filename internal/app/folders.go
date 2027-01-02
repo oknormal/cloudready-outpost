@@ -42,7 +42,7 @@ func (a App) connect(ctx context.Context, arguments []string) error {
 		return err
 	}
 	if len(said.State.Open) == 0 {
-		fmt.Fprintf(a.Out, "%s\n\nNothing waits for you. To connect this computer to another product, open Outposts in its settings in CloudReady.\n", folderLine(said.State.Settings))
+		fmt.Fprintf(a.Out, "%s\n\nNothing waits for you. To connect this computer to another product, open Outposts in its settings in CloudReady.\n", a.folderLine(said.State.Settings))
 		return nil
 	}
 	for _, j := range said.State.Open {
@@ -94,7 +94,7 @@ func (a App) join(ctx context.Context, s settings.Settings, j control.Joining) e
 		undo()
 		return err
 	}
-	fmt.Fprintln(a.Out, "\n"+folderLine(said.State.Settings))
+	fmt.Fprintln(a.Out, "\n"+a.folderLine(said.State.Settings))
 	return nil
 }
 
@@ -169,7 +169,7 @@ func (a App) folder(ctx context.Context, arguments []string) error {
 		return err
 	}
 	if wanted == nil {
-		fmt.Fprintln(a.Out, folderLine(now))
+		fmt.Fprintln(a.Out, a.folderLine(now))
 		return nil
 	}
 	if *wanted == "" {
@@ -262,7 +262,7 @@ func (a App) folders(ctx context.Context, arguments []string) error {
 			return err
 		}
 		if len(now.Products) == 0 {
-			fmt.Fprintln(a.Out, folderLine(now))
+			fmt.Fprintln(a.Out, a.folderLine(now))
 			return nil
 		}
 		title := a.shared(now)
@@ -343,7 +343,7 @@ func (a App) about(s settings.Settings, p settings.Product) string {
 }
 
 // folderLine says which folders there are, or how to choose one.
-func folderLine(s settings.Settings) string {
+func (a App) folderLine(s settings.Settings) string {
 	folder := func(path string) string {
 		if path == "" {
 			return "no folder yet"
@@ -359,12 +359,19 @@ func folderLine(s settings.Settings) string {
 		}
 		return "Folder: " + folder(s.CommonFolder)
 	}
+	connected, _ := a.connected() // when that can't be read, nobody can start an agent there
 	lines := []string{"Products:"}
 	for _, p := range s.Products {
 		where, _ := s.FolderOf(p.ID)
 		who := "only for you"
 		if p.Others == protocol.Yes {
 			who = "also for others"
+		}
+		// Who can use one with a key of its own isn't in the settings
+		if i := slices.IndexFunc(connected, func(one settings.ProductBinding) bool { return one.Product.ID == p.ID }); i >= 0 {
+			if who = "for its members in CloudReady"; !connected[i].Approved {
+				who = "for nobody until you allow it"
+			}
 		}
 		lines = append(lines, fmt.Sprintf("  %s: %s, %s", p.Name, folder(where), who))
 	}
