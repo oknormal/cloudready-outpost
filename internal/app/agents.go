@@ -219,7 +219,7 @@ func (a App) follow(ctx context.Context, said local.Said, err error) error {
 				local.Ask(a.Store.Socket(), local.EndTest, id, false)
 				return err
 			}
-			if _, err := local.Ask(a.Store.Socket(), local.AnswerTest, id, yes); err != nil {
+			if _, err := local.AnswerSite(a.Store.Socket(), id, t.Website, yes); err != nil {
 				return err
 			}
 		case control.Works:

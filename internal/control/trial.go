@@ -206,7 +206,6 @@ func (c *Control) tests(ctx context.Context, t *trying) {
 					closed = append(closed, site)
 				}
 			}
-			change(func() { t.Step, t.Website = Testing, "" })
 		}
 		if ctx.Err() != nil {
 			return
@@ -299,17 +298,17 @@ func tested(kind settings.Kind, found agents.Found, print settings.Tested) setti
 	return kind
 }
 
-// AnswerTrial is whether the agent of this test can open Trial.Website.
-func (c *Control) AnswerTrial(id string, yes bool) error {
+// AnswerTrial is whether the agent of this test can open a website. It only counts while Trial.Website is that one: the question can be open in two places.
+func (c *Control) AnswerTrial(id, website string, yes bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.trial == nil || c.trial.ID != id || c.trial.Step != Asking {
+	t := c.trial
+	if t == nil || t.ID != id || t.Step != Asking || t.Website != website {
 		return errNoTrial
 	}
-	select {
-	case c.trial.answered <- yes:
-	default:
-	}
+	t.Step, t.Website = Testing, ""
+	t.answered <- yes
+	c.tell()
 	return nil
 }
 

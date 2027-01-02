@@ -257,9 +257,12 @@ func TestWebsitesThatAnAgentNeeds(t *testing.T) {
 	if is.Website != "stats.quill.example" {
 		t.Errorf("%+v", is)
 	}
-	r.must(r.AnswerTrial(is.ID, false))
+	r.must(r.AnswerTrial(is.ID, is.Website, false))
 	fake.Eventually(t, "the next one", func() bool { return r.Look().Trial.Website == "api.quill.example" })
-	r.must(r.AnswerTrial(is.ID, true))
+	if r.AnswerTrial(is.ID, is.Website, true) == nil || r.AnswerTrial(is.ID, "", true) == nil {
+		t.Error("an answer about another website counted")
+	}
+	r.must(r.AnswerTrial(is.ID, "api.quill.example", true))
 	r.step(control.Works)
 	r.knowsKinds("claude-code ready first, quill ready")
 	if have := r.Look().Have; tests.Load() != 2 || !slices.Equal(have[1].Websites, []string{"api.quill.example"}) {

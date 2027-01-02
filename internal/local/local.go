@@ -56,6 +56,8 @@ type asks struct {
 	Yes   bool   `json:"yes"`   // for Test, that it is turned on when it works
 	// Kind is for a Test of one that isn't known yet.
 	Kind *settings.Kind `json:"kind"`
+	// Website is for AnswerTest.
+	Website string `json:"website"`
 	// Agreed is for Connect.
 	Agreed control.Agreed `json:"agreed"`
 	// Folder is for PlanMove, and Projects are for Move.
@@ -189,7 +191,7 @@ func serve(line net.Conn, r Running) {
 			said.Failed = failed(c.TryAgain(asked.About, asked.Yes, "in a terminal"))
 		}
 	case AnswerTest:
-		said.Failed = failed(c.AnswerTrial(asked.About, asked.Yes))
+		said.Failed = failed(c.AnswerTrial(asked.About, asked.Website, asked.Yes))
 	case EndTest:
 		said.Failed = failed(c.EndTrial(asked.About))
 	case Quit:
@@ -228,6 +230,11 @@ func AskToMove(path, do, about, folder string, projects []string) (Said, error) 
 // TestNew is Test for an agent that isn't known yet, which is turned on when it works.
 func TestNew(path string, kind settings.Kind) (Said, error) {
 	return send(path, asks{Do: Test, Kind: &kind, Yes: true})
+}
+
+// AnswerSite is AnswerTest.
+func AnswerSite(path, test, website string, yes bool) (Said, error) {
+	return send(path, asks{Do: AnswerTest, About: test, Website: website, Yes: yes})
 }
 
 // Agree is Connect.

@@ -293,7 +293,7 @@ func (h Hands) ofTest(now control.State, a Action) error {
 	}
 	switch a.Value {
 	case Yes, No:
-		return h.Control.AnswerTrial(t.ID, a.Value == Yes)
+		return h.Control.AnswerTrial(t.ID, t.Website, a.Value == Yes)
 	case keepIt:
 		return h.Control.KeepTrial(t.ID)
 	case again:
