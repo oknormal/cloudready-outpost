@@ -162,6 +162,7 @@ type Control struct {
 	back             chan struct{}                    // closes when the legacy connection is back
 	measuringBack    chan struct{}                    // closes when any connection comes back
 	endedBack        map[*productLink][]chan struct{} // agents that finished while waiting for their link to return
+	full             []*productLink                   // the connections with a chat that there was no room for, see room
 	changed          chan struct{}                    // closes when anything changes that people see
 	working          sync.WaitGroup
 	life             context.Context // ends when Outpost should
@@ -1294,6 +1295,9 @@ func (c *Control) begin(scope *productLink, m protocol.Start) {
 		refuse(protocol.Other, "it has one already")
 		return
 	case c.count() >= c.settings.AgentLimit:
+		if !slices.Contains(c.full, scope) {
+			c.full = append(c.full, scope)
+		}
 		refuse(protocol.TooMany, fmt.Sprintf("there are %d already", c.count()))
 		return
 	}
@@ -1443,7 +1447,25 @@ func (c *Control) run(a *agent) {
 		message = protocol.Agent(last)
 	}
 	c.sendFor(a, message)
+	c.room()
 	c.tell()
+}
+
+// room has CloudReady look again for chats that there was no room for, which it does whenever it hears the kinds. By itself it only does that after an agent of
+// the same connection, and not after a helper or an agent of another product.
+func (c *Control) room() {
+	if c.ending || c.count() >= c.settings.AgentLimit {
+		return
+	}
+	for _, scope := range c.full { // without a connection, it looks after the next hello
+		if scope == nil && c.status.State == link.Connected && c.speaks >= protocol.Naming {
+			c.out.Put(protocol.Kinds{Kinds: c.saidKinds})
+		}
+		if scope != nil && scope.status.State == link.Connected {
+			scope.out.Put(protocol.Kinds{Kinds: scope.kinds})
+		}
+	}
+	c.full = nil
 }
 
 var errDeclined = errors.New("the person said no")

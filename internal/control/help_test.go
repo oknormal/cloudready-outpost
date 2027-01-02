@@ -302,3 +302,37 @@ func TestHelpersStayStatelessEvenWithPolicy(t *testing.T) {
 		t.Fatalf("unexpected helper answer: %+v", got)
 	}
 }
+
+func TestRoomFromAHelperIsSaid(t *testing.T) {
+	onLinux(t)
+	r := set(t, func(s *settings.Settings) { allows(s); s.AgentLimit = 2; s.Sandbox = protocol.SandboxOn })
+	r.adds("Quill", nil)
+	came := r.helps()
+	r.server.Connected(1)
+	r.server.Send(startOf(1, ""))
+	claude := r.runner.Agent(t, 1)
+	kinds := func() (n int) {
+		for _, m := range r.server.Got() {
+			if _, ok := m.(protocol.Kinds); ok {
+				n++
+			}
+		}
+		return n
+	}
+	for _, refused := range []bool{false, true} {
+		is := help(claude, t.Context(), "quill", claude.Job.Folder)
+		h := <-came
+		if refused {
+			r.server.Send(startOf(2, ""))
+			r.states("start_2", "failed:too-many")
+		}
+		before := kinds()
+		h.end <- "It is fine"
+		<-is
+		if refused {
+			fake.Eventually(t, "CloudReady hears that there is room", func() bool { return kinds() == before+1 })
+		} else if time.Sleep(100 * time.Millisecond); kinds() != before {
+			t.Error("it heard of room that nobody waits for")
+		}
+	}
+}

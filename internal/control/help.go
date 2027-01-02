@@ -96,6 +96,7 @@ func (h host) Help(ctx context.Context, id, prompt, folder string) (string, erro
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		h.a.helpers = slices.DeleteFunc(h.a.helpers, func(other *helper) bool { return other == one })
+		c.room()
 		c.tell()
 		c.applyIfSafe(h.a)
 	}()

@@ -821,6 +821,36 @@ func TestTwoScopedProductsShareCapacityAndIsolateJobsAndLocalApproval(t *testing
 	fake.Eventually(t, "Shop's job stopped through Shop's stream", func() bool { return agentA.Ctx.Err() != nil })
 }
 
+// CloudReady starts a chat that had no room when it hears of room. It only sees by itself when an agent of the same connection ends.
+func TestRoomFromAnotherProductIsSaid(t *testing.T) {
+	folderA, folderB := pairTestFolder(t), pairTestFolder(t)
+	a, b := mockProduct("shop", "Shop", "AB3CD-EF5GH"), mockProduct("ledger", "Ledger", "JK6MN-PQ7RS")
+	ready := make(chan settings.Store, 1)
+	server := mockScopedServer(t, ready, a, b)
+	c, store, runner, _ := pairingControl(t, settings.Store{}, server.URL, folderA, func(s *settings.Settings) { s.AgentLimit = 1 }, folderB)
+	ready <- store
+	for _, job := range []struct {
+		*scopedTestProduct
+		folder string
+	}{{a, folderA}, {b, folderB}} {
+		id := reviewPairing(t, c, job.code, job.folder)
+		scopedHello(t, job.scopedTestProduct)
+		waitPairing(t, c, "the local grant can be approved", func(control.State) bool { return lookProduct(c, id).CanAllow })
+		c.SetProductAccess(id, true)
+		scopedMessage(t, job.scopedTestProduct, func(m protocol.ProductsHere) bool {
+			return len(m.Products) == 1 && m.Products[0].Others == protocol.Yes
+		})
+	}
+	sendScoped(t, b, scopedStart(b, "start_1"))
+	runner.Agent(t, 1)
+	sendScoped(t, a, scopedStart(a, "start_2"))
+	scopedMessage(t, a, func(m protocol.Agent) bool { return m.Start == "start_2" && m.Reason == protocol.TooMany })
+	sendScoped(t, b, protocol.Stop{Start: "start_1"})
+	scopedMessage(t, a, func(m protocol.Kinds) bool { return len(m.Kinds) > 0 })
+	sendScoped(t, a, scopedStart(a, "start_3")) // what CloudReady does then
+	runner.Agent(t, 2)
+}
+
 func storedBinding(t *testing.T, store settings.Store, product string) settings.ProductBinding {
 	t.Helper()
 	bindings, err := store.ProductBindings()

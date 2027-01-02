@@ -603,6 +603,8 @@ The `products` of the [`hello`](#hello), when nothing else changed.
 
 The agents that are turned on on this computer, each time that something about them changed. It is always all of them, as in the [`hello`](#hello).
 
+It also comes once more, unchanged, when there is room again after a start that ended with `too-many`: then the chats that wait for room can start.
+
 ```json
 {
   "type": "kinds",
