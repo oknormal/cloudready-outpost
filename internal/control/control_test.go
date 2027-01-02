@@ -37,7 +37,8 @@ type trial struct {
 	runner  *fake.Runner
 	folder  string
 	*control.Control
-	quit func() // and waits until it ended
+	quit    func()     // and waits until it ended
+	desktop ask.Person // in place of person, when it isn't nil
 	// repositories is what Outpost finds in its folder, from the next run on.
 	repositories func(context.Context, string) ([]string, error)
 	// terminals is what finds agents in them. Without it, there are none.
@@ -135,8 +136,12 @@ func (r *trial) run() {
 	if r.tests != nil {
 		runner = fake.Tester{Runner: r.runner, Tests: r.tests}
 	}
+	desktop := ask.Person(r.person)
+	if r.desktop != nil {
+		desktop = r.desktop
+	}
 	c, err := control.New(control.Config{Version: "0.1.0", Computer: "desk", System: protocol.Linux, Store: r.store, Journal: journal.Open(r.store.Log()),
-		Runner: runner, Desktop: r.person, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Memory: r.memory, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
+		Runner: runner, Desktop: desktop, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Memory: r.memory, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
 		Graphics: r.graphics, Browser: r.lacks, Look: r.look, Find: r.find})
 	if err != nil {
 		r.t.Fatal(err)

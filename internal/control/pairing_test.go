@@ -764,6 +764,9 @@ func TestTwoScopedProductsShareCapacityAndIsolateJobsAndLocalApproval(t *testing
 	agentA := runner.Agent(t, 1)
 	sendScoped(t, b, scopedStart(b, "start_1"))
 	agentB := runner.Agent(t, 2)
+	if text, err := agentA.Host.(agents.Proposing).Settings(); err == nil || text != "" { // nobody says whose agent it is
+		t.Fatalf("an agent of a product connection saw the settings: %s", text)
+	}
 	if agentA.Job.Product != a.product || agentA.Job.Folder != folderA || agentB.Job.Product != b.product || agentB.Job.Folder != folderB {
 		t.Fatal("product starts crossed their folder or job scopes")
 	}

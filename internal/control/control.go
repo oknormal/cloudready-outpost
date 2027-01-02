@@ -441,6 +441,7 @@ func (c *Control) read() {
 	c.syncProductLinks()
 	c.stopOthers()
 	c.askAgain()
+	c.lookAgain()
 }
 
 // bodies are the texts of pull requests in the commands of agents.
@@ -588,6 +589,8 @@ type Agent struct {
 	Waits ram.Waits `json:"waits"`
 	// Ended is what of it was ended for its memory lately, as a sentence.
 	Ended string `json:"ended"`
+	// Proposes is what it wants the person to change in the settings, until that is answered.
+	Proposes *Proposal `json:"proposes,omitempty"`
 }
 
 func (c *Control) Look() State {
@@ -650,6 +653,9 @@ func (c *Control) Look() State {
 		}
 		if !a.due {
 			one.Earlier = c.earlier(a)
+		}
+		if a.proposes != nil && !a.proposes.taken && a.ctx.Err() == nil {
+			one.Proposes = &a.proposes.Proposal
 		}
 		s.Agents = append(s.Agents, one)
 	}
@@ -1125,6 +1131,10 @@ type agent struct {
 	gone              chan struct{}
 	helpers           []*helper // that do something for it now
 	memory            memories
+	proposes          *proposal // for the settings, while it waits for the person
+	came              *proposal // one that is over, until the agent heard what came of it
+	nos               int       // how often the person said no to one since the last yes
+	noUntil           time.Time // it can't propose anything before that
 }
 
 // Refused is how many websites are kept that were refused.
@@ -1624,8 +1634,9 @@ func (a Agent) Question() ask.Question {
 	return q
 }
 
-// once shows a question until it is answered, here or in another place. When it is closed, it still waits in the window of Outpost.
-func (c *Control) once(ctx context.Context, q ask.Question, answered func(yes bool)) {
+// once shows a question until it is answered, here or in another place. When it is closed, it still waits in the window of Outpost. The error says that the
+// desktop can't show it.
+func (c *Control) once(ctx context.Context, q ask.Question, answered func(yes bool)) (cant error) {
 	shown, closeIt := context.WithCancel(ctx)
 	over := make(chan struct{})
 	go func() {
@@ -1634,6 +1645,7 @@ func (c *Control) once(ctx context.Context, q ask.Question, answered func(yes bo
 		answer, err := c.config.Desktop.Ask(shown, q)
 		if err != nil && shown.Err() == nil {
 			c.log("The question can't be shown on the desktop: %v. Run \"outpost approve\" to answer it", err)
+			cant = err
 		}
 		if err == nil && answer != ask.None {
 			answered(answer == ask.Yes)
@@ -1645,6 +1657,7 @@ func (c *Control) once(ctx context.Context, q ask.Question, answered func(yes bo
 	}
 	closeIt()
 	<-over
+	return cant
 }
 
 func there(folder string) error {
