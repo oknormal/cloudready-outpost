@@ -90,6 +90,12 @@ func TestTheTaskbarComesLater(t *testing.T) {
 		t.Error("an icon that is there is added again and again")
 	}
 
+	const WM_ENDSESSION = 0x0016
+	send(WM_ENDSESSION)
+	if quiet(); !b.has(true) {
+		t.Error("the icon is gone after a shutdown that was called off")
+	}
+
 	Quit()
 	<-ended
 	if !b.has(false) {

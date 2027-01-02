@@ -328,6 +328,9 @@ func (t *winTray) wndProc(hWnd windows.Handle, message uint32, wParam, lParam ui
 		defer pPostQuitMessage.Call(uintptr(int32(0)))
 		fallthrough
 	case WM_ENDSESSION:
+		if message == WM_ENDSESSION && wParam == 0 {
+			break // the person called the shutdown off
+		}
 		t.muNID.Lock()
 		if t.nid != nil {
 			t.nid.delete()
