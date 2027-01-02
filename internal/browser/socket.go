@@ -93,6 +93,7 @@ type crowd struct {
 // visitor is one connection of an agent, as a WebSocket.
 type visitor struct {
 	base string // its session
+	open int    // calls that have no answer yet. The lock of devtools is for this one
 	in   *crowd // its lock is also for what is below
 	more *sync.Cond
 

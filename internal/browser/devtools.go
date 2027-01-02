@@ -64,7 +64,11 @@ type said struct {
 	Error   jsontext.Value `json:"error,omitzero"`
 }
 
-const huge = 256 << 20 // bytes of one message, such as a picture of a long page
+const (
+	huge      = 256 << 20 // bytes of one message, such as a picture of a long page
+	longestID = 20        // characters of the number of a call
+	mostOpen  = 10_000    // calls of a client without an answer
+)
 
 func newDevtools(in io.WriteCloser, out io.Reader, stays bool) *devtools {
 	d := &devtools{in: in, stays: stays, waiting: map[int64]asked{}, sessions: map[string]*visitor{}, kinds: map[string]string{}, targets: map[string]string{}, pages: map[string]bool{}, quiet: time.Now(),
@@ -104,8 +108,7 @@ func (d *devtools) read(from io.Reader) {
 
 func (d *devtools) answered(m message) {
 	d.mu.Lock()
-	a, ok := d.waiting[m.ID]
-	delete(d.waiting, m.ID)
+	a, ok := d.settle(m.ID)
 	d.mu.Unlock()
 	switch {
 	case !ok:
@@ -270,6 +273,9 @@ func (d *devtools) write(session, method string, params jsontext.Value, a asked)
 	d.number++
 	id := d.number
 	d.waiting[id] = a
+	if a.by != nil {
+		a.by.open++
+	}
 	d.mu.Unlock()
 	data, err := json.Marshal(message{ID: id, Method: method, Session: session, Params: params})
 	if err == nil {
@@ -289,7 +295,17 @@ func (d *devtools) write(session, method string, params jsontext.Value, a asked)
 func (d *devtools) forget(id int64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.settle(id)
+}
+
+// settle takes a call out of those that wait for their answer. The caller has the lock.
+func (d *devtools) settle(id int64) (a asked, ok bool) {
+	a, ok = d.waiting[id]
+	if a.by != nil {
+		a.by.open--
+	}
 	delete(d.waiting, id)
+	return a, ok
 }
 
 // tell doesn't wait for the answer.
@@ -398,6 +414,11 @@ func (d *devtools) leave(c *visitor) {
 			delete(d.targets, id)
 		}
 	}
+	for id, a := range d.waiting { // some are never answered, such as for a promise that doesn't end
+		if a.by == c {
+			delete(d.waiting, id)
+		}
+	}
 	d.clients--
 	d.quiet = time.Now()
 	d.mu.Unlock()
@@ -441,16 +462,24 @@ func (d *devtools) hear(c *visitor, data []byte) {
 		c.send(said{ID: m.ID, Session: m.Session, Error: problem(-32700, "Outpost doesn't understand this message")})
 		return
 	}
+	if len(m.ID) > longestID { // it is kept until the answer
+		c.send(said{Session: m.Session, Error: problem(-32600, "The id of this message is too long")})
+		return
+	}
 	refuse := func(code int, text string) { c.send(said{ID: m.ID, Session: m.Session, Error: problem(code, text)}) }
 	session := m.Session
 	if session == "" {
 		session = c.base
 	}
 	d.mu.Lock()
-	its := d.sessions[session] == c
+	its, full := d.sessions[session] == c, c.open >= mostOpen
 	d.mu.Unlock()
 	if !its {
 		refuse(-32001, "Session with given id not found.")
+		return
+	}
+	if full {
+		refuse(-32000, "Too many calls wait for an answer")
 		return
 	}
 	if ignored[m.Method] {
