@@ -1196,8 +1196,8 @@ func (c *Control) calls(a *agent) string {
 
 const since = ", since "
 
-// within is a name of calls in the middle of a sentence.
-func within(name string) string {
+// inSentence is a name of calls in the middle of a sentence.
+func inSentence(name string) string {
 	if strings.Contains(name, since) {
 		return name + ","
 	}
@@ -1522,13 +1522,13 @@ func (c *Control) run(a *agent) {
 		message = protocol.Agent(last)
 	}
 	c.sendFor(a, message)
-	c.room()
+	c.tellRoom()
 	c.tell()
 }
 
-// room has CloudReady look again for chats that there was no room for, which it does whenever it hears the kinds. By itself it only does that after an agent of
+// tellRoom has CloudReady look again for chats that there was no room for, which it does whenever it hears the kinds. By itself it only does that after an agent of
 // the same connection, and not after a helper or an agent of another product.
-func (c *Control) room() {
+func (c *Control) tellRoom() {
 	if c.ending || c.count() >= c.settings.AgentLimit {
 		return
 	}

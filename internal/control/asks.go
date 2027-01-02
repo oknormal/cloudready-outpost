@@ -65,7 +65,7 @@ func (a *agent) asYours(q *request) Yours {
 }
 
 // Who is whose agent it is, for the middle of a sentence.
-func (y Yours) Who() string { return cmp.Or(within(y.Called), y.By+"’s agent") }
+func (y Yours) Who() string { return cmp.Or(inSentence(y.Called), y.By+"’s agent") }
 
 // About says what else there is to know before the answer: the product, the folder and what of this computer the command uses.
 func (y Yours) About() string {
