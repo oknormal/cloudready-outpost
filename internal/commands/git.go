@@ -94,6 +94,14 @@ func known(lists ...string) map[string]byte {
 // flag is an option of git, without its dashes.
 type flag struct{ name, value string }
 
+// clears maps a negated long option to the flags (and short aliases) it turns off.
+var clears = map[string][]string{
+	"cached": {"cached"}, "dry-run": {"dry-run", "n"}, "staged": {"staged", "S"},
+	"check": {"check"}, "stat": {"stat"}, "numstat": {"numstat"}, "summary": {"summary"},
+	"list": {"list", "l"}, "contains": {"contains"}, "with": {"with"}, "without": {"without"}, "merged": {"merged"}, "points-at": {"points-at"},
+	"abort": {"abort"}, "continue": {"continue"}, "quit": {"quit"}, "resolved": {"resolved", "r"}, "skip": {"skip"},
+}
+
 // behind is what comes after a command of git.
 type behind struct {
 	flags []flag
@@ -122,6 +130,11 @@ func take(args []string, of map[string]byte, lead bool) (b behind) {
 		b.words = values(args)
 		return b
 	}
+	clear := func(name string) {
+		if drop, ok := clears[name]; ok {
+			b.flags = slices.DeleteFunc(b.flags, func(f flag) bool { return slices.Contains(drop, f.name) })
+		}
+	}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		add := func(name, value string, here bool) {
@@ -146,14 +159,22 @@ func take(args []string, of map[string]byte, lead bool) (b behind) {
 			return b
 		case strings.HasPrefix(a, "--"):
 			name, value, here := strings.Cut(a[2:], "=")
+			base, isNo := strings.CutPrefix(name, "no-")
 			if _, ok := of[name]; ok && len(name) > 1 {
 				add(name, value, here)
-			} else if _, ok := of[strings.TrimPrefix(name, "no-")]; ok && strings.HasPrefix(name, "no-") && !strings.HasPrefix(name, "no-no-") && len(name) > 4 {
+			} else if _, ok := of[base]; isNo && !strings.HasPrefix(base, "no-") && len(base) > 1 && ok && !here {
+				clear(base)
 				b.flags = append(b.flags, flag{name, ""})
 			} else {
 				b.odd = true
 				for _, long := range slices.Sorted(maps.Keys(of)) {
-					if len(long) > 1 && strings.HasPrefix(long, name) {
+					if len(long) <= 1 {
+						continue
+					}
+					if isNo && !strings.HasPrefix(base, "no-") && len(base) > 0 && strings.HasPrefix(long, base) {
+						clear(long)
+					}
+					if strings.HasPrefix(long, name) {
 						add(long, value, here)
 						here = true
 					}
@@ -307,16 +328,16 @@ func git(args []string, depth int) (f Found) {
 		f.Work = true
 		switch sub {
 		case "rm":
-			f.Files = !b.has("cached", "n", "dry-run") || b.open
+			f.Files = !b.has("cached", "n", "dry-run") || b.open || b.odd
 		case "restore":
-			f.Files = b.has("W", "worktree") || !b.has("S", "staged") || b.open
+			f.Files = b.has("W", "worktree") || !b.has("S", "staged") || b.open || b.odd
 		case "reset":
-			f.Files = b.has("hard", "merge", "keep") || b.open
+			f.Files = b.has("hard", "merge", "keep") || b.open || b.odd
 		case "clean":
-			f.Files = !b.has("n", "dry-run") || b.open
+			f.Files = !b.has("n", "dry-run") || b.open || b.odd
 		}
 	case "apply", "mv": // these write any file, also one that the tools for files can't change, such as a hook of git
-		looks := (b.has("check", "stat", "numstat", "summary") && !b.has("apply") || sub == "mv" && b.has("n", "dry-run")) && !b.open
+		looks := (b.has("check", "stat", "numstat", "summary") && !b.has("apply") || sub == "mv" && b.has("n", "dry-run")) && !b.open && !b.odd
 		f.Work, f.Other = looks, f.Other || !looks
 	case "submodule", "bisect", "config": // they can have a command in their words
 		f.Other = true

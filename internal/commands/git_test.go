@@ -214,6 +214,76 @@ func TestCheckoutOpenOptions(t *testing.T) {
 	}
 }
 
+// Negating a flag with --no- cancels earlier settings of that flag, and abbreviated or valued negations are odd.
+func TestNegatedFlagsOfGit(t *testing.T) {
+	for want, all := range map[string][]string{
+		"work, files": {
+			"git rm --cached --no-cached a",
+			"git rm -n --no-dry-run a",
+			"git rm --dry-run --no-dry-run a",
+			"git clean -f -n --no-dry-run",
+			"git clean -f -d -n --no-dry-run",
+			"git restore -S --no-staged a",
+			"git restore --staged --no-staged a",
+		},
+		"work other, files": {
+			"git rm --cached --no-cach a",
+			"git rm --cached --no-no-cached a",
+			"git rm --cached --no-cached=1 a",
+			"git clean -f -n --no-dr",
+			"git restore -S --no-sta a",
+		},
+		"work": {
+			"git rm --cached -n --no-cached a",
+			"git rm --cached -n --no-dry-run a",
+			"git rm --no-cached --cached a",
+			"git clean -f --no-dry-run -n",
+			"git restore --no-staged -S a",
+			"git apply --stat --check --no-check p.patch",
+			"git apply --no-check --check p.patch",
+			"git mv --no-dry-run --dry-run a a2",
+		},
+		"other": {
+			"git apply --check --no-check p.patch",
+			"git apply --stat --no-stat p.patch",
+			"git apply --numstat --no-numstat p.patch",
+			"git apply --summary --no-summary p.patch",
+			"git apply --check --no-ch p.patch",
+			"git apply --stat --no-st p.patch",
+			"git apply --no-check=1 p.patch",
+			"git mv -n --no-dry-run a a2",
+			"git mv --dry-run --no-dry-run a a2",
+		},
+		"commit": {
+			"git branch --list --no-list evil",
+			"git branch -l --no-list evil",
+			"git branch --points-at HEAD --no-points-at evil",
+		},
+		"commit other": {
+			"git branch --list --no-li evil",
+			"git branch --list --no-l evil",
+			"git am --abort --no-abort x.patch",
+		},
+		"read": {
+			"git branch --no-list --list evil",
+			"git branch --contains HEAD --no-contains HEAD evil",
+			"git log -1 --no-decorate",
+			"git diff --no-ext-diff",
+		},
+	} {
+		for _, command := range all {
+			f := Look(command)
+			got := f.String()
+			if f.Files {
+				got += ", files"
+			}
+			if got != want {
+				t.Errorf("%q is %q, and not %q", command, got, want)
+			}
+		}
+	}
+}
+
 // Options and folder names that expand outside of quotes must not count as only reading.
 func TestGitOptionsFromFoldersAndHelpers(t *testing.T) {
 	for _, command := range []string{
