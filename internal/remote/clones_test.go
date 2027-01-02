@@ -30,6 +30,7 @@ func TestKindsOfClones(t *testing.T) {
 				hub.Git(t, others, "commit", "-qm", version)
 			}
 			r := set(t, func(r *try) {
+				hub.Git(t, os.Getenv("HOME"), "config", "--global", "http.postBuffer", "50000000")
 				others = r.folder
 				shop := r.hub.Folder + "/shop.git"
 				hub.Git(t, shop, "config", "uploadpack.allowFilter", "true")
@@ -42,6 +43,10 @@ func TestKindsOfClones(t *testing.T) {
 					change(version)
 				}
 				hub.Git(t, others, "push", "-q", shop, "main")
+				others = os.Getenv("HOME") + "/source"
+				if err := os.Rename(r.folder, others); err != nil {
+					t.Fatal(err)
+				}
 				r.folder = os.Getenv("HOME") + "/dev/other"
 				hub.Git(t, os.Getenv("HOME"), append(append([]string{"clone", "-q"}, how...), r.hub.Address, r.folder)...)
 				hub.Git(t, r.folder, "switch", "-qc", "mine")
@@ -118,8 +123,13 @@ func TestAChangedCommitIsNotOnMain(t *testing.T) {
 	if err := os.WriteFile(at, packed.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	hub.Git(t, r.folder, "merge-base", "--is-ancestor", mine, main) // so it is for git in the folder
-	hub.Git(t, r.folder, "update-ref", "refs/remotes/origin/main", main)
+	refFile := filepath.Join(r.folder, ".git/refs/remotes/origin/main")
+	if err := os.MkdirAll(filepath.Dir(refFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(refFile, []byte(main+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := r.deploy("record", mine); err == nil {
 		t.Error("it was recorded as deployed, and isn't on main")
 	}
