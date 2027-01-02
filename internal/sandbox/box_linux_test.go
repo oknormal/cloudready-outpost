@@ -299,6 +299,31 @@ func TestWorktreesAndSubmodulesStayAsTheyAre(t *testing.T) {
 	}
 }
 
+// Such as /home/ada, which leads to /data/home/ada.
+func TestHomeFolderBehindALink(t *testing.T) {
+	home, c := computer(t)
+	named := filepath.Join(filepath.Dir(home), "named")
+	if err := os.Symlink(home, named); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", named)
+	tool := write(t, home+"/.local/bin/tool-of-ada", "#!/bin/sh\necho $0")
+	os.Chmod(tool, 0o755)
+	t.Setenv("PATH", named+"/.local/bin:"+os.Getenv("PATH"))
+	c.Programs, c.Folder = Programs(), named+"/dev/shop"
+	a := start(t, c)
+	if got := a.works("tool-of-ada"); got != named+"/.local/bin/tool-of-ada" {
+		t.Error("a program of the person:", got)
+	}
+	if got := a.works("cat " + named + "/dev/shop/code"); got != "ours" {
+		t.Error("the folder as the person names it:", got)
+	}
+	a.fails("cat " + named + "/.ssh/id")
+	if got, ok := a.do("agent", "cat|"+named+"/.ssh/id"); ok {
+		t.Error("the agent opened", got)
+	}
+}
+
 func TestPipeInARepository(t *testing.T) {
 	_, c := computer(t)
 	os.MkdirAll(c.Folder+"/.git/worktrees/x", 0o755)

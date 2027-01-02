@@ -158,6 +158,10 @@ func (b *box) build() (err error) {
 			system = append(system, bind("--ro-bind", p)...)
 		}
 	}
+	// PATH, scripts and virtual environments have the home folder as it is named, such as /home/ada for /data/home/ada. What is in a folder from above is there already
+	if named, err := os.UserHomeDir(); err == nil && filepath.Clean(named) != b.Home && !slices.ContainsFunc(system, func(m mount) bool { return within(named, m.to) }) {
+		system = append(system, mount{"--symlink", b.Home, filepath.Clean(named)})
+	}
 	// Whoever reaches the service of Nix can have it download something, with all that is open to that service
 	if _, err := os.Stat("/nix/var/nix/daemon-socket"); err == nil {
 		system = append(system, mount{"--tmpfs", "", "/nix/var/nix/daemon-socket"})
@@ -488,7 +492,12 @@ func (b *box) arrange(args []string, mounts []mount) ([]string, error) {
 					at[to] = mount{"--bind", from, to}
 				}
 			}
-			if private { // Where it goes has to exist
+			if private && m.kind == "--symlink" { // It stays there for the next box, and older versions of bwrap don't make one that is there
+				if err := os.Symlink(m.from, from); err != nil && !errors.Is(err, os.ErrExist) {
+					return nil, err
+				}
+				delete(at, m.to)
+			} else if private { // Where it goes has to exist
 				if info, err := os.Stat(m.from); m.kind != "--tmpfs" && err == nil && !info.IsDir() {
 					f, err := os.OpenFile(from, os.O_CREATE|os.O_WRONLY, 0o600)
 					if err != nil {
