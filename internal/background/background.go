@@ -83,5 +83,3 @@ func (Detached) Install(program string) error {
 }
 
 func (Detached) Renew(string) error { return nil }
-
-func (Detached) Remove() error { return nil }
