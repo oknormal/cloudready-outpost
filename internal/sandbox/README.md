@@ -123,7 +123,7 @@ The agent and its commands are in two separate environments. The agent finds thi
 - On Linux, some programs outside of the sandbox write a new version of a protected file under another name and then rename it, such as `sed -i`. An agent that opens or links the file before that can still write to it afterwards. The names that Git uses are closed.
 - On Linux, the sandbox has only one user. So a container can write into a mounted folder as root, which makes files that are yours, and not as another user. Volumes of Docker have all users.
 - On Linux, file locks in `.git` and `.claude` only count within one sandbox. The lock files of Git work everywhere.
-- `/etc`, `/usr` and `/opt` are readable. On Windows, so are `C:\Windows`, the names of installed programs, and the programs in `PATH`.
+- `/etc`, `/usr` and `/opt` are readable. On Linux, so are `/nix`, `/gnu`, the folder of Homebrew, and the programs in `PATH` and of known version managers. When such a program is in a `bin` with a `lib` beside it, all that is beside it is readable too, except when there is a repository. On Windows, so are `C:\Windows`, the names of installed programs, and the programs in `PATH`.
 - `git config` and `git push -u` fail in protected repositories. `git worktree remove` fails for worktrees that were there when the agent started.
 - With `Allow`, other devices on the local network are reachable. On Windows, only when it has the network as Public.
 - On Linux, local addresses are blocked as they were when the agent started. With `Allow`, addresses that the computer gets later, such as from a VPN, and its link-local IPv6 addresses are reachable.

@@ -39,12 +39,12 @@ func Programs() (found []string) {
 		if err != nil || !filepath.IsAbs(dir) || !within(dir, home) || dir == home {
 			continue
 		}
-		add(installation(dir))
+		add(installation(dir, home))
 		entries, _ := os.ReadDir(dir)
 		for _, e := range entries {
 			// Such as ~/.local/bin/claude, which is a link to ~/.local/share/claude/versions/2.1.356
 			if p, err := filepath.EvalSymlinks(filepath.Join(dir, e.Name())); err == nil && !within(p, dir) {
-				if whole := installation(filepath.Dir(p)); whole != filepath.Dir(p) {
+				if whole := installation(filepath.Dir(p), home); whole != filepath.Dir(p) {
 					add(whole)
 				} else {
 					add(p)
@@ -59,13 +59,20 @@ func Programs() (found []string) {
 }
 
 // installation is the folder above bin when that is one program with its parts, such as Go or Node.js.
-func installation(dir string) string {
+func installation(dir, home string) string {
 	up := filepath.Dir(dir)
 	if filepath.Base(dir) != "bin" || strings.HasPrefix(filepath.Base(up), ".") {
 		return dir
 	}
-	if _, err := os.Lstat(filepath.Join(up, ".git")); err == nil {
-		return dir // The source of a program, with all that is beside it
+	// The source of a program, with all that is beside it. ~/.rbenv is a repository too, but the versions in it are programs
+	for at := up; at != home && within(at, home) && !strings.HasPrefix(filepath.Base(at), "."); at = filepath.Dir(at) {
+		if exists(filepath.Join(at, ".git")) {
+			return dir
+		}
+	}
+	beside, _ := os.ReadDir(up)
+	if slices.ContainsFunc(beside, func(e os.DirEntry) bool { return exists(filepath.Join(up, e.Name(), ".git")) }) {
+		return dir // A folder with projects, such as ~/work with a bin and a lib
 	}
 	for _, part := range []string{"lib", "pkg/tool", "jre", "jmods"} {
 		if _, err := os.Stat(filepath.Join(up, part)); err == nil {
@@ -127,7 +134,7 @@ func packageOf(file, home string) string {
 			}
 		}
 	}
-	if whole := installation(filepath.Dir(file)); whole != filepath.Dir(file) && whole != home {
+	if whole := installation(filepath.Dir(file), home); whole != filepath.Dir(file) && whole != home {
 		return whole
 	}
 	return file
