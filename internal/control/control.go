@@ -444,11 +444,11 @@ func (c *Control) read() {
 	c.lookAgain()
 }
 
-// bodies are the texts of pull requests in the commands of agents.
-var bodies = regexp.MustCompile(`\$'--body=(?:[^'\\]|\\.)*'|'--body=[^']*'|"--body=(?:[^"\\]|\\.)*"|--body[= ](?:\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|[^\s;|&]+)`)
+// bodies drops everything from the body flag of a gh pr or gh issue command to the end, because shell quoting and heredocs can hide any characters inside.
+var bodies = regexp.MustCompile(`(?s)(\bgh\s+(?:pr|issue)\b.*?(?:\s|["'])(?:--body(?:-file)?|-b|-F)(?:[=\s"']|$)).*`)
 
 func (c *Control) log(format string, values ...any) {
-	c.config.Journal.Write("%s", bodies.ReplaceAllString(fmt.Sprintf(format, values...), "--body=…"))
+	c.config.Journal.Write("%s", bodies.ReplaceAllString(fmt.Sprintf(format, values...), "${1}…"))
 }
 
 // Log is for the connection.

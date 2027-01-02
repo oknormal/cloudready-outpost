@@ -936,11 +936,21 @@ func TestTheLogHasNoTextOfAPullRequest(t *testing.T) {
 		`gh pr create --repo shop/web --title=Fix $'--body=It\'s what\nthe customer wrote' --draft`,
 		`gh pr create --repo shop/web --title=Fix '--body=what the customer wrote' --draft`,
 		`gh pr create --title Fix --body "what the \"customer\" wrote" --draft`,
+		"gh pr create --title Fix --body \"$(cat <<'EOF'\nline with \"quoted\" word\nwhat the customer wrote\nEOF)\"",
+		`gh pr create --title Fix -b "what the customer wrote"`,
+		`gh pr create --repo shop/web --title=Fix '--body=it'\''s what the customer wrote' --draft`,
+		`gh issue create --title Fix --body-file=/tmp/customer-note.txt`,
+		`gh issue create --title Fix -F /tmp/customer-note.txt`,
 	} {
 		a.Host.Log("Running for the agent: %s", command)
 	}
 	log := r.log()
-	if strings.Contains(log, "customer") || strings.Contains(log, "wrote") || strings.Count(log, "Fix --body=… --draft") != 3 {
-		t.Errorf("the log: %s", log)
+	for _, secret := range []string{"customer", "wrote", "quoted", "EOF", "note.txt"} {
+		if strings.Contains(log, secret) {
+			t.Errorf("the log contains %q: %s", secret, log)
+		}
+	}
+	if strings.Count(log, "Fix") != 8 {
+		t.Errorf("the log lost titles: %s", log)
 	}
 }
