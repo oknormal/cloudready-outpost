@@ -159,6 +159,21 @@ The settings say so when your system has no fixed limit. New agents wait for mem
 
 Not everything that an agent can start is its own process. Containers of a Docker that runs on your computer belong to that Docker, and don't count. Without the sandbox, an agent can also start something outside of its group, such as with `systemd-run`. The Docker that agents have in the sandbox does count.
 
+#### When an agent proposes one
+
+You can ask your agent about these settings in its chat, such as why it can't open a website. It sees them with the tool `settings` of Outpost: what agents may do, the websites, the agents and the limit. It doesn't see which other people or products there are, what you wrote about a browser of your own, or where your logins are. What it sees can get into its chat.
+
+To change one, it proposes that with `propose_settings`. Outpost then asks you on your computer, and shows what is now and what would be. **Only your press on "Change" there changes it,** or your answer to `outpost approve` in a terminal. A "yes" in the chat doesn't.
+
+- **The question is in the words of Outpost.** From the agent there are only the names of websites in it. Read what would change before you press: an agent that read something harmful can propose it too, and so can one that a schedule started.
+- **Only your own agents have these tools,** in a chat of their own. Those of others don't, and neither do agents that do something for [another agent](#when-agents-ask-each-other).
+- **With a product key, no agent has them.** CloudReady then doesn't tell Outpost whose agent it is, so Outpost treats each like one of someone else. Use the window or the commands there.
+- **Some settings are only yours:** the sandbox, what agents of others may do, which agents there are, logins, folders, and a browser of your own. An agent can only tell you where they are. It also can't propose Allow for deploys while a login for that is open, or Allow for the public internet of pages while agents don't have Allow for the internet.
+- **When you say no,** it can't propose anything for a minute, and for longer after each further no.
+- **When the settings change meanwhile,** the question goes away.
+
+With the sandbox off, an agent can change the files of Outpost itself. Then this protects you from mistakes, and not from an agent that wants to get around it.
+
 ### Updates
 
 Outpost can update itself. The setup asks whether it may, and an Outpost from before asks once. You can change it in the settings under General, or with `outpost update --by-itself on` or `off`. You are asked each time, so an agent that only runs that command can't. [Without the sandbox](#without-the-sandbox), a script can answer for you.
@@ -585,7 +600,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | `outpost limit` | Show or change how many agents run at a time |
 | `outpost memory` | Show or change how much [memory](#memory) all agents can use together |
 | `outpost prompt` | Show Outpost's part of what every agent here is told first. `--product <name>` shows it for another product. Your part is changed in CloudReady |
-| `outpost approve` | Answer what waits for you |
+| `outpost approve` | Answer what waits for you, also settings that an agent [proposes](#when-an-agent-proposes-one) |
 | `outpost websites` | Show or change the list of allowed websites. `--refused` shows those that agents couldn't open |
 | `outpost logins` | Show or change the logins that agents can use to deploy |
 | `outpost start`, `stop` | Start or stop Outpost. `stop --agents` only stops the agents, and `stop --agent <name or number>` one of them, as `outpost status` shows it |
