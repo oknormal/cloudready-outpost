@@ -171,6 +171,55 @@ func TestWhatIsShownOfVariables(t *testing.T) {
 	}
 }
 
+func TestEscapesInSubstitutions(t *testing.T) {
+	for _, command := range []string{
+		`git fetch $(echo -e '\055-upload-pack=./x.sh') .`,
+		`git fetch $(echo -ne '\055-upload-pack=./x.sh') .`,
+		`git fetch $(echo -en '\x2d-upload-pack=./x.sh') .`,
+		`git fetch $(echo -Ee '\x2d-upload-pack=./x.sh') .`,
+		`git fetch $(echo -E -e '\x2d-upload-pack=./x.sh') .`,
+		`git fetch $(echo -e "a$x") .`,
+		`git fetch $(echo $x '\x2d-upload-pack=./x.sh') .`,
+		`git log -1 $(echo -e '\x2d\x2doutput=x')`,
+		`git diff $(echo -e '\x2d\x2dext-diff')`,
+		`git grep -e a $(echo -e '\x2dO./x.sh')`,
+		`git fetch $(printf '\055-upload-pack=./x.sh') .`,
+		`git log -1 $(printf '\x2d\x2doutput=x')`,
+		`git log -1 $(printf '%b' '\x2d\x2doutput=x')`,
+		`git log -1 $(printf '%.0s%s' a --output=x)`,
+		`git log -1 $(printf '%c' 45)`,
+		`git log -1 $(printf -v y x; echo --output=x)`,
+	} {
+		if f := Look(command); !f.Other {
+			t.Errorf("%q is %q, and not other", command, f)
+		}
+	}
+	for _, command := range []string{
+		`git log $(echo -eE '\x2d\x2doutput=x')`,
+		`git log $(echo -e -E '\x2d\x2doutput=x')`,
+		`git log $(echo -e 'main')`,
+	} {
+		if f := Look(command); !f.Read || f.Other {
+			t.Errorf("%q is %q, and not read", command, f)
+		}
+	}
+	if f := Look(`git log $(printf '%s' 'main')`); !f.Read {
+		t.Errorf("printf %%s main: %q", f)
+	}
+	if f := Look(`git $(printf '%.0s%s' status push)`); !f.Push {
+		t.Errorf("printf precision bypass: %q", f)
+	}
+	if f := Look(`git fetch $(printf '%b' '\x2d-upload-pack=./x.sh') .`); f.Read || !f.Other {
+		t.Errorf("printf %%b bypass: %q", f)
+	}
+	if f := Look(`git log -1 $(printf '\\n--output=x')`); !f.Read {
+		t.Errorf("printf escaped backslash split line: %q", f)
+	}
+	if f := Look(`git $(printf -v x status)`); !f.Other || !f.hidden {
+		t.Errorf("printf -v: %q", f)
+	}
+}
+
 // No text takes long, however much is in itself.
 func TestLongTexts(t *testing.T) {
 	values := "x0=aaaaaaaa; "

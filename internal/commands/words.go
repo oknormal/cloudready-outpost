@@ -315,12 +315,25 @@ func (s *scope) said(one *syntax.Stmt) (text string, known bool) {
 		case args[0] == "cd" || args[0] == "true" || args[0] == "set" || args[0] == "export":
 			return "", true
 		case args[0] == "echo":
+			escapes := false
 			for len(rest) > 0 && echoes.MatchString(rest[0]) {
+				for _, ch := range rest[0][1:] {
+					if ch == 'e' || ch == 'E' {
+						escapes = ch == 'e'
+					}
+				}
 				rest = rest[1:]
 			}
-			return strings.ReplaceAll(strings.Join(rest, " "), `\n`, "\n") + "\n", true
+			text := strings.Join(rest, " ")
+			if escapes && (strings.Contains(text, `\`) || hazy(text)) {
+				return "", false
+			}
+			if len(rest) > 0 && hazy(rest[0]) && strings.Contains(text, `\`) {
+				return "", false
+			}
+			return strings.ReplaceAll(text, `\n`, "\n") + "\n", true
 		case args[0] == "printf":
-			return printed(rest), true
+			return printed(rest)
 		case args[0] == "cat" && has && len(values(rest)) == 0:
 			return given, true
 		case args[0] == "which" && len(rest) == 1, args[0] == "command" && len(rest) == 2 && rest[0] == "-v", args[0] == "type" && len(rest) == 2 && strings.EqualFold(rest[0], "-p"):
@@ -346,33 +359,79 @@ var (
 	onePath = regexp.MustCompile(`^rev-parse( (--show-toplevel|--git-dir|--git-common-dir|-q))+$`)
 )
 
-// printed is what printf makes of its words.
-func printed(args []string) string {
+// printed is what printf makes of its words. It gives up on flags, unknown escapes or format specifiers other than %% and %s.
+func printed(args []string) (string, bool) {
+	if len(args) > 0 && strings.HasPrefix(args[0], "-") && args[0] != "--" {
+		return "", false
+	}
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
 	}
 	if len(args) == 0 {
-		return ""
+		return "", true
 	}
-	format, rest := strings.NewReplacer(`\n`, "\n", `\t`, "\t", `\"`, `"`).Replace(args[0]), args[1:]
+	if hazy(args[0]) {
+		return "", false
+	}
+	format, ok := unescaped(args[0])
+	if !ok {
+		return "", false
+	}
+	rest := args[1:]
 	var b strings.Builder
 	for {
 		used := false
-		b.WriteString(slots.ReplaceAllStringFunc(format, func(at string) string {
-			if at == "%%" {
-				return "%"
+		for i := 0; i < len(format); i++ {
+			if format[i] != '%' {
+				b.WriteByte(format[i])
+				continue
 			}
-			if len(rest) == 0 {
-				return ""
+			if i+1 >= len(format) {
+				return "", false
 			}
-			one := rest[0]
-			rest, used = rest[1:], true
-			return one
-		}))
+			switch format[i+1] {
+			case '%':
+				b.WriteByte('%')
+			case 's':
+				if len(rest) > 0 {
+					b.WriteString(rest[0])
+					rest, used = rest[1:], true
+				}
+			default:
+				return "", false
+			}
+			i++
+		}
 		if len(rest) == 0 || !used || b.Len() > longestValue {
-			return b.String()
+			return b.String(), true
 		}
 	}
 }
 
-var slots = regexp.MustCompile(`%(%|[-+ #0-9.]*[a-zA-Z])`)
+// unescaped replaces the literal escapes printf accepts here and refuses the rest, so \\n stays literal instead of becoming a newline.
+func unescaped(s string) (string, bool) {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] != '\\' {
+			b.WriteByte(s[i])
+			continue
+		}
+		if i+1 >= len(s) {
+			return "", false
+		}
+		switch s[i+1] {
+		case 'n':
+			b.WriteByte('\n')
+		case 't':
+			b.WriteByte('\t')
+		case '"':
+			b.WriteByte('"')
+		case '\\':
+			b.WriteByte('\\')
+		default:
+			return "", false
+		}
+		i++
+	}
+	return b.String(), true
+}
