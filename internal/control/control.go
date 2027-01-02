@@ -392,7 +392,7 @@ func (c *Control) Reload() {
 		if p.line == nil {
 			continue
 		}
-		if refresh {
+		if refresh || p.status.State == link.Pausing { // the person wants it to try again now
 			p.line.Renew()
 		} else {
 			p.tellProducts()

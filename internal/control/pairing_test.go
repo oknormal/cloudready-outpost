@@ -26,6 +26,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
+	"github.com/oknormal/cloudready-outpost/internal/view"
 )
 
 func pairingControl(t *testing.T, store settings.Store, server, folder string, configure func(*settings.Settings), moreFolders ...string) (*control.Control, settings.Store, *fake.Runner, *fake.Person) {
@@ -930,6 +931,33 @@ func TestScopedKeyRotationPreservesRunningJobsAndOfflineDisconnectPersists(t *te
 	if agentA.Ctx.Err() != nil || a.streams.Load() != 2 {
 		t.Fatal("local disconnect affected the other binding or its agent")
 	}
+}
+
+// "Try again now" is the only button that the window has while CloudReady can't be reached.
+func TestTryAgainNowReconnectsAProduct(t *testing.T) {
+	pauses := link.Usual.Pauses
+	link.Usual.Pauses = []time.Duration{time.Hour}
+	defer func() { link.Usual.Pauses = pauses }()
+	folder := pairTestFolder(t)
+	a := mockProduct("shop", "Shop", "AB3CD-EF5GH")
+	ready := make(chan settings.Store, 1)
+	server := mockScopedServer(t, ready, a)
+	c, store, _, _ := pairingControl(t, settings.Store{}, server.URL, folder, nil)
+	ready <- store
+	id := reviewPairing(t, c, a.code, folder)
+	scopedHello(t, a)
+	a.offline.Store(true)
+	a.drop <- struct{}{}
+	fake.Eventually(t, "offline", func() bool { return lookProduct(c, id).Link.State == link.Pausing })
+	a.offline.Store(false)
+	if v := view.Of(c.Look()); v.Trouble == nil || v.Trouble.Do != view.TryAgain {
+		t.Fatalf("no button: %+v", v.Trouble)
+	}
+	hands := view.Hands{Control: c, Browse: func(string) error { return nil }, Quit: func() {}, Where: "in the test"}
+	if err := hands.Do(view.Action{Do: view.TryAgain}); err != nil {
+		t.Fatal(err)
+	}
+	fake.Eventually(t, "it connects at once", func() bool { return lookProduct(c, id).Link.State == link.Connected })
 }
 
 func migrateTestProduct(t *testing.T, c *control.Control, p *scopedTestProduct) {
