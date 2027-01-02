@@ -133,7 +133,7 @@ func TestARepositoryThatAnAgentLeft(t *testing.T) {
 
 	next := r.start()
 	said, ok, asked := r.call(next, "fetch", x, "")
-	if ok || asked != "address, pullRequest: "+unknown+"git fetch "+private || said != "Who runs this computer said no. Don't look for another way." {
+	if ok || asked != "address, pullRequest: "+unknown+"git fetch "+private || said != "Who runs this computer said no. Don't do it in another way. Go on without it, or ask what you should do instead." {
 		t.Error(said, asked)
 	}
 	hub.Git(t, x, "fetch", "-q", r.hub.Folder+"/private.git", "main:evil")

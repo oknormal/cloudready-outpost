@@ -58,6 +58,7 @@ type ahead struct{ sandbox.Box }
 
 func (ahead) Ports() []int           { return make([]int, ports) }
 func (ahead) Limits() sandbox.Limits { return sandbox.LimitsHere() }
+func (ahead) Held() []string         { return nil }
 
 // IsFolder says whether there is a folder.
 func IsFolder(path string) bool {
