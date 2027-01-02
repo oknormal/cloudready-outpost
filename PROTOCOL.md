@@ -1581,6 +1581,10 @@ The wire shapes remain explicit and strict. `hello.people` and `hello.terminals`
 
 CloudReady retains membership, enrollment and product grants, checks them before dispatch, and stops work when access is revoked. Outpost retains the product's folder, sandbox, limits and local approval gate. Rotating keys keeps the marker, approval and active jobs. Explicit account-to-product upgrade keeps the same product/computer target and start IDs, including scheduled work. Personal local rules cannot be automatically projected onto a product: any such rules block upgrade and product-only execution until reviewed, without deleting or weakening them. Existing legacy bindings and their active sessions retain the old contract. Safe adopted jobs keep their process and request IDs, with subsequent local references naming their work rather than a user.
 
+### Subagents between turns
+
+CloudReady shows an agent as idle once its native turn has ended. When the `cloudready.dev/turns` capability has `background: true`, Outpost also reports subagents of Claude Code that run beside the turns, with `report_turn`: `state` is `background` as soon as one runs and again each minute, and `background_over` three seconds after the last one ended, unless another one began. The `turn` is `background`, and the `session` is that of the turns. Neither state begins or ends a turn. Commands in the background don't count, because one such as a development server never ends. A server without `background` gets neither.
+
 ### CloudReady MCP tool changes
 
 Outpost observes `notifications/tools/list_changed` on the CloudReady SSE stream. A message result may also include `_meta["cloudready.dev/tools-release"]`, an opaque string for equality comparison. The first release marker or a change since the previous delivery triggers the same check, including after a reconnect. The agent need not call `listen`.

@@ -108,6 +108,7 @@ type message struct {
 	Use        string `json:"tool_use_id"`
 	Owned      bool   `json:"owned_by_subagent"`
 	Background *bool  `json:"is_backgrounded"`
+	Kind       string `json:"task_type"` // such as "local_bash" and "local_agent"
 	Patch      struct {
 		Background bool   `json:"is_backgrounded"`
 		Status     string `json:"status"`
@@ -353,6 +354,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 	defer s.fine()
 	s.news = news{front: map[string]string{}, runs: map[string]bool{}}
 	s.Host.Left(false)
+	if s.managed != nil {
+		defer func() { s.managed.beside(ctx, false) }()
+	}
 	begun := time.NewTimer(begins)
 	defer begun.Stop()
 	var inbound <-chan incoming
@@ -509,7 +513,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				notified()
 			}
 			s.follows(m, idle)
-			s.leaves(m)
+			s.leaves(ctx, m)
 			if s.managed != nil && s.managed.usage != nil {
 				s.managed.usage.observe(m)
 			}

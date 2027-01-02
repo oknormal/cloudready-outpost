@@ -15,25 +15,26 @@ import (
 // Chat is CloudReady as an agent sees it: the MCP server of one chat, whose `listen` waits for what the test says.
 type Chat struct {
 	*httptest.Server
-	mu         sync.Mutex
-	keys       map[string]bool   // those that can connect, once
-	sessions   map[string]string // with their keys
-	said       []string          // each call of a tool but listen: its name and what it was called with
-	waiting    []Said
-	came       chan struct{}
-	listens    int
-	listenArgs string
-	open       int // the listens that wait now
-	pings      int
-	number     int
-	Clients    []string // the names of those that connected
-	down       bool
-	turns      bool
-	usage      bool
-	loseUsage  bool
-	deliveries int
-	release    string
-	flake      bool
+	mu           sync.Mutex
+	keys         map[string]bool   // those that can connect, once
+	sessions     map[string]string // with their keys
+	said         []string          // each call of a tool but listen: its name and what it was called with
+	waiting      []Said
+	came         chan struct{}
+	listens      int
+	listenArgs   string
+	open         int // the listens that wait now
+	pings        int
+	number       int
+	Clients      []string // the names of those that connected
+	down         bool
+	turns        bool
+	noBackground bool
+	usage        bool
+	loseUsage    bool
+	deliveries   int
+	release      string
+	flake        bool
 }
 
 // Said is what a listen gives. Words are what it says for an agent without tools, see chat.Said.
@@ -104,6 +105,13 @@ func (c *Chat) EnableTurns() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.turns = true
+}
+
+// NoBackground is a CloudReady that doesn't know yet that subagents can go on after a turn.
+func (c *Chat) NoBackground() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.noBackground = true
 }
 
 func (c *Chat) EnableUsage() {
@@ -178,7 +186,7 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Mcp-Session-Id", session)
 			hello := map[string]any{"protocolVersion": "2025-06-18", "serverInfo": map[string]any{"name": "cloudready", "version": "1"}, "instructions": "Call `listen`."}
 			if c.turns {
-				experimental := map[string]any{"cloudready.dev/turns": map[string]int{"version": 1}}
+				experimental := map[string]any{"cloudready.dev/turns": map[string]any{"version": 1, "background": !c.noBackground}}
 				if c.usage {
 					experimental["cloudready.dev/usage"] = map[string]int{"version": 1}
 				}

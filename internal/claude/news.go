@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"context"
 	"maps"
 	"slices"
 )
@@ -22,7 +23,7 @@ type news struct {
 	brought bool
 	// The commands and subagents that it waits for, by their tasks, and which use of a tool each is. None of a subagent
 	front map[string]string
-	// All commands and subagents that run, also in the background and those of a subagent, by their tasks
+	// All commands and subagents that run, also in the background and those of a subagent, by their tasks, and whether each is a subagent
 	runs map[string]bool
 	// Something in the background is over and Claude doesn't know it. It is `due` once Claude Code tells it with what Claude reads next
 	over, due bool
@@ -157,20 +158,33 @@ func (s *session) follows(m message, idle bool) {
 }
 
 // leaves follows what runs beside what the agent does itself. An update of Outpost would end it.
-func (s *session) leaves(m message) {
+func (s *session) leaves(ctx context.Context, m message) {
 	if m.Type != "system" || m.Task == "" {
 		return
 	}
-	before := len(s.news.runs) > 0
+	before, helped := len(s.news.runs) > 0, s.news.helped()
 	switch {
 	case m.Subtype == "task_started":
-		s.news.runs[m.Task] = true
+		s.news.runs[m.Task] = m.Kind == "local_agent" || m.Kind == "local_workflow"
 	case m.Subtype == "task_notification", m.Subtype == "task_updated" && slices.Contains([]string{"completed", "failed", "killed", "stopped"}, m.Patch.Status):
 		delete(s.news.runs, m.Task)
 	}
 	if now := len(s.news.runs) > 0; now != before {
 		s.Host.Left(now)
 	}
+	if now := s.news.helped(); s.managed != nil && now != helped {
+		s.managed.beside(ctx, now)
+	}
+}
+
+// helped says whether a subagent runs. A command alone doesn't count, because one such as a server for development never ends.
+func (n *news) helped() bool {
+	for _, subagent := range n.runs {
+		if subagent {
+			return true
+		}
+	}
+	return false
 }
 
 // wakes has its listen return when it has to hear that something is over.

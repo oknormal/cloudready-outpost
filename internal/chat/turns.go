@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -17,9 +18,23 @@ type Turns struct {
 	chat     *Chat
 	session  string
 	measures bool
-	mu       sync.Mutex
-	waiting  []turnReport
+	// This server knows that subagents can go on after a turn. An older one would refuse to hear it
+	background bool
+	mu         sync.Mutex
+	waiting    []turnReport
+	beside     beside
 }
+
+// beside is whether subagents work beside the turns, as CloudReady is told.
+type beside struct {
+	mu      sync.Mutex
+	runs    bool
+	tells   bool // something tells CloudReady, until it said that none does any more
+	changed chan struct{}
+}
+
+// settles is how long CloudReady isn't told that the last subagent is over, because the turn in which the agent reads its result begins then.
+const settles = 3 * time.Second
 
 type turnReport struct {
 	Session  string `json:"session"`
@@ -39,14 +54,16 @@ func (c *Chat) EnableTurns(ctx context.Context) (*Turns, error) {
 		return nil, err
 	}
 	var feature struct {
-		Version int `json:"version"`
+		Version    int  `json:"version"`
+		Background bool `json:"background"`
 	}
 	if json.Unmarshal(hello.Capabilities.Experimental[turnCapability], &feature) != nil || feature.Version != 1 {
 		return nil, nil
 	}
+	background := feature.Background
 	feature.Version = 0
 	measures := json.Unmarshal(hello.Capabilities.Experimental[usageCapability], &feature) == nil && feature.Version == 1
-	c.turns.CompareAndSwap(nil, &Turns{chat: c, session: turnID(), measures: measures})
+	c.turns.CompareAndSwap(nil, &Turns{chat: c, session: turnID(), measures: measures, background: background})
 	return c.turns.Load(), nil
 }
 
@@ -120,6 +137,69 @@ func (t *Turn) Ended(ctx context.Context, state string) {
 	}
 }
 
+// Background says whether subagents work beside the turns of this chat, so that it isn't shown as idle once a turn is over. While they do, it is said again
+// each minute, as a turn does. That also tells a CloudReady that lost it.
+func (t *Turns) Background(ctx context.Context, chat string, runs bool) {
+	if !t.background {
+		return
+	}
+	b := &t.beside
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.runs = runs
+	if b.tells {
+		select {
+		case b.changed <- struct{}{}:
+		default: // it looks anyway
+		}
+	} else if runs {
+		b.tells, b.changed = true, make(chan struct{}, 1)
+		go t.besides(ctx, turnReport{Session: t.session, ID: "background", State: "background", Chat: chat}, b.changed)
+	}
+}
+
+// besides tells CloudReady of subagents until none works any more.
+func (t *Turns) besides(ctx context.Context, r turnReport, changed chan struct{}) {
+	b := &t.beside
+	told := context.WithoutCancel(ctx)
+	t.add(r)
+	t.confirm(told)
+	tick := time.NewTicker(time.Minute)
+	defer tick.Stop()
+	var over <-chan time.Time
+	for {
+		select {
+		case <-tick.C:
+			t.add(r)
+			t.confirm(told)
+			continue
+		case <-changed:
+			b.mu.Lock()
+			if b.runs {
+				over = nil
+			} else if over == nil {
+				over = time.After(settles)
+			}
+			b.mu.Unlock()
+			continue
+		case <-over:
+		case <-ctx.Done():
+		}
+		b.mu.Lock()
+		if b.runs && ctx.Err() == nil {
+			over = nil
+			b.mu.Unlock()
+			continue
+		}
+		b.tells = false
+		r.State = "background_over"
+		t.add(r) // before anything that starts now can be told
+		b.mu.Unlock()
+		t.confirm(told)
+		return
+	}
+}
+
 func (t *Turn) report(ctx context.Context, state string, into *Delivery) {
 	if (state == "steered" || state == "deferred") && into == nil {
 		return
@@ -131,13 +211,23 @@ func (t *Turn) report(ctx context.Context, state string, into *Delivery) {
 	if into != nil {
 		r.Delivery, r.Chat = into.ID, into.Chat
 	}
-	t.turns.mu.Lock()
-	if state != "running" || len(t.turns.waiting) == 0 {
-		t.turns.waiting = append(t.turns.waiting, r)
+	t.turns.add(r)
+	t.turns.confirm(ctx)
+}
+
+// add has it reported after all that CloudReady hasn't confirmed yet. What is said again each minute isn't added twice.
+func (t *Turns) add(r turnReport) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if r.State == "running" && len(t.waiting) > 0 || r.State == "background" && slices.Contains(t.waiting, r) {
+		return
 	}
-	t.turns.mu.Unlock()
-	if err := t.turns.flush(ctx); err != nil && ctx.Err() == nil {
-		t.turns.chat.host.Log("CloudReady hasn't confirmed a turn update: %v", err)
+	t.waiting = append(t.waiting, r)
+}
+
+func (t *Turns) confirm(ctx context.Context) {
+	if err := t.flush(ctx); err != nil && ctx.Err() == nil {
+		t.chat.host.Log("CloudReady hasn't confirmed a turn update: %v", err)
 	}
 }
 

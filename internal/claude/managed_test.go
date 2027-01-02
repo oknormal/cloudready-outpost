@@ -183,3 +183,54 @@ func managedRefresh(t *testing.T, missing bool) {
 		t.Fatal(r.file("heard"))
 	}
 }
+
+// CloudReady would show the agent as idle while its subagents work, because its turn is over.
+func TestManagedClaudeReportsSubagentsAfterItsTurn(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		r := computer(t, false)
+		cloud := fake.NewChat(t)
+		cloud.EnableTurns()
+		if old {
+			cloud.NoBackground()
+		}
+		r.runner.Version = "test"
+		r.write(".claude/version", "2.1.358 (Claude Code)")
+		r.job.Address = cloud.Address("FIRSTKEY")
+		r.host.base = cloud.URL
+		r.start()
+		states := func() (all []string) {
+			for _, said := range cloud.Said() {
+				if rest, ok := strings.CutPrefix(said, "report_turn "); ok {
+					_, state, _ := strings.Cut(rest, `"state":"`)
+					state, _, _ = strings.Cut(state, `"`)
+					all = append(all, state)
+				}
+			}
+			return all
+		}
+		wait := func(what string, want ...string) {
+			t.Helper()
+			fake.Eventually(t, what, func() bool { return slices.Equal(states(), want) })
+		}
+		task := func(kind, id, is string) {
+			r.says(map[string]any{"type": "system", "subtype": kind, "task_id": id, "task_type": is, "is_backgrounded": true, "status": "completed"})
+		}
+		cloud.Say("Plan it")
+		wait("the turn starts", "started")
+		task("task_started", "server", "local_bash")
+		task("task_started", "planner", "local_agent")
+		if old {
+			r.says(map[string]any{"type": "result", "subtype": "success", "terminal_reason": "completed", "result": "It plans"})
+			wait("an older CloudReady hears only of the turn", "started", "completed")
+			continue
+		}
+		wait("a subagent works", "started", "background")
+		r.says(map[string]any{"type": "result", "subtype": "success", "terminal_reason": "completed", "result": "It plans"})
+		wait("the turn ends and the subagent goes on", "started", "background", "completed")
+		task("task_started", "reader", "local_agent")
+		task("task_notification", "planner", "")
+		fake.Never(t, "it is over while another one works", func() bool { return slices.Contains(states(), "background_over") })
+		task("task_notification", "reader", "")
+		fake.Eventually(t, "the last one is over, although a command still runs", func() bool { return slices.Contains(states(), "background_over") })
+	}
+}

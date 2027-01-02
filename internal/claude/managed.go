@@ -30,6 +30,7 @@ type managedChat struct {
 	turn    *chat.Turn
 	usage   *runUsage
 	meter   atomic.Pointer[chat.Usage] // Separate-agent calls run off the stream reader.
+	room    string                     // the chat of its last delivery
 	spoke   bool
 	stopped bool
 	prefix  string
@@ -134,6 +135,9 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 		return false
 	}
 	delete(c.pending, id)
+	if delivery != nil {
+		c.room = delivery.Chat
+	}
 	c.refresh = nil // The runtime has accepted the delivery.
 	if c.turn == nil {
 		c.turn = c.turns.New(delivery)
@@ -153,6 +157,9 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 	}
 	return true
 }
+
+// beside tells CloudReady whether subagents go on beside its turns.
+func (c *managedChat) beside(ctx context.Context, runs bool) { c.turns.Background(ctx, c.room, runs) }
 
 func (s *session) managedResult(ctx context.Context, m message, kept bool) bool {
 	c := s.managed
