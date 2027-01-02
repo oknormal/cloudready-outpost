@@ -174,7 +174,7 @@ func TestUpdateToAnotherRelease(t *testing.T) {
 	}{
 		"it doesn't start":     {func(*settings.Settings) {}, nil, "Going back to 0.5.0"}, // 0.5.1 can't read the settings of later versions
 		"another program":      {func(*settings.Settings) {}, changed, "the checksum of outpost-linux-" + runtime.GOARCH + " is wrong"},
-		"its checksum as well": {func(*settings.Settings) {}, func(f string) { changed(f); sums(f) }, "the attestation of outpost-linux-" + runtime.GOARCH},
+		"its checksum as well": {func(*settings.Settings) {}, func(f string) { changed(f); sums(f) }, "the attestation of outpost-linux-" + runtime.GOARCH + ": a check failed"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			has := files

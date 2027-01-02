@@ -28,6 +28,7 @@ func TestMain(m *testing.M) {
 	program, _ := os.ReadFile(here)
 	version, what, _ := strings.Cut(string(program[bytes.LastIndex(program, mark)+len(mark):]), " ")
 	if os.Args[1] == "version" {
+		os.WriteFile(filepath.Join(home, "asked"), nil, 0o600)
 		fmt.Println(version)
 		return
 	}
@@ -167,6 +168,9 @@ func TestKeepRefusesOtherFiles(t *testing.T) {
 	f.WriteString("x")
 	f.Close()
 	k.check(t, 0, "0.6.0 true\n", false)
+	if _, err := os.Stat(filepath.Join(k.home, "asked")); err == nil {
+		t.Error("it was run, if only for its version")
+	}
 }
 
 func TestKeepRefusesAnotherVersion(t *testing.T) {

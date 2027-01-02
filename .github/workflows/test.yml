@@ -81,6 +81,17 @@ jobs:
             grep -vE '^(ok|[?]|=== RUN|=== PAUSE|=== CONT|PASS)' failed.log | annotate "error title=go test on ${{ matrix.os }}"
             exit 1
           fi
+      - name: The check of an update, with a real release
+        # Only this shows that the gh that Outpost downloads for it is the right one on each system, and still gets its certificates.
+        # It needs GitHub to answer, so only a release waits for it. Elsewhere it is only shown.
+        if: ${{ !cancelled() }}
+        continue-on-error: ${{ github.workflow != 'Release' }}
+        shell: bash
+        run: OUTPOST_TEST_NETWORK=1 go test -v -run TestAttested ./internal/update
+      - name: An update to a real release
+        if: matrix.os == 'ubuntu-latest' && !cancelled()
+        continue-on-error: ${{ github.workflow != 'Release' }}
+        run: OUTPOST_TEST_UPDATE=1 go test -v -run TestUpdateToAnotherRelease ./cmd/outpost
       - name: The Docker of agents
         if: matrix.os == 'ubuntu-latest' && !cancelled()
         # With what the tests above don't have: about 330 MB of programs, and images from the internet

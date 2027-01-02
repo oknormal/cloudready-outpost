@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -138,6 +139,33 @@ func TestAttested(t *testing.T) {
 	f.Close()
 	if err := attestedByGh(t.Context(), folder, file, bundle, "v0.5.1"); !errors.Is(err, ErrRefused) {
 		t.Errorf("a changed program: %v", err)
+	}
+}
+
+// What gh is asked is what docs/installing.md promises, and nothing of the person's own gh is in it.
+func TestWhatGhIsAsked(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the gh of this test is a script")
+	}
+	for _, name := range []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_CONFIG_DIR", "XDG_CONFIG_HOME"} {
+		t.Setenv(name, "of-the-person")
+	}
+	own := t.TempDir()
+	gh, said := filepath.Join(own, "gh"), filepath.Join(own, "said")
+	if err := os.WriteFile(gh, []byte("#!/bin/sh\n{ printf '%s\\n' \"$@\"; echo ---; /usr/bin/env; } > '"+said+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(t.Context(), gh, own, "/program", "/bundle", "v1.2.3"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(said)
+	arguments, environment, _ := strings.Cut(string(data), "---\n")
+	if want := []string{"attestation", "verify", "/program", "--repo", "oknormal/cloudready-outpost", "--bundle", "/bundle",
+		"--signer-workflow", "oknormal/cloudready-outpost/.github/workflows/release.yml", "--source-ref", "refs/tags/v1.2.3", "--deny-self-hosted-runners"}; !slices.Equal(strings.Fields(arguments), want) {
+		t.Errorf("gh was asked %q", arguments)
+	}
+	if strings.Contains(environment, "of-the-person") || !strings.Contains(environment, "HOME="+own+"\n") {
+		t.Errorf("gh got %s", environment)
 	}
 }
 
