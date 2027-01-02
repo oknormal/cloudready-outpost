@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/apps"
@@ -34,7 +35,9 @@ func (d *Desktop) Show(over <-chan struct{}, c *control.Control, quit func()) {
 		Browse: func(address string) error { return open(address, c.Log) }}
 	systray.SetOnOpen(t.opened)
 	ended := make(chan struct{})
+	var ran atomic.Bool
 	systray.Run(func() {
+		ran.Store(true)
 		t.update()
 		go t.stay(over, ended)
 		go func() {
@@ -43,7 +46,9 @@ func (d *Desktop) Show(over <-chan struct{}, c *control.Control, quit func()) {
 		}()
 	}, nil)
 	<-over
-	<-ended
+	if ran.Load() { // otherwise the system has no place for an icon, and there was no window
+		<-ended
+	}
 }
 
 // window has a click on the icon open the window from when it is sure that it can, until it can't any more. Until then and after that there is the menu.

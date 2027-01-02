@@ -35,7 +35,9 @@ var (
 	pGetModuleHandle = k32.NewProc("GetModuleHandleW")
 
 	s32              = windows.NewLazySystemDLL("Shell32.dll")
-	pShellNotifyIcon = s32.NewProc("Shell_NotifyIconW")
+	pShellNotifyIcon = interface { // a test has a taskbar of its own
+		Call(...uintptr) (uintptr, uintptr, error)
+	}(s32.NewProc("Shell_NotifyIconW"))
 
 	pShellNotifyIconGetRect = s32.NewProc("Shell_NotifyIconGetRect")
 
@@ -55,6 +57,7 @@ var (
 	pGetMessage            = u32.NewProc("GetMessageW")
 	pGetSystemMetrics      = u32.NewProc("GetSystemMetrics")
 	pInsertMenuItem        = u32.NewProc("InsertMenuItemW")
+	pKillTimer             = u32.NewProc("KillTimer")
 	pLoadCursor            = u32.NewProc("LoadCursorW")
 	pLoadIcon              = u32.NewProc("LoadIconW")
 	pLoadImage             = u32.NewProc("LoadImageW")
@@ -66,6 +69,7 @@ var (
 	pSetForegroundWindow   = u32.NewProc("SetForegroundWindow")
 	pSetMenuInfo           = u32.NewProc("SetMenuInfo")
 	pSetMenuItemInfo       = u32.NewProc("SetMenuItemInfoW")
+	pSetTimer              = u32.NewProc("SetTimer")
 	pShowWindow            = u32.NewProc("ShowWindow")
 	pTrackPopupMenu        = u32.NewProc("TrackPopupMenu")
 	pTranslateMessage      = u32.NewProc("TranslateMessage")
@@ -235,6 +239,7 @@ type winTray struct {
 	order           map[uint32][]uint32 // all items of each menu in their order, also those that are hidden. Under muVisibleItems
 
 	nid   *notifyIconData
+	late  bool // the icon couldn't be added yet
 	muNID sync.RWMutex
 	wcex  *wndClassEx
 
@@ -306,6 +311,7 @@ func (t *winTray) wndProc(hWnd windows.Handle, message uint32, wParam, lParam ui
 		WM_ENDSESSION = 0x0016
 		WM_CLOSE      = 0x0010
 		WM_DESTROY    = 0x0002
+		WM_TIMER      = 0x0113
 	)
 	switch message {
 	case WM_COMMAND:
@@ -340,10 +346,8 @@ func (t *winTray) wndProc(hWnd windows.Handle, message uint32, wParam, lParam ui
 		default:
 			systrayRightClick()
 		}
-	case t.wmTaskbarCreated: // on explorer.exe restarts
-		t.muNID.Lock()
-		t.nid.add()
-		t.muNID.Unlock()
+	case t.wmTaskbarCreated, WM_TIMER: // on explorer.exe restarts
+		t.show()
 	default:
 		// Calls the default window procedure to provide default processing for any window messages that an application does not process.
 		// https://msdn.microsoft.com/en-us/library/windows/desktop/ms633572(v=vs.85).aspx
@@ -355,6 +359,26 @@ func (t *winTray) wndProc(hWnd windows.Handle, message uint32, wParam, lParam ui
 		)
 	}
 	return
+}
+
+// notYet is after how many milliseconds an icon that couldn't be added is tried again.
+var notYet = 5000
+
+// show puts the icon into the taskbar. That fails before the taskbar is there, such as when Outpost starts with the computer, and while Explorer is busy.
+// Then it is tried again until it worked. Explorer can have added it all the same and have said so too late: then it can't be added, but changed.
+func (t *winTray) show() {
+	t.muNID.Lock()
+	defer t.muNID.Unlock()
+	if err := t.nid.add(); err != nil && t.nid.modify() != nil {
+		if !t.late {
+			log.Printf("systray: the icon can't be added yet: %s\n", err)
+		}
+		t.late = true
+		pSetTimer.Call(uintptr(t.window), 1, uintptr(notYet), 0)
+		return
+	}
+	pKillTimer.Call(uintptr(t.window), 1)
+	t.late = false
 }
 
 var pressed atomic.Pointer[func(x, y int)]
@@ -516,8 +540,7 @@ func (t *winTray) initInstance() error {
 		CallbackMessage: t.wmSystrayMessage,
 	}
 	t.nid.Size = uint32(unsafe.Sizeof(*t.nid))
-
-	return t.nid.add()
+	return nil
 }
 
 func (t *winTray) createMenu() error {
@@ -965,6 +988,7 @@ func registerSystray() {
 	}
 
 	wt.initialized.Store(true)
+	wt.show()
 	systrayReady()
 }
 

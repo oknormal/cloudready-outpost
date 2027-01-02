@@ -26,6 +26,7 @@ What was changed:
 | `systray_windows.go` | The files of the icons are deleted from the temp folder as soon as Windows has read them |
 | | `SetOnPressed`, with the place that `Shell_NotifyIconGetRect` gives |
 | | Without a window, the loop ends instead of waiting for ever |
+| | An icon that can't be added is tried again until it worked. Outpost can start before the taskbar is there |
 | `systray_darwin.*` | `SetOnPressed`, with the place of the button in the menu bar |
 
 On Linux, the entries of a menu shouldn't change while it is open: GTK shows it with an arrow to scroll, and `xapp-sn-watcher`, which has the icons of Cinnamon, crashed once after that. Cinnamon only says when a menu opens, and not when it closes. GNOME says both, and also asks for the menu when it only finds the icon. It makes each entry with a submenu anew when it hears of another layout, and an open submenu closes with that. `internal/desktop/tray.go` takes care of that.
