@@ -160,7 +160,7 @@ func TestOwnServersWithoutInternet(t *testing.T) {
 		t.Error("the agent itself has", got)
 	}
 	a.works("python3 -m http.server 3123 >/dev/null 2>&1 &")
-	if got := a.works("curl -sS -m 30 --retry 30 --retry-connrefused --retry-delay 1 http://localhost:3123/code"); got != "ours" {
+	if got := a.works("curl -sS -m 30 --retry 30 --retry-connrefused --retry-delay 1 http://localhost:3123/code 2>/dev/null"); got != "ours" {
 		t.Error(got)
 	}
 }
