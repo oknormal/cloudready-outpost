@@ -304,7 +304,7 @@ The permissions and the sandbox are the same for all agents of a computer. Any o
 
 - With the sandbox on, a program that the agent starts itself, without a shell, isn't asked about. The sandbox still holds it. `git` is asked about there too, unless it only reads or the agent keeps its own files with it.
 - Files of a project can change how an agent asks, such as a plugin or an agent of its own that is described there. Outpost protects those that it knows from other agents, and can't know all.
-- In the folder with its login, an agent can make a settings file that isn't there yet.
+- In the folder with its login, an agent can make a settings file that isn't there yet, or replace one that is a link.
 - Some agents say nothing at their usage limit, and try again and again. The chat can't say why it waits then.
 - Whether an agent is logged in is only known from its test or its last message.
 - With the sandbox off, nothing holds an agent that doesn't ask, although it did before.
