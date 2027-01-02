@@ -949,6 +949,16 @@ func TestTheLogHasNoTextOfAPullRequest(t *testing.T) {
 		`gh --repo shop/web pr create --title Fix --body "SECRET-CUSTOMER-TEXT"`,
 		`gh pr create --title Fix -rb "SECRET-CUSTOMER-TEXT"`,
 		`gh pr create -Rshop/backend --title "Fix -b bug" --body "SECRET-CUSTOMER-TEXT"`,
+		`Refused a command: No (gh pr create --title Fix --body "SECRET")`,
+		`(gh pr create --title Fix --body "SECRET")`,
+		`$(gh pr create --title Fix --body "SECRET")`,
+		`bash -c 'gh pr create --title Fix --body "SECRET"'`,
+		`sh -c "gh pr create --title Fix --body 'SECRET'"`,
+		`gh "pr" create --title Fix --body "SECRET"`,
+		`gh 'issue' comment 1 --body "SECRET"`,
+		`gh pr create --title Fix --body\=SECRET`,
+		`gh pr create --title Fix --bo'dy' "SECRET"`,
+		`gh pr create --title Fix -t"Small bug" --body "SECRET"`,
 	}
 	for _, command := range commands {
 		a.Host.Log("Running for the agent: %s", command)

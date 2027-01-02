@@ -457,8 +457,8 @@ func stripBody(s string) string {
 			return tok{}, i, false
 		}
 		start := i
-		if s[i] == '\n' || s[i] == ';' || s[i] == '|' || s[i] == '&' {
-			if i+1 < len(s) && s[i] != '\n' && s[i+1] == s[i] {
+		if s[i] == '\n' || s[i] == ';' || s[i] == '|' || s[i] == '&' || s[i] == '(' || s[i] == ')' {
+			if i+1 < len(s) && (s[i] == '|' || s[i] == '&') && s[i+1] == s[i] {
 				return tok{start, i + 2, s[i : i+2]}, i + 2, true
 			}
 			return tok{start, i + 1, s[i : i+1]}, i + 1, true
@@ -479,7 +479,7 @@ func stripBody(s string) string {
 				i++
 				continue
 			}
-			if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == ';' || ch == '|' || ch == '&' {
+			if ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == ';' || ch == '|' || ch == '&' || ch == '(' || ch == ')' {
 				break
 			}
 			if ch == '\\' && i+1 < len(s) {
@@ -493,45 +493,84 @@ func stripBody(s string) string {
 		}
 		return tok{start, i, s[start:i]}, i, true
 	}
-	unquotePrefix := func(t tok) (string, int) {
-		if strings.HasPrefix(t.raw, "$'") {
-			return t.raw[2:], t.start + 2
+	// unquote removes shell quotes and backslashes so forms like "pr", --bo'dy', and --body\= match cleanly.
+	unquote := func(raw string) string {
+		var b strings.Builder
+		b.Grow(len(raw))
+		quote := byte(0)
+		for i := 0; i < len(raw); i++ {
+			ch := raw[i]
+			if quote == '\'' {
+				if ch == '\'' {
+					quote = 0
+					continue
+				}
+				b.WriteByte(ch)
+				continue
+			}
+			if quote == '"' {
+				if ch == '"' {
+					quote = 0
+					continue
+				}
+				if ch == '\\' && i+1 < len(raw) {
+					i++
+					b.WriteByte(raw[i])
+					continue
+				}
+				b.WriteByte(ch)
+				continue
+			}
+			if ch == '$' && i+1 < len(raw) && raw[i+1] == '\'' {
+				i++
+				quote = '\''
+				continue
+			}
+			if ch == '\'' || ch == '"' {
+				quote = ch
+				continue
+			}
+			if ch == '\\' && i+1 < len(raw) {
+				i++
+				b.WriteByte(raw[i])
+				continue
+			}
+			b.WriteByte(ch)
 		}
-		if len(t.raw) > 0 && (t.raw[0] == '\'' || t.raw[0] == '"') {
-			return t.raw[1:], t.start + 1
-		}
-		return t.raw, t.start
+		return b.String()
 	}
 	bodyCut := func(t tok) int {
-		flag, off := unquotePrefix(t)
+		flag := unquote(t.raw)
 		for _, long := range []string{"--body-file", "--body"} {
-			if strings.HasPrefix(flag, long) {
-				rest := flag[len(long):]
-				if rest == "" {
-					return off + len(long)
+			if flag == long {
+				return t.end
+			}
+			if strings.HasPrefix(flag, long+"=") {
+				if eq := strings.IndexByte(t.raw, '='); eq >= 0 {
+					return t.start + eq + 1
 				}
-				if rest[0] == '=' {
-					return off + len(long) + 1
-				}
-				if rest[0] == '"' || rest[0] == '\'' || rest[0] == '$' {
-					return off + len(long)
-				}
+				return t.end
 			}
 		}
-		if strings.HasPrefix(flag, "-") && !strings.HasPrefix(flag, "--") && len(flag) > 1 && !strings.HasPrefix(flag, "-R") {
+		if strings.HasPrefix(flag, "-") && !strings.HasPrefix(flag, "--") && len(flag) > 1 {
 			for j := 1; j < len(flag); j++ {
-				if flag[j] == 'b' || flag[j] == 'F' {
-					return off + j + 1
+				ch := flag[j]
+				if ch == 'b' || ch == 'F' {
+					if j+1 < len(flag) && t.start+j+1 < t.end {
+						return t.start + j + 1
+					}
+					return t.end
+				}
+				// Stop at short flags that take a value so "-tFix bug" is not cut at the 'b' inside the title.
+				if !strings.ContainsRune("dfrwe", rune(ch)) {
+					break
 				}
 			}
 		}
 		return -1
 	}
 	isGh := func(raw string) bool {
-		if strings.HasPrefix(raw, "$'") && len(raw) > 3 {
-			raw = raw[2:]
-		}
-		raw = strings.Trim(raw, `"'`)
+		raw = unquote(raw)
 		if i := strings.LastIndexAny(raw, `/\`); i >= 0 {
 			raw = raw[i+1:]
 		}
@@ -539,7 +578,7 @@ func stripBody(s string) string {
 		return raw == "gh"
 	}
 	sep := func(raw string) bool {
-		return raw == "\n" || raw == ";" || raw == "|" || raw == "&" || raw == "||" || raw == "&&"
+		return raw == "\n" || raw == ";" || raw == "|" || raw == "&" || raw == "||" || raw == "&&" || raw == "(" || raw == ")"
 	}
 	i := 0
 	for {
@@ -548,6 +587,13 @@ func stripBody(s string) string {
 			return s
 		}
 		i = next
+		if len(t.raw) >= 2 && (t.raw[0] == '\'' || t.raw[0] == '"') && t.raw[len(t.raw)-1] == t.raw[0] && strings.Contains(t.raw, "gh") {
+			inner := t.raw[1 : len(t.raw)-1]
+			if cut := stripBody(inner); cut != inner {
+				return s[:t.start+1] + cut
+			}
+			continue
+		}
 		if !isGh(t.raw) {
 			continue
 		}
@@ -559,7 +605,7 @@ func stripBody(s string) string {
 				t = tok{}
 				break
 			}
-			flag, _ := unquotePrefix(nt)
+			flag := unquote(nt.raw)
 			if flag == "-R" || flag == "--repo" || flag == "--hostname" {
 				_, after, _ = nextTok(after)
 				i = after
@@ -572,7 +618,7 @@ func stripBody(s string) string {
 			t, i = nt, after
 			break
 		}
-		if t.raw != "pr" && t.raw != "issue" {
+		if sub := unquote(t.raw); sub != "pr" && sub != "issue" {
 			continue
 		}
 		for {
