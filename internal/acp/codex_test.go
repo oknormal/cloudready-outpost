@@ -673,3 +673,19 @@ func TestCodexRefreshAcrossRelease(t *testing.T) {
 		t.Fatal(r.Said())
 	}
 }
+
+func TestOtherToolsAndNoSessionOfCodex(t *testing.T) {
+	r := codexHere(t, false)
+	r.EnableTurns()
+	r.ReleaseTools("cron", false)
+	r.Start()
+	r.Say("quill cached before")
+	r.Answers("before")
+	fake.Eventually(t, "the first turn is over", func() bool { return strings.Contains(strings.Join(r.Said(), "\n"), `"state":"completed"`) })
+	os.RemoveAll(filepath.Join(r.Home(), ".codex", "sessions"))
+	r.ReleaseTools("once", false)
+	r.Say("quill cached after\nquill turns")
+	if got := r.Answers("after"); !strings.Contains(got, "retry") || !strings.Contains(got, "1 turns") {
+		t.Error(got)
+	}
+}

@@ -92,9 +92,6 @@ func (s *Session) Before() string {
 	return s.session
 }
 
-// Refreshing means there is a pending delivery for this specific session.
-func (s *Session) Refreshing() bool { return s.refresh != nil }
-
 // Opened says which session it has. A new one heard nothing yet.
 func (s *Session) Opened(id string, fresh bool) {
 	s.reading.Lock()
@@ -262,15 +259,12 @@ func (s protocolOf) Begin(ctx context.Context) error {
 				return s.configureSession(ctx, resumed.Options, resumed.Models)
 			}
 			var no *Wrong
-			if s.Refreshing() || !errors.As(err, &no) || no.Code == NeedsLogin {
+			if !errors.As(err, &no) || no.Code == NeedsLogin {
 				return err
 			}
 			s.Host.Log("%s can't go on with its session, so it starts anew: %v", s.Job.Kind.Name, err)
 			delete(session, "sessionId")
 		}
-	}
-	if s.Refreshing() {
-		return errors.New("cannot resume the session after a tool update")
 	}
 	var made sessionResponse
 	if err := s.talk.ask(ctx, "session/new", session, &made); err != nil {

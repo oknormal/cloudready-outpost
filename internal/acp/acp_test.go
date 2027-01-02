@@ -651,3 +651,25 @@ func TestRefreshCachedToolsBetweenTurns(t *testing.T) {
 		t.Fatal(r.Said())
 	}
 }
+
+// The message that came with the news of other tools waits for an agent that knows them, also when its session is gone.
+func TestOtherToolsAndNoSession(t *testing.T) {
+	r := computer(t, false)
+	r.ReleaseTools("cron", false)
+	r.start()
+	r.Say("quill cached before")
+	r.answers("before")
+	os.RemoveAll(filepath.Join(r.home, ".quill", "sessions"))
+	r.ReleaseTools("once", false)
+	r.Say("quill cached after\nquill turns")
+	if got := r.answers("after"); !strings.Contains(got, "retry") || !strings.Contains(got, "1 turns") {
+		t.Error(got)
+	}
+	talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+	if len(talks) != 1 {
+		t.Fatal(talks)
+	}
+	if data, _ := os.ReadFile(talks[0]); !strings.Contains(string(data), "# Where you are") {
+		t.Error("it wasn't told where it is:", string(data))
+	}
+}
