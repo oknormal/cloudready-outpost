@@ -449,6 +449,7 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if err != nil {
 		return nil, fmt.Errorf("the branch %s couldn't be read. Is it there? %w", branch, err)
 	}
+	ctx = r.inside(ctx, f, a.push)
 	args := []string{"push"}
 	if replace {
 		args = append(args, "--force-with-lease")
@@ -488,7 +489,8 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 		}
 		push = append(push, "--force-with-lease=refs/heads/"+branch+":"+had)
 	}
-	action.Do = func(ctx context.Context) (Done, error) {
+	action.Do = func(now context.Context) (Done, error) {
+		ctx := same(now, ctx)
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		said, err := r.out(ctx, r.path(f), "https:http:ssh", append(push, "--", to, commit+":refs/heads/"+branch)...)
@@ -619,6 +621,7 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	if _, err := r.take(ctx, repository, f, "--prune", "+refs/*:refs/folder/*"); err != nil {
 		return Done{}, err
 	}
+	ctx = r.inside(ctx, f, a.fetch)
 	if _, err := r.reach(ctx, a.fetch, fetching(f), func(at string) error {
 		_, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", at,
 			"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*")
@@ -769,7 +772,7 @@ func (r *Remotes) PullRequest(ctx context.Context, path, name, branch, base, tit
 	if strings.TrimSpace(title) == "" {
 		return nil, errors.New("it needs a title")
 	}
-	repository, err := r.onHub(ctx, a.push)
+	repository, err := r.onHub(r.inside(ctx, f, a.push), a.push)
 	if err != nil {
 		return nil, err
 	}
@@ -814,7 +817,7 @@ func (r *Remotes) Merge(ctx context.Context, path, name string, number int, how 
 	if number < 1 || !slices.Contains([]string{"merge", "squash", "rebase"}, how) {
 		return nil, errors.New("give the number of a pull request, and merge, squash or rebase")
 	}
-	repository, err := r.onHub(ctx, a.push)
+	repository, err := r.onHub(r.inside(ctx, f, a.push), a.push)
 	if err != nil {
 		return nil, err
 	}
@@ -891,7 +894,7 @@ func (r *Remotes) pull(ctx context.Context, repository string, number int) (is p
 func (r *Remotes) onHub(ctx context.Context, address string) (string, error) {
 	other := errors.New("this only works for a repository on GitHub, or on a server of GitHub Enterprise that its program \"gh\" is logged in to. " +
 		"For others, give the person the link that the push gave")
-	if to, err := r.git(ctx, "", "ls-remote", "--get-url", "--", address); err == nil { // connects to nothing
+	if to, err := r.out(ctx, "", "https:http:ssh", "ls-remote", "--get-url", "--", address); err == nil { // connects to nothing
 		address = strings.TrimSpace(to)
 	}
 	host, path, overSSH := "", "", true
@@ -1013,8 +1016,11 @@ func (r *Remotes) both(ctx context.Context, repository, protocols string, args .
 		safe = append(safe, "--git-dir="+repository)
 	}
 	// An agent can choose the server, so no program asks the person for a password, or gives theirs. Without GIT_ASKPASS, git goes by core.askPass and SSH_ASKPASS
-	return r.run(ctx, program, append(safe, args...), "GIT_ALLOW_PROTOCOL="+protocols, "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GCM_INTERACTIVE=never",
-		"GIT_CEILING_DIRECTORIES="+r.own)
+	env := []string{"GIT_ALLOW_PROTOCOL=" + protocols, "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GCM_INTERACTIVE=never", "GIT_CEILING_DIRECTORIES=" + r.own}
+	if strings.Contains(protocols, "http") {
+		env = append(env, forRemotes(ctx)...)
+	}
+	return r.run(ctx, program, append(safe, args...), env...)
 }
 
 func (r *Remotes) hub(ctx context.Context, args ...string) (string, error) {

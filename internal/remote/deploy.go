@@ -69,9 +69,10 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 		return quoted(command) + " (" + quoted([]string{address}) + ", " + ref + ")"
 	}}
 	to := a.push
+	inside := r.inside(ctx, f, a.push)
 	if write { // what is asked about is where it goes
-		to, err = r.reach(ctx, a.push, needs, func(at string) error {
-			_, err := r.deployRefID(ctx, at, ref)
+		to, err = r.reach(inside, a.push, needs, func(at string) error {
+			_, err := r.deployRefID(inside, at, ref)
 			return err
 		})
 		if err != nil {
@@ -79,6 +80,7 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 		}
 	}
 	return DeployRef{Exact: needs.exact(shown(to)), Folder: f.path, Write: write, Do: func(ctx context.Context) (DeployResult, error) {
+		ctx = same(ctx, inside)
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		// The folder and address can have changed while the person was asked.
