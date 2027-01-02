@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -38,26 +39,39 @@ func (a App) called(products []settings.ProductBinding) string {
 	return strings.Join(names, "")
 }
 
-// disconnect ends the connections to these products, and gives those for which CloudReady didn't confirm it. Only the Outpost that runs can tell CloudReady,
-// so without one that is all of them.
-func (a App) disconnect(ctx context.Context, products []settings.ProductBinding) []settings.ProductBinding {
+// disconnect ends the connections to these products. `untold` are those for which CloudReady didn't confirm it, and `still` those that are connected as
+// before, with why. Only the Outpost that runs can tell CloudReady.
+func (a App) disconnect(ctx context.Context, products []settings.ProductBinding) (untold, still []settings.ProductBinding, why error) {
 	if len(products) == 0 {
-		return nil
+		return nil, nil, nil
 	}
+	running, failed := true, map[settings.ProductConnection]error{}
 	for _, p := range products {
-		// One that is being disconnected already fails here, and counts all the same
-		if _, err := local.Ask(a.Store.Socket(), local.Leave, p.Product.ID, false); errors.Is(err, local.ErrNotRunning) {
-			return products
+		said, err := local.Ask(a.Store.Socket(), local.Leave, p.Product.ID, false)
+		if err == nil && said.Failed != "" {
+			err = errors.New(said.Failed) // also for one that is being disconnected already
 		}
+		running = running && !errors.Is(err, local.ErrNotRunning)
+		failed[p.ProductConnection] = err
 	}
-	fmt.Fprintln(a.Out, "Disconnecting…")
+	if running {
+		fmt.Fprintln(a.Out, "Disconnecting…")
+	}
 	for end := time.Now().Add(leaving); ; time.Sleep(time.Second / 20) {
-		now, err := a.connected()
-		left := slices.DeleteFunc(slices.Clone(products), func(p settings.ProductBinding) bool {
-			return err == nil && !slices.ContainsFunc(now, func(one settings.ProductBinding) bool { return one.ProductConnection == p.ProductConnection })
-		})
-		if len(left) == 0 || time.Now().After(end) || ctx.Err() != nil {
-			return left
+		left := products
+		if now, err := a.connected(); err == nil {
+			left = slices.DeleteFunc(now, func(p settings.ProductBinding) bool { _, asked := failed[p.ProductConnection]; return !asked })
+		}
+		untold, still, why = nil, nil, nil
+		for _, p := range left {
+			if err := failed[p.ProductConnection]; err != nil && !p.Disconnecting {
+				still, why = append(still, p), cmp.Or(why, err)
+			} else {
+				untold = append(untold, p)
+			}
+		}
+		if len(untold) == 0 || !running || time.Now().After(end) || ctx.Err() != nil {
+			return untold, still, why
 		}
 	}
 }
@@ -85,11 +99,19 @@ func (a App) logoutProducts(ctx context.Context, products []settings.ProductBind
 	if !yes {
 		return fmt.Errorf("cancelled. This computer is still connected to %s", names)
 	}
-	left := a.disconnect(ctx, products)
-	a.journal().Write("Disconnected from %s, with logout", names)
-	fmt.Fprintf(a.Out, "This computer is disconnected from %s. The folders and the permissions stay.\n", names)
-	if len(left) > 0 {
-		fmt.Fprintf(a.Out, "CloudReady couldn't be told yet. Outpost tries again while it runs, or do it yourself: %s\n", byHand(a.called(left)))
+	untold, still, why := a.disconnect(ctx, products)
+	over := slices.DeleteFunc(products, func(p settings.ProductBinding) bool {
+		return slices.ContainsFunc(still, func(one settings.ProductBinding) bool { return one.ProductConnection == p.ProductConnection })
+	})
+	if len(over) > 0 {
+		a.journal().Write("Disconnected from %s, with logout", a.called(over))
+		fmt.Fprintf(a.Out, "This computer is disconnected from %s. The folders and the permissions stay.\n", a.called(over))
+	}
+	if len(untold) > 0 {
+		fmt.Fprintf(a.Out, "CloudReady couldn't be told yet. Outpost tries again while it runs, or do it yourself: %s\n", byHand(a.called(untold)))
+	}
+	if len(still) > 0 {
+		return fmt.Errorf("this computer is still connected to %s: %w", a.called(still), why)
 	}
 	return nil
 }

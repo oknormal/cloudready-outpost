@@ -1424,8 +1424,8 @@ func (a App) uninstall(ctx context.Context, arguments []string) error {
 		return err
 	}
 	products, unreadable := a.connected()
-	untold := a.disconnect(ctx, products)
-	names := a.called(untold)
+	untold, still, _ := a.disconnect(ctx, products)
+	names := a.called(append(untold, still...)) // the keys of all are deleted here
 	if _, err := a.end(ctx); err != nil {
 		return err
 	}

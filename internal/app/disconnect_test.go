@@ -172,6 +172,32 @@ func TestLogoutOfAnAccountAndProducts(t *testing.T) {
 	fake.Eventually(t, "it is told later", func() bool { return left(blog, "prod_blog") && r.keys() == "" })
 }
 
+// Such as with a full disk. Whoever cuts this computer off has to hear that it isn't.
+func TestLogoutSaysWhatIsStillConnected(t *testing.T) {
+	impatient(t)
+	r := set(t)
+	shop := r.pair("prod_shop", "Shop")
+	r.must("start")
+	shop.Connected(1)
+	lock := filepath.Join(r.Store.Folder, "product-credentials.lock")
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Remove(lock) })
+	r.person.Answers <- ask.Yes
+	if said, err := r.do("logout"); err == nil || !strings.Contains(err.Error(), "still connected to Shop: ") || strings.Contains(said, "disconnected from") || r.keys() != "Shop" {
+		t.Errorf("%v\n%s", err, said)
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	r.person.Answers <- ask.Yes
+	has(t, r.must("logout"), "disconnected from Shop")
+}
+
 func TestFoldersSayWhoCanUseAProduct(t *testing.T) {
 	r := set(t)
 	r.pair("prod_shop", "Shop")
