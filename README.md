@@ -441,13 +441,13 @@ Both kinds of Chrome are available on Linux, with an installed Chrome, Chromium,
 
 - **An agent opens it when it needs it,** with a tool of Outpost, and connects with the Chrome DevTools Protocol, such as with Playwright, Puppeteer or a script. The address has a secret in it and counts until the browser is closed. Web pages can't connect to it.
 - **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes, and when you close the window. A window stays for 12 hours without a connection, because the agent disconnects while it waits for you to sign in. After 30 minutes of that, another agent of the product gets it when it asks. The first one is told so, and opens it again when it is free.
-- **You sign in yourself,** in the window, unless you write [how agents do it](#signing-in). You stay signed in for the later agents of the same product, until the product is disconnected from this computer, or this computer is logged out.
+- **You sign in yourself,** in the window, unless you write [how agents do it](#signing-in), or ask one of your own agents to in the chat. You stay signed in for the later agents of the same product, until the product is disconnected from this computer, or this computer is logged out.
 - **Agents of others** never get the window or its profile. With Chrome Debugger, they get one without a window and with an empty profile. With Other, they get none from Outpost.
 - **A change counts for agents that start afterwards.** Those that run keep what they have until you [restart them](#after-a-change). What you take away from agents of others counts at once.
 
 ### Signing in
 
-When a page wants a password or a code, an agent stops and waits for you. If you want it to sign in by itself, say how, in the chat or in one of these places, such as "Sign in to our listings with the login in 1Password". That is your choice, and agents go by it. Say how to sign in, and never the password itself.
+When a page wants a password or a code, an agent stops and waits for you. If you want it to sign in by itself, say how, in the chat or in one of these places, such as "Sign in to our listings with the login in 1Password". That is your choice, and agents go by it. Say how to sign in, and never the password itself. Agents never ask for one in the chat, and may log in to their own server on localhost with a test account.
 
 | Where you write it | For |
 | --- | --- |
