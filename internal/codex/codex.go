@@ -1,10 +1,12 @@
 // Package codex talks to Codex over its app-server, which can more than what it has for the Agent Client Protocol: it takes a message while it works, and says when
 // a usage limit is over. Everything else is as for any other agent, and in internal/acp.
 //
-//	codex.go   starts a thread that asks Outpost about everything, and looks whether Codex does it that way
-//	turns.go   its turns, and what it asks
+//	codex.go        starts a thread that asks Outpost about everything, and looks whether Codex does it that way
+//	turns.go        its turns, and what it asks
+//	preferences.go  which model and effort it starts with, and which there are
+//	usage.go        how many tokens it used
 //
-// app-server is for programs like this one, and still changes. So this only starts what it said yes to, see begin. Tried is the version that this was made with.
+// app-server is for programs like this one, and still changes. So this only starts what it said yes to, see Begin. Tried is the version that this was made with.
 package codex
 
 import (

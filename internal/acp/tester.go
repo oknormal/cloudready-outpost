@@ -743,7 +743,7 @@ func oneLine(said string) string {
 	return said
 }
 
-// Ask is what the sandbox and the permissions want to know. The answer is no, see effect.
+// Ask is what the sandbox and the permissions want to know. The answer is no, see effect, but for the one command and the one file that the test itself asked for.
 func (t *tester) Ask(_ context.Context, of protocol.Asked, exact, folder string, _ ...protocol.Why) (agents.Answer, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

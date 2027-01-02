@@ -1,12 +1,18 @@
 // Package acp runs any agent that speaks the Agent Client Protocol, which is JSON-RPC over the input and output of the program that who runs this computer
-// added. Nothing in here is about one of them.
+// added. Nothing in here is about one of them, but for gemini_reset.go and two places that say so.
 //
-//	acp.go      starts it, once more after a crash, and stops it
-//	session.go  gives it one message after another, and ends its turn when the person has something to read now
-//	permits.go  answers what it asks permission for
-//	way.go      what is only about this protocol, and what another way of talking to an agent has to do. See internal/codex
-//	talk.go     the lines
-//	each.go     is for one that is started for each message. See internal/replies
+//	acp.go            starts it, once more after a crash, and stops it
+//	session.go        its program: how it starts and ends, and why it failed
+//	turn.go           gives it one message after another, and ends its turn when the person has something to read now
+//	permits.go        answers what it asks permission for. use.go, input.go and words.go say what a use of a tool would do
+//	way.go            what another way of talking to an agent has to do, and what the session does for it. See internal/codex
+//	standard.go       and models.go are the way of the protocol itself
+//	talk.go           the lines
+//	each.go           is for one that is started for each message. See internal/replies
+//	verify.go         checks a chosen model and effort, and lists what an agent offers, without sending a turn
+//	tester.go         tries what an agent can do before it is used
+//	access_policy.go  runs the decision for a command without prompting the person
+//	gemini_reset.go   reads when a usage limit of Gemini CLI ends
 //
 // It doesn't connect to CloudReady: Outpost holds its chat, see the package chat, and it gets the tools over the package bridge.
 package acp
