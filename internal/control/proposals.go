@@ -117,7 +117,7 @@ func (config Config) propose(wants []settings.Wanted, s settings.Settings, share
 	}
 	switch {
 	case wants[0].Setting == settings.TheLimit || wants[0].Setting == settings.TheUpdates: // it says so
-	case shared && !reflect.DeepEqual(s.For(""), after.For("")):
+	case shared && !reflect.DeepEqual(forOthers(s), forOthers(after)):
 		means = append(means, "It counts for all agents on this computer, also those of others.")
 	default:
 		means = append(means, "It counts for all your agents on this computer.")
@@ -129,6 +129,15 @@ func (config Config) propose(wants []settings.Wanted, s settings.Settings, share
 		return p, errors.New("This is too much for one question. Propose fewer at once")
 	}
 	return p, nil
+}
+
+// forOthers matches what Settings.For enforces plus the browser rule in agents.Job.Browses.
+func forOthers(s settings.Settings) settings.Settings {
+	s = s.For("")
+	if s.Browser.Preferred == settings.Debugger {
+		s.Browser.Preferred = settings.Headless
+	}
+	return s
 }
 
 // withOthers needs the lock.

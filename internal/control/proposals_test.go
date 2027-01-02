@@ -340,6 +340,26 @@ func TestWhatCanBeProposed(t *testing.T) {
 	}
 }
 
+func TestPreferredBrowserDebuggerOnlyCountsForOwnAgents(t *testing.T) {
+	r := &trial{lacks: func(protocol.Permission) string { return "" }}
+	r.set(t, func(s *settings.Settings) {
+		sharing(s)
+		s.Sandbox = protocol.SandboxOn
+		s.Browser = settings.Browser{Use: protocol.Allow, Preferred: settings.Headless}
+	})
+	r.server.Connected(1)
+	r.server.Send(start(1))
+	a := r.runner.Agent(t, 1)
+	r.proposes(a, "preferred-browser", "debugger")
+	p := r.Look().Agents[0].Proposes
+	if strings.Contains(p.Means, "also those of others") || !strings.Contains(p.Means, "It counts for all your agents on this computer.") {
+		t.Errorf("unexpected means: %q", p.Means)
+	}
+	if !strings.Contains(p.Means, "where you sign in") {
+		t.Errorf("missing debugger warning: %q", p.Means)
+	}
+}
+
 // nobody is a computer where no question can be shown.
 type nobody struct{}
 
