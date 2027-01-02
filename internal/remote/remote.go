@@ -835,18 +835,45 @@ func (r *Remotes) Merge(ctx context.Context, path, name string, number int, how 
 	args := []string{"pr", "merge", fmt.Sprint(number), "--repo", repository, "--" + how, "--match-head-commit", is.Commit}
 	return &Action{Permission: protocol.AskedPushMain, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
 		said, err := r.hub(ctx, args...)
-		return Done{Text: strings.TrimSpace("Merged. " + said)}, err
+		if err != nil {
+			return Done{}, err
+		}
+		return Done{Text: strings.TrimSpace(r.merged(ctx, repository, number) + " " + said)}, nil
 	}}, nil
+}
+
+// merged says what became of a pull request that gh merged without an error. That can also be that it waits for its turn, and gh doesn't say that here.
+func (r *Remotes) merged(ctx context.Context, repository string, number int) string {
+	is, err := r.pull(ctx, repository, number)
+	if err == nil && is.State == "OPEN" { // GitHub can need a moment
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+			is, err = r.pull(ctx, repository, number)
+		}
+	}
+	switch {
+	case err != nil:
+		return "GitHub took it, but whether it is merged couldn't be read. Look at the pull request before you go on: " + err.Error()
+	case is.State != "MERGED":
+		return "It is not merged yet. GitHub has it in the merge queue, or waits for its checks."
+	case is.Merge.Commit != "":
+		return fmt.Sprintf("Merged, as %.12s.", is.Merge.Commit)
+	}
+	return "Merged."
 }
 
 // pull is what GitHub says about a pull request.
 type pull struct {
 	State  string `json:"state"`
 	Commit string `json:"headRefOid"`
+	Merge  struct {
+		Commit string `json:"oid"`
+	} `json:"mergeCommit"`
 }
 
 func (r *Remotes) pull(ctx context.Context, repository string, number int) (is pull, err error) {
-	said, err := r.hub(ctx, "pr", "view", fmt.Sprint(number), "--repo", repository, "--json", "state,headRefOid")
+	said, err := r.hub(ctx, "pr", "view", fmt.Sprint(number), "--repo", repository, "--json", "state,headRefOid,mergeCommit")
 	if err != nil {
 		return is, err
 	}

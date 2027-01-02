@@ -74,6 +74,7 @@ func TestARepositoryOutsideOfTheFolder(t *testing.T) {
 		t.Error(n, "repositories are known")
 	}
 	hub.Git(t, r.folder, "remote", "add", "hub", "git@github.com:sam/shop.git")
+	program(t, `{"state":"OPEN","headRefOid":"`+head+`"}`)
 	if a, err := r.PullRequest(t.Context(), r.folder, "hub", "feature", "", "x", "", false); err != nil || a.Folder != r.folder {
 		t.Error(a, err)
 	}
@@ -156,6 +157,7 @@ func TestARepositoryThatIsMadeLaterWithoutTheSandbox(t *testing.T) {
 func TestACloneInThePlaceOfAnother(t *testing.T) {
 	r, home := elsewhere(t, nil)
 	r.Everywhere(home + "/settings")
+	program(t, `{"state":"OPEN","headRefOid":"`+head+`"}`)
 	r.shell(home, "git init -q -b main private && cd private && git -c user.name=T -c user.email=t@example.com commit -q --allow-empty -m private && git branch work")
 	for i, second := range []string{"one", "two", "one", "two"} {
 		first := fmt.Sprintf("first%d", i)
@@ -312,7 +314,7 @@ func TestAPreparedRepositoryOutsideOfTheFolder(t *testing.T) {
 	if _, err := r.pushFrom(own, "main"); err == nil || !strings.Contains(err.Error(), "uploadpack") {
 		t.Error(err)
 	}
-	r.shell(own, "git config --unset remote.origin.uploadpack")
+	r.shell(own, "git config --unset remote.origin.uploadpack; git -c user.name=T -c user.email=t@example.com commit -q --allow-empty -m x; git branch -M main")
 	if _, err := r.Push(t.Context(), own, "origin", "main", false); err != nil {
 		t.Error(err)
 	}

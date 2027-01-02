@@ -80,22 +80,27 @@ func named(t *testing.T, folder, branch string) string {
 	return hub.Git(t, folder, "rev-parse", "--short=12", branch) + ":" + branch
 }
 
-// program puts a stand-in for gh on the PATH, which gives the answer to "gh pr view" and writes down the rest, and git. It gives the file with that.
+// program puts a stand-in for gh on the PATH, or has only git there without a view. It writes down what it is called with, and gives the answer to "gh pr view", which is in the file view
+// beside the one with that.
 func program(t *testing.T, view string) (said string) {
 	t.Helper()
 	tools := t.TempDir()
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Symlink(git, tools+"/git")
-	if view != "" {
-		script := "#!/bin/sh\ncase \"$2\" in view) echo '" + view + "'; exit;; esac\nprintf '%s|' \"$@\" >> " + tools + "/said\necho https://github.com/sam/shop/pull/7\n"
+	path := tools
+	if view == "" {
+		git, err := exec.LookPath("git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.Symlink(git, tools+"/git")
+	} else {
+		path += ":" + os.Getenv("PATH")
+		os.WriteFile(tools+"/view", []byte(view+"\n"), 0o600)
+		script := "#!/bin/sh\ncase \"$2\" in view) read -r view < " + tools + "/view; echo \"$view\"; exit;; esac\nprintf '%s|' \"$@\" >> " + tools + "/said\necho https://github.com/sam/shop/pull/7\n"
 		if err := os.WriteFile(tools+"/gh", []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("PATH", tools)
+	t.Setenv("PATH", path)
 	return tools + "/said"
 }
 
@@ -492,6 +497,7 @@ func TestAnotherFormatForNewRepositories(t *testing.T) {
 func TestTheFirstBranchOfARemote(t *testing.T) {
 	r := set(t, nil)
 	hub.Git(t, r.hub.Folder+"/shop.git", "symbolic-ref", "HEAD", "refs/heads/trunk") // which isn't there yet
+	hub.Git(t, r.folder, "branch", "trunk")
 	a, err := r.Push(t.Context(), "", "origin", "trunk", false)
 	if err != nil || a.Permission != protocol.AskedPushMain {
 		t.Error(a, err)
@@ -634,8 +640,18 @@ func TestPullRequests(t *testing.T) {
 	if err != nil || m.Permission != protocol.AskedPushMain || m.Exact != "gh pr merge 7 --repo github.com/sam/shop --squash --match-head-commit "+head {
 		t.Fatal(m, err)
 	}
-	if _, err := m.Do(t.Context()); err != nil {
-		t.Error(err)
+	// gh says nothing when GitHub only put it into a queue
+	if done, err := m.Do(t.Context()); err != nil || !strings.HasPrefix(done.Text, "It is not merged yet.") {
+		t.Error(done, err)
+	}
+	for view, want := range map[string]string{
+		`{"state":"MERGED","headRefOid":"` + head + `","mergeCommit":{"oid":"abcdef0123456789abcdef0123456789abcdef01"}}`: "Merged, as abcdef012345.",
+		`{"state":"MERGED","headRefOid":"` + head + `","mergeCommit":null}`:                                               "Merged.", "gone": "GitHub took it, but",
+	} {
+		os.WriteFile(filepath.Dir(said)+"/view", []byte(view+"\n"), 0o600)
+		if done, err := m.Do(t.Context()); err != nil || !strings.HasPrefix(done.Text, want) {
+			t.Error(done, err)
+		}
 	}
 	if said, _ := os.ReadFile(said); !strings.HasSuffix(string(said), "--squash|--match-head-commit|"+head+"|") {
 		t.Errorf("%s", said)
