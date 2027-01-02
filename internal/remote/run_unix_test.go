@@ -11,7 +11,7 @@ import (
 func TestSomethingStaysAfterGit(t *testing.T) {
 	r := &Remotes{own: t.TempDir()}
 	begun := time.Now()
-	said, err := r.run(t.Context(), "sh", []string{"-c", "echo pushed; sleep 20 &"})
+	said, _, err := r.run(t.Context(), "sh", []string{"-c", "echo pushed; sleep 20 &"})
 	if said != "pushed\n" || err != nil {
 		t.Errorf("%q %v", said, err)
 	}

@@ -59,11 +59,21 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 	if write && (f.format == "sha1") != (len(oid) == 40) {
 		return DeployRef{}, errors.New("the commit ID doesn't match this repository's object format")
 	}
+	to := a.push
+	if write { // what is asked about is where it goes
+		to, err = r.reach(ctx, a.push, func(at string) error {
+			_, err := r.deployRefID(ctx, at, ref)
+			return err
+		})
+		if err != nil {
+			return DeployRef{}, err
+		}
+	}
 	command := []string{"outpost", "deploy-ref", operation}
 	if write {
 		command = append(command, oid)
 	}
-	exact := quoted(command) + " (" + quoted([]string{shown(a.push)}) + ", " + ref + ")"
+	exact := quoted(command) + " (" + quoted([]string{shown(to)}) + ", " + ref + ")"
 	return DeployRef{Exact: exact, Folder: f.path, Write: write, Do: func(ctx context.Context) (DeployResult, error) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -77,15 +87,23 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 		}
 		switch operation {
 		case "read-prod":
-			commit, err := r.deployRefID(ctx, a.push, prodRef)
+			var commit string
+			_, err := r.reach(ctx, a.push, func(at string) (err error) {
+				commit, err = r.deployRefID(ctx, at, prodRef)
+				return err
+			})
 			return DeployResult{Commit: commit}, err
 		case "read-turn":
-			holder, err := r.deployHolder(ctx, f, a.push)
+			var holder *DeployHolder
+			_, err := r.reach(ctx, a.push, func(at string) (err error) {
+				holder, err = r.deployHolder(ctx, f, at)
+				return err
+			})
 			return DeployResult{Holder: holder}, err
 		case "record":
-			return DeployResult{}, r.recordDeploy(ctx, f, a.push, oid)
+			return DeployResult{}, r.recordDeploy(ctx, f, to, oid)
 		default:
-			return DeployResult{}, r.changeDeployTurn(ctx, f, a.push, operation, oid)
+			return DeployResult{}, r.changeDeployTurn(ctx, f, to, operation, oid)
 		}
 	}}, nil
 }

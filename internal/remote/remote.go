@@ -418,7 +418,11 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if !branchFits(branch) {
 		return nil, errors.New("give the name of one branch, such as fix-login. Tags and deleting branches are up to the person")
 	}
-	there, main, err := r.there(ctx, a.push)
+	there, main := map[string]string(nil), ""
+	to, err := r.reach(ctx, a.push, func(at string) (err error) {
+		there, main, err = r.there(ctx, at)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +440,7 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if replace {
 		args = append(args, "--force-with-lease")
 	}
-	action.Exact = quoted(append([]string{"git"}, append(args, shown(a.push), branch)...))
+	action.Exact = quoted(append([]string{"git"}, append(args, shown(to), branch)...))
 	action.Do = func(ctx context.Context) (Done, error) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -465,12 +469,12 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 			}
 			push = append(push, "--force-with-lease=refs/heads/"+branch+":"+had)
 		}
-		said, err := r.out(ctx, repository, "https:http:ssh", append(push, "--", a.push, "refs/agent/push:refs/heads/"+branch)...)
+		said, err := r.out(ctx, repository, "https:http:ssh", append(push, "--", to, "refs/agent/push:refs/heads/"+branch)...)
 		if err != nil {
 			return Done{}, err
 		}
 		return Done{
-			Text:   strings.TrimSpace(fmt.Sprintf("Pushed %s to %s (%s), at %.12s.\n%s", branch, name, shown(a.push), commit, said)),
+			Text:   strings.TrimSpace(fmt.Sprintf("Pushed %s to %s (%s), at %.12s.\n%s", branch, name, shown(to), commit, said)),
 			Folder: cmp.Or(path, f.path),
 			Then:   fmt.Sprintf("git update-ref refs/remotes/%s/%s %s", name, branch, commit),
 		}, nil
@@ -500,6 +504,44 @@ func (r *Remotes) there(ctx context.Context, address string) (branches map[strin
 	return branches, main, nil
 }
 
+// reach does something at the address of a remote, or where its server sends git on to, such as from http to https. It says which address that was.
+//
+// git would follow that by itself. But a server can answer each time as it likes, and then a push would go elsewhere than what was looked at and what the person
+// was asked about. So nothing here follows, and the address that this gives has to be used for all that comes after it.
+func (r *Remotes) reach(ctx context.Context, address string, do func(string) error) (string, error) {
+	err := do(address)
+	if err == nil || !strings.Contains(err.Error(), "The requested URL returned error: 30") {
+		return address, err
+	}
+	// What is wrong there isn't told: it can be from a server that only this computer reaches
+	_, said, err := r.both(ctx, "", "https:http", "-c", "http.followRedirects=initial", "ls-remote", "--", address, "HEAD")
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	at := ""
+	for line := range strings.Lines(said) { // the last one is where it ends
+		if to, is := strings.CutPrefix(strings.TrimSpace(line), "warning: redirecting to "); is {
+			at = strings.TrimRight(to, "/")
+		}
+	}
+	if err != nil || !away(at) {
+		return "", fmt.Errorf("the server of %s sends git on to another address, and Outpost can't use that one", shown(address))
+	}
+	at = withLogin(at, address)
+	return at, do(at)
+}
+
+// withLogin gives an address the login of another one on the same server. git leaves it out when it says where it was sent on to.
+func withLogin(address, from string) string {
+	to, err := url.Parse(address)
+	u, other := url.Parse(from)
+	if err != nil || other != nil || to.User != nil || !strings.EqualFold(to.Hostname(), u.Hostname()) || to.Scheme != "https" && to.Scheme != u.Scheme {
+		return address
+	}
+	to.User = u.User
+	return to.String()
+}
+
 // Fetch gets all branches and tags of a remote. It gives them to the agent in a file, because git can't run in its folder here.
 func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	f, a, err := r.find(ctx, path, name)
@@ -516,8 +558,11 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	if _, err := r.take(ctx, repository, f, "--prune", "+refs/*:refs/folder/*"); err != nil {
 		return Done{}, err
 	}
-	if _, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", a.fetch,
-		"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*"); err != nil {
+	if _, err := r.reach(ctx, a.fetch, func(at string) error {
+		_, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", at,
+			"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*")
+		return err
+	}); err != nil {
 		return Done{}, err
 	}
 	list, err := r.git(ctx, repository, "for-each-ref", "--format=%(objectname) %(refname)", "refs/remote", "refs/folder")
@@ -695,11 +740,26 @@ func (r *Remotes) git(ctx context.Context, repository string, args ...string) (s
 
 // out runs git in the own folder, or in the own repository. Only the named protocols can be used.
 func (r *Remotes) out(ctx context.Context, repository, protocols string, args ...string) (string, error) {
+	out, said, err := r.both(ctx, repository, protocols, args...)
+	push := slices.Contains(args, "push")
+	porcelain := push && slices.Contains(args, "--porcelain")
+	if err != nil && !porcelain {
+		return "", err
+	}
+	if push && !porcelain { // The remote can say something, such as where to make a pull request
+		return said, nil
+	}
+	return out, err
+}
+
+// both is out with what git says besides, without logins in it.
+func (r *Remotes) both(ctx context.Context, repository, protocols string, args ...string) (out, said string, err error) {
 	program := find("git")
 	if program == "" {
-		return "", errors.New("git isn't installed on this computer")
+		return "", "", errors.New("git isn't installed on this computer")
 	}
-	safe := []string{"-c", "core.hooksPath=" + filepath.Join(r.own, "no-hooks"), "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}
+	safe := []string{"-c", "core.hooksPath=" + filepath.Join(r.own, "no-hooks"), "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0",
+		"-c", "http.followRedirects=false"} // see reach
 	if repository != "" {
 		safe = append(safe, "--git-dir="+repository)
 	}
@@ -707,34 +767,31 @@ func (r *Remotes) out(ctx context.Context, repository, protocols string, args ..
 }
 
 func (r *Remotes) hub(ctx context.Context, args ...string) (string, error) {
-	return r.run(ctx, find("gh"), args, "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1")
+	out, _, err := r.run(ctx, find("gh"), args, "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1")
+	if err != nil {
+		return "", err
+	}
+	return out, nil
 }
 
-func (r *Remotes) run(ctx context.Context, program string, args []string, env ...string) (string, error) {
+func (r *Remotes) run(ctx context.Context, program string, args []string, env ...string) (string, string, error) {
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = r.own
 	// Nobody could answer a question about a password
 	cmd.Env = append(Environment(), append(env, "SSH_ASKPASS_REQUIRE=never", "LC_ALL=C")...)
 	apart(cmd)
 	cmd.WaitDelay = 2 * time.Second // ssh can go on to use its connection again (ControlPersist), and still has the pipe then
-	var out, said bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &said
-	push := slices.Contains(args, "push")
-	porcelain := push && slices.Contains(args, "--porcelain")
-	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+	var out, errs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	err := cmd.Run()
+	said := shown(strings.TrimSpace(errs.String()))
+	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return "", "", ctx.Err()
 		}
-		err = errors.New(cmp.Or(shown(strings.TrimSpace(said.String())), err.Error()))
-		if porcelain {
-			return out.String(), err
-		}
-		return "", err
+		return out.String(), said, errors.New(cmp.Or(said, err.Error()))
 	}
-	if push && !porcelain { // The remote can say something, such as where to make a pull request
-		return shown(strings.TrimSpace(said.String())), nil
-	}
-	return out.String(), nil
+	return out.String(), said, nil
 }
 
 // Environment is that of the person, without what an agent or git around Outpost left in it.
