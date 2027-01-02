@@ -38,8 +38,9 @@ export class Element {
   get firstChild() { return this.childNodes[0]; }
   get nextSibling() { return this.parent?.childNodes[this.parent.childNodes.indexOf(this) + 1]; }
   get parentElement() { return this.parent; }
-  matches(selector) { return selector === '[key]' ? this.hasAttribute('key') : this.nodeName === selector.toUpperCase(); }
-  querySelector() { return null; }
+  /** Only what the page looks for: a tag, `[key]` or `[key=…]`. All else isn't there. */
+  matches(selector) { return selector === '[key]' ? this.hasAttribute('key') : selector === `[key=${this.getAttribute('key')}]` || this.nodeName === selector.toUpperCase(); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
   querySelectorAll(selector) { return all(this).slice(1).filter((n) => n.nodeType === 1 && n.matches(selector)); }
   closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector); }
   /** As if each section and each row were one pixel high. */
@@ -50,6 +51,7 @@ export class Element {
     return before.slice(0, before.indexOf(this)).filter((n) => ['HEADER', 'SECTION', 'DIV'].includes(n.nodeName)).length;
   }
   focus() {}
+  scrollIntoView() { this.scrolled = (this.scrolled ?? 0) + 1; }
   scrollTo() {}
   getBoundingClientRect() { return { height: this.height ?? 300 }; }
 }

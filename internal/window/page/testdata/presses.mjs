@@ -119,3 +119,24 @@ const last = (w, name) => all(w.root).filter((n) => n.nodeType === 1 && n.classN
   w.page.state(home([]));
   assert.deepEqual(w.said.at(-1), { size: { w: 400, h: 100_000 } }, 'the window refuses more, and ends');
 }
+
+{ // A question that comes up below what was pressed
+  const w = open(true), product = (id) => ({ ...settings.connections[0], id, name: id, active: true });
+  const deploy = { id: 'deploy', label: 'Deploy', value: 'ask', values: [{ value: 'ask', label: 'Ask' }, { value: 'never', label: 'Never' }] };
+  const now = () => apart({
+    folders: ['shop', 'ledger'].map((id) => ({ id, name: id, about: '' })), connections: [product('shop'), product('ledger')], groups: [{ name: 'Permissions', settings: [deploy] }],
+    agents: { changes: true, on: [{ id: 'quill', name: 'Quill', added: true, doing: {} }], off: [{ id: 'reed', name: 'Reed', added: true, doing: {} }] },
+  });
+  const scrolled = () => w.root.querySelector('[key=sure]')?.scrolled;
+  w.page.state(now());
+  for (const [page, ...presses] of [['permissions', 'Deploy: Ask', 'Never'], ['folders', 'Disconnect ledger'], ['agents', 'Change Quill', 'Remove Quill'], ['agents', 'Remove Reed']]) {
+    w.page.open({ page });
+    w.acts();
+    w.clock.now += 1000;
+    for (const press of presses) w.click(w.button(press));
+    assert.equal(scrolled(), 1, `${presses.at(-1)}: the question can be below what is seen`);
+    w.page.state(now());
+    assert.equal(scrolled(), 1, 'the page jumps back while the person scrolls');
+    assert.deepEqual(w.acts(), [], 'nothing is done yet');
+  }
+}

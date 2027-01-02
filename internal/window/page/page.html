@@ -459,7 +459,12 @@ nav small { font-weight: 700; }
     later = 0;
     if (counts().length > 1) sure = { id, value, does };
     else does();
+    below();
+  }
+  /** Draws a question that comes up below what was pressed, and shows it also when that is at the end of what is seen. */
+  function below() {
     draw();
+    root.querySelector('[key=sure]')?.scrollIntoView({ block: 'nearest' });
   }
   const surely = (id) => sure?.id === id && el('div', { class: 'text', key: 'sure', role: 'alert' }, el('span', {}, 'This counts in all products that use this Outpost:'), el('b', {}, counts().join(', ')),
     el('div', { class: 'saves' }, button('btn blue', 'Save', () => { const { does } = sure; sure = undefined; does(); draw(); }), button('link small', 'Cancel', () => { sure = undefined; draw(); })));
@@ -581,10 +586,10 @@ nav small { font-weight: 700; }
             : access && el('small', { class: access.status.tone, role: 'status' }, access.status.text)),
           el('div', { class: 'folder-actions' },
             button('btn', 'Manage', () => manageProduct(f.id), { 'aria-label': `Manage ${f.name}`, disabled: s.locked || leaving || s.pairing?.busy }),
-            canDisconnect && button('btn', 'Disconnect', () => { disconnecting = f.id; draw(); }, { 'aria-label': `Disconnect ${f.name}`, disabled: s.locked || s.pairing?.busy }))),
+            canDisconnect && button('btn', 'Disconnect', () => { disconnecting = f.id; below(); }, { 'aria-label': `Disconnect ${f.name}`, disabled: s.locked || s.pairing?.busy }))),
         access?.wrong && el('div', { class: 'more' }, wrong(access.wrong)),
         leaving && el('div', { class: 'more' }, el('small', {}, 'Outpost will finish disconnecting when it can reach CloudReady.')),
-        confirm && el('div', { class: 'more', role: 'alert' },
+        confirm && el('div', { class: 'more', key: 'sure', role: 'alert' },
           el('span', { class: 'small' }, `Disconnect ${f.name}? Its agents will stop. Your files stay in this folder.`),
           el('div', { class: 'answers' },
             button('btn blue', 'Disconnect product', () => {
@@ -670,9 +675,9 @@ nav small { font-weight: 700; }
         const row = (k, button) => el('div', { class: 'line set', key: k.id }, kindIcon(k.icon),
           el('div', { class: 'grow two' }, el('b', {}, k.name), k.doing.text && el('small', { class: k.doing.tone, role: 'status' }, k.doing.text),
             k.warning && el('small', { class: 'held gemini-notice' }, k.warning)), button);
-        const goes = (k) => removing === k.id && el('div', { class: 'more', key: `goes ${k.id}`, role: 'alert' }, el('span', { class: 'small' }, `Remove ${k.name} from Outpost? Its program, its login and its settings stay as they are.`),
+        const goes = (k) => removing === k.id && el('div', { class: 'more', key: 'sure', role: 'alert' }, el('span', { class: 'small' }, `Remove ${k.name} from Outpost? Its program, its login and its settings stay as they are.`),
           el('div', { class: 'saves' }, button('btn blue', 'Remove it', () => { removing = ''; act('remove-agent', k.id); draw(); }), button('link small', 'Cancel', () => { removing = ''; draw(); })));
-        const remove = (k) => k.added && button('btn', 'Remove', () => { removing = k.id; draw(); }, { 'aria-label': `Remove ${k.name}`, disabled: s.locked });
+        const remove = (k) => k.added && button('btn', 'Remove', () => { removing = k.id; below(); }, { 'aria-label': `Remove ${k.name}`, disabled: s.locked });
         return [el('div', { class: 'set', key: 'discovery' },
           el('small', { class: 'grow', role: 'status', 'aria-live': 'polite' }, a.refreshing ? 'Looking for installed agents…' : a.refreshNote || ''),
           button('btn', 'Refresh', () => { if (!a.refreshing) act('refresh-agents'); }, { 'aria-disabled': a.refreshing ? 'true' : undefined, 'aria-label': 'Refresh installed agents' })),
