@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/private"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/remote"
@@ -79,13 +80,13 @@ func (k *Keeper) agree(job agents.Job, host agents.Host, there []remote.Address)
 	if i < 0 {
 		i, all = len(all), append(all, agreed{Product: job.Product.ID})
 	}
-	known := slices.ContainsFunc(all[i].Folders, func(folder string) bool { return Within(job.Folder, folder) })
+	known := slices.ContainsFunc(all[i].Folders, func(folder string) bool { return paths.Inside(folder, job.Folder) })
 	if !known && err == nil {
 		for _, one := range there {
 			// Another product can have had agents there before
 			first, allowed := true, false
 			for _, other := range all {
-				if slices.ContainsFunc(other.Folders, func(folder string) bool { return Within(one.Folder, folder) }) {
+				if slices.ContainsFunc(other.Folders, func(folder string) bool { return paths.Inside(folder, one.Folder) }) {
 					first, allowed = false, allowed || slices.Contains(other.Addresses, one.Address)
 				}
 			}
@@ -95,7 +96,7 @@ func (k *Keeper) agree(job agents.Job, host agents.Host, there []remote.Address)
 		}
 	}
 	if !known {
-		all[i].Folders = append(slices.DeleteFunc(all[i].Folders, func(folder string) bool { return Within(folder, job.Folder) }), job.Folder)
+		all[i].Folders = append(slices.DeleteFunc(all[i].Folders, func(folder string) bool { return paths.Inside(job.Folder, folder) }), job.Folder)
 		if err := k.keepAgreed(all); err != nil {
 			host.Log("It couldn't be saved which repositories agents may use: %v", err)
 		}

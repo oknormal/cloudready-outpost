@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 )
 
 // The person can have settings of git for some projects only, such as the key for work in [includeIf "gitdir:~/work/"]. git runs in a repository of Outpost here,
@@ -107,5 +109,5 @@ func (r *Remotes) ofAgents(file string, f *repository) bool {
 	if is, err := os.Stat(real); err != nil || !is.Mode().IsRegular() {
 		return true
 	}
-	return slices.ContainsFunc([]string{r.found.Folder, f.path, f.git}, func(folder string) bool { return within(real, folder) })
+	return slices.ContainsFunc([]string{r.found.Folder, f.path, f.git}, func(folder string) bool { return paths.Inside(folder, real) })
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/commands"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -281,7 +282,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 		return "", No("%s goes through a link in /tmp. Use the path that it leads to.", asked)
 	}
 	// On Windows, the temporary folder of a sandboxed agent is beside the settings of Outpost, and it reads what it wrote there
-	if runtime.GOOS == "windows" && a.Box != nil && Within(path, Resolved(a.Shared)) {
+	if runtime.GOOS == "windows" && a.Box != nil && paths.Inside(Resolved(a.Shared), path) {
 		return "", yes
 	}
 	if repositories.In(path, Resolved(a.Keeper.Store.Folder)) {
@@ -291,7 +292,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 	if change && (held || Protected(path, a.Job.Protect...)) {
 		return "", No("Agents can't change %s, because the person's own programs run what is in it. Tell them what you would change.", path)
 	}
-	if Within(path, a.Job.Folder) {
+	if paths.Inside(a.Job.Folder, path) {
 		of := a.Host.May().Permissions.Edit
 		if of == protocol.Ask && !change { // only changes are asked about
 			return "", yes
@@ -299,7 +300,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 		return settings.Show(path), yes
 	}
 	home, err := os.UserHomeDir()
-	if a.Box != nil && !a.Box.Limits().AgentOutside && Within(path, "/tmp") && err == nil && !Within(path, Resolved(home)) { // which is one of its own
+	if a.Box != nil && !a.Box.Limits().AgentOutside && paths.Inside("/tmp", path) && err == nil && !paths.Inside(Resolved(home), path) { // which is one of its own
 		return "", yes
 	}
 	if a.Job.Anywhere() {
@@ -468,9 +469,4 @@ func Where(folder, path string) (to string, clear bool) {
 		}
 	}
 	return to, true
-}
-
-func Within(path, folder string) bool {
-	rel, err := filepath.Rel(folder, path)
-	return err == nil && filepath.IsLocal(rel)
 }

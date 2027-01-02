@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/commands"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
@@ -83,7 +84,7 @@ func (a *Agent) at(folder string) string {
 	if !clear {
 		return ""
 	}
-	if a.Box == nil && !a.Job.Anywhere() && !Within(folder, a.Job.Folder) {
+	if a.Box == nil && !a.Job.Anywhere() && !paths.Inside(a.Job.Folder, folder) {
 		return ""
 	}
 	return folder
@@ -185,7 +186,7 @@ func (a *Agent) itsOwn(is sandbox.Command) (own, odd bool) {
 	}
 	folder, clear := Where(is.Folder, in)
 	if git != "" && clear {
-		if git, clear = Where(folder, git); clear && slices.ContainsFunc(a.owns, func(own string) bool { return Within(git, Resolved(own)) }) {
+		if git, clear = Where(folder, git); clear && slices.ContainsFunc(a.owns, func(own string) bool { return paths.Inside(Resolved(own), git) }) {
 			return true, false
 		}
 	}

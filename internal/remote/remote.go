@@ -37,6 +37,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 )
@@ -178,7 +179,7 @@ func (r *Remotes) read(ctx context.Context, one *repository) (err error) {
 		return fmt.Errorf("%s has no settings that git wrote", one.git)
 	}
 	// An agent can have made this repository before, and a link can lead to a file of the person that it can't open
-	if to, err := filepath.EvalSymlinks(config); err != nil || !within(to, one.git) && !within(to, r.found.Folder) {
+	if to, err := filepath.EvalSymlinks(config); err != nil || !paths.Inside(one.git, to) && !paths.Inside(r.found.Folder, to) {
 		return fmt.Errorf("the settings of %s are elsewhere", one.git)
 	}
 	// Only this one file, and no others that it names: an agent can have them lead to something that never ends
@@ -214,11 +215,6 @@ func (r *Remotes) read(ctx context.Context, one *repository) (err error) {
 		one.remotes[name] = a
 	}
 	return nil
-}
-
-func within(path, folder string) bool {
-	rel, err := filepath.Rel(folder, path)
-	return err == nil && filepath.IsLocal(rel)
 }
 
 // Broken says which repositories can't be used, and why.
@@ -336,7 +332,7 @@ func (r *Remotes) repository(ctx context.Context, path string) (*repository, err
 	if r.everywhere {
 		return r.now(ctx, path)
 	}
-	if !within(path, r.found.Folder) {
+	if !paths.Inside(r.found.Folder, path) {
 		return nil, fmt.Errorf("this is outside of your folder, %s", r.found.Folder)
 	}
 	if place, err := r.found.Of(path); err == nil && place.Broken == nil {
@@ -351,7 +347,7 @@ func (r *Remotes) repository(ctx context.Context, path string) (*repository, err
 			}
 		}
 	}
-	for at := path; within(at, r.found.Folder); at = filepath.Dir(at) {
+	for at := path; paths.Inside(r.found.Folder, at); at = filepath.Dir(at) {
 		if _, err := os.Lstat(filepath.Join(at, ".git")); err != nil {
 			continue
 		}

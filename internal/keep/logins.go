@@ -10,6 +10,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/commands"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -91,7 +92,7 @@ func (a *Agent) withLogins(ctx context.Context, alone bool, names []string, comm
 		return v
 	}
 	if a.Host.May().Permissions.Deploy == protocol.Allow && !slices.ContainsFunc(read, func(p string) bool {
-		return !slices.ContainsFunc(a.Job.Logins, func(has string) bool { return Within(p, has) })
+		return !slices.ContainsFunc(a.Job.Logins, func(has string) bool { return paths.Inside(has, p) })
 	}) {
 		return No("All your commands can read the login for %s already. Run it without the line \"%s\".", called, loginLine)
 	}

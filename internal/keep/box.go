@@ -19,6 +19,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/hold"
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/remote"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
@@ -40,7 +41,7 @@ func (k *Keeper) Around(ctx context.Context, job agents.Job) (_ agents.Job, foun
 	} else if job.Folder != chosen {
 		return job, found, &agents.Failure{Reason: protocol.FolderGone, Err: fmt.Errorf("%s leads somewhere else now", chosen)}
 	}
-	if job.Project = Resolved(job.Project); !Within(job.Project, job.Folder) && !(job.Helps != "" && job.Anywhere()) || !IsFolder(job.Project) {
+	if job.Project = Resolved(job.Project); !paths.Inside(job.Folder, job.Project) && !(job.Helps != "" && job.Anywhere()) || !IsFolder(job.Project) {
 		job.Project = job.Folder
 	}
 	found, err = repositories.Find(ctx, job.Folder)

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -59,7 +60,7 @@ func (a *Agent) openFolder(folder string) (string, error) {
 		return "", errors.New("this isn't the full path of a folder")
 	}
 	path := Resolved(filepath.Clean(folder))
-	inside := Within(path, a.Job.Folder)
+	inside := paths.Inside(a.Job.Folder, path)
 	if !inside && !a.Job.Anywhere() {
 		return "", fmt.Errorf("this is outside of your folder, %s", a.Job.Folder)
 	}
@@ -91,7 +92,7 @@ func (a *Agent) goTo(input jsontext.Value) (string, error) {
 	if text == "" {
 		text = "It has no instructions for agents."
 	}
-	if !Within(path, a.Job.Folder) {
+	if !paths.Inside(a.Job.Folder, path) {
 		text = fmt.Sprintf("It is outside of the folder of this product, so the next agent doesn't start there.\n\n%s", text)
 	}
 	return fmt.Sprintf("You are in the project %s now.\n\n%s", path, text), nil
@@ -104,7 +105,7 @@ const mostListed = 100
 func listed(found repositories.Found) (list []string, more string) {
 	left := 0
 	for _, p := range found.Places {
-		if p.Broken != nil || p.Common != filepath.Join(p.Path, ".git") && Within(p.Common, found.Folder) {
+		if p.Broken != nil || p.Common != filepath.Join(p.Path, ".git") && paths.Inside(found.Folder, p.Common) {
 			continue
 		}
 		if len(list) == mostListed {
@@ -128,7 +129,7 @@ const largest = 100_000
 
 // OfProject gives the instructions of a project, also of one outside of the folder for an agent that works anywhere.
 func (a *Agent) OfProject(path string) string {
-	if a.Job.Anywhere() && !Within(path, a.Job.Folder) {
+	if a.Job.Anywhere() && !paths.Inside(a.Job.Folder, path) {
 		return InstructionsOf(path, path)
 	}
 	return InstructionsOf(a.Job.Folder, path)

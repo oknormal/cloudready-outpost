@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/oknormal/cloudready-outpost/internal/paths"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -342,7 +343,7 @@ func Typed(k settings.Kind) (settings.Kind, error) {
 		for _, a := range Agents {
 			for _, path := range slices.Concat(a.Login, a.ReadOnly) {
 				at := filepath.Join(home, strings.TrimSuffix(path, "/*"))
-				if (inside(login, at) || inside(at, login)) && (is == nil || !slices.Contains(is.Login, path) && !slices.Contains(is.ReadOnly, path)) {
+				if (paths.Inside(login, at) || paths.Inside(at, login)) && (is == nil || !slices.Contains(is.Login, path) && !slices.Contains(is.ReadOnly, path)) {
 					return k, fmt.Errorf("the login of %s is in %s, and only %s gets that. Choose the folder of this agent alone, or name the program %q", a.Name, settings.Show(at), a.Name, a.Programs[0])
 				}
 			}
@@ -356,11 +357,6 @@ func Typed(k settings.Kind) (settings.Kind, error) {
 		}
 	}
 	return k, nil
-}
-
-func inside(folder, path string) bool {
-	rel, err := filepath.Rel(folder, path)
-	return err == nil && filepath.IsLocal(rel)
 }
 
 // Speaks says that Outpost knows how this program is talked to with exactly this command. Then nothing else has to be tried.
