@@ -361,6 +361,37 @@ func TestApproveForAnAgentOfSomeoneElse(t *testing.T) {
 	has(t, r.must("approve"), "Nothing waits for you")
 }
 
+func TestApproveTakesALostAgentOffTheList(t *testing.T) {
+	r := installed(t)
+	r.server.GiveKeys()
+	r.server.Send(protocol.Start{Start: "start_1", Chat: "chat_1", Name: "Why?", Product: fake.Product, Key: fake.Key, Lasts: 600_000})
+	r.Runner.(*fake.Runner).Agent(t, 1)
+	r.Runner.(*fake.Runner).Before(func(context.Context, agents.Job) error {
+		return &agents.Failure{Reason: protocol.NotLoggedIn, Err: errors.New("no login")}
+	})
+	r.must("permissions", "--deploy", "never", "--restart")
+	fake.Eventually(t, "it is on the list", func() bool {
+		said := r.must("status")
+		return strings.Contains(said, "Didn’t come back") && strings.Contains(said, "To take it off: outpost approve")
+	})
+	if _, err := r.do("approve"); err == nil {
+		t.Error("answered without a terminal")
+	}
+	r.Terminal = typing("\n")
+	if _, err := r.do("approve"); err == nil || !strings.Contains(err.Error(), "stays on the list") {
+		t.Errorf("%v", err)
+	}
+	r.Terminal = typing("leave it\n")
+	r.must("approve")
+	has(t, r.must("status"), "Didn’t come back")
+	r.Terminal = typing("take off\n")
+	r.must("approve")
+	if said := r.must("status"); strings.Contains(said, "Didn’t come back") {
+		t.Error(said)
+	}
+	has(t, r.must("approve"), "Nothing waits for you")
+}
+
 func TestWhatTheSandboxLacks(t *testing.T) {
 	if noSandbox() {
 		t.Skip("there is no sandbox here")

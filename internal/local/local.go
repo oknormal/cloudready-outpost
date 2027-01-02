@@ -27,6 +27,8 @@ const (
 	Restart = "restart"
 	Decide  = "decide"
 	Answer  = "answer"
+	// Seen takes an agent that didn't come back off the list.
+	Seen = "seen"
 	// Connect and Leave are the answers to one of State.Open. Leave also disconnects a product that is connected, in either way.
 	Connect = "connect"
 	Leave   = "leave"
@@ -175,15 +177,18 @@ func serve(line net.Conn, r Running) {
 	case Restart:
 		_, err := c.Restart("in a terminal")
 		said.Failed = failed(err)
-	case Decide, Answer:
+	case Decide, Answer, Seen:
 		if c.OfAgent(peer(line)) { // only a person can answer
 			return
 		}
-		if asked.Do == Answer {
+		switch asked.Do {
+		case Answer:
 			said.Done = c.Answer(asked.About, asked.Yes)
-			break
+		case Seen:
+			said.Done = c.Seen(asked.About)
+		default:
+			said.Done = c.Decide(asked.About, asked.Yes)
 		}
-		said.Done = c.Decide(asked.About, asked.Yes)
 	case Connect:
 		said.Failed = failed(c.Connect(asked.Agreed))
 	case Leave:

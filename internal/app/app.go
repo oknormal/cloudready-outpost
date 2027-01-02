@@ -128,7 +128,7 @@ func commands() []command {
 		{"prompt", "Show what Outpost tells every agent here first. Your part of it is changed in CloudReady", App.prompt},
 		{"websites", "Show the websites for \"Only these websites\", or change them, such as: websites --add example.com", App.websites},
 		{"logins", "Show the logins that agents may read for deploying, or change them, such as: logins --add ~/.aws", App.logins},
-		{"approve", "Answer what waits for you: new chats, what agents of others want to push or deploy, and agents that need more memory", App.approve},
+		{"approve", "Answer what waits for you: new chats, what agents of others want to push or deploy, agents that need more memory, and agents that didn't come back", App.approve},
 		{"migrate", "Show your agents in terminals, or move one to Outpost, such as: migrate 1", App.migrate},
 		{"status", "Show the connection, the agents and the settings", App.status},
 		{"update", "Install a newer version now, or change whether Outpost does that by itself, such as: update --by-itself on", App.update},
@@ -968,6 +968,32 @@ func (a App) approve(ctx context.Context, arguments []string) error {
 			return err
 		}
 	}
+	for _, one := range view.Of(said.State).Needs {
+		if !one.Lost {
+			continue
+		}
+		waiting++
+		answer, err := a.Terminal.Ask(ctx, ask.Question{Title: fmt.Sprintf("%s, %s: take it off the list?", one.Name, one.Product), Text: one.Doing.Text + ".", Yes: "Take off", No: "Leave it"})
+		if errors.Is(err, ask.ErrNobody) {
+			return errors.New("only a person can answer this. Run it yourself in a terminal")
+		}
+		if err != nil {
+			return err
+		}
+		if answer == ask.None {
+			return errors.New("not answered. It stays on the list")
+		}
+		if answer != ask.Yes {
+			continue
+		}
+		done, err := local.Ask(a.Store.Socket(), local.Seen, one.ID, true)
+		if err != nil {
+			return err
+		}
+		if !done.Done {
+			fmt.Fprintln(a.Out, "That isn't on the list any more.")
+		}
+	}
 	if waiting == 0 {
 		fmt.Fprintln(a.Out, "Nothing waits for you.")
 	}
@@ -1090,7 +1116,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 		}
 		for _, one := range view.Of(said.State).Needs {
 			if one.Lost {
-				fmt.Fprintf(a.Out, "  %s, %s: %s\n", one.Name, one.Product, one.Doing.Text)
+				fmt.Fprintf(a.Out, "  %s, %s: %s. To take it off: outpost approve\n", one.Name, one.Product, one.Doing.Text)
 			}
 		}
 		a.sayEarlier(said.State)
