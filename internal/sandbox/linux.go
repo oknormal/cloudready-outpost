@@ -171,7 +171,6 @@ func (b *box) Start(cmd *exec.Cmd) error {
 	}
 }
 
-// Its group has pasta and what it starts first. All others end with them.
 // watch ends an agent when Outpost is gone, however that ended. Pdeathsig alone isn't enough: Linux forgets it when a program
 // starts under another AppArmor profile, and pasta has one on some systems.
 func (b *box) watch(pid int) error {
@@ -196,6 +195,7 @@ func (b *box) watch(pid int) error {
 	return nil
 }
 
+// Its group has pasta and what it starts first. All others end with them.
 func kill(cmd *exec.Cmd) { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 func hidden(*exec.Cmd)   {} // Only for Windows
 

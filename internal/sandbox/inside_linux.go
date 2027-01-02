@@ -1,3 +1,5 @@
+// All in here runs as a program of its own, in or around the box, started by this same program. See Hook.
+
 package sandbox
 
 import (
