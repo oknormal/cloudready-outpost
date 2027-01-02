@@ -61,13 +61,14 @@ func (c *Chat) Address(key string) string {
 	return c.URL + "/mcp/" + key
 }
 
-// Say is a message of the person.
+// ReleaseTools says that the tools of CloudReady are others now, as after a deploy.
 func (c *Chat) ReleaseTools(release string, flake bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.release, c.flake = release, flake
 }
 
+// Say is a message of the person.
 func (c *Chat) Say(text string) {
 	c.Tell(map[string]any{"text": text}, "<message id=\"m\" type=\"text\">\n"+text+"\n</message>")
 }

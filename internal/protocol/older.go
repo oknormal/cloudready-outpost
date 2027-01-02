@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// What is different on a connection with an older CloudReady. Before Naming, it only knows Claude Code, so each start is one of that. Before Browsing, nobody
+// What is different on a connection with an older CloudReady. Before Catalogs there is no list of models, and before Preferences no policy. Before Naming, it only knows Claude Code, so each start is one of that. Before Browsing, nobody
 // says what agents may use a browser for, so they get none. Before Telling, it hears nothing about what this computer has and how busy it is, and keeps no
 // starting prompt: Outpost tells it the one of its own. Before Sharing, a computer has one folder for all products, and there are only agents of the person who runs it. The rest of Outpost
 // only knows the messages of now, and these are what they are written as and read from.
@@ -337,7 +337,7 @@ func (answer9) fromServer()    {}
 func (m answer9) check() error { return id("request", m.Request) }
 func (m answer9) now() Message { return Answer{Request: m.Request, Allow: m.Allow} }
 
-// in gives a message as a connection of this version has it, and an error for one that it can't have.
+// fitsCatalog refuses what a connection before Catalogs doesn't have, and a product where this version has none.
 func fitsCatalog(m Message, version int) error {
 	var product string
 	scoped := true
@@ -395,6 +395,8 @@ func fitsCatalog(m Message, version int) error {
 	}
 	return nil
 }
+
+// in gives a message as a connection of this version has it, and an error for one that it can't have.
 func in(m Message, version int) (Message, error) {
 	if err := fitsCatalog(m, version); err != nil {
 		return nil, err

@@ -17,14 +17,14 @@ import (
 	"unicode/utf8"
 )
 
-// Version is the number of the protocol. Every change of a message is a new number. With a CloudReady that doesn't know this one, Outpost still speaks
-// those before it, down to Oldest.
+// Version is the number of the protocol. Every change of a message is a new number. Which ones are spoken depends on the credential, see once in the
+// package link.
 const (
-	Catalogs      = 12 // discovery and locally validated personal choices
-	Version       = 14 // older.go has what is different before Naming
+	Version       = 14
 	ProductOnly   = 14 // product work without personal identifiers or delegated approvals
 	AccountPolicy = 13 // product policies and scoped discovery on account connections
-	Preferences   = 11 // personal role policy and verified runtime
+	Catalogs      = 12 // discovery and choices of a product, checked here
+	Preferences   = 11 // model policy of a product, and verified runtime
 	ProductScoped = 10 // product credentials use the same messages as Naming
 	Naming        = 9  // which agents there are here: Kinds is new, Agent in Start, and whose limit or permission it is about
 	Browsing      = 8  // which browser agents can use here, and what for: AgentBrowser in Hello, and Browser in Start
@@ -347,7 +347,7 @@ type Kind struct {
 	// Resets is when its limit is over, as in Needs. Only with AtLimit, and only when it is known.
 	Resets string `json:"resets,omitzero"`
 	Can    Can    `json:"can"`
-	// Others is true for enabled agents. Older Outposts sent false for owner-only agents.
+	// Others is true for enabled agents.
 	Others bool `json:"others"`
 	// First says that it is taken when nobody names one. At most one is.
 	First bool `json:"first"`

@@ -278,7 +278,7 @@ func cause(ctx context.Context, err error) error {
 	return err
 }
 
-// olderError says that CloudReady doesn't speak protocol.Version, and which one is the newest that both speak.
+// olderError says that CloudReady doesn't speak the version that was tried, and which one is the newest that both speak.
 type olderError int
 
 func (o olderError) Error() string { return fmt.Sprintf("CloudReady speaks version %d", int(o)) }

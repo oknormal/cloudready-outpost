@@ -484,7 +484,7 @@ func Linked(folder, path string) bool {
 	return false
 }
 
-// inside says whether path is the folder or something in it.
+// inside says whether path is the folder or something in it. Not paths.Inside: on Windows, that says no to reserved names such as aux.
 func inside(folder, path string) bool {
 	rel, err := filepath.Rel(folder, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
