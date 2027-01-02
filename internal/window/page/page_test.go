@@ -116,3 +116,4 @@ func TestVersionRowProgress(t *testing.T) { runs(t, "update.mjs") }
 func TestAgentsPageFixtures(t *testing.T) { runs(t, "agents.mjs") }
 func TestProductSettings(t *testing.T)    { runs(t, "products.mjs") }
 func TestCopyProblems(t *testing.T)       { runs(t, "copy-problems.cjs") }
+func TestPresses(t *testing.T)            { runs(t, "presses.mjs") }

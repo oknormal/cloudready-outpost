@@ -879,7 +879,8 @@ nav small { font-weight: 700; }
       state = next;
       limit = gigabytes = undefined;
       const { test } = next.settings.agents;
-      if (test?.id !== tested) { form = undefined; copiedProblems = undefined; } // it is taken
+      if (test && test.id !== tested) form = undefined; // it is taken
+      if (test?.id !== tested) copiedProblems = undefined;
       tested = test?.id;
       const browser = next.settings.browser; // the text is taken
       if (browser.preferred.value === 'other' && browser.other === draft?.trim() || browser.about.some((one) => one.value === 'other' && one.cant)) draft = undefined;
