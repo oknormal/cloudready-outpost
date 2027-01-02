@@ -140,3 +140,12 @@ const last = (w, name) => all(w.root).filter((n) => n.nodeType === 1 && n.classN
     assert.deepEqual(w.acts(), [], 'nothing is done yet');
   }
 }
+
+{ // Where no other agent can be added
+  const w = open(true), pr = 'Or submit a PR to add it.';
+  w.page.state(apart({ agents: { changes: true, adds: true } }));
+  w.page.open({ page: 'agents' });
+  assert.ok(w.button(pr));
+  w.page.state(apart({ agents: { changes: true, note: 'Other agents can’t run here.' } }));
+  assert.ok(text(w.root).includes('Other agents can’t run here.') && !w.button(pr), 'an Or that belongs to nothing');
+}

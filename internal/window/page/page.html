@@ -698,7 +698,7 @@ nav small { font-weight: 700; }
           a.off?.length && el('section', { key: 'off' }, el('h2', {}, 'Found Agents'), el('div', { class: 'rows' }, a.off.map((k) => el('div', { key: k.id }, row(k, [remove(k),
             button('btn', 'Turn on', still(() => { if (k.needs) type(k.form); else { tried = true; act('turn-on', k.id); } }), { 'aria-label': `Turn on ${k.name}`, disabled: off })]), goes(k))))),
           (a.adds || a.note) && el('section', { key: 'add' }, el('div', { class: 'text' }, a.note && el('small', {}, a.note), a.adds && button('btn', "Don't see your agent here? Any agent which supports Agent Client Protocol (ACP) can be added.", () => type({ command: '', name: '', login: '' }), { disabled: off }),
-            button('link small', 'Or submit a PR to add it.', () => act('agent-list'))))];
+            a.adds && button('link small', 'Or submit a PR to add it.', () => act('agent-list'))))];
       },
     },
 
