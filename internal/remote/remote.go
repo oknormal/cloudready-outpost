@@ -614,32 +614,55 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		has[ref] = commit
 	}
 	updates, count := []string{}, 0
+	branches := map[string]bool{}
 	for ref, commit := range has {
-		if b, ok := strings.CutPrefix(ref, "refs/remote/heads/"); ok && branchFits(b) {
+		if b, ok := strings.CutPrefix(ref, "refs/remote/heads/"); ok {
 			count++
-			if has["refs/folder/remotes/"+name+"/"+b] != commit {
+			if branches[b] = true; branchFits(b) && has["refs/folder/remotes/"+name+"/"+b] != commit {
 				updates = append(updates, fmt.Sprintf("update refs/remotes/%s/%s %s\n", name, b, commit))
 			}
 		} else if t, ok := strings.CutPrefix(ref, "refs/remote/tags/"); ok && branchFits(t) && has["refs/folder/tags/"+t] == "" {
 			updates = append(updates, fmt.Sprintf("update refs/tags/%s %s\n", t, commit))
 		}
 	}
-	if len(updates) == 0 {
-		return Done{Folder: cmp.Or(path, f.path), Text: fmt.Sprintf("Nothing is new on %s, which has %d branches.", name, count)}, nil
+	gone, deletes := r.gone(ctx, name, has, branches)
+	more := ""
+	if len(gone) > 0 {
+		more += fmt.Sprintf(" Gone there, and still in your folder: %s. To remove one, run git branch -dr %s/<name>.", some(gone), name)
 	}
-	slices.Sort(updates)
-	refs := r.path(f) + ".refs"
-	if err := os.WriteFile(refs, []byte(strings.Join(updates, "")), 0o600); err != nil {
-		return Done{}, err
+	if len(updates)+len(deletes) == 0 {
+		return Done{Folder: cmp.Or(path, f.path), Text: fmt.Sprintf("Nothing is new on %s, which has %d branches.", name, count) + more}, nil
 	}
 	done := Done{
 		Folder: cmp.Or(path, f.path),
-		Text:   fmt.Sprintf("Fetched %s: %d branches and tags are new or different.", name, len(updates)),
-		Then:   "git update-ref --stdin < {}/refs",
-		Files:  map[string]string{"refs": refs},
+		Text:   fmt.Sprintf("Fetched %s: %d branches and tags are new or different, and %d are gone.", name, len(updates), len(deletes)) + more,
+		Files:  map[string]string{},
 	}
-	// PowerShell can't give a file to a program as it is: it puts line ends of Windows on each line, which git takes for a part of the name
-	done.PowerShell = "Get-Content -LiteralPath {}/refs | ForEach-Object { $one = $_ -split ' '; git update-ref $one[1] $one[2] }"
+	if len(deletes) == 0 {
+		done.Text = fmt.Sprintf("Fetched %s: %d branches and tags are new or different.", name, len(updates)) + more
+	}
+	// What is gone goes first, and by itself: git can't put fix/login in the place of fix in one step
+	for _, file := range []struct {
+		name       string
+		lines      []string
+		powershell string
+	}{{"gone", deletes, "git update-ref -d $one[1]"}, {"refs", updates, "git update-ref $one[1] $one[2]"}} {
+		if len(file.lines) == 0 {
+			continue
+		}
+		slices.Sort(file.lines)
+		at := r.path(f) + "." + file.name
+		if err := os.WriteFile(at, []byte(strings.Join(file.lines, "")), 0o600); err != nil {
+			return Done{}, err
+		}
+		done.Files[file.name] = at
+		if done.Then != "" {
+			done.Then, done.PowerShell = done.Then+" && ", done.PowerShell+"; "
+		}
+		done.Then += "git update-ref --stdin < {}/" + file.name
+		// PowerShell can't give a file to a program as it is: it puts line ends of Windows on each line, which git takes for a part of the name
+		done.PowerShell += "Get-Content -LiteralPath {}/" + file.name + " | ForEach-Object { $one = $_ -split ' '; " + file.powershell + " }"
+	}
 	bundle := r.path(f) + ".bundle"
 	os.Remove(bundle)
 	// With --objects, because a tag with a message is an object of its own, which can be on a commit that is there already
@@ -656,6 +679,37 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		done.PowerShell = "git bundle unbundle {}/bundle | Out-Null; if ($LASTEXITCODE -eq 0) { " + done.PowerShell + " }"
 	}
 	return done, nil
+}
+
+// gone are the branches that the folder has of a remote, and that aren't there any more. `deletes` are lines for those that have to go: what has a name that is in
+// the way of another one, or all of them when the person set that for git (fetch.prune).
+func (r *Remotes) gone(ctx context.Context, name string, has map[string]string, branches map[string]bool) (gone, deletes []string) {
+	set, _ := r.git(ctx, "", "config", "--type=bool", "--get", "fetch.prune")
+	for ref := range has {
+		b, ok := strings.CutPrefix(ref, "refs/folder/remotes/"+name+"/")
+		if !ok || b == "HEAD" || branches[b] || !branchFits(b) {
+			continue
+		}
+		goes := strings.TrimSpace(set) == "true"
+		for other := range branches {
+			goes = goes || strings.HasPrefix(other, b+"/") || strings.HasPrefix(b, other+"/")
+		}
+		if goes {
+			deletes = append(deletes, "delete refs/remotes/"+name+"/"+b+"\n")
+		} else {
+			gone = append(gone, b)
+		}
+	}
+	return gone, deletes
+}
+
+// some gives the first of many names.
+func some(names []string) string {
+	slices.Sort(names)
+	if len(names) > 10 {
+		return fmt.Sprintf("%s and %d more", strings.Join(names[:10], ", "), len(names)-10)
+	}
+	return strings.Join(names, ", ")
 }
 
 // PullRequest checks one on GitHub, for a branch that was pushed.
