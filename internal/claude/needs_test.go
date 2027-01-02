@@ -19,7 +19,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-// heard is how often it was told something.
+// told is how often it was told something.
 func (r *try) told(text string) int { return strings.Count(r.file("heard"), text) }
 
 func (r *try) wantNeeds(want string) {

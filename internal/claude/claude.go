@@ -2,10 +2,16 @@
 //
 //	claude.go     starts it, once more after a crash, and stops it
 //	session.go    talks to it while it runs, and keeps it in its chat
+//	message.go    the lines that are read from it
+//	managed.go    gives it the messages of its chat when Outpost holds that
+//	news.go       what it has to hear while it does something else
 //	needs.go      says when it can't go on by itself, and has the person choose after its safeguards flagged a message
 //	decide.go     what its own tools want to do
+//	help.go       has it do one thing for another agent
+//	verify.go     checks the chosen model and effort against the models that it reports
 //	settings.go   its settings and arguments
 //	find.go       where it is, and whether it can start
+//	usage.go      how many tokens it used
 //	states.go     what the sessions in terminals wait for
 //
 // What counts for every agent, such as its sandbox, its permissions and its instructions, is in the package keep. What isn't about
