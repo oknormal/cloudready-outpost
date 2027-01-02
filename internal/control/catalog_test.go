@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -114,6 +115,41 @@ func TestCatalogStampFollowsAccountNotLabel(t *testing.T) {
 	}
 	if stamp == kindStamp(k) || key != kindIdentity(k) {
 		t.Fatal("account cache and durable identity were not separated")
+	}
+}
+
+func TestAntigravityCatalogStampIgnoresRuntimeWrites(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".gemini", "antigravity-cli")
+	if err := os.MkdirAll(filepath.Join(dir, "brain"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	token := filepath.Join(dir, "antigravity-oauth-token")
+	if err := os.WriteFile(token, []byte("token-1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := settings.Kind{ID: "antigravity", Name: "Antigravity CLI", Way: settings.WayACP, Command: []string{"agy", "acp"}}
+	before := kindStamp(k)
+	// Runtime files written by agy acp (including during Discover itself) must not invalidate the catalog stamp.
+	if err := os.WriteFile(filepath.Join(dir, "cli.log"), []byte("log"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "conversation_summaries.db-wal"), []byte("wal"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "brain", "step.txt"), []byte("step"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if after := kindStamp(k); after != before {
+		t.Fatal("runtime writes inside ~/.gemini/antigravity-cli changed Antigravity catalog stamp")
+	}
+	// Changing the OAuth token must invalidate the catalog stamp.
+	if err := os.WriteFile(token, []byte("token-2-longer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if after := kindStamp(k); after == before {
+		t.Fatal("changing antigravity-oauth-token did not change Antigravity catalog stamp")
 	}
 }
 

@@ -53,7 +53,12 @@ func kindStamp(k settings.Kind) string {
 		files = []string{filepath.Join(home, ".codex", "auth.json")}
 	case settings.WayACP:
 		if a := known.Of(k); a != nil && a.ID == "antigravity" && len(k.Login) == 0 {
-			fmt.Fprint(h, "/", known.Stamp(k))
+			dir := filepath.Join(home, ".gemini", "antigravity-cli")
+			files = []string{
+				filepath.Join(dir, "antigravity-oauth-token"),
+				filepath.Join(dir, "settings.json"),
+				filepath.Join(dir, "jetski_state.pbtxt"),
+			}
 		} else if a != nil && a.ID == "gemini" && len(k.Login) == 0 {
 			files = []string{filepath.Join(home, ".gemini", "oauth_creds.json")}
 		}
