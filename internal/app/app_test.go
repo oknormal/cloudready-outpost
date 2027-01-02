@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
+	"github.com/oknormal/cloudready-outpost/internal/window"
 )
 
 // service runs Outpost in the test itself.
@@ -141,6 +143,34 @@ func TestUninstallAfterACrash(t *testing.T) {
 	r.must("uninstall")
 	if _, err := os.Stat(r.Store.Folder); !os.IsNotExist(err) {
 		t.Error("the folder of Outpost is still there")
+	}
+}
+
+func TestUninstallLeavesNoOtherVersions(t *testing.T) {
+	r := set(t)
+	if _, err := r.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	folder, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Program = filepath.Join(folder, "outpost")
+	beside := func(name string) string { return filepath.Join(folder, name) }
+	for _, one := range []string{r.Program, beside(window.Program), beside(".outpost-9.9.9/outpost"), beside(".outpost-9.9.8/outpost")} {
+		os.MkdirAll(filepath.Dir(one), 0o700)
+		if err := os.WriteFile(one, []byte("a program"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Ready to be installed, which keeps it at a start
+	private.Write(r.Store.Update(), []byte(`{"ready":{"version":"9.9.9","folder":`+strconv.Quote(beside(".outpost-9.9.9"))+`,"sums":{}}}`))
+	has(t, r.must("uninstall"), r.Program+"\n", beside(window.Program)+"\n")
+	if left, _ := filepath.Glob(beside(".outpost-*")); len(left) > 0 {
+		t.Error("still there:", left)
+	}
+	if _, err := os.Stat(r.Program); err != nil {
+		t.Error("the program is gone, and another Outpost may use it")
 	}
 }
 

@@ -385,7 +385,9 @@ An older version, one that you compiled and one whose program your user can't wr
 
 ## Uninstall
 
-`outpost uninstall` disconnects the computer and removes the settings, the images of agents, the autostart and the entry among your apps. Then delete the program, and on Linux also `outpost-window` beside it.
+`outpost uninstall` disconnects the computer and removes the settings, the images of agents, the autostart, the entry among your apps and other versions beside the program. Then delete the program, and on Linux also `outpost-window` beside it. Your projects stay, and so do the records that agents keep of their sessions, such as in `~/.claude` and `~/.codex`.
+
+If you gave Outpost a profile for AppArmor, remove it with `sudo apparmor_parser -R /etc/apparmor.d/cloudready-outpost && sudo rm /etc/apparmor.d/cloudready-outpost`.
 
 Run it while Outpost runs: only then can CloudReady be told about the products that were connected with a code. It names those that are left, and you press **Disconnect** at this computer there, under Outposts in the settings of the product.
 

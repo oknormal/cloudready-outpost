@@ -38,6 +38,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 	"github.com/oknormal/cloudready-outpost/internal/update"
 	"github.com/oknormal/cloudready-outpost/internal/view"
+	"github.com/oknormal/cloudready-outpost/internal/window"
 )
 
 // App is Outpost with everything around it, so that tests can put something else there.
@@ -1479,6 +1480,7 @@ func (a App) uninstall(ctx context.Context, arguments []string) error {
 	if err := errors.Join(sandbox.Remove(a.Store.Agents()), a.Store.Remove()); err != nil {
 		return err
 	}
+	update.Clean(a.installed(), "") // the versions beside the program, also one that is ready
 	fmt.Fprintln(a.Out, "The settings, the login and the log of Outpost are deleted from this computer.")
 	if !ended {
 		fmt.Fprintln(a.Out, "CloudReady couldn't be told. Press \"Disconnect\" at this computer in your account settings too.")
@@ -1490,6 +1492,10 @@ func (a App) uninstall(ctx context.Context, arguments []string) error {
 		fmt.Fprintf(a.Out, "CloudReady couldn't be told that this computer is disconnected. %s\n", byHand(names))
 	}
 	fmt.Fprintf(a.Out, "The last thing that is left is the program itself: %s\n", a.Program)
+	beside := filepath.Join(filepath.Dir(a.installed()), window.Program)
+	if _, err := os.Stat(beside); err == nil {
+		fmt.Fprintf(a.Out, "Its window is beside it: %s\n", beside)
+	}
 	return nil
 }
 
