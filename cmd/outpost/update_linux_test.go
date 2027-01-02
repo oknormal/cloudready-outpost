@@ -39,12 +39,17 @@ type trial struct {
 
 const credential = "gc_0123456789012345678901234567890123456789012"
 
-// with installs a real build of version. The one that updates it is `newer`.
+// with installs a real build of version, for a test that takes minutes. The one that updates it is `newer`.
 func with(t *testing.T, version, newer, files string, change func(*settings.Settings)) *trial {
 	t.Helper()
 	if os.Getenv("OUTPOST_TEST_UPDATE") == "" {
 		t.Skip("OUTPOST_TEST_UPDATE isn't set. It takes minutes, and gets a release from GitHub")
 	}
+	return install(t, version, newer, files, change)
+}
+
+func install(t *testing.T, version, newer, files string, change func(*settings.Settings)) *trial {
+	t.Helper()
 	home, err := os.MkdirTemp("", "ou")
 	if err != nil {
 		t.Fatal(err)
