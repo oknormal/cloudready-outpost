@@ -537,7 +537,8 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 - On macOS, devices in your local network can reach a server of an agent that listens on all addresses (`0.0.0.0`), whatever the internet is set to.
 - Use a login for deploying that has no other rights.
 - A command that you allow to read a login runs code of the project, such as its scripts and packages. All of that can read the login while the command runs, and could send it away.
-- CloudReady shows people who can see this Outpost what the computer has (system, processor, memory, disk, graphics cards, and whether agents have Docker and a browser), and how busy it is. It isn't told which programs run or what is on the disk.
+- CloudReady is told the name of this computer, its system, processor, memory, disk and graphics cards, whether agents have Docker and a browser, how busy it is, your permissions, the folder of each product, and the agents that you turned on, with their versions, models and when a usage limit ends. People who can use this Outpost see what the computer has, how busy it is, its agents, and what their own agents may do there. People who can only see it get its name and which agents run. Nobody else is shown your folders. CloudReady isn't told which programs run or what is on the disk.
+- A command that someone is asked about is sent to CloudReady in full, with everything in it, such as a path with your user name or a key.
 - With updates on, a release of this repository gets to your computer by itself. It is checked that its release workflow built it, not what is in it. Turn updates off to read each one first.
 - Without the sandbox, an agent has your rights. It can then also replace the program of Outpost or start an update.
 - The [memory limit](#memory) is against mistakes. Without the sandbox, an agent has your rights, and could leave its group or change the settings of Outpost.

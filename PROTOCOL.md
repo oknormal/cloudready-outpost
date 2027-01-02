@@ -561,7 +561,7 @@ It is what counts for that person, so it is never more than what `permissions` a
 | `docker` | Whether agents can use Docker |
 | `browser` | Whether agents can show the person a page of their own server, in the guarded browser. It isn't the browser that agents use themselves, which is `agentBrowser` |
 
-A text is empty and a number is 0 when Outpost can't find it out. **Nothing else about the computer is sent**: no serial number, no name of a user, no address in a network, and no list of programs.
+A text is empty and a number is 0 when Outpost can't find it out. **Nothing else about the computer is sent**: no serial number, no address in a network, and no list of programs. The name of the user isn't sent by itself, but the `name` of the computer often has it, and the command of an [`ask`](#ask) can.
 
 | `agentBrowser` | |
 | --- | --- |
