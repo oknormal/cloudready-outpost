@@ -748,6 +748,9 @@ func TestPermissions(t *testing.T) {
 		}
 		yes(r.may("WebFetch", map[string]any{"url": "https://example.com"}))
 		yes(r.may("Task", map[string]any{"prompt": "x"}))
+		yes(r.may("Agent", map[string]any{"prompt": "x", "isolation": "worktree"}))
+		refused(r.may("Agent", map[string]any{"prompt": "x", "isolation": "remote"}), "isolation remote")
+		refused(r.may("Agent", map[string]any{"prompt": "x", "isolation": 7}), "isn't clear")
 		refused(r.may("RemoteTrigger", map[string]any{}), "don't have")
 		refused(r.may("mcp__gmail__send", map[string]any{}), "don't have")
 		if q := r.questions(); len(q) != 0 {
@@ -861,9 +864,17 @@ func TestAsk(t *testing.T) {
 		asks(false, "Bash", map[string]any{"command": push}, "deploy: "+push)
 	}
 	asks(true, "Edit", map[string]any{"file_path": r.folder + "/README.md", "new_string": "x"}, "edit: "+settings.Show(filepath.Join(r.folder, "README.md")))
+	r.change(func(s *settings.Settings) { s.Permissions.Commit = protocol.Ask })
+	own := map[string]any{"description": "Fix the prices", "prompt": "x", "isolation": "worktree"}
+	if asks(false, "Agent", own, "commit: A branch and a worktree for a subagent: Fix the prices") != "deny" {
+		t.Error("the answer doesn't count")
+	}
 	before := len(r.questions())
 	if r.may("Read", map[string]any{"file_path": r.folder + "/README.md"}) != "yes" || len(r.questions()) != before {
 		t.Error("reading was asked about")
+	}
+	if r.may("Agent", map[string]any{"description": "Look for the prices", "prompt": "x"}) != "yes" || len(r.questions()) != before {
+		t.Error("a subagent without a branch was asked about")
 	}
 	if got := r.may("Bash", map[string]any{"command": "echo " + strings.Repeat("x", protocol.MaxExact)}); !strings.Contains(got, "too long") {
 		t.Error(got)
@@ -912,6 +923,9 @@ func TestNever(t *testing.T) {
 		if may := r.may("Bash", map[string]any{"command": command}); may == "yes" {
 			t.Error(command)
 		}
+	}
+	if may := r.may("Agent", map[string]any{"prompt": "x", "isolation": "worktree"}); !strings.Contains(may, "create branches and commits") {
+		t.Error(may)
 	}
 	if may := r.may("Bash", map[string]any{"command": "git status"}); may != "yes" {
 		t.Error(may)
@@ -1617,6 +1631,11 @@ func TestSettingsForAnAgentOfSomeoneElse(t *testing.T) {
 	mine := settingsFor(job)
 	job.By, job.Settings = "Nora Lindqvist", job.Settings.For("")
 	theirs := settingsFor(job)
+	for _, s := range []settingsFile{mine, theirs} { // or Claude Code makes the branch of a subagent without asking Outpost
+		if !slices.Contains(s.Permissions.Ask, "Agent(isolation:*)") {
+			t.Errorf("%q", s.Permissions.Ask)
+		}
+	}
 	for _, tool := range []string{"Read", "Glob", "Grep"} {
 		if slices.Contains(mine.Permissions.Ask, tool) || !slices.Contains(theirs.Permissions.Ask, tool) {
 			t.Errorf("%s: %q and %q", tool, mine.Permissions.Ask, theirs.Permissions.Ask)

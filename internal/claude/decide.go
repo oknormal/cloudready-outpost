@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 // decide says whether a tool may do that, and gives what it runs with. All that isn't allowed in the settings of Claude Code comes here, and what isn't known
@@ -26,7 +27,9 @@ func (s *session) decide(ctx context.Context, tool string, input jsontext.Value)
 			return keep.Verdict{Allow: true}, input
 		}
 		return s.NotAllowed("the internet"), input
-	case "Task", "Agent", "TaskStop", "TaskOutput", "ToolSearch":
+	case "Task", "Agent":
+		return s.subagent(ctx, input), input
+	case "TaskStop", "TaskOutput", "ToolSearch":
 		return keep.Verdict{Allow: true}, input
 	}
 	if strings.HasPrefix(tool, "mcp__cloudready__") {
@@ -64,6 +67,26 @@ func (s *session) command(ctx context.Context, tool string, input jsontext.Value
 		return keep.No("This command can't be passed on."), input
 	}
 	return v, input
+}
+
+// subagent is for one that is started. In a worktree of its own, Claude Code makes that and its branch by itself, so no command for it comes here. Another
+// isolation would take the project to another computer.
+func (s *session) subagent(ctx context.Context, input jsontext.Value) keep.Verdict {
+	var in struct {
+		Isolation   string `json:"isolation"`
+		Description string `json:"description"`
+	}
+	if err := json.Unmarshal(input, &in); err != nil {
+		return keep.No("It isn't clear how this agent would run.")
+	}
+	switch in.Isolation {
+	case "":
+		return keep.Verdict{Allow: true}
+	case "worktree":
+		return s.Permitted(ctx, protocol.AskedCommit, strings.TrimSpace("A branch and a worktree for a subagent: "+in.Description), s.Project.Now(),
+			protocol.Why{Permission: protocol.AskedCommit})
+	}
+	return keep.No("Agents of Outpost can't start others with the isolation %s. Start it without one.", in.Isolation)
 }
 
 // file is for the tools of the agent that open files. On Linux, those of the runner's agents in the folder mostly don't come here: the settings allow them.

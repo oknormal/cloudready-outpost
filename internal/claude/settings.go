@@ -64,7 +64,9 @@ func settingsFor(job agents.Job) settingsFile {
 	boxed := job.Sandbox != protocol.SandboxOff
 	s := settingsFile{DisableAllHooks: true, DialogExpiry: "never", CleanupDays: cleanupDays(), Permissions: permissions{
 		DefaultMode: "default", DisableBypass: "disable", DisableAuto: "disable", BlockReads: boxed, BlockWrites: boxed,
-		Allow: []string{}, Ask: []string{"Bash", "PowerShell", "Monitor"}, Deny: []string{"AskUserQuestion"},
+		Allow: []string{}, Deny: []string{"AskUserQuestion"},
+		// It starts subagents without asking, also those for which it makes a branch
+		Ask: []string{"Bash", "PowerShell", "Monitor", "Agent(isolation:*)"},
 	}}
 	// The sandbox of Claude Code stays off: ours takes its place
 	if in, ok := below(job.Folder); ok {
