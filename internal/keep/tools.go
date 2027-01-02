@@ -12,6 +12,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/remote"
 )
@@ -129,6 +130,12 @@ func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value
 		}
 		return Verdict{Allow: true} // it may no more than this one, and is asked about itself
 	}
+	if name == memory.Tool {
+		if _, _, err := wantedMemory(input); err != nil {
+			return No("%v", err)
+		}
+		return Verdict{Allow: true} // calling it only asks: the person is asked each time, whatever the settings are
+	}
 	if isBrowserTool(name) {
 		if err := a.wantedBrowser(input); err != nil {
 			return No("%v", err)
@@ -163,6 +170,9 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	}
 	if name == AskAgent {
 		return a.ask(ctx, input)
+	}
+	if name == memory.Tool {
+		return a.moreMemory(ctx, input)
 	}
 	if isBrowserTool(name) {
 		return a.browse(ctx, name, input)
@@ -253,6 +263,9 @@ func (a *Agent) offered() []tool {
 	}
 	if all := a.helpers(); len(all) > 0 {
 		list = append(list, askTool(all))
+	}
+	if a.asksForMemory() != nil {
+		list = append(list, memoryTool)
 	}
 	return list
 }

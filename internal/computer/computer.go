@@ -248,3 +248,6 @@ func cards(all []protocol.Graphics) []protocol.Graphics {
 	}
 	return own[:min(len(own), protocol.MaxGraphics)]
 }
+
+// Memory gives how much there is, and how much is in use without what the system only keeps until a program needs the room.
+func Memory() (total, used int64, err error) { return memory() }

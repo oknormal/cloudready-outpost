@@ -14,7 +14,8 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-// Yours is something that an agent of someone else wants to do, and that who runs this computer decides, because it uses their logins.
+// Yours is something that an agent of someone else wants to do, and that who runs this computer decides, because it uses their logins. With AskedMemory, it is
+// any agent that wants a higher memory limit.
 type Yours struct {
 	Request    string         `json:"request"`
 	By         string         `json:"by"`      // whose agent it is
@@ -28,6 +29,9 @@ type Yours struct {
 	Since  time.Time `json:"since"`
 	// Why are the permissions that it is asked for, as the message has them.
 	Why []protocol.Why `json:"why"`
+	// Memory is for AskedMemory, and Name that of the chat then. Exact is the reason that the agent gives.
+	Memory *MoreMemory `json:"memory,omitzero"`
+	Name   string      `json:"name,omitzero"`
 }
 
 func (a *agent) yours() []Yours {
@@ -36,6 +40,9 @@ func (a *agent) yours() []Yours {
 		if q.message.To == protocol.ToRunner {
 			list = append(list, a.asYours(q))
 		}
+	}
+	if m := a.memory.asked; m != nil {
+		list = append(list, a.asMemory(m))
 	}
 	return list
 }
@@ -54,6 +61,9 @@ func (a *agent) asYours(q *request) Yours {
 
 // About says what else there is to know before the answer: the product, the folder and what of this computer the command uses.
 func (y Yours) About() string {
+	if y.Memory != nil {
+		return y.Memory.about(y)
+	}
 	text := fmt.Sprintf("%s, in %s. ", y.Product, y.Folder)
 	switch {
 	case y.Permission != protocol.AskedDeploy:
@@ -110,6 +120,9 @@ func (y Yours) Question() (q ask.Question, whole bool) {
 	if y.Permission == protocol.AskedDeploy {
 		q.Title = fmt.Sprintf("Allow %s’s agent to deploy?", y.By)
 	}
+	if y.Memory != nil {
+		q.Title = y.Title()
+	}
 	command := ask.Visible(y.Exact)
 	if whole = ask.Fits(command); whole {
 		q.Text += "\n" + command
@@ -121,6 +134,9 @@ func (y Yours) Question() (q ask.Question, whole bool) {
 func (c *Control) Answer(id string, allow bool) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.answerMemory(id, allow) {
+		return true
+	}
 	for _, a := range c.live {
 		i := slices.IndexFunc(a.asks, func(q *request) bool { return q.message.Request == id && q.message.To == protocol.ToRunner })
 		if i < 0 {
@@ -143,6 +159,10 @@ func (c *Control) askRunner(ctx context.Context, a *agent, r *request) {
 	c.mu.Lock()
 	y := a.asYours(r)
 	c.mu.Unlock()
+	c.askHere(ctx, a, y)
+}
+
+func (c *Control) askHere(ctx context.Context, a *agent, y Yours) {
 	q, whole := y.Question()
 	q.ID, q.Exact = y.Request, whole
 	if !whole {

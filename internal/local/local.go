@@ -150,10 +150,15 @@ func serve(line net.Conn, r Running) {
 	case Restart:
 		_, err := c.Restart("in a terminal")
 		said.Failed = failed(err)
-	case Decide:
+	case Decide, Answer:
+		if c.OfAgent(peer(line)) { // only a person can answer
+			return
+		}
+		if asked.Do == Answer {
+			said.Done = c.Answer(asked.About, asked.Yes)
+			break
+		}
 		said.Done = c.Decide(asked.About, asked.Yes)
-	case Answer:
-		said.Done = c.Answer(asked.About, asked.Yes)
 	case Connect:
 		said.Failed = failed(c.Connect(asked.Agreed))
 	case Leave:

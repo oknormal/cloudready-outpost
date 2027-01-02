@@ -14,6 +14,7 @@ Outpost runs on your computer and starts a coding agent for each new chat in [Cl
 - **Docker included.** Agents build, run and push images in their sandbox, without access to the Docker of your computer. On Linux.
 - **Guarded browser.** Agents show you their work in a browser window that is separate from yours. On Linux.
 - **A browser for agents.** Agents can use Chrome in a sandbox of its own, without a window or in one where you [sign in yourself](#a-browser-for-agents). It is off until you allow it. On Linux.
+- **A memory limit.** Agents and their tests can't use up the memory of your computer. The command that goes over the [limit](#memory) ends, and not the agent.
 - **Take over from a terminal.** A chat whose agent runs in a terminal can move to Outpost. The old agent hands over its work.
 - **In your taskbar.** See [which agents are running](#the-window), open their chats, answer what waits for you, change settings or stop them.
 - **Linux, macOS and Windows.**
@@ -112,7 +113,7 @@ It closes with Escape or a click beside it, and all of it works with the keyboar
 
 They are a normal window, which you can move, resize and minimize. It stays open when you click elsewhere, and a click on the icon still opens the small one.
 
-- **General** has the agent limit, and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents and quit.
+- **General** has the agent limit, the [memory limit](#memory), and the version with [whether it is out of date](#updates) and "Check now". There you can also rename this Outpost, stop all agents and quit.
 - **Agents** has the agents of this computer, its default agent, and those that Outpost found and you can turn on. See [Other agents](#other-agents).
 - **Permissions** has what agents may do, those of others too, and the sandbox. After a change, it offers to [restart your agents](#after-a-change).
 - **Browser** has whether agents use a browser, and which one. See [A browser for agents](#a-browser-for-agents).
@@ -120,6 +121,36 @@ They are a normal window, which you can move, resize and minimize. It stays open
 - **Refused websites** is there when agents couldn't open some. You can add them to the list.
 
 **The agent limit** is how many agents run at a time on this computer. It counts at once, and also for agents of others. When you choose fewer than are running, none of them is stopped, and no new one starts until there is room. `outpost limit <number>` does the same.
+
+### Memory
+
+A few large tests at once can fill the memory of a computer until nothing on it answers. So all agents share a memory limit, together with everything that they start. Outpost works it out from the memory of the computer: 2 GB and a quarter stay free for everything else, but at most 20 GB, and never more than half.
+
+| Your computer | All agents together | Each agent |
+| --- | --- | --- |
+| 8 GB | 4 GB | 3 GB |
+| 16 GB | 10 GB | 5 GB |
+| 32 GB | 22 GB | 11 GB |
+| 64 GB | 46 GB | 16 GB |
+| 128 GB | 108 GB | 16 GB |
+
+You can choose another limit or turn it off, in the settings under General or with `outpost memory 24`, `outpost memory automatic` and `outpost memory off`. It counts at once, also for agents that run. With a lower limit than they use now, their largest commands end.
+
+- **At the limit, the command ends.** That is the largest one, such as a test, and not the agent. The agent hears what was ended and why, and the window shows it below the agent for an hour. Other agents go on.
+- **An agent can ask for more.** It says how much and why. The question comes up on this computer, with what the agent has now and what is free, and is also in the window and in `outpost approve`. You are asked each time, whatever your permissions are, and nobody can answer in CloudReady. What you allow counts until that agent ends. After a no, the agent can't ask again for 10 minutes. Without an answer for an hour, the question goes away and the limit stays.
+- **It can't ask for all of it.** What the other agents use stays theirs. If the limit of all is too low, you change it in the settings.
+- **New agents wait while memory is low.** They start by themselves, one after another, once there is room. So do those that come back after a restart. The window and `outpost status` say what one waits for.
+
+What holds the limit depends on the system:
+
+| System | What holds it |
+| --- | --- |
+| Linux 5.7 or later with cgroup v2 and systemd, which current distributions have | The kernel. It can't be exceeded |
+| Other Linux systems, macOS, Windows | Outpost looks once a second and ends the largest command of an agent that is over. What grows faster than that can still fill the memory |
+
+The settings say so when your system has no fixed limit. New agents wait for memory on all of them. On each of them, Outpost also ends the largest command of an agent when the computer has nearly nothing left.
+
+Not everything that an agent can start is its own process. Containers of a Docker that runs on your computer belong to that Docker, and don't count. Without the sandbox, an agent can also start something outside of its group, such as with `systemd-run`. The Docker that agents have in the sandbox does count.
 
 ### Updates
 
@@ -506,6 +537,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 - CloudReady shows people who can see this Outpost what the computer has (system, processor, memory, disk, graphics cards, and whether agents have Docker and a browser), and how busy it is. It isn't told which programs run or what is on the disk.
 - With updates on, a release of this repository gets to your computer by itself. It is checked that its release workflow built it, not what is in it. Turn updates off to read each one first.
 - Without the sandbox, an agent has your rights. It can then also replace the program of Outpost or start an update.
+- The [memory limit](#memory) is against mistakes. Without the sandbox, an agent has your rights, and could leave its group or change the settings of Outpost.
 - CloudReady is told whether this Outpost is out of date, since when, and why the newer version isn't installed.
 - Protect your main branch in your Git host, in addition to the permission here.
 
@@ -522,6 +554,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | `outpost agents` | Show, add, test or remove [other agents](#other-agents), and turn them on or off |
 | `outpost permissions` | Show or change permissions. `--user <name or id>` is for one other person, and `--users` shows them. `--restart` also restarts the agents that still have earlier ones |
 | `outpost limit` | Show or change how many agents run at a time |
+| `outpost memory` | Show or change how much [memory](#memory) all agents can use together |
 | `outpost prompt` | Show Outpost's part of what every agent here is told first. `--product <name>` shows it for another product. Your part is changed in CloudReady |
 | `outpost approve` | Answer what waits for you |
 | `outpost websites` | Show or change the list of allowed websites |

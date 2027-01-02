@@ -38,6 +38,7 @@ const (
 	SetFor        Do = "set-for"        // the same for the agents of the person Who
 	AsOthers      Do = "as-others"      // takes away what was chosen for the person Who
 	Limit         Do = "limit"          // Value is the number
+	Memory        Do = "memory"         // Value is as in settings.SetMemoryLimit
 	AddSite       Do = "add-site"       // ID is one of the refused websites
 	Rename        Do = "rename"         // opens where CloudReady has the name of this computer, and its starting prompt
 	UpdateIt      Do = "update"         // asks whether to install the newer version now
@@ -88,7 +89,7 @@ var (
 // Do does it. What can take a while goes on after that. An error is in the log already, and says that nothing was done.
 func (h Hands) Do(a Action) error {
 	err := h.do(a)
-	if err != nil && a.Do != Set && a.Do != SetFor && a.Do != AsOthers && a.Do != Limit && a.Do != AddSite && a.Do != KeepFolders && a.Do != AddAgent { // Control wrote those down
+	if err != nil && a.Do != Set && a.Do != SetFor && a.Do != AsOthers && a.Do != Limit && a.Do != Memory && a.Do != AddSite && a.Do != KeepFolders && a.Do != AddAgent { // Control wrote those down
 		h.Control.Log("%q was pressed %s, but %v", a.Do, h.Where, err)
 	}
 	return err
@@ -240,6 +241,8 @@ func (h Hands) do(a Action) error {
 			return err
 		}
 		return c.SetLimit(limit, h.Where)
+	case Memory:
+		return c.SetMemoryLimit(a.Value, h.Where)
 	case Rename:
 		if p := now.ProductAccess; p != nil && !now.Legacy {
 			return h.Browse(outposts(p.Server, p.ID))

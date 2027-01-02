@@ -696,6 +696,12 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 			}
 		case <-s.Host.Notified():
 			notified()
+		case text := <-s.OutOfMemory():
+			if s.managed == nil {
+				s.tell(text, "next")
+			} else if err := s.managedText(text); err != nil {
+				return err
+			}
 		case <-next.C:
 			if !idle || helping {
 				continue

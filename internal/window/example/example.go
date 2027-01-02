@@ -57,6 +57,19 @@ func All() []Example {
 			s.Settings.Update = &window.Update{Version: "0.6.0-dev", Text: "This Outpost was built from its source, so it doesn’t update itself."}
 		})},
 		{"limit", window.Open{Limit: true}, Well()},
+		{"memory-custom", window.Open{Limit: true}, with(Well(), func(s *window.State) {
+			s.Settings.Memory = &window.Memory{Value: "own", GB: 24, Most: 32, Text: "All agents and what they run can use 24 GB of 32 GB, and each of them 12 GB",
+				Note: "This system can’t hold agents to it. Outpost looks every second, and ends the largest command of an agent that is over. What grows faster than that can still fill the memory."}
+		})},
+		{"more-memory", window.Open{}, with(Well(), func(s *window.State) {
+			s.Status = window.Status{Text: "1 needs you", Tone: window.Bad}
+			s.Asks = []window.Question{{ID: "memory_1", Title: "Let an agent use up to 24 GB of memory?",
+				Texts: []string{"“Checkout”: Shop, in ~/shop.", "Its limit is 16 GB now, and it uses 15.6 GB. It asks for 24 GB, until it ends.", "Free on this computer: 31 GB. All agents together can use 46 GB.", "The reason is in the words of the agent."},
+				Exact: "The end-to-end tests start six browsers, and they fail with fewer.", Answers: []window.Choice{{Value: "yes", Label: "Allow", Main: true}, {Value: "no", Label: "Don’t allow"}}}}
+			if len(s.Products) > 0 && len(s.Products[0].Agents) > 0 {
+				s.Products[0].Agents[0].Note = "Ended “node vitest.mjs”, because its agent reached its memory limit of 16 GB"
+			}
+		})},
 		{"earlier", window.Open{Settings: true}, with(Well(), func(s *window.State) {
 			s.Settings.Groups[0].Notes = nil
 			s.Settings.Restart = &window.Restart{Agents: 3, Title: "3 agents still have the earlier permissions",
@@ -195,6 +208,7 @@ func Settings() window.Settings {
 	others := []window.Value{{Value: "you", Label: "You are asked"}, {Value: "they", Label: "They are asked"}, {Value: "never", Label: "Never"}}
 	return window.Settings{
 		Limit: 6, MostAgents: 50,
+		Memory: &window.Memory{Value: "automatic", GB: 46, Most: 64, Text: "All agents and what they run can use 46 GB of 64 GB, and each of them 16 GB"},
 		Groups: []window.Group{
 			{Name: "Permissions", Settings: []window.Setting{
 				{ID: "new-chat", Label: "Start an agent for a new chat", Value: "allow", Values: all[:2]},

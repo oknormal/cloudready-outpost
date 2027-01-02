@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/filter"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
@@ -73,6 +74,9 @@ type Settings struct {
 	Prompt string `json:"prompt"`
 	// Updates is On when Outpost may update itself, and Off when not. While nobody said it, it is empty and not in the file, and Outpost doesn't.
 	Updates string `json:"updates,omitzero"`
+	// MemoryLimit is how much memory all agents can use together, with what they start, such as "24 GB", or Off. While nobody chose it, it is empty and not in
+	// the file, and goes by the memory of the computer. See Memory.
+	MemoryLimit string `json:"memoryLimit,omitzero"`
 }
 
 // The values of Updates.
@@ -247,6 +251,47 @@ func (s *Settings) SetAgentLimit(limit int) error {
 	return nil
 }
 
+// Automatic is the value for SetMemoryLimit that has it go by the computer.
+const Automatic = "automatic"
+
+// SetMemoryLimit changes how much memory all agents can use together: Automatic, Off, or a size such as "24 GB".
+func (s *Settings) SetMemoryLimit(value string) error {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case Automatic, "auto":
+		s.MemoryLimit = ""
+		return nil
+	case Off:
+		s.MemoryLimit = Off
+		return nil
+	}
+	size, err := memory.Size(value)
+	if err != nil {
+		return fmt.Errorf("the memory limit can be automatic, off, or a number of GB, such as 24")
+	}
+	if size < memory.Least {
+		return fmt.Errorf("the memory limit has to be at least %s", memory.Text(memory.Least))
+	}
+	if s.MemoryLimit = fmt.Sprintf("%d GB", size/memory.GB); size%memory.GB != 0 {
+		s.MemoryLimit = fmt.Sprintf("%d MB", size/memory.MB)
+	}
+	return nil
+}
+
+// Memory gives the limits for a computer with so much memory. There are none when they are off, or when nobody knows how much it has.
+func (s Settings) Memory(total int64) memory.Limits {
+	if total <= 0 || s.MemoryLimit == Off {
+		return memory.Limits{}
+	}
+	if s.MemoryLimit == "" {
+		return memory.Of(memory.Usual(total))
+	}
+	size, err := memory.Size(s.MemoryLimit)
+	if err != nil {
+		return memory.Of(memory.Usual(total))
+	}
+	return memory.Of(min(size, total))
+}
+
 // AgentLimits are those that the question of the system offers: the usual ones and the present one.
 func (s Settings) AgentLimits() []int {
 	list := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, protocol.MaxAgentLimit}
@@ -311,6 +356,11 @@ func (s Settings) check() error {
 	}
 	if s.Updates != "" && s.Updates != On && s.Updates != Off {
 		return errors.New("updates has to be on or off")
+	}
+	if s.MemoryLimit != "" {
+		if err := new(Settings).SetMemoryLimit(s.MemoryLimit); err != nil {
+			return fmt.Errorf("memoryLimit is %q: %w", s.MemoryLimit, err)
+		}
 	}
 	if len(s.Websites) > mostWebsites {
 		return errors.New("there are too many websites")

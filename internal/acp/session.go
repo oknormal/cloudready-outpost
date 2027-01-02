@@ -765,6 +765,8 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 				}
 				heard <- h
 			}()
+		case text := <-s.OutOfMemory(): // it gets that with the next tool of CloudReady, or after this turn
+			s.waiting([]chat.Block{chat.Text(text)})
 		case h := <-heard:
 			hearing = false
 			if h.Delivery != nil && h.Delivery.Urgent {

@@ -183,6 +183,16 @@ type Host interface {
 	Log(format string, values ...any)
 }
 
+// Remembering is a Host that holds the agent to a memory limit.
+type Remembering interface {
+	// MoreMemory asks who runs this computer whether the agent and all that it starts can have a higher limit, in bytes, and waits for that until ctx ends. The
+	// question stays then, and the next call waits on for the same one. No setting answers it, and no message of CloudReady. What it gives is for the agent to read, and so is the error.
+	MoreMemory(ctx context.Context, limit int64, reason string) (string, error)
+}
+
+// ErrNotAnswered says that the person didn't answer yet.
+var ErrNotAnswered = errors.New("the person didn't answer yet")
+
 // Answer is what somebody said to one question. The zero value is a no.
 type Answer struct {
 	Allow bool

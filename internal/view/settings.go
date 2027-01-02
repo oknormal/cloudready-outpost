@@ -18,6 +18,7 @@ import (
 type Settings struct {
 	// Limit is how many agents run at a time, and MostAgents is the highest that it can be.
 	Limit          int
+	Memory         *window.Memory
 	MostAgents     int
 	Legacy         bool
 	CanPair        bool
@@ -138,6 +139,7 @@ func settingsOf(s control.State) Settings {
 		Limit: s.Settings.AgentLimit, MostAgents: protocol.MaxAgentLimit,
 		Keep: s.Settings.KeepFolders, Locked: s.Broken != "" || s.Ending, Update: updateOf(s),
 	}
+	v.Memory = memoryOf(s)
 	v.Legacy, v.CanPair, v.CanPickPairing, v.Pairing = s.Legacy, s.CanPair, s.CanPickPairing, window.Pairing(s.Pairing)
 	for _, upgrade := range s.Upgrades {
 		v.Upgrades = append(v.Upgrades, window.ProductUpgrade(upgrade))

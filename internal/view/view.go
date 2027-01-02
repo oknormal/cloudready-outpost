@@ -106,6 +106,8 @@ type Agent struct {
 	Waits bool
 	// Lost says that it didn't come back when it was started again. All that is left to do with it is Seen, and OpenChat.
 	Lost bool
+	// Note is what was ended for its memory lately, and empty otherwise.
+	Note string
 }
 
 // Question is one with two answers. The Action for them is Answer, with its ID and Yes or No.
@@ -278,7 +280,7 @@ func needYou(n int) Status {
 
 // agent gives one as people see it, and says whether it waits for the person at this computer.
 func agent(a control.Agent) (Agent, bool) {
-	one := Agent{ID: a.Start, Name: name(a.By, a.Name, a.Product), Product: a.Product, Chat: a.By == "", Page: a.Page, Waits: a.State == protocol.Waiting}
+	one := Agent{ID: a.Start, Name: name(a.By, a.Name, a.Product), Product: a.Product, Chat: a.By == "", Page: a.Page, Waits: a.State == protocol.Waiting, Note: a.Ended}
 	is := func(tone Tone, short, text string) { one.Short, one.Doing = short, Status{text, tone} }
 	needs := false
 	switch {
@@ -294,6 +296,8 @@ func agent(a control.Agent) (Agent, bool) {
 		}
 		needs = true
 		is(Bad, "asks you", "Asks you something")
+	case a.Waits != "" && len(a.Helpers) == 0:
+		is(Held, "waits for memory", string(a.Waits))
 	case a.State == protocol.Starting:
 		is(Quiet, "starting", "Starting")
 	case a.Needs == protocol.UsageLimit && a.Asks == 0: // Outpost has it go on by itself after that
@@ -356,6 +360,9 @@ func yours(y control.Yours) Question {
 	q := Question{ID: y.Request, Title: y.By + "’s agent wants to push to main, or merge", Text: y.About(), Exact: y.Exact, Yes: "Allow once", No: "Don’t allow"}
 	if y.Permission == protocol.AskedDeploy {
 		q.Title = y.By + "’s agent wants to deploy"
+	}
+	if y.Memory != nil {
+		q.Title, q.Yes = y.Title(), "Allow"
 	}
 	return q
 }

@@ -193,11 +193,15 @@ func (a *Agent) Start(argv, env []string, with Streams) (*exec.Cmd, error) {
 		}
 		a.closing = append([]func(){held.End}, a.closing...)
 	}
+	a.place = a.Keeper.Memory.Enter(a.Job.Start)
+	a.closing = append(a.closing, a.place.Left) // after all that ends it
+	a.place.Into(cmd)
 	if a.Box != nil {
 		err = a.Box.Start(cmd)
 	} else {
 		err = cmd.Start()
 	}
+	a.place.Started(cmd)
 	if err != nil {
 		if a.Box != nil {
 			err = NoBox(err)

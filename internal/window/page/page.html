@@ -189,7 +189,7 @@ nav small { font-weight: 700; }
   const SETTLE = 600;
   const root = document.getElementById('window'), apart = root.classList.contains('apart');
   if (apart) document.title = 'Outpost settings';
-  let state, view = 'home', page = 'permissions', unfolded = '', sure, settled = 0, order = '', wide = 400, said = '', limit, later = 0;
+  let state, view = 'home', page = 'permissions', unfolded = '', sure, settled = 0, order = '', wide = 400, said = '', limit, gigabytes, later = 0;
   const chosen = new Map(); // of a question with items: what is chosen, by the id of the question
   const sent = new Set(); // questions that were answered just now
   let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
@@ -329,7 +329,7 @@ nav small { font-weight: 700; }
   }
 
   const agent = (a, ...buttons) => {
-    const text = [el(a.chat ? 'b' : 'span', { key: 'name', class: 'name' }, a.name), status(a.doing)];
+    const text = [el(a.chat ? 'b' : 'span', { key: 'name', class: 'name' }, a.name), status(a.doing), a.note && el('small', { key: 'note' }, a.note)];
     return el('div', { class: 'line', key: a.id },
       a.chat ? el('button', { type: 'button', class: 'agent', press: () => act('open-chat', a.id) }, text) : el('div', { class: 'agent' }, text),
       a.page && button('link small', 'Page', () => act('open-page', a.id), { 'aria-label': `Open the page of ${a.name}` }),
@@ -594,6 +594,20 @@ nav small { font-weight: 700; }
     }));
   }
 
+  function memorySettings(m, locked) {
+    const n = gigabytes ?? m.gb, own = m.value === 'own';
+    const to = (value) => () => { gigabytes = Number(value) || undefined; draw(); act('memory', undefined, String(value)); };
+    const choice = (value, label, sends) => button('btn', label, () => { if (m.value !== value) to(sends)(); },
+      { key: value, role: 'radio', 'aria-checked': String(m.value === value), disabled: locked });
+    return [
+      el('div', { class: 'line set', key: 'memory' }, el('div', { class: 'grow two' }, el('span', { id: 'memory' }, 'Memory limit'), el('small', {}, m.text), m.note && el('small', { class: 'held' }, m.note)),
+        el('div', { class: 'either', role: 'radiogroup', 'aria-labelledby': 'memory' }, choice('automatic', 'Automatic', 'automatic'), choice('own', 'Custom', m.gb), choice('off', 'Off', 'off'))),
+      own && el('div', { class: 'line set', key: 'gigabytes' }, el('div', { class: 'grow two' }, el('span', { id: 'gigabytes' }, 'Memory for all agents')),
+        el('button', { type: 'button', class: 'step', key: 'less', 'aria-label': '1 GB less', disabled: locked || n <= 1, press: to(n - 1) }, '−'),
+        el('output', { 'aria-labelledby': 'gigabytes' }, `${n} GB`),
+        el('button', { type: 'button', class: 'step', key: 'more', 'aria-label': '1 GB more', disabled: locked || n >= m.most, press: to(n + 1) }, '+'))];
+  }
+
   // ---- The pages of the settings
   const pages = {
     general: {
@@ -607,6 +621,7 @@ nav small { font-weight: 700; }
           el('button', { type: 'button', class: 'step', key: 'less', 'aria-label': 'One less', disabled: locked || n <= 1, press: to(n - 1) }, '−'),
           el('output', { 'aria-labelledby': 'limit' }, String(n)),
           el('button', { type: 'button', class: 'step', key: 'more', 'aria-label': 'One more', disabled: locked || n >= s.mostAgents, press: to(n + 1) }, '+')),
+          s.memory && memorySettings(s.memory, locked),
           u && el('div', { class: 'line set', key: 'version' }, el('div', { class: 'grow two' }, el('span', {}, `Version ${u.version}`), el('small', { class: 'update-status' + (u.late && !u.phase ? ' late' : ''), role: 'status' },
               u.phase && u.phase !== 'downloading' && el('i', { class: 'update-spinner', 'aria-hidden': 'true' }), u.text),
               u.phase === 'downloading' && el('progress', { class: 'update-progress', 'aria-label': 'Update download',
@@ -862,7 +877,7 @@ nav small { font-weight: 700; }
     /** What is shown from now on. */
     state(next) {
       state = next;
-      limit = undefined;
+      limit = gigabytes = undefined;
       const { test } = next.settings.agents;
       if (test?.id !== tested) { form = undefined; copiedProblems = undefined; } // it is taken
       tested = test?.id;

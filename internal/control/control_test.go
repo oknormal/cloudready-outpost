@@ -20,6 +20,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/journal"
 	"github.com/oknormal/cloudready-outpost/internal/link"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/private"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -42,6 +43,7 @@ type trial struct {
 	// terminals is what finds agents in them. Without it, there are none.
 	terminals func(server string) control.Terminals
 	machine   control.Machine
+	memory    *memory.Guard
 	open      func(address string) error // in the browser
 	show      func(protocol.Shown)
 	pick      control.Picker
@@ -134,7 +136,7 @@ func (r *trial) run() {
 		runner = fake.Tester{Runner: r.runner, Tests: r.tests}
 	}
 	c, err := control.New(control.Config{Version: "0.1.0", Computer: "desk", System: protocol.Linux, Store: r.store, Journal: journal.Open(r.store.Log()),
-		Runner: runner, Desktop: r.person, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
+		Runner: runner, Desktop: r.person, Times: fake.Quick, Repositories: r.repositories, Terminals: r.terminals, Machine: r.machine, Memory: r.memory, Open: r.open, Pick: r.pick, Together: r.together, Show: r.show,
 		Graphics: r.graphics, Browser: r.lacks, Look: r.look, Find: r.find})
 	if err != nil {
 		r.t.Fatal(err)

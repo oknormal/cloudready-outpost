@@ -32,6 +32,7 @@ const (
 	SetFor            Do = "set-for"       // the same for the agents of the person Who
 	AsOthers          Do = "as-others"     // the person Who has nothing of their own any more
 	Limit             Do = "limit"         // Value is the number
+	SetMemory         Do = "memory"        // Value is "automatic", "off", or a number of GB
 	Rename            Do = "rename"        // opens where the site has the name and the starting prompt of this computer
 	AskProducts       Do = "ask-products"  // brings the questions of Joining back
 	AddSite           Do = "add-site"      // ID is one of the refused websites
@@ -71,7 +72,7 @@ type Action struct {
 // has says which fields an action has, as "id", "value", "items", "who" and "typed". Only Items can be left out.
 var has = map[Do]string{
 	OpenSite: "", OpenSettings: "", OpenChat: "id", OpenPage: "id", Stop: "id", StopAll: "", Restarts: "", Seen: "id", Migrate: "id", TryAgain: "", LogIn: "", Quit: "",
-	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", Rename: "", AskProducts: "", AddSite: "id",
+	Answer: "id value items", ChooseFolder: "id", UndoMove: "id", FinishMove: "", Set: "id value", SetFor: "id value who", AsOthers: "who", Limit: "value", SetMemory: "value", Rename: "", AskProducts: "", AddSite: "id",
 	UpdateIt: "", CheckNow: "",
 	LookAgain: "", AgentList: "", RefreshAgents: "", MakeDefault: "id", TurnOn: "id", TurnOff: "id", TestAgent: "id", RemoveAgent: "id", AddAgent: "typed",
 	PairLook: "value", PairChoose: "id", PairConnect: "id", PairCancel: "", AllowProduct: "id value", Operator: "id value", RotateLook: "id value", DisconnectProduct: "id", UpgradeList: "", UpgradeReview: "id",
@@ -206,6 +207,10 @@ func (s State) Allows(a Action) error {
 	case Limit:
 		n, err := strconv.Atoi(a.Value)
 		ok = err == nil && n >= 1 && n <= s.Settings.MostAgents && !s.Settings.Locked
+	case SetMemory:
+		n, err := strconv.Atoi(a.Value)
+		m := s.Settings.Memory
+		ok = m != nil && !s.Settings.Locked && (a.Value == "automatic" || a.Value == "off" || err == nil && n >= 1 && n <= m.Most)
 	case AddSite:
 		ok = slices.Contains(s.Settings.Refused, a.ID) && !s.Settings.Locked
 	case LookAgain, AgentList:

@@ -22,6 +22,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/journal"
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/link"
+	ram "github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -73,6 +74,8 @@ type Config struct {
 	Update func(agreed bool, version string)
 	// Check looks for a newer version now, and comes back when SetUpdate was told. It installs nothing.
 	Check func()
+	// Memory holds agents to their limits. Without it there are none.
+	Memory *ram.Guard
 }
 
 // Control is Outpost while it runs.
@@ -205,6 +208,7 @@ func New(config Config) (*Control, error) {
 func (c *Control) Run(ctx context.Context) {
 	c.log("Outpost %s runs", c.config.Version)
 	c.sweep()
+	unguarded := c.guard()
 	c.working.Go(func() { c.look(c.life) })
 	c.working.Go(c.dailyCatalogs)
 	online, leave := context.WithCancel(context.WithoutCancel(ctx))
@@ -231,6 +235,7 @@ func (c *Control) Run(ctx context.Context) {
 	c.over()
 	c.StopAll()
 	c.working.Wait()
+	unguarded()
 	c.drainConnections(online)
 	leave()
 	<-over
@@ -422,6 +427,7 @@ func (c *Control) read() {
 		return
 	}
 	c.settings = found
+	c.limitMemory()
 	c.syncProductLinks()
 	c.stopOthers()
 	c.askAgain()
@@ -498,6 +504,8 @@ type State struct {
 	Notice string `json:"notice"`
 	// Update is whether there is a newer version, and why it isn't installed.
 	Update update.State `json:"update"`
+	// Memory is how much agents can use and do, and who holds them to that.
+	Memory ram.State `json:"memory"`
 	// Ending says that Outpost stops its agents and then ends.
 	Ending bool `json:"ending"`
 }
@@ -552,12 +560,17 @@ type Agent struct {
 	Takes bool `json:"takes"`
 	// Helpers are other agents that do something for it now, by their names. Each counts as an agent.
 	Helpers []string `json:"helpers"`
+	// Waits is why it doesn't start yet, when that is for the memory of this computer.
+	Waits ram.Waits `json:"waits"`
+	// Ended is what of it was ended for its memory lately, as a sentence.
+	Ended string `json:"ended"`
 }
 
 func (c *Control) Look() State {
+	use := c.config.Memory.State()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := State{Link: c.status, Settings: c.settings, Sandbox: c.sandbox(c.settings), Graphics: c.config.offersGraphics(), Users: c.users(), Held: c.held(), Agents: []Agent{}, Ending: c.ending, Notice: c.notice, Update: c.update, Called: cmp.Or(c.called, c.config.Computer),
+	s := State{Memory: use, Link: c.status, Settings: c.settings, Sandbox: c.sandbox(c.settings), Graphics: c.config.offersGraphics(), Users: c.users(), Held: c.held(), Agents: []Agent{}, Ending: c.ending, Notice: c.notice, Update: c.update, Called: cmp.Or(c.called, c.config.Computer),
 		Kinds: c.toldKinds(), Terminals: c.terminals(), Open: c.open(), Worked: map[string]string{}, Moves: c.moved(), Moving: c.moving != nil, Lost: append([]Lost{}, c.lost...)}
 	s.Legacy, s.CanPair, s.CanPickPairing = c.legacy, c.pairingAvailable(), c.config.Pick != nil
 	s.Pairing, s.Connections, s.Upgrades = c.pairing.review(), c.productAccesses(), c.upgrades()
@@ -608,8 +621,8 @@ func (c *Control) Look() State {
 		}
 		one := Agent{
 			Start: a.localID(), By: a.by, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Folder: settings.Show(a.project), State: a.state, Since: a.since,
-			Asks: len(a.asks) - len(yours), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
-			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{},
+			Asks: a.asksPerson(), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
+			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{}, Waits: a.memory.waits, Ended: a.lately(),
 		}
 		for _, h := range a.helpers {
 			one.Helpers = append(one.Helpers, h.kind.Name)
@@ -1068,6 +1081,7 @@ type agent struct {
 	cut               bool // it only stops because Outpost ends: nobody had stopped it before
 	gone              chan struct{}
 	helpers           []*helper // that do something for it now
+	memory            memories
 }
 
 // Refused is how many websites are kept that were refused.
@@ -1402,6 +1416,7 @@ func (c *Control) run(a *agent) {
 		m.Detail = "This agent has ended"
 		c.sendFor(a, m)
 	}
+	c.forgetMemory(a)
 	c.live = slices.DeleteFunc(c.live, func(one *agent) bool { return one == a })
 	for i, r := range c.refused {
 		if r.by == a {
@@ -1531,6 +1546,9 @@ func (c *Control) work(a *agent) error {
 	a.end = end
 	h := host{c: c, a: a, ctx: ctx}
 	c.mu.Unlock()
+	if err := c.room(ctx, a); err != nil {
+		return err
+	}
 	if err := c.ready(ctx, a); err != nil {
 		return err
 	}

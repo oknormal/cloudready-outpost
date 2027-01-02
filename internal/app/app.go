@@ -24,10 +24,12 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/apps"
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/background"
+	desk "github.com/oknormal/cloudready-outpost/internal/computer"
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/journal"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/local"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
 	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/private"
@@ -84,6 +86,8 @@ type App struct {
 	Terminals func(server string) control.Terminals
 	// Machine is this computer, for what it has and how busy it is. Without it, CloudReady hears nothing about that.
 	Machine control.Machine
+	// Memory holds agents to their memory limits. Without it there are none.
+	Memory *memory.Guard
 	// Graphics says whether there is a graphics card, and whether the sandbox closes it. Without it, the setting for that isn't offered.
 	Graphics func() (there, closes bool)
 	// Browser says what the browser lacks that agents would have with settings.Headless or settings.Debugger, or nothing. Without it, there is none here.
@@ -118,10 +122,11 @@ func commands() []command {
 		{"agents", "Show which agents this computer has, or add any other one by its command, such as: agents add quill --login ~/.quill -- quill --acp", App.agents},
 		{"permissions", "Show what agents may do, or change it, such as: permissions --deploy ask. With --user, for the agents of one other person", App.permissions},
 		{"limit", "Show how many agents run at a time, or change it, such as: limit 10", App.limit},
+		{"memory", "Show how much memory all agents can use together, or change it, such as: memory 24, memory automatic or memory off", App.memory},
 		{"prompt", "Show what Outpost tells every agent here first. Your part of it is changed in CloudReady", App.prompt},
 		{"websites", "Show the websites for \"Only these websites\", or change them, such as: websites --add example.com", App.websites},
 		{"logins", "Show the logins that agents may read for deploying, or change them, such as: logins --add ~/.aws", App.logins},
-		{"approve", "Answer what waits for you: new chats, and what agents of others want to push or deploy", App.approve},
+		{"approve", "Answer what waits for you: new chats, what agents of others want to push or deploy, and agents that need more memory", App.approve},
 		{"status", "Show the connection, the agents and the settings", App.status},
 		{"update", "Install a newer version now, or change whether Outpost does that by itself, such as: update --by-itself on", App.update},
 		{"start", "Start Outpost in the background", App.start},
@@ -415,6 +420,7 @@ func (a App) install(ctx context.Context, arguments []string) error {
 			return errors.New("this Outpost is connected to a product")
 		}
 		fresh.Server, fresh.Account, fresh.Websites, fresh.Logins, fresh.Prompt = server, found.Account, s.Websites, s.Logins, s.Prompt
+		fresh.MemoryLimit = s.MemoryLimit
 		if !limited {
 			fresh.AgentLimit = s.AgentLimit
 		}
@@ -765,6 +771,58 @@ func (a App) limit(_ context.Context, arguments []string) error {
 	return a.poke()
 }
 
+// ---- memory
+
+func (a App) memory(_ context.Context, arguments []string) error {
+	wanted := ""
+	for len(arguments) > 0 && !strings.HasPrefix(arguments[0], "-") { // "24 GB" are two
+		wanted, arguments = strings.TrimSpace(wanted+" "+arguments[0]), arguments[1:]
+	}
+	if _, err := a.flags("memory", arguments, nil); err != nil {
+		return err
+	}
+	now, err := a.Store.Load()
+	if err != nil {
+		return err
+	}
+	if wanted != "" {
+		if now, err = a.Store.Change(func(s *settings.Settings) error { return s.SetMemoryLimit(wanted) }); err != nil {
+			return err
+		}
+		a.journal().Write("Changed the memory limit to %s", cmp.Or(now.MemoryLimit, settings.Automatic))
+	}
+	fmt.Fprintf(a.Out, "Memory of all agents together: %s\n", a.memoryLine(now))
+	if said, err := local.Ask(a.Store.Socket(), local.Look, "", false); err == nil && said.State.Memory.Total > 0 && wanted == "" {
+		m := said.State.Memory
+		fmt.Fprintf(a.Out, "They use %s now.\n", memory.Text(m.Use))
+		if m.On() && !m.Fixed {
+			fmt.Fprintf(a.Out, "%s\n", view.NotFixed)
+		}
+	}
+	if wanted == "" {
+		return nil
+	}
+	fmt.Fprintln(a.Out, "This counts at once, also for agents that run. With less than they use now, their largest commands end.")
+	return a.poke()
+}
+
+// memoryLine says what the limit is on this computer.
+func (a App) memoryLine(s settings.Settings) string {
+	total, _, err := desk.Memory()
+	l := s.Memory(total)
+	switch {
+	case s.MemoryLimit == settings.Off:
+		return "No limit"
+	case err != nil || !l.On():
+		return "No limit, because this system doesn't say how much memory it has"
+	}
+	text := fmt.Sprintf("%s of %s, and %s for each", memory.Text(l.All), memory.Text(total), memory.Text(l.Each))
+	if s.MemoryLimit == "" {
+		text += " (automatic)"
+	}
+	return text
+}
+
 // ---- websites
 
 func (a App) websites(_ context.Context, arguments []string) error {
@@ -821,6 +879,7 @@ func (a App) show(s settings.Settings) {
 		}
 	}
 	line("Agents at a time, yours and those of others", fmt.Sprint(s.AgentLimit))
+	line("Memory of all agents together", a.memoryLine(s))
 	fmt.Fprintln(a.Out, "Sandbox:")
 	on := "On"
 	if noSandbox() {
@@ -1025,10 +1084,15 @@ func (a App) status(ctx context.Context, arguments []string) error {
 				state = "reached the usage limit of " + one.Kind
 			} else if one.Needs != "" {
 				state = "can't continue by itself. Look in the chat"
+			} else if one.Waits != "" {
+				state = strings.ToLower(string(one.Waits[:1])) + string(one.Waits[1:])
 			} else if len(one.Helpers) > 0 {
 				state += ", with " + strings.Join(one.Helpers, " and ")
 			}
 			fmt.Fprintf(a.Out, "  %s, %s in %s: %s\n", name, one.Product, one.Folder, state)
+			if one.Ended != "" {
+				fmt.Fprintf(a.Out, "    %s\n", one.Ended)
+			}
 		}
 		for _, one := range view.Of(said.State).Needs {
 			if one.Lost {
@@ -1285,7 +1349,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 	c, err = control.New(control.Config{
 		Version: a.Version, Computer: computer(), System: system(), NoSandbox: noSandbox(), Store: a.Store, Journal: a.journal(), Runner: a.Runner, Look: a.Look, Find: a.Find,
 		Desktop: a.Desktop, Times: a.Times, Programs: a.programs(), Repositories: a.Repositories, Terminals: a.Terminals, Machine: a.Machine, Open: a.Open,
-		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press, Check: check,
+		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press, Check: check, Memory: a.Memory,
 	})
 	if err != nil {
 		return err

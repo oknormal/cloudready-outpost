@@ -10,6 +10,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/known"
+	ram "github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -120,7 +121,10 @@ func (h host) Help(ctx context.Context, id, prompt, folder string) (string, erro
 }
 
 func (h host) help(ctx context.Context, runner agents.Helping, as *agent, prompt, folder string) (string, error) {
-	c := h.c
+	c, kind := h.c, as.kind.Name
+	if err := c.config.Memory.Wait(ctx, func(why ram.Waits) { c.waits(h.a, kind, why) }); err != nil {
+		return "", err
+	}
 	if err := c.ready(ctx, as); err != nil {
 		return "", err
 	}

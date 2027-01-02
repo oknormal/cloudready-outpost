@@ -7,6 +7,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/browser"
 	"github.com/oknormal/cloudready-outpost/internal/docker"
 	"github.com/oknormal/cloudready-outpost/internal/hold"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 )
 
@@ -15,5 +16,6 @@ func main() {
 	docker.Hook()
 	browser.Hook()
 	hold.Hook()
+	memory.Hook()
 	os.Exit(2)
 }

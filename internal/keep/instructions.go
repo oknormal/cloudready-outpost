@@ -129,6 +129,9 @@ func InstructionsWithTurns(job agents.Job, found repositories.Found, at string, 
 			say("- For a page that the person should look at, use a port from %s to %s (OUTPOST_PORTS). They open it as http://%s:%s, on this computer only.", port(ports[0]), port(ports[len(ports)-1]), cmp.Or(box.Limits().Address, "127.0.0.1"), port(ports[0]))
 		}
 	}
+	if limits := memoryFor(job); limits != "" {
+		say("- %s", limits)
+	}
 	where := "They work for any repository in your folder that was there when you started, and its worktrees."
 	if anywhere {
 		where = "They work for the repositories of the person on this computer, wherever they are, also for one that you just cloned: give them the full path of a folder in it. They go to the address that the remote has at that moment. When one can't be used, such as after git clone --shared or git init --separate-git-dir, they say why."

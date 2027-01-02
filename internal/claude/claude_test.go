@@ -24,6 +24,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
@@ -102,6 +103,7 @@ type host struct {
 	old      bool   // CloudReady can't ask for a choice
 	base     string // where CloudReady is, for the addresses with a new key
 	counts   func() settings.Settings
+	memory   *memory.Guard
 }
 
 func (h *host) May() settings.Settings {

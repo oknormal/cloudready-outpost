@@ -50,6 +50,9 @@ func (s State) Window() window.State {
 				one.Texts = []string{a.Name}
 				one.Answers = append(one.Answers, window.Choice{Value: openChat, Label: "Open chat", Link: true})
 			}
+			if lines := strings.Split(q.Text, "\n"); len(lines) > 1 { // the numbers of one about memory, with the name of the chat
+				one.Texts, one.Note = lines, ""
+			}
 			if !a.Waits {
 				one.Answers = append(one.Answers, window.Choice{Value: stopIt, Label: "Stop this agent", Link: true})
 			}
@@ -72,11 +75,11 @@ func (s State) Window() window.State {
 func (s Status) window() window.Status { return window.Status{Text: s.Text, Tone: window.Tone(s.Tone)} }
 
 func (a Agent) window() window.Agent {
-	return window.Agent{ID: a.ID, Name: a.Name, Doing: a.Doing.window(), Chat: a.Chat, Page: a.Page, Lost: a.Lost}
+	return window.Agent{ID: a.ID, Name: a.Name, Doing: a.Doing.window(), Chat: a.Chat, Page: a.Page, Lost: a.Lost, Note: a.Note}
 }
 
 func (s Settings) window() window.Settings {
-	w := window.Settings{Limit: s.Limit, MostAgents: s.MostAgents, Refused: s.Refused, Locked: s.Locked, Agents: s.Agents,
+	w := window.Settings{Limit: s.Limit, Memory: s.Memory, MostAgents: s.MostAgents, Refused: s.Refused, Locked: s.Locked, Agents: s.Agents,
 		Legacy: s.Legacy, CanPair: s.CanPair, CanPickPairing: s.CanPickPairing, Pairing: s.Pairing, Connections: s.Connections, Upgrades: s.Upgrades}
 	for _, g := range []struct {
 		name string

@@ -11,6 +11,7 @@
 //	browsing.go      two more, for a browser of its own
 //	project.go       another one, with which it says what it works on
 //	docker.go        its Docker
+//	memory.go        asks for more memory than it has
 //	instructions.go  what it is told
 package keep
 
@@ -20,6 +21,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/filter"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/remote"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
@@ -42,6 +44,8 @@ type Keeper struct {
 	Mine func(string) bool
 	// Waiting is for tests: how long a call of AskAgent takes at most.
 	Waiting time.Duration
+	// Memory holds agents to their limits. Without it there are none.
+	Memory *memory.Guard
 
 	docker  dockers
 	cleaned sync.Once
@@ -78,6 +82,7 @@ type Agent struct {
 	handed  []string
 	// The agent uses PowerShell: it has no other shell, or it ran its last command with it
 	powershell bool
+	place      *memory.Place
 	closing    []func() // ends what Enter and Start made, in this order
 	// What other agents do for it, by the id with which it waits for that. alone says that it ends.
 	helps  map[string]*helping

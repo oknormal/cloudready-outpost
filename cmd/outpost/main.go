@@ -28,6 +28,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/known"
 	"github.com/oknormal/cloudready-outpost/internal/link"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/newest"
 	"github.com/oknormal/cloudready-outpost/internal/private"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -54,6 +55,7 @@ func main() {
 	docker.Hook()
 	browser.Hook()
 	hold.Hook()
+	memory.Hook()
 	bridge.Hook()
 	if err := run(); err != nil {
 		if code := app.Ended(0); errors.As(err, &code) {
@@ -88,7 +90,8 @@ func run() error {
 	}
 	lacks := browser.Lately(desktop.Screen)
 	person := &desktop.Desktop{Program: program, Version: version, Folder: filepath.Join(store.Folder, "window")}
-	keeper := &keep.Keeper{Store: store, Screen: desktop.Screen}
+	guard := memory.New(program, computer.Memory)
+	keeper := &keep.Keeper{Store: store, Screen: desktop.Screen, Memory: guard}
 	runner := agents.Kinds{
 		Own: map[string]agents.Runner{protocol.ClaudeCode: &claude.Runner{Keeper: keeper, Version: version}},
 		Ways: map[settings.Way]agents.Runner{
@@ -109,6 +112,7 @@ func run() error {
 		},
 		Graphics: sandbox.Graphics,
 		Machine:  &computer.Machine{Docker: hasDocker, Browser: func() bool { return browser.Supported && len(browser.Problems(desktop.Screen())) == 0 }},
+		Memory:   guard,
 		Newest:   func(ctx context.Context) (string, error) { return newest.Release(ctx, newest.Releases) },
 	}.Do(context.Background(), os.Args[1:])
 }

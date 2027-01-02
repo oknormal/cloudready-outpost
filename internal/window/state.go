@@ -82,6 +82,8 @@ type Agent struct {
 	Page bool `json:"page,omitempty"`
 	// Lost says that it didn't come back when it was started again. There is nothing to stop then, and Seen takes it away.
 	Lost bool `json:"lost,omitempty"`
+	// Note is a sentence below it, about what was ended for its memory lately.
+	Note string `json:"note,omitempty"`
 }
 
 // Joining is a product that the person has to answer something about.
@@ -237,6 +239,8 @@ type Settings struct {
 	// Limit is how many agents run at a time, and MostAgents the highest that it can be.
 	Limit      int `json:"limit"`
 	MostAgents int `json:"mostAgents"`
+	// Memory is how much all agents can use together. It is nil where nobody knows how much there is.
+	Memory *Memory `json:"memory,omitempty"`
 	// Groups are the permissions, those for agents of others and the sandbox, each below its heading.
 	Groups []Group `json:"groups,omitempty"`
 	// Agents are those that this computer has.
@@ -263,6 +267,18 @@ type Settings struct {
 	Locked bool `json:"locked,omitempty"`
 	// Off says Outpost has no connection.
 	Off bool `json:"off,omitempty"`
+}
+
+// Memory is the memory limit of all agents.
+type Memory struct {
+	// Value is "automatic", "own" or "off".
+	Value string `json:"value"`
+	// GB is the limit now, or the automatic one while it is off. Most is how much this computer has.
+	GB   int `json:"gb"`
+	Most int `json:"most"`
+	// Text says what the limit means, and Note what it can't do on this system.
+	Text string `json:"text"`
+	Note string `json:"note,omitempty"`
 }
 
 // Agents is what the page about the agents of this computer has.

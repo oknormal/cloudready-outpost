@@ -200,6 +200,7 @@ func onlyTold(a, b settings.Settings) bool {
 		return false
 	}
 	a.Products, b.Products, a.CommonFolder, b.CommonFolder, a.Prompt, b.Prompt = nil, nil, "", "", "", ""
+	a.MemoryLimit, b.MemoryLimit = "", "" // CloudReady doesn't know it
 	return reflect.DeepEqual(a, b)
 }
 
