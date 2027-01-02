@@ -1030,6 +1030,15 @@ func (c *Control) saveFor(a *agent, state protocol.AgentState) {
 	c.saved(starts.set(a.product.ID, state))
 }
 
+func (c *Control) connectedFor(a *agent) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if a.scope != nil {
+		return a.scope.status.State == link.Connected
+	}
+	return c.status.State == link.Connected
+}
+
 func (c *Control) speaksFor(a *agent) int {
 	if a.scope != nil {
 		return a.scope.version

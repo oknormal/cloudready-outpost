@@ -113,12 +113,21 @@ func (h host) currentPolicy(ctx context.Context, adopt bool) (*protocol.Policy, 
 		delete(h.a.refreshes, request)
 		c.mu.Unlock()
 	}()
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-time.After(30 * time.Second):
-		return nil, errors.New("Product settings could not be refreshed; work remains on hold")
-	case p := <-result:
+	for {
+		back := h.Reconnected()
+		var p *protocol.Policy
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-back: // a connection that is back has just asked again, see helloFor
+			continue
+		case <-time.After(30 * time.Second):
+			if !c.connectedFor(h.a) {
+				continue
+			}
+			return nil, errors.New("Product settings could not be refreshed; work remains on hold")
+		case p = <-result:
+		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if p == nil && h.a.policy != nil {

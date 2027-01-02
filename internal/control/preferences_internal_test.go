@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
@@ -280,4 +281,61 @@ func TestEffortOnlyRuntimeAndBusyApplyPreserveDefaultModel(t *testing.T) {
 	if a.apply == nil || a.apply.checking || a.anew {
 		t.Fatal("busy effort-only apply interrupted the run")
 	}
+}
+
+func TestRefreshWaitsForTheConnection(t *testing.T) {
+	type is struct {
+		p   *protocol.Policy
+		err error
+	}
+	synctest.Test(t, func(t *testing.T) {
+		c, a, _, _ := preferenceControl(t)
+		a.reconnected, a.policyRead = make(chan struct{}), true
+		state := func(s link.State) {
+			c.mu.Lock()
+			c.status = link.Status{State: s}
+			if s == link.Connected {
+				c.reconnectAgents(nil)
+			}
+			c.mu.Unlock()
+		}
+		got := make(chan is, 1)
+		read := func(ctx context.Context) {
+			go func() { p, err := (host{c: c, a: a, ctx: ctx}).refreshPolicy(ctx); got <- is{p, err} }()
+			synctest.Wait()
+		}
+
+		state(link.Connecting)
+		read(t.Context())
+		time.Sleep(10 * time.Minute)
+		synctest.Wait()
+		select {
+		case r := <-got:
+			t.Errorf("gave up while CloudReady was away: %v", r.err)
+			read(t.Context())
+		default:
+		}
+		state(link.Connected)
+		time.Sleep(20 * time.Second)
+		answerCurrent(t, c, a, 2)
+		if r := <-got; r.err != nil || r.p == nil || r.p.Revision != 2 {
+			t.Errorf("after it was back: %+v, %v", r.p, r.err)
+		}
+
+		// Connected, and no answer: that still ends.
+		begun := time.Now()
+		read(t.Context())
+		if r := <-got; r.err == nil || time.Since(begun) > 31*time.Second {
+			t.Errorf("no answer: %+v, %v after %v", r.p, r.err, time.Since(begun))
+		}
+
+		// The one that waits is over: that ends it at once, also while CloudReady is away.
+		state(link.Connecting)
+		ctx, end := context.WithCancel(t.Context())
+		read(ctx)
+		end()
+		if r := <-got; r.err == nil {
+			t.Error("went on after its end")
+		}
+	})
 }
