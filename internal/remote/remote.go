@@ -360,8 +360,8 @@ func (r *Remotes) repository(ctx context.Context, path string) (*repository, err
 				return nil, fmt.Errorf("the repository in %s can't be used: %w", at, p.Broken)
 			}
 		}
-		return nil, fmt.Errorf("the repository in %s wasn't there when you started, such as one that you cloned. Outpost doesn't use the login of the person for it, "+
-			"because its addresses can come from you. Tell the person: they can push it themselves, or ask an agent of a new chat and allow it there", at)
+		return nil, fmt.Errorf("the repository in %s wasn't there when you started, such as one that you cloned. Outpost doesn't use the Git login of this computer for it, "+
+			"because its addresses can come from you. Say so in the chat: it can be pushed from outside Outpost, or allowed in a new chat", at)
 	}
 	return nil, fmt.Errorf("%s isn't in a repository", path)
 }

@@ -395,7 +395,7 @@ func TestRepositoriesThatAreMadeLater(t *testing.T) {
 	}
 	refused := func(what, folder string) {
 		t.Helper()
-		if _, err := r.pushFrom(folder, "main"); err == nil || !strings.Contains(err.Error(), "wasn't there when you started") {
+		if _, err := r.pushFrom(folder, "main"); err == nil || !strings.Contains(err.Error(), "wasn't there when you started") || strings.Contains(err.Error(), "push it themselves") {
 			t.Error(what, err)
 		}
 		if _, err := r.Fetch(t.Context(), folder, "origin"); err == nil {
@@ -620,7 +620,7 @@ func TestPullRequests(t *testing.T) {
 	if err != nil || a.Permission != "" || !strings.Contains(done.Text, "https://github.com/sam/shop/compare/main...feature?expand=1&title=It%27s+done") {
 		t.Error(a, done, err)
 	}
-	if _, err := r.Merge(t.Context(), "", "hub", 7, "squash"); err == nil || !strings.Contains(err.Error(), "the person has to merge it") {
+	if _, err := r.Merge(t.Context(), "", "hub", 7, "squash"); err == nil || !strings.Contains(err.Error(), "so it has to be merged elsewhere") {
 		t.Error("it was asked about without gh", err)
 	}
 
