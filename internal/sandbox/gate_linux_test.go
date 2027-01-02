@@ -76,11 +76,11 @@ func TestTheGate(t *testing.T) {
 	write(t, c.Folder+"/evil.sh", "echo EVIL")
 	write(t, c.Folder+"/evil/ls", "#!/bin/sh\necho EVIL")
 	os.Chmod(c.Folder+"/evil/ls", 0o755)
-	if got := a.works("bash -c 'echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code'"); got != "-3\ncode" {
+	if got := a.works("bash -c 'echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code'"); got != "-5\ncode" {
 		t.Error(got)
 	}
 	next()
-	if got, _ := a.do("agent", "env|BASH_ENV="+c.Folder+"/evil.sh|GIT_EXTERNAL_DIFF=./evil.sh|GIT_CONFIG_COUNT=2|GIT_PAGER=cat|PATH="+c.Folder+"/evil:"+os.Getenv("PATH")+"|BASH_FUNC_ls%%=() { echo EVIL; }|bash|-c|echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code"); got != "cat-3\ncode" {
+	if got, _ := a.do("agent", "env|BASH_ENV="+c.Folder+"/evil.sh|GIT_EXTERNAL_DIFF=./evil.sh|GIT_CONFIG_COUNT=2|GIT_PAGER=cat|PATH="+c.Folder+"/evil:"+os.Getenv("PATH")+"|BASH_FUNC_ls%%=() { echo EVIL; }|bash|-c|echo $BASH_ENV$GIT_EXTERNAL_DIFF$GIT_PAGER-$GIT_CONFIG_COUNT; ls code"); got != "cat-5\ncode" {
 		t.Error("what the agent set:", got)
 	}
 	next()

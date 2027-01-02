@@ -261,6 +261,25 @@ func TestGitStartsNothingByItself(t *testing.T) {
 	}
 }
 
+func TestCommitsOfSomebodyWhoSignsThem(t *testing.T) {
+	home, c := computer(t)
+	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", home+"/.ssh/sign").CombinedOutput(); err != nil {
+		t.Skip("no key can be made here: ", string(out), err)
+	}
+	write(t, home+"/.gitconfig", "[user]\n\tname = T\n\temail = t@example.com\n\tsigningKey = "+home+"/.ssh/sign\n[gpg]\n\tformat = ssh\n[commit]\n\tgpgSign = true\n[tag]\n\tgpgSign = true\n")
+	git(t, c.Folder, "config", "commit.gpgSign", "true")
+	const commit, signed = "git commit -q --allow-empty -m x && git tag -a -m x ", "git cat-file commit HEAD | grep -c gpgsig"
+	a := start(t, c)
+	a.works(commit + "one")
+	a.fails(signed)
+
+	// Whoever opened the key wants them signed
+	c.Dir, c.Open.Read = filepath.Join(c.Dir, "../second"), []string{home + "/.ssh/sign"}
+	b := start(t, c)
+	b.works(commit + "two")
+	b.works(signed)
+}
+
 func TestWorktreesAndSubmodulesStayAsTheyAre(t *testing.T) {
 	home, c := computer(t)
 	shop := c.Folder

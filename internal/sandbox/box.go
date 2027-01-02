@@ -210,7 +210,7 @@ func newBox(c Config) (b *box, err error) {
 	b.Settings = append(b.Settings, siblings(place, []string{c.Dir})...)
 	b.Closed = append(slices.Clone(b.Settings), place)
 	b.env = environment(home)
-	b.env = append(b.env, ofGitHere()...)
+	b.env = append(b.env, c.ofGitHere(home)...)
 	b.env = append(append(b.env, c.Env...), c.Open.Env...)
 	b.EnvPass = names(slices.Concat(c.Env, c.Open.Env))
 	b.EnvOnly = names(c.AgentEnv)
@@ -428,11 +428,17 @@ func answers(port int) error {
 }
 
 // ofGitHere are settings of git that count in the sandbox, and before those of the person and of a repository.
-func ofGitHere() (env []string) {
+func (c Config) ofGitHere(home string) (env []string) {
 	set := []string{
 		"branch.autoSetupMerge=false", // otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
 		// A folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
 		"safe.bareRepository=explicit", "core.fsmonitor=false",
+	}
+	// The keys for signing are closed, so each commit of somebody who signs them would fail
+	if !slices.ContainsFunc(slices.Concat(c.Open.Read, c.Open.Write), func(p string) bool {
+		return within(p, filepath.Join(home, ".ssh")) || within(p, filepath.Join(home, ".gnupg"))
+	}) {
+		set = append(set, "commit.gpgSign=false", "tag.gpgSign=false")
 	}
 	for i, s := range set {
 		name, value, _ := strings.Cut(s, "=")
