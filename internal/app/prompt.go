@@ -39,7 +39,7 @@ func (a App) prompt(ctx context.Context, arguments []string) error {
 	}
 	told, err := control.Told(ctx, control.Config{Store: a.Store, Runner: a.Runner, Repositories: a.Repositories, NoSandbox: noSandbox()}, now, id)
 	if err != nil {
-		told = fmt.Sprintf("It can’t be read: %v.", err)
+		return fmt.Errorf("Outpost’s part can’t be shown: %w", err)
 	}
 	fmt.Fprint(a.Out, "YOUR PART, for every agent here: you change it in CloudReady.\n\n")
 	fmt.Fprintf(a.Out, "OUTPOST’S PART, for your agents of %s. Outpost writes it from your settings, so it can’t be edited.\n", whose)

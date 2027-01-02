@@ -38,16 +38,13 @@ func Told(ctx context.Context, config Config, s settings.Settings, product strin
 	if err != nil {
 		return "", err
 	}
-	i := slices.IndexFunc(kinds, func(k settings.Kind) bool { return k.On && k.First })
-	if i < 0 {
-		i = slices.IndexFunc(kinds, func(k settings.Kind) bool { return k.On })
-	}
-	if i < 0 {
-		return "", errors.New("no agent is turned on here yet")
+	kind := settings.KindOf(kinds, "") // the one for new chats, as some of it depends on the agent
+	if kind == nil {
+		return "", errors.New("no agent is enabled, so none can start. Enable one with: outpost agents on NAME")
 	}
 	projects, _ := recallProjects(config.Store.Projects())
 	silent := func(string, ...any) {}
-	return config.Runner.Told(ctx, config.withLogins(agents.Job{Kind: kinds[i], Product: about, Folder: folder, Only: only, Settings: s, Sandbox: config.sandbox(s),
+	return config.Runner.Told(ctx, config.withLogins(agents.Job{Kind: *kind, Product: about, Folder: folder, Only: only, Settings: s, Sandbox: config.sandbox(s),
 		Project: startsIn(ctx, config, projects.workedIn(product), folder, about, silent)}, "", silent))
 }
 

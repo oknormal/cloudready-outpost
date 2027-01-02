@@ -8,17 +8,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/ask"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
 func TestPrompt(t *testing.T) {
 	r := set(t)
+	r.Runner = agents.Kinds{Own: map[string]agents.Runner{protocol.ClaudeCode: r.Runner}}
 	r.person.Answers <- ask.Yes
 	if _, err := r.install(); err != nil {
 		t.Fatal(err)
 	}
 	r.server.Connected(1)
+	r.must("agents", "on", "claude-code")
 	home, _ := filepath.EvalSymlinks(filepath.Dir(r.Folder)) // on macOS and Windows, temporary folders have another name too
 	shop := filepath.Join(home, "shop")
 	const told = "Outpost tells an agent for Shop in "
@@ -33,6 +37,13 @@ func TestPrompt(t *testing.T) {
 			t.Errorf("%q isn't refused", wrong)
 		}
 	}
+
+	// Without an agent there is nothing that one is told, and a script hears that
+	r.must("agents", "off", "Claude Code")
+	if said, err := r.do("prompt"); err == nil || !strings.Contains(err.Error(), "no agent is enabled") {
+		t.Errorf("%v\n%s", err, said)
+	}
+	r.must("agents", "on", "Claude Code")
 
 	// One from before is of the computer, so it stays with another account, and is said before that
 	if _, err := r.Store.Change(func(s *settings.Settings) error { s.Prompt = "It has an RTX 4090."; return nil }); err != nil {

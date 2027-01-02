@@ -238,3 +238,25 @@ func TestTold(t *testing.T) {
 		t.Error("an agent was started")
 	}
 }
+
+// What an agent is told depends on which one it is, and the runner of Outpost refuses a job without one.
+func TestToldIsForTheAgentOfNewChats(t *testing.T) {
+	r := set(t, nil)
+	with := control.Config{Store: r.store, Runner: agents.Kinds{Own: map[string]agents.Runner{protocol.ClaudeCode: r.runner}}}
+	now, err := r.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := control.Told(t.Context(), with, now, fake.Product.ID); err != nil || !strings.Contains(got, r.folder) {
+		t.Errorf("%q, %v", got, err)
+	}
+	if _, err := r.store.ChangeKinds(func(all []settings.Kind) ([]settings.Kind, error) {
+		_, err := settings.ChangeKind(&all, protocol.ClaudeCode, settings.TurnOff)
+		return all, err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := control.Told(t.Context(), with, now, fake.Product.ID); err == nil || !strings.Contains(err.Error(), "outpost agents on") {
+		t.Errorf("%q, %v", got, err)
+	}
+}
