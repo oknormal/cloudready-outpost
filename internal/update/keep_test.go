@@ -129,9 +129,16 @@ func (k tried) check(t *testing.T, code int, runs string, updated bool) Record {
 	if r.Try || r.Tried || r.Ready != nil {
 		t.Errorf("the record is %+v", r)
 	}
+	left := func() []string {
+		all, _ := filepath.Glob(filepath.Join(filepath.Dir(k.Program), prefix+"*"))
+		return all
+	}
+	if all := left(); updated && len(all) > 0 {
+		t.Errorf("after the update there is still %v", all)
+	}
 	Clean(k.Program, k.File)
-	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(k.Program), prefix+"*")); len(left) > 0 {
-		t.Errorf("left %v", left)
+	if all := left(); len(all) > 0 {
+		t.Errorf("left %v", all)
 	}
 	return r
 }
@@ -210,5 +217,28 @@ func TestRestore(t *testing.T) {
 				t.Errorf("%+v", r)
 			}
 		})
+	}
+}
+
+// The name of the folder is no pattern.
+func TestCleanInAnOddFolder(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "tools [work]")
+	for _, one := range []string{prefix + "0.6.0", prefix + "0.7.0", "other"} {
+		if err := os.MkdirAll(filepath.Join(folder, one), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := filepath.Join(folder, "update.json")
+	if err := write(file, Record{Ready: &Ready{Version: "0.7.0", Folder: filepath.Join(folder, prefix+"0.7.0")}}); err != nil {
+		t.Fatal(err)
+	}
+	Clean(filepath.Join(folder, name()), file)
+	all, _ := os.ReadDir(folder)
+	var left []string
+	for _, one := range all {
+		left = append(left, one.Name())
+	}
+	if !slices.Equal(left, []string{prefix + "0.7.0", "other", "update.json"}) {
+		t.Error(left)
 	}
 }

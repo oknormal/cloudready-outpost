@@ -177,6 +177,7 @@ func (k Keeper) try(ctx context.Context, r Record) int {
 		k.Log("What is known about updates couldn't be saved: %v", err)
 		os.Remove(k.File)
 	}
+	remove(was.Ready.Folder) // this process can go on for months. On Windows its own program stays there until the next start
 	return c.wait(ctx, k)
 }
 
@@ -307,10 +308,10 @@ func Clean(program, file string) {
 	if r := Read(file); r.Ready != nil && !r.Tried {
 		keep = filepath.Base(r.Ready.Folder)
 	}
-	all, _ := filepath.Glob(filepath.Join(filepath.Dir(program), prefix+"*"))
+	all, _ := os.ReadDir(filepath.Dir(program))
 	for _, one := range all {
-		if filepath.Base(one) != keep {
-			remove(one)
+		if name := one.Name(); strings.HasPrefix(name, prefix) && name != keep {
+			remove(filepath.Join(filepath.Dir(program), name))
 		}
 	}
 }
