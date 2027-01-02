@@ -537,6 +537,7 @@ func (c *Control) changeProductAccess(id string, change func(*productLink, *sett
 		changedOperator := p.record.Operator != updated.Operator
 		p.accessError, p.record.Approved, p.record.Operator = "", updated.Approved, updated.Operator
 		c.stopOthers()
+		c.lookAgain()
 		p.tellProducts()
 		if changedOperator {
 			p.line.Renew()

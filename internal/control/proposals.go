@@ -237,7 +237,8 @@ func (c *Control) AnswerProposal(id string, yes bool, where string) (found bool,
 		return false, nil
 	}
 	a := c.live[i]
-	p, shared := a.proposes, c.withOthers(c.settings)
+	p := a.proposes
+	legacy, conns := c.legacy, c.productAccesses()
 	if !yes {
 		a.nos++
 		a.noUntil = time.Now().Add(min(quiet<<min(a.nos-1, 10), mostQuiet))
@@ -252,6 +253,7 @@ func (c *Control) AnswerProposal(id string, yes bool, where string) (found bool,
 	p.close()
 
 	err = c.Change(fmt.Sprintf("%s, proposed by an agent and allowed %s", words(p.wants), where), func(s *settings.Settings) error {
+		shared := State{Settings: *s, Legacy: legacy, Connections: conns}.Shared()
 		now, err := c.config.propose(p.wants, *s, shared)
 		if err != nil || !slices.Equal(now.Lines, p.Lines) || now.Means != p.Means {
 			return errMeanwhile

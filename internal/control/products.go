@@ -83,6 +83,7 @@ func (c *Control) has(all []protocol.ForProduct) {
 		}
 		c.settings = found
 		c.askAgain()
+		c.lookAgain()
 	}
 	// A question is over when its product is gone, and another one when it says something else about others
 	if i := slices.IndexFunc(all, func(one protocol.ForProduct) bool { return one.ID == c.asked }); c.asked != "" && (i < 0 || all[i].Others != c.askedOthers) {

@@ -254,6 +254,22 @@ func TestAProposalGoesWithWhatItWasAbout(t *testing.T) {
 	}
 }
 
+func TestAProposalRejectsStaleSharing(t *testing.T) {
+	r := set(t, nil)
+	r.server.Connected(1)
+	r.server.Send(start(1))
+	a := r.runner.Agent(t, 1)
+	id, _ := r.proposes(a, "edit", "never")
+	r.change(sharing)
+	if found, err := r.AnswerProposal(id, true, "in the test"); !found || err == nil {
+		t.Error(found, err)
+	}
+	has(t, r.hears(a, id), "changed while the person was asked")
+	if now := r.saved().Permissions.Edit; now != protocol.Allow {
+		t.Error(now)
+	}
+}
+
 func TestTwoPressesAtOnce(t *testing.T) {
 	r := set(t, nil)
 	r.server.Connected(1)
