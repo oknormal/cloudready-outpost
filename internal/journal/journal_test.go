@@ -33,3 +33,34 @@ func TestJournal(t *testing.T) {
 		}
 	}
 }
+
+func TestKeysAreNotInTheLog(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "log")
+	j := Open(path)
+	for _, one := range []struct{ line, want string }{
+		{"no " + protocol.NewProductCredential(), "no [key]"},
+		{"STRIPE_KEY=sk_live_0123456789AbCdEf npm run deploy", "STRIPE_KEY=[key] npm run deploy"},
+		{`DB_PASSWORD="a b" API_TOKEN='c d' X=1 ./ship --prod`, "DB_PASSWORD=[key] API_TOKEN=[key] X=1 ./ship --prod"},
+		{"npm run deploy -- --token hunter2 --env live", "npm run deploy -- --token [key] --env live"},
+		{"deploy --api-key=hunter2 --dry-run", "deploy --api-key=[key] --dry-run"},
+		{`Testing Quill: ["/bin/quill" "--api-key" "hunter2" "--acp"]`, `Testing Quill: ["/bin/quill" "--api-key" [key] "--acp"]`},
+		{"curl -H 'Authorization: Bearer 0123456789AbCdEf' https://deploy.example", "curl -H 'Authorization: Bearer [key]' https://deploy.example"},
+		{"curl -H 'Authorization: Basic c2FtOmh1' -H 'X-Api-Key: abc' https://a.example/?token=abc&b=1",
+			"curl -H 'Authorization: Basic [key]' -H 'X-Api-Key: [key]' https://a.example/?token=[key]&b=1"},
+		{`curl -d '{"token": "abc", "name": "x"}'`, `curl -d '{"token": [key], "name": "x"}'`},
+		{"git push https://sam:hunter2@example.com/shop.git", "git push https://sam:[key]@example.com/shop.git"},
+		{"git push https://0123456789AbCdEf@example.com/shop.git", "git push https://[key]@example.com/shop.git"},
+		{"ghp_0123456789AbCdEf0123456789AbCdEf0123 sk-ant-api03-0123456789AbCdEf AKIA0123456789ABCDEF eyJhbGciOi.eyJzdWIi.c2ln", "[key] [key] [key] [key]"},
+
+		{"git push ssh://git@example.com/shop.git", "git push ssh://git@example.com/shop.git"},
+		{"Can't read the key: the file is missing", "Can't read the key: the file is missing"},
+		{"npm run test -- --run pass ./tokens task-force-one-two-three", "npm run test -- --run pass ./tokens task-force-one-two-three"},
+	} {
+		os.Remove(path)
+		j.Write("%s", one.line)
+		data, _ := os.ReadFile(path)
+		if _, got, _ := strings.Cut(strings.TrimSpace(string(data)), "  "); got != one.want {
+			t.Errorf("%s\nis   %s\nnot  %s", one.line, got, one.want)
+		}
+	}
+}
