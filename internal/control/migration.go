@@ -99,26 +99,26 @@ func (c *Control) upgrades() []ProductUpgrade {
 }
 
 // BeginProductUpgrade reviews the bound product and its existing folder without opening a new stream.
-func (c *Control) BeginProductUpgrade(id string) {
+func (c *Control) BeginProductUpgrade(id string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.legacy || c.linked == "" || !c.pairingAvailable() || c.pairing.busy || c.activeProduct(id) ||
-		slices.Contains(c.settings.Leaving, id) {
-		return
+	if err := c.canPair(); err != nil {
+		return err
 	}
 	i := slices.IndexFunc(c.migrationOffers, func(one protocol.MigrationProduct) bool { return one.ID == id })
-	if i < 0 {
-		return
+	if !c.legacy || c.linked == "" || c.activeProduct(id) || slices.Contains(c.settings.Leaving, id) || i < 0 {
+		return errors.New("CloudReady offers no key of its own for this product now")
 	}
 	offered := c.migrationOffers[i]
 	folder, err := c.upgradeFolder(id)
 	if err != nil {
-		return
+		return err
 	}
 	p := pairing{id: rand.Text(), server: c.settings.Server, product: protocol.Product{ID: id, Name: offered.Name},
 		place: Place{Path: folder}, upgrade: &offered, legacyKey: c.linked}
 	c.pairing = p
 	c.tell()
+	return nil
 }
 
 func (c *Control) upgradeFolder(id string) (string, error) {

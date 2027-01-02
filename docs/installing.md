@@ -324,6 +324,19 @@ In CloudReady, go to the product’s **Settings → Outposts → Connect an Outp
 
 Once CloudReady shows the new connection, open its **Permissions** to grant access. The computer operator approves use in Outpost **Permissions**. One-time pairing codes expire after 10 minutes. A new code can be created in CloudReady if needed.
 
+### On a computer without a screen
+
+On one that you reach over SSH, or that has no desktop, use the code in a terminal instead of the window, as the user who runs Outpost:
+
+```sh
+outpost products --connect <code> --folder <path>
+outpost agents                      # which agents there are, and how to turn one on
+outpost products --allow <product>  # once you chose in CloudReady who can use it
+outpost products                    # shows whether all of that worked
+```
+
+This starts Outpost too. Without `--folder`, it suggests folders and asks for one. It shows the name of the product and the folder, and asks before it connects and before it allows anybody. Only you answer that, so an agent that set up Outpost leaves these commands to you when it has no terminal of its own to ask in. See [Products in a terminal](../README.md#products-in-a-terminal).
+
 ### With a legacy install command
 
 During the transition, some CloudReady pages provide a setup command with a key. Run it in the folder that contains the projects of that product:

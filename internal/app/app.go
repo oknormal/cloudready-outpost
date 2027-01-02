@@ -117,6 +117,7 @@ func commands() []command {
 	return []command{
 		{"open", "Open the window of Outpost, and start Outpost when it isn't running", App.open},
 		{"install", "Connect this computer to CloudReady. Copy the command with its key from there", App.install},
+		{"products", "Show the products that this computer is connected to, or change one, such as: products --connect CODE", App.products},
 		{"connect", "Answer whether this computer is connected to a product, who can use it, and where its folder is", App.connect},
 		{"folders", "Show the folder of each product, give them others, and move their projects there or back", App.folders},
 		{"folder", "Change the folder of a product, such as: folder --product Shop ~/products/shop", App.folder},
@@ -1016,7 +1017,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 	running := err == nil
 	now, broken := a.Store.Load()
 	if errors.Is(broken, settings.ErrNone) {
-		fmt.Fprintln(a.Out, "Not set up on this computer. Run outpost open to connect a product.")
+		fmt.Fprintln(a.Out, "Not set up on this computer. Run outpost open to connect a product, or without a screen: outpost products --connect CODE")
 		return nil
 	}
 	credential, _ := a.Store.Credential()
@@ -1028,21 +1029,10 @@ func (a App) status(ctx context.Context, arguments []string) error {
 	case credential == "" && !hasProduct && len(bindings) == 0 && now.Account != "":
 		fmt.Fprintln(a.Out, "Not logged in. Log in with: outpost login")
 	case credential == "" && !hasProduct && len(bindings) == 0:
-		fmt.Fprintln(a.Out, "No connection. Open Outpost settings to connect a product.")
+		fmt.Fprintln(a.Out, "No connection. Open Outpost settings to connect a product, or run: outpost products --connect CODE")
 	case !running:
 		fmt.Fprintln(a.Out, "Not running. Start it with: outpost start")
-		saved := control.State{Legacy: credential != "", Settings: now}
-		for _, p := range bindings {
-			state := link.Status{}
-			if p.Credential == "" {
-				state.State = link.LoggedOut
-			}
-			saved.Connections = append(saved.Connections, control.ProductAccess{
-				ID: p.Product.ID, Name: p.Product.Name, Active: p.Credential != "", Link: state,
-				Disconnecting: p.Disconnecting,
-			})
-		}
-		fmt.Fprintln(a.Out, connection(saved))
+		fmt.Fprintln(a.Out, connection(stopped(now, credential != "", bindings)))
 	default:
 		fmt.Fprintln(a.Out, connection(said.State))
 		if said.NoIcon != "" {
@@ -1150,25 +1140,17 @@ func (a App) sayNewer(found <-chan string) {
 func connection(s control.State) string {
 	var lines []string
 	seen := map[string]bool{}
-	connections := s.Connections
+	connections, all := s.Connections, linkedIn(s)
 	if len(connections) == 0 && s.ProductAccess != nil {
 		connections = []control.ProductAccess{*s.ProductAccess}
 	}
 	for _, p := range connections {
 		seen[p.ID] = true
-		state := connectionState(p.Link)
-		switch {
-		case p.Disconnecting:
-			state = "Disconnecting; waiting for CloudReady"
-		case p.Upgrading:
-			state = "Upgrade pending"
-		case !p.Active && p.Link.State == link.Connected:
-			state = "Not connected"
+		line := p.Name + ": " + stateOf(p)
+		if p.Active && p.CanAllow && !p.Allowed {
+			line += ". " + waiting(linked{id: p.ID, name: p.Name}, all)
 		}
-		if p.Wrong != "" {
-			state += ": " + p.Wrong
-		}
-		lines = append(lines, p.Name+": "+state)
+		lines = append(lines, line)
 	}
 	// Legacy folders stay visible while their product key is reviewed. An account alone is never a product.
 	if s.Legacy {
@@ -1192,7 +1174,7 @@ func connection(s control.State) string {
 		}
 	}
 	if len(lines) == 0 {
-		return "No product connection. Open Outpost settings to connect a product."
+		return "No product connection. Open Outpost settings to connect a product, or run: outpost products --connect CODE"
 	}
 	slices.Sort(lines)
 	return "Products:\n  " + strings.Join(lines, "\n  ")
@@ -1205,7 +1187,7 @@ func connectionState(status link.Status) string {
 	case link.Connecting:
 		return "Connecting"
 	case link.LoggedOut:
-		return "Not connected; connect this product in Outpost settings"
+		return "Not connected; connect this product in Outpost settings, or with: outpost products --connect CODE"
 	case link.TooOld:
 		return "Not connected: " + status.Why
 	case link.Pausing:
@@ -1275,32 +1257,7 @@ func (a App) open(ctx context.Context, arguments []string) error {
 
 func (a App) front(ctx context.Context) error {
 	token := cmp.Or(os.Getenv("XDG_ACTIVATION_TOKEN"), os.Getenv("DESKTOP_STARTUP_ID"))
-	started := false
-	for end := time.Now().Add(20 * time.Second); ; {
-		err := local.ToFront(a.Store.Socket(), token)
-		if !errors.Is(err, local.ErrNotRunning) {
-			return err
-		}
-		if time.Now().After(end) {
-			return fmt.Errorf("Outpost didn’t start. The log may say why: %s", settings.Show(a.Store.Log()))
-		}
-		if !started && !a.running() {
-			if _, err := a.Store.Load(); errors.Is(err, settings.ErrNone) {
-				if _, err := a.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
-					return err
-				}
-			}
-			if err := a.Service.Install(a.Program); err != nil && !errors.Is(err, background.ErrOnlyNow) {
-				return fmt.Errorf("Outpost couldn’t be started: %w", err)
-			}
-			started = true
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second / 10):
-		}
-	}
+	return a.reach(ctx, func() error { return local.ToFront(a.Store.Socket(), token) })
 }
 
 // running says whether there is one, also while it is still starting or stopping its agents.

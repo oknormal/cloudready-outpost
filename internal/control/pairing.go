@@ -18,15 +18,16 @@ import (
 
 // PairingReview exposes only what the operator is reviewing. The code remains in the controller.
 type PairingReview struct {
-	ID       string `json:"id,omitempty"`
-	Product  string `json:"product,omitempty"`
-	Folder   string `json:"folder,omitempty"`
-	About    string `json:"about,omitempty"`
-	Rotation bool   `json:"rotation,omitempty"`
-	Upgrade  bool   `json:"upgrade,omitempty"`
-	Target   string `json:"target,omitempty"`
-	Busy     bool   `json:"busy,omitempty"`
-	Wrong    string `json:"wrong,omitempty"`
+	ID        string `json:"id,omitempty"`
+	Product   string `json:"product,omitempty"`
+	ProductID string `json:"productId,omitempty"`
+	Folder    string `json:"folder,omitempty"`
+	About     string `json:"about,omitempty"`
+	Rotation  bool   `json:"rotation,omitempty"`
+	Upgrade   bool   `json:"upgrade,omitempty"`
+	Target    string `json:"target,omitempty"`
+	Busy      bool   `json:"busy,omitempty"`
+	Wrong     string `json:"wrong,omitempty"`
 }
 
 type pairing struct {
@@ -44,7 +45,7 @@ type pairing struct {
 }
 
 func (p pairing) review() PairingReview {
-	found := PairingReview{ID: p.id, Product: p.product.Name, About: p.place.Says, Rotation: p.rotation != nil, Upgrade: p.upgrade != nil, Busy: p.busy, Wrong: p.wrong}
+	found := PairingReview{ID: p.id, Product: p.product.Name, ProductID: p.product.ID, About: p.place.Says, Rotation: p.rotation != nil, Upgrade: p.upgrade != nil, Busy: p.busy, Wrong: p.wrong}
 	if p.rotation != nil {
 		found.Target = p.rotation.Product.ID
 	} else if p.upgrade != nil {
@@ -80,22 +81,42 @@ func (c *Control) pairingAvailable() bool {
 }
 
 // BeginPairing resolves the code without consuming it.
-func (c *Control) BeginPairing(code string) { c.beginPairing("", code) }
+func (c *Control) BeginPairing(code string) error { return c.beginPairing("", code) }
 
 // BeginProductRotation reviews a replacement code for the selected binding.
-func (c *Control) BeginProductRotation(id, code string) { c.beginPairing(id, code) }
+func (c *Control) BeginProductRotation(id, code string) error { return c.beginPairing(id, code) }
 
-func (c *Control) beginPairing(id, code string) {
+var errPairing = errors.New("Outpost is connecting a product right now. Try again in a moment")
+
+// canPair says why no connection can be reviewed now. The window asks for none then, and a command says it.
+func (c *Control) canPair() error {
+	switch {
+	case c.ending:
+		return errors.New("Outpost is stopping")
+	case c.broken != nil:
+		return c.broken
+	case c.productBroken != nil:
+		return c.productBroken
+	case c.pairing.busy:
+		return errPairing
+	}
+	return nil
+}
+
+func (c *Control) beginPairing(id, code string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.pairingAvailable() || c.pairing.busy || c.pairing.product.ID != "" {
-		return
+	if err := c.canPair(); err != nil {
+		return err
+	}
+	if c.pairing.product.ID != "" {
+		return errPairing
 	}
 	p := pairing{id: rand.Text(), server: c.settings.Server, busy: true}
 	if id != "" {
 		binding := c.productLinks[id]
 		if binding == nil || !binding.current() || binding.upgrade != nil || binding.record.Disconnecting {
-			return
+			return errors.New("this product has no key of its own that can be replaced now")
 		}
 		previous := binding.record.ProductConnection
 		p.server, p.rotation = previous.Server, &previous
@@ -107,7 +128,7 @@ func (c *Control) beginPairing(id, code string) {
 	if _, err := protocol.WritePlain(protocol.PairingLook{Code: code}); err != nil {
 		c.pairing = pairing{rotation: p.rotation, wrong: link.ErrPairingCode.Error()}
 		c.tell()
-		return
+		return link.ErrPairingCode
 	}
 	p.code = code
 	c.pairing = p
@@ -149,18 +170,15 @@ func (c *Control) beginPairing(id, code string) {
 		}
 		c.finishPairing(p, err)
 	})
+	return nil
 }
 
+// ChoosePairingFolder asks for the folder on the desktop.
 func (c *Control) ChoosePairingFolder(id string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	p := c.pairing
-	if !c.pairingAvailable() || p.busy || p.id != id || p.product.ID == "" || p.rotation != nil || p.upgrade != nil || c.config.Pick == nil {
+	if c.config.Pick == nil {
 		return
 	}
-	c.pairing.busy = true
-	c.tell()
-	c.working.Go(func() {
+	c.placePairing(id, func(p pairing) (string, error) {
 		from := p.place.Path
 		for from != "" {
 			if _, err := os.Stat(from); err == nil || filepath.Dir(from) == from {
@@ -168,9 +186,32 @@ func (c *Control) ChoosePairingFolder(id string) {
 			}
 			from = filepath.Dir(from)
 		}
-		folder, err := c.config.Pick(c.life, "Choose the folder of "+p.product.Name, from)
+		return c.config.Pick(c.life, "Choose the folder of "+p.product.Name, from)
+	})
+}
+
+// SetPairingFolder is for one that was typed in a terminal. When it isn't there yet, it is made once the person agreed to the connection.
+func (c *Control) SetPairingFolder(id, folder string) {
+	c.placePairing(id, func(pairing) (string, error) { return folder, nil })
+}
+
+func (c *Control) placePairing(id string, choose func(pairing) (string, error)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	p := c.pairing
+	if !c.pairingAvailable() || p.busy || p.id != id || p.product.ID == "" || p.rotation != nil || p.upgrade != nil {
+		return
+	}
+	c.pairing.busy = true
+	c.tell()
+	c.working.Go(func() {
+		folder, err := choose(p)
 		if err == nil && folder != "" {
-			place, failed := c.folders().At(c.life, c.now(), p.product.ID, p.product.Name, folder, true)
+			at := c.folders().At
+			if _, missing := os.Stat(folder); errors.Is(missing, os.ErrNotExist) {
+				at = c.folders().newAt
+			}
+			place, failed := at(c.life, c.now(), p.product.ID, p.product.Name, folder, true)
 			if err = failed; err == nil {
 				p.place = place
 			}
@@ -437,8 +478,8 @@ func (p *productLink) people() []protocol.PersonMay {
 }
 
 // SetProductAccess changes the local product gate. CloudReady's member grants still apply.
-func (c *Control) SetProductAccess(id string, allow bool) {
-	c.changeProductAccess(id, func(p *productLink, current *settings.ProductBinding) error {
+func (c *Control) SetProductAccess(id string, allow bool) error {
+	return c.changeProductAccess(id, func(p *productLink, current *settings.ProductBinding) error {
 		if allow && !p.access().CanAllow {
 			return errors.New("product use requires a grant in CloudReady and a working sandbox")
 		}
@@ -470,16 +511,20 @@ func (c *Control) SetProductOperator(product, id string) {
 	})
 }
 
-func (c *Control) changeProductAccess(id string, change func(*productLink, *settings.ProductBinding) error) {
+// changeProductAccess also keeps what is wrong, for the window, which shows it at the product.
+func (c *Control) changeProductAccess(id string, change func(*productLink, *settings.ProductBinding) error) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.ending {
-		return
+		return errors.New("Outpost is stopping")
 	}
 	c.read()
 	p := c.productLinks[id]
-	if c.broken != nil || p == nil || !p.current() || p.upgrade != nil || p.record.Disconnecting {
-		return
+	if c.broken != nil {
+		return c.broken
+	}
+	if p == nil || !p.current() || p.upgrade != nil || p.record.Disconnecting {
+		return errors.New("this product isn’t connected with a key of its own now")
 	}
 	updated := p.record
 	if err := change(p, &updated); err != nil {
@@ -498,6 +543,10 @@ func (c *Control) changeProductAccess(id string, change func(*productLink, *sett
 		}
 	}
 	c.tell()
+	if p.accessError != "" {
+		return errors.New(p.accessError)
+	}
+	return nil
 }
 
 // DisconnectProduct revokes the local grant immediately and retains the key until CloudReady acknowledges the scoped leave.

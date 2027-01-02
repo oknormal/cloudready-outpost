@@ -29,6 +29,9 @@ var errNoTerminal = errors.New("only a person can answer this. Run it yourself i
 
 // connect asks in the terminal what Outpost asks on the desktop: whether this computer is connected to a product, who can use it, and where its folder is.
 func (a App) connect(ctx context.Context, arguments []string) error {
+	if len(arguments) == 1 && pairingCode.MatchString(arguments[0]) {
+		return errors.New("a pairing code is for: outpost products --connect CODE")
+	}
 	if _, err := a.flags("connect", arguments, nil); err != nil {
 		return err
 	}

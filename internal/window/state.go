@@ -186,15 +186,16 @@ type Folder struct {
 
 // Pairing is a product and folder under review, or a code entry in progress.
 type Pairing struct {
-	ID       string `json:"id,omitempty"`
-	Product  string `json:"product,omitempty"`
-	Folder   string `json:"folder,omitempty"`
-	About    string `json:"about,omitempty"`
-	Rotation bool   `json:"rotation,omitempty"`
-	Upgrade  bool   `json:"upgrade,omitempty"`
-	Target   string `json:"target,omitempty"`
-	Busy     bool   `json:"busy,omitempty"`
-	Wrong    string `json:"wrong,omitempty"`
+	ID        string `json:"id,omitempty"`
+	Product   string `json:"product,omitempty"`
+	ProductID string `json:"productId,omitempty"`
+	Folder    string `json:"folder,omitempty"`
+	About     string `json:"about,omitempty"`
+	Rotation  bool   `json:"rotation,omitempty"`
+	Upgrade   bool   `json:"upgrade,omitempty"`
+	Target    string `json:"target,omitempty"`
+	Busy      bool   `json:"busy,omitempty"`
+	Wrong     string `json:"wrong,omitempty"`
 }
 
 type ProductAccess struct {

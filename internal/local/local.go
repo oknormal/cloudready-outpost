@@ -44,7 +44,17 @@ const (
 	Test       = "test"
 	AnswerTest = "answer-test"
 	EndTest    = "end-test"
-	Quit       = "quit"
+	// Pair looks at a pairing code, or at the replacement code of a product. What comes of it is State.Pairing, which the others are about, by its ID.
+	Pair        = "pair"
+	PairFolder  = "pair-folder"
+	PairConnect = "pair-connect"
+	PairCancel  = "pair-cancel"
+	// Upgrades asks CloudReady which products can have a key of their own in place of the account, which State.Upgrades has then. Upgrade begins with one, as Pair.
+	Upgrades = "upgrades"
+	Upgrade  = "upgrade"
+	// Allow is whether people of a product can run agents here.
+	Allow = "allow"
+	Quit  = "quit"
 	// Front opens the window, or brings it to the front. That is all it does: it is for whoever starts Outpost from the apps while it runs, and it never
 	// answers anything.
 	Front = "front"
@@ -52,7 +62,7 @@ const (
 
 type asks struct {
 	Do    string `json:"do"`
-	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, and the test for the others
+	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, the code for Pair, the product for Upgrade and Allow, and the test or the pairing for the others
 	Yes   bool   `json:"yes"`   // for Test, that it is turned on when it works
 	// Kind is for a Test of one that isn't known yet.
 	Kind *settings.Kind `json:"kind"`
@@ -60,11 +70,13 @@ type asks struct {
 	Website string `json:"website"`
 	// Agreed is for Connect.
 	Agreed control.Agreed `json:"agreed"`
-	// Folder is for PlanMove, and Projects are for Move.
+	// Folder is for PlanMove and PairFolder, and Projects are for Move.
 	Folder   string   `json:"folder"`
 	Projects []string `json:"projects"`
 	// Token is for Front: what the desktop gave to the one that the person pressed, so that the window can come to the front.
 	Token string `json:"token"`
+	// Product is for Pair: the one whose key is replaced. An Outpost from before it refuses all that has it, so nothing else does.
+	Product string `json:"product,omitzero"`
 }
 
 // Running is the Outpost that answers.
@@ -82,7 +94,7 @@ type Said struct {
 	State control.State `json:"state"`
 	// Done says that it still waited for the decision.
 	Done bool `json:"done"`
-	// Failed is why it didn't work, for Restart, Connect, Leave, all that moves projects, and all about a test.
+	// Failed is why it didn't work, for Restart, Connect, Leave, Allow, all that moves projects, all about a test, and the begin of a pairing.
 	Failed string `json:"failed"`
 	// Reasons are what was in the way, when nothing was moved because of something that the person can change.
 	Reasons []string `json:"reasons"`
@@ -94,6 +106,12 @@ type Said struct {
 
 // ErrNotRunning says that Outpost isn't running, so there is nothing to talk with.
 var ErrNotRunning = errors.New("Outpost isn't running")
+
+// ErrOlder says that the Outpost that runs is from before this program, and doesn't know what it was asked.
+var ErrOlder = errors.New("the Outpost that runs is older than this command. Start it again with: outpost stop, outpost start")
+
+// later are those that it had no answer to in an earlier version. Then it closes the connection.
+var later = []string{Pair, PairFolder, PairConnect, PairCancel, Upgrades, Upgrade, Allow}
 
 const patience = 5 * time.Second
 
@@ -194,6 +212,27 @@ func serve(line net.Conn, r Running) {
 		said.Failed = failed(c.AnswerTrial(asked.About, asked.Website, asked.Yes))
 	case EndTest:
 		said.Failed = failed(c.EndTrial(asked.About))
+	case Pair:
+		c.CancelPairing() // one that nobody finished, such as in a terminal that was closed
+		if asked.Product != "" {
+			said.Failed = failed(c.BeginProductRotation(asked.Product, asked.About))
+		} else {
+			said.Failed = failed(c.BeginPairing(asked.About))
+		}
+	case PairFolder:
+		c.SetPairingFolder(asked.About, asked.Folder)
+	case PairConnect:
+		c.ConnectPairing(asked.About)
+	case PairCancel:
+		if c.Look().Pairing.ID == asked.About {
+			c.CancelPairing()
+		}
+	case Upgrades:
+		c.RefreshMigrations()
+	case Upgrade:
+		said.Failed = failed(c.BeginProductUpgrade(asked.About))
+	case Allow:
+		said.Failed = failed(c.SetProductAccess(asked.About, asked.Yes))
 	case Quit:
 		defer r.Quit()
 	case Front:
@@ -217,14 +256,19 @@ func failed(err error) string {
 	return err.Error()
 }
 
-// Ask asks the one that runs. about and yes are only for Decide, Answer, Leave and Update.
+// Ask asks the one that runs. about and yes are for what needs no more than that.
 func Ask(path, do, about string, yes bool) (Said, error) {
 	return send(path, asks{Do: do, About: about, Yes: yes})
 }
 
-// AskToMove is for PlanMove, Move, UndoMove and FinishMove.
+// AskToMove is for PlanMove, Move, UndoMove, FinishMove and PairFolder.
 func AskToMove(path, do, about, folder string, projects []string) (Said, error) {
 	return send(path, asks{Do: do, About: about, Folder: folder, Projects: projects})
+}
+
+// LookAtCode is Pair. Without a product, the code is for a new one.
+func LookAtCode(path, code, product string) (Said, error) {
+	return send(path, asks{Do: Pair, About: code, Product: product})
 }
 
 // TestNew is Test for an agent that isn't known yet, which is turned on when it works.
@@ -273,5 +317,9 @@ func send(path string, what asks) (Said, error) {
 	if half, ok := line.(*net.UnixConn); ok {
 		half.CloseWrite() // says that this was all
 	}
-	return said, json.UnmarshalRead(line, &said)
+	err = json.UnmarshalRead(line, &said)
+	if err != nil && slices.Contains(later, what.Do) && !errors.Is(err, os.ErrDeadlineExceeded) {
+		return said, ErrOlder
+	}
+	return said, err
 }

@@ -41,6 +41,8 @@ In the product’s CloudReady settings, go to **Outposts → Connect an Outpost*
 
 After CloudReady shows the connection, open that Outpost’s **Permissions** to choose who can see or use it. Approve use on the computer from **Permissions** in Outpost. You also control the sandbox, protected commands, and which local GitHub or deployment logins an agent may use. Existing personal Outposts can continue to connect during the rollout.
 
+A computer without a screen, such as one that you reach over SSH, needs no window for that: `outpost products --connect <code>` connects it, and `outpost products --allow <product>` approves use. See [Products in a terminal](#products-in-a-terminal).
+
 Existing account connections also support product model and reasoning choices. Keep the product's folder configured in Outpost; your own computer can discover and check its enabled agents while sharing and the sandbox are off. Catalogs refresh daily, on request and after reconnect without a work prompt. Choices are verified again before managed work starts. Sharing and guest permissions still apply to other people's runs. An older client or server can continue default starts, but needs the account protocol 13 update for product choices; legacy paired connections keep protocol 12, while new product-only connections require protocol 14. Each product has its own choices, even on the same computer, and previous personal choices are not copied into them.
 
 [Installing Outpost](docs/installing.md) has the same steps for each system, with how to check a download, so you can also follow them yourself. The files for macOS are signed and notarized by Apple. The files for Windows aren't signed.
@@ -49,7 +51,7 @@ Outpost is tested automatically on Linux, macOS and Windows. On macOS, the sandb
 
 ### Upgrade an existing connection
 
-In **Products → Manage**, select **Use product key** for an eligible shared connection, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward.
+In **Products → Manage**, select **Use product key** for an eligible shared connection, then review its folder and confirm on the computer. Each product upgrades separately. Eligible shared agents keep their chats and continue working. Let a running personal agent or a terminal handoff finish before upgrading its product. Its chat remains available afterward. `outpost products --upgrade <product>` does the same in a terminal.
 
 ## How it works
 
@@ -191,7 +193,24 @@ While the menu is open, its entries stay where they are. On Cinnamon this ends a
 
 The window needs WebKitGTK 4.1 on Linux and WebView2 on Windows, which many computers have already. See [The window](docs/building.md#the-window) for the package.
 
-Without the window, settings are changed with commands: `outpost permissions`, `limit`, `folders`, `websites`, `login` and `logout`. `outpost help` shows all of them.
+Without the window, settings are changed with commands: `outpost products`, `permissions`, `limit`, `folders`, `websites`, `agents`, `login` and `logout`. `outpost help` shows all of them.
+
+### Products in a terminal
+
+`outpost products` does what the settings have under "Products", and "Product access" under "Permissions". It also starts Outpost on a computer that was never set up.
+
+```sh
+outpost products                                          # the connection and folder of each, and what waits for you
+outpost products --connect AB3CD-EF5GH --folder ~/products/shop   # a folder that isn't there yet is made
+outpost products --allow Shop                             # its people can run agents here. --revoke takes that back
+outpost products --new-key AB3CD-EF5GH --product Shop     # a replacement code from "Rotate key" in CloudReady
+outpost products --upgrade Shop                           # a key of its own, in place of your account
+outpost products --disconnect Shop
+```
+
+- **Without `--folder`**, it suggests folders and asks for one.
+- **It asks before it does any of that**, on your desktop or in the terminal, because an agent can have run it. Only `--revoke` asks nothing, as it only takes away.
+- **When two products have the same name**, take one by its id, which the message shows.
 
 ### On GNOME, and with Wayland
 
@@ -554,6 +573,7 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | Command | Description |
 | --- | --- |
 | `outpost install` | Connect this computer to CloudReady |
+| `outpost products` | Show the products that this computer is connected to. `--connect`, `--allow`, `--revoke`, `--disconnect`, `--new-key` and `--upgrade` [change one](#products-in-a-terminal) |
 | `outpost connect` | Answer whether this computer is connected to a product, who can use it, and where its folder is |
 | `outpost folders` | Show the folder of each product, choose others, and move projects there or back |
 | `outpost folder` | Change the folder of one product with a command |

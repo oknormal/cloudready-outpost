@@ -50,6 +50,20 @@ func (f Folders) At(ctx context.Context, s settings.Settings, id, name, path str
 	return Place{Path: full, Says: says}, err
 }
 
+const empty = "New and empty. An agent can clone the repository into it."
+
+// newAt is At for a folder that isn't there yet. Make makes it.
+func (f Folders) newAt(_ context.Context, s settings.Settings, id, name, path string, alone bool) (Place, error) {
+	full, err := f.Store.New(path, f.Programs...)
+	if err == nil {
+		err = s.InTheWay(id, name, full, alone, f.worked())
+	}
+	if err != nil {
+		return Place{}, err
+	}
+	return Place{Path: full, New: true, Says: empty}, nil
+}
+
 // says is how many repositories are in a folder. One with too many of them is refused here, and not at the first chat.
 func (f Folders) says(ctx context.Context, folder string) (string, error) {
 	if f.Repositories == nil {
@@ -157,7 +171,7 @@ func (f Folders) fresh(s settings.Settings, id, name string) (Place, error) {
 		if s.InTheWay(id, name, full, true, f.worked()) != nil { // such as the empty one of another product with that name
 			continue
 		}
-		return Place{Path: full, New: err != nil, Says: "New and empty. An agent can clone the repository into it."}, nil
+		return Place{Path: full, New: err != nil, Says: empty}, nil
 	}
 	return Place{}, errors.New("there is no free name for a new folder")
 }

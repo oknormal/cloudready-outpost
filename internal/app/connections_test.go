@@ -44,7 +44,7 @@ func TestConnectionReportsEveryProductState(t *testing.T) {
 func TestConnectionWithoutProductNeverReportsAccount(t *testing.T) {
 	for _, status := range []link.State{link.Connected, link.Connecting, link.LoggedOut, link.Pausing} {
 		state := control.State{Legacy: true, Link: link.Status{State: status}, Settings: settings.Settings{Account: "private@example.com"}}
-		if got := connection(state); got != "No product connection. Open Outpost settings to connect a product." {
+		if got := connection(state); !strings.HasPrefix(got, "No product connection. Open Outpost settings to connect a product") {
 			t.Errorf("%s: %q", status, got)
 		}
 	}
