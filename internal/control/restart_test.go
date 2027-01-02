@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -365,4 +366,63 @@ func TestRestartOfOneThatTakesOver(t *testing.T) {
 	r.server.Connected(2) // after the change. What is sent before that gets lost
 	r.server.Send(protocol.End{Start: "start_1"})
 	r.says(r.ended, "start_1:ended")
+}
+
+// Two agents of one product work in two projects. After a restart each is in its own again, and not in the one where the last of them went.
+func TestARestartStaysInTheProject(t *testing.T) {
+	r := set(t, nil)
+	r.server.Connected(1)
+	r.server.GiveKeys()
+	web, docs := filepath.Join(r.folder, "web"), filepath.Join(r.folder, "docs")
+	for _, folder := range []string{web, docs} {
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.server.Send(start(1))
+	a := r.runner.Agent(t, 1)
+	r.states("start_1", "starting running")
+	if err := a.Host.Project(web); err != nil {
+		t.Fatal(err)
+	}
+	r.server.Send(start(2))
+	b := r.runner.Agent(t, 2)
+	r.states("start_2", "starting running")
+	if err := b.Host.Project(docs); err != nil {
+		t.Fatal(err)
+	}
+	r.deploys(protocol.Never)
+	r.restarts(2)
+	for n := range 2 {
+		again := r.runner.Agent(t, 3+n)
+		want := map[string]string{"start_1": "web", "start_2": "docs"}[again.Job.Start]
+		if got := filepath.Base(again.Job.Project); got != want || again.Job.Resume == "" {
+			t.Errorf("%s goes on in %s and not in %s, with %q", again.Job.Start, got, want, again.Job.Resume)
+		}
+	}
+	// One that is gone by then is no place to go on
+	if err := os.Remove(web); err != nil {
+		t.Fatal(err)
+	}
+	r.deploys(protocol.Ask)
+	r.restarts(2)
+	for n := range 2 {
+		if again := r.runner.Agent(t, 5+n); filepath.Base(again.Job.Project) != "docs" {
+			t.Error(again.Job.Start, again.Job.Project)
+		}
+	}
+	// And neither is one outside of the folder that the person chose meanwhile
+	other, err := r.store.Usable(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Change("a test", func(s *settings.Settings) error { s.CommonFolder = other; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	r.restarts(2)
+	for n := range 2 {
+		if again := r.runner.Agent(t, 7+n); again.Job.Project != other || again.Job.Folder != other {
+			t.Error(again.Job.Start, again.Job.Project, again.Job.Folder)
+		}
+	}
 }

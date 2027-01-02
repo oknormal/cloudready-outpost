@@ -420,9 +420,12 @@ func (c *Control) placed(a *agent) error {
 	if failure != nil {
 		return failure
 	}
-	a.kind, a.project = kind, folder
-	if a.takes != nil {
-		a.project = takesOverIn(folder, a.takes.Folder)
+	a.kind = kind
+	if a.session == "" { // one that is started again stays where it works, see work
+		a.project = folder
+		if a.takes != nil {
+			a.project = takesOverIn(folder, a.takes.Folder)
+		}
 	}
 	a.folder, a.only, a.settings = folder, only, c.settingsFor(a.scope, a.by, a.whose)
 	return nil

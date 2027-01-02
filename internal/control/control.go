@@ -1577,10 +1577,15 @@ func (c *Control) work(a *agent) error {
 	if moved != nil {
 		return &agents.Failure{Reason: protocol.FolderGone, Err: moved}
 	}
-	var project string
-	if a.takes == nil {
+	c.mu.Lock()
+	at, worked := a.project, a.session != ""
+	c.mu.Unlock()
+	project, gone := within(a.folder, at)
+	switch {
+	case worked && gone == nil: // it goes on where it was, and not where another agent of the product went
+	case a.takes == nil:
 		project = c.startsIn(ctx, a.folder, a.product)
-	} else {
+	default:
 		project = takesOverIn(a.folder, a.takes.Folder) // again, because the folders can have changed by now
 	}
 	c.mu.Lock()
