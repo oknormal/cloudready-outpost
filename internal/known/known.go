@@ -224,7 +224,7 @@ func numbers(path string) (all []int) {
 
 // where prefers the command name on PATH, and otherwise gives its full path. A service can have a shorter PATH than a terminal, so it also looks where installers put theirs.
 func where(name string) string {
-	if _, err := exec.LookPath(name); err == nil {
+	if path, err := exec.LookPath(name); err == nil && !another(name, filepath.Dir(path)) {
 		return name
 	}
 	home, err := os.UserHomeDir()
@@ -243,11 +243,17 @@ func where(name string) string {
 	slices.SortFunc(nodes, func(a, b string) int { return slices.Compare(numbers(b), numbers(a)) }) // the newest first
 	for _, folder := range append(places, nodes...) {
 		path := filepath.Join(folder, name)
-		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+		if info, err := os.Stat(path); err == nil && !another(name, folder) && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
 			return path
 		}
 	}
 	return ""
+}
+
+// another says that a program in this folder isn't the agent with its name: go puts goose for databases there, and cargo bob for the versions of Neovim.
+func another(name, folder string) bool {
+	from := map[string]string{"goose": "go/bin", "bob": ".cargo/bin"}[name]
+	return from != "" && strings.HasSuffix(filepath.ToSlash(folder), "/"+from)
 }
 
 func whereOnWindows(name, home string) string {
@@ -262,7 +268,7 @@ func whereOnWindows(name, home string) string {
 	for _, folder := range places {
 		for _, end := range []string{".exe", ".cmd"} {
 			path := filepath.Join(folder, name+end)
-			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			if info, err := os.Stat(path); err == nil && !another(name, folder) && info.Mode().IsRegular() {
 				return path
 			}
 		}

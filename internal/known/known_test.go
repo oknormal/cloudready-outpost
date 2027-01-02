@@ -82,6 +82,8 @@ func TestFind(t *testing.T) {
 	put(0o700, second, "gemini")
 	opencode := put(0o700, home, ".opencode/bin/opencode")
 	put(0o600, home, ".local/bin/goose") // no program
+	put(0o700, home, "go/bin/goose")     // another one
+	put(0o700, home, ".cargo/bin/bob")
 	put(0o700, first, "codex")
 	put(0o700, first, "quill")
 	commands := func(has ...settings.Kind) (list []string) {
