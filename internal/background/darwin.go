@@ -41,6 +41,8 @@ func install(program string) error {
 	return errors.Join(err, remove()) // so that there are never two
 }
 
+func renew(string) error { return nil } // nothing in it is different from what earlier versions made
+
 func remove() error {
 	file, err := agentFile()
 	if err != nil {

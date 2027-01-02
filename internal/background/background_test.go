@@ -57,6 +57,7 @@ func TestUnit(t *testing.T) {
 	got := unit(`/home/sam/my $tools/100%/outpost`, []variable{{"PATH", `/usr/bin:/home/sam/a "b"\c`}})
 	for _, line := range []string{
 		`ExecStart="/home/sam/my $$tools/100%%/outpost" run`, `Environment="PATH=/usr/bin:/home/sam/a \"b\"\\c"`, "WantedBy=default.target",
+		"OOMPolicy=continue",
 	} {
 		if !strings.Contains(got, "\n"+line+"\n") {
 			t.Errorf("%s isn't in\n%s", line, got)

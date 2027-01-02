@@ -63,6 +63,8 @@ func install(program string) error {
 	return nil
 }
 
+func renew(string) error { return nil } // nothing in it is different from what earlier versions made
+
 func remove() error {
 	if schtasks("/query", "/tn", taskName) != nil {
 		return nil // there is none

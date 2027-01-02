@@ -10,27 +10,44 @@ import (
 // variable is one that the program gets.
 type variable struct{ name, value string }
 
+// survives keeps Outpost and all other agents when the system ends one program of an agent because the memory is full. Otherwise systemd ends all of them.
+const survives = "OOMPolicy=continue\n"
+
 // unit is for systemd. It gives Outpost time to stop its agents by itself. Then nothing that they started stays.
 func unit(program string, variables []variable) string {
-	quoted := func(s string) string {
-		return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "%", "%%").Replace(s) + `"`
-	}
 	text := `[Unit]
 Description=CloudReady Outpost
 StartLimitIntervalSec=300
 StartLimitBurst=5
 
 [Service]
-ExecStart=` + strings.ReplaceAll(quoted(program), "$", "$$") + ` run
-Restart=on-failure
+` + starts(program) + survives + `Restart=on-failure
 RestartSec=5
 KillMode=mixed
 TimeoutStopSec=30
 `
 	for _, v := range variables {
-		text += "Environment=" + quoted(v.name+"="+v.value) + "\n"
+		text += "Environment=" + inUnit(v.name+"="+v.value) + "\n"
 	}
 	return text + "\n[Install]\nWantedBy=default.target\n"
+}
+
+// starts is the line of a unit that starts the program.
+func starts(program string) string {
+	return "ExecStart=" + strings.ReplaceAll(inUnit(program), "$", "$$") + " run\n"
+}
+
+func inUnit(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "%", "%%").Replace(s) + `"`
+}
+
+// renewed adds to the unit of an earlier version what it lacks. All else in it stays, because the person can have changed it.
+func renewed(unit, program string) string {
+	line := "\n" + starts(program)
+	if strings.Contains(unit, "\nOOMPolicy=") {
+		return unit
+	}
+	return strings.Replace(unit, line, line+survives, 1)
 }
 
 // entry is for the autostart folder of a desktop, where there is no systemd.

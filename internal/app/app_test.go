@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
@@ -31,13 +32,15 @@ type service struct {
 	app     App
 	over    sync.WaitGroup
 	removed bool
+	renewed atomic.Value
 }
 
 func (s *service) Install(string) error {
 	s.over.Go(func() { s.app.Do(context.Background(), []string{"run"}) })
 	return nil
 }
-func (s *service) Remove() error { s.removed = true; return nil }
+func (s *service) Renew(program string) error { s.renewed.Store(program); return nil }
+func (s *service) Remove() error              { s.removed = true; return nil }
 
 // noIcon is a desktop without a tray.
 type noIcon struct{}
@@ -222,6 +225,7 @@ func TestFromInstallToUninstall(t *testing.T) {
 	if hello.Permissions.NewChat != protocol.Ask || hello.Permissions.Deploy != protocol.Ask || hello.Permissions.PushMain != protocol.Never {
 		t.Errorf("%+v", hello.Permissions)
 	}
+	fake.Eventually(t, "what starts it is brought up to date", func() bool { return r.service.renewed.Load() == r.Program })
 	if _, err := r.do("run"); err == nil {
 		t.Error("it runs twice")
 	}

@@ -1341,6 +1341,11 @@ func (a App) run(ctx context.Context, arguments []string) error {
 	}
 	unlock = sync.OnceFunc(unlock)
 	defer unlock()
+	go func() {
+		if err := a.Service.Renew(a.Program); err != nil {
+			a.journal().Write("What starts Outpost couldn't be brought up to date: %v", err)
+		}
+	}()
 	var c *control.Control
 	var updater *update.Updater
 	press, check := func(agreed bool, version string) { updater.Press(agreed, version) }, func() { updater.Check() }

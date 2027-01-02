@@ -87,3 +87,59 @@ func TestWithoutSystemd(t *testing.T) {
 		t.Errorf("%v is left", left)
 	}
 }
+
+// An update only replaces the program. The unit is from the version that was installed first, and the person can have changed it.
+func TestRenew(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("PATH", home)
+	asked := func() string {
+		said, _ := os.ReadFile(home + "/asked")
+		os.Remove(home + "/asked")
+		return string(said)
+	}
+	if err := os.WriteFile(home+"/systemctl", []byte("#!/bin/sh\necho \"$@\" >> '"+home+"/asked'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const program = `/home/sam/my $tools/100%/outpost`
+	if err := (AtLogin{}).Renew(program); err != nil || asked() != "" {
+		t.Errorf("without a unit: %v", err)
+	}
+
+	file, elsewhere := home+"/.config/systemd/user/cloudready-outpost.service", home+"/dotfiles.service"
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, file); err != nil {
+		t.Fatal(err)
+	}
+	now := unit(program, []variable{{"PATH", "/usr/bin"}, {"MINE", "1"}})
+	earlier := strings.Replace(now, "OOMPolicy=continue\n", "", 1)
+	for _, one := range []struct{ what, has, program, want string }{
+		{"of an earlier version", earlier, program, now},
+		{"of this version", now, program, now},
+		{"with a choice of the person", earlier + "\n[Service]\nOOMPolicy=kill\n", program, earlier + "\n[Service]\nOOMPolicy=kill\n"},
+		{"for another Outpost", earlier, "/tmp/outpost", earlier},
+	} {
+		if err := os.WriteFile(elsewhere, []byte(one.has), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := (AtLogin{}).Renew(one.program); err != nil {
+			t.Errorf("%s: %v", one.what, err)
+		}
+		if got, _ := os.ReadFile(file); string(got) != one.want {
+			t.Errorf("%s:\n%s", one.what, got)
+		}
+		want := ""
+		if one.has != one.want {
+			want = "--user daemon-reload\n"
+		}
+		if got := asked(); got != want {
+			t.Errorf("%s: systemctl was asked for %q", one.what, got)
+		}
+	}
+	if link, err := os.Readlink(file); err != nil || link != elsewhere {
+		t.Errorf("the link is gone: %v", err)
+	}
+}

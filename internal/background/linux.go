@@ -57,6 +57,35 @@ func install(program string) error {
 	return nil
 }
 
+func renew(program string) error {
+	file, err := unitFile()
+	if err != nil {
+		return err
+	}
+	if file, err = filepath.EvalSymlinks(file); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	has, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	text := renewed(string(has), program)
+	if text == string(has) {
+		return nil
+	}
+	half := file + ".new" // a unit that is cut off would start nothing
+	err = os.WriteFile(half, []byte(text), 0o644)
+	if err == nil {
+		err = os.Rename(half, file)
+	}
+	if err != nil {
+		return errors.Join(err, gone(half))
+	}
+	return systemctl("daemon-reload") // it counts for the Outpost that runs too
+}
+
 // desktops are those that start what is in the autostart folder, by their names in XDG_CURRENT_DESKTOP. Window managers such as i3 and Sway don't.
 var desktops = []string{"GNOME", "KDE", "XFCE", "X-Cinnamon", "Cinnamon", "MATE", "LXQt", "LXDE", "Budgie", "Unity", "Pantheon", "Deepin", "DDE", "UKUI", "COSMIC",
 	"Enlightenment"}

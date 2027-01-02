@@ -13,6 +13,8 @@ import (
 type Service interface {
 	// Install makes it run now and after each login. ErrOnlyNow says that it runs, but won't start at the next login.
 	Install(program string) error
+	// Renew brings what an earlier version installed up to date, without a new start. Outpost calls it when it runs, because an update only replaces programs.
+	Renew(program string) error
 	// Remove takes away all that Install made. It is fine when there is nothing. The program has ended before.
 	Remove() error
 }
@@ -34,6 +36,8 @@ func (AtLogin) Install(program string) error {
 	}
 	return fmt.Errorf("%w: %w", ErrOnlyNow, why)
 }
+
+func (AtLogin) Renew(program string) error { return renew(program) }
 
 func (AtLogin) Remove() error { return remove() }
 
@@ -77,5 +81,7 @@ func (Detached) Install(program string) error {
 	}
 	return command.Process.Release()
 }
+
+func (Detached) Renew(string) error { return nil }
 
 func (Detached) Remove() error { return nil }
