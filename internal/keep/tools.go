@@ -257,7 +257,7 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	}
 	a.Hand(then)
 	with := ""
-	if powershell && listens(a.Job) {
+	if powershell && ownWay(a.Job) {
 		with = " with the PowerShell tool"
 	} else if powershell {
 		with = " in PowerShell"

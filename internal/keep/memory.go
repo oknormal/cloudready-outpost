@@ -69,7 +69,7 @@ func (a *Agent) moreMemory(ctx context.Context, input jsontext.Value) (string, e
 		return "", err
 	}
 	patience := waiting
-	if listens(a.Job) {
+	if ownWay(a.Job) {
 		patience = waitingLong
 	}
 	if a.Keeper.Waiting > 0 {

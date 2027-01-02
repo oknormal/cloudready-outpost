@@ -275,11 +275,11 @@ func websites(say func(string, ...any), job agents.Job) {
 	if Internet(job) {
 		with := "WebFetch or curl"
 		switch {
-		case listens(job) && !commands:
+		case ownWay(job) && !commands:
 			with = "WebFetch"
-		case !listens(job) && commands:
+		case !ownWay(job) && commands:
 			with = "curl"
-		case !listens(job):
+		case !ownWay(job):
 			with = "a tool of yours for that"
 		}
 		switch {

@@ -330,7 +330,7 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 		}
 	}
 	a.owns = append(slices.Clone(c.Agent), c.AgentRead...)
-	if !listens(a.Job) {
+	if !ownWay(a.Job) {
 		if p.Gate == nil {
 			return nil, fmt.Errorf("nothing looks at the commands of %s", a.Job.Kind.Name)
 		}

@@ -117,7 +117,7 @@ func eachCase(t *testing.T) (all []told) {
 		} else {
 			one.text = InstructionsWithTurns(job, found, shop, box, c.page, job.Kind.ID == "")
 		}
-		if listens(job) {
+		if ownWay(job) {
 			one.its = strings.ReplaceAll(ForItsAgents(job, found, shop, box, c.page), folder, "~")
 		}
 		one.text = strings.ReplaceAll(one.text, folder, "~")

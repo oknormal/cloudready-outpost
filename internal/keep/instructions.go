@@ -47,7 +47,7 @@ func Instructions(job agents.Job, found repositories.Found, at string, box sandb
 func InstructionsWithTurns(job agents.Job, found repositories.Found, at string, box sandbox.Box, page, managed bool) string {
 	var b strings.Builder
 	say := func(format string, values ...any) { fmt.Fprintf(&b, format+"\n", values...) }
-	own := listens(job)
+	own := ownWay(job)
 	say("# Where you are\n")
 	switch {
 	case job.Helps != "":
@@ -80,7 +80,7 @@ func ForItsAgents(job agents.Job, found repositories.Found, at string, box sandb
 // around is what is the same for each agent: the folder, what it may do, websites and deploying.
 func around(say func(string, ...any), job agents.Job, found repositories.Found, at string, box sandbox.Box, page bool) {
 	p := job.Settings.Permissions
-	own, commands, here := listens(job), p.Commands != protocol.Never, place(job)
+	own, commands, here := ownWay(job), p.Commands != protocol.Never, place(job)
 	anywhere := job.Anywhere()
 	if agents.SeesSettings(job.By, job.Helps, job.Kind.Way) {
 		say("- Only the person changes the settings of Outpost. When they ask about them or want another one, use %s and %s of %s, and never a command or a file.", LookAtSettings, ProposeSettings, Own)
@@ -233,7 +233,7 @@ const (
 
 // permissions is what the agent may do. What is the same is in one line.
 func permissions(say func(string, ...any), job agents.Job, box sandbox.Box) {
-	p, own, here := job.Settings.Permissions, listens(job), place(job)
+	p, own, here := job.Settings.Permissions, ownWay(job), place(job)
 	say("\n# What you may do\n")
 	files := "read and change files in your folder"
 	switch {
@@ -344,8 +344,8 @@ func Brief(job agents.Job, at string) string {
 	return b.String()
 }
 
-// listens says whether the agent waits in its chat itself. Outpost has code for those that do. For all others it holds the chat, see the package chat.
-func listens(job agents.Job) bool { return job.Kind.ID == "" || job.Kind.Way == settings.WayOwn }
+// ownWay says whether Outpost has code of its own for this agent, which is only so for Claude Code. All others go through internal/acp.
+func ownWay(job agents.Job) bool { return job.Kind.ID == "" || job.Kind.Way == settings.WayOwn }
 
 // beforePrompt is what Outpost says about the text of the person. It is the end of Outpost's part.
 func beforePrompt(say func(string, ...any), job agents.Job) {
@@ -387,7 +387,7 @@ func RestartedWithTurns(job agents.Job, instructions string, managed bool) strin
 		stays = "what " + who + " wrote for all agents here, what the owner and admins of the product wrote about browsers, and the instructions of the project"
 	}
 	then := "Then call listen again."
-	if managed || !listens(job) {
+	if managed || !ownWay(job) {
 		then = "Then end your turn."
 	}
 	return "Outpost started you again, because " + who + " changed what agents may do on this computer.\n\n" +

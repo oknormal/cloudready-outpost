@@ -145,7 +145,7 @@ func (a *Agent) patience() time.Duration {
 	switch {
 	case a.Keeper.Waiting > 0:
 		return a.Keeper.Waiting
-	case listens(a.Job):
+	case ownWay(a.Job):
 		return waitingLong
 	}
 	return waiting
