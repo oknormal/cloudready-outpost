@@ -78,7 +78,7 @@ func (a App) products(ctx context.Context, arguments []string) error {
 	all := linkedIn(s)
 	if do == "new-key" {
 		about, named = named, about // the code
-		if about == "" { // one without a key has none to replace
+		if about == "" {            // one without a key has none to replace
 			all = slices.DeleteFunc(all, func(p linked) bool { return p.access == nil || !p.access.Active })
 		}
 	}
