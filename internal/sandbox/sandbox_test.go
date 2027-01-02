@@ -106,6 +106,21 @@ func TestFilterOfTheAgentAsksForAPassword(t *testing.T) {
 	}
 }
 
+func TestCheckTriesTheFilterOfTheAgent(t *testing.T) {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := inside{Start: t.TempDir(), OwnPort: l.Addr().(*net.TCPAddr).Port}
+	if err := in.check(); err == nil || !strings.Contains(err.Error(), "the filter of the agent itself") {
+		t.Error("it is open, and the check says:", err)
+	}
+	l.Close()
+	if err := in.check(); err != nil {
+		t.Error("it is closed, and the check says:", err)
+	}
+}
+
 func TestKeptNames(t *testing.T) {
 	many := keep{begin: []string{"config", "hooks", "config.worktree"}}
 	for i := range 300 {

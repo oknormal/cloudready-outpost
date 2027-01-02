@@ -28,6 +28,7 @@ type inside struct {
 	Dir, Home, Prefix  string
 	Net                bool     // Commands have a network of their own without internet
 	Way, Own           bool     // There is a filter for commands, and for the agent itself
+	OwnPort            int      // macOS: where that of the agent itself is, which is closed to commands
 	Proxy              []string // NAME=value, for commands only, in place of what the agent has
 	EnvOnly, EnvPass   []string // Names that commands never get, and names that they get although they look like a login
 	Outer, Inner       []string // Linux: arguments for bwrap, for the agent and its commands

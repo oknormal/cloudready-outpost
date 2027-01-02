@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/commands"
 	"github.com/oknormal/cloudready-outpost/internal/docker"
@@ -195,6 +196,12 @@ func (in *inside) check() error {
 	}
 	if in.Net && runtime.GOOS == "linux" && routes() {
 		open = append(open, "the internet")
+	}
+	if in.OwnPort != 0 {
+		if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", in.OwnPort), 5*time.Second); err == nil {
+			c.Close()
+			open = append(open, "the filter of the agent itself")
+		}
 	}
 	if len(open) > 0 {
 		return fmt.Errorf("a command could open %s. So the agent isn't started", strings.Join(open[:min(len(open), 5)], ", "))

@@ -66,7 +66,7 @@ func (b *box) build() error {
 		if err != nil {
 			return err
 		}
-		denied = port
+		denied, b.OwnPort = port, port
 		for _, e := range proxy(port, "") {
 			b.env = append(b.env, strings.Replace(e, "http://", "http://"+login, 1))
 		}

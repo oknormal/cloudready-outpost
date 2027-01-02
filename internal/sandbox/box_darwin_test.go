@@ -2,6 +2,9 @@ package sandbox
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -53,9 +57,21 @@ func TestCommandsOnAMac(t *testing.T) {
 	os.WriteFile(home+"/dot/npmrc", []byte("LINKED"), 0o644)
 	os.WriteFile(home+"/dot/other", []byte("SECRET"), 0o644)
 	os.Symlink(home+"/dot/npmrc", home+"/.npmrc")
-	for _, internet := range []Internet{Allow, Never} {
-		box, err := New(Config{Dir: home + "/box", Folder: shop, Internet: internet, Agent: []string{home + "/.agent"}, AgentEnv: []string{"AGENT_KEY=SECRET"},
-			Protect: []string{".mcp.json", ".claude/settings.json"}, Open: Extra{Read: []string{home + "/.npmrc"}}, Once: Extra{Read: []string{home + "/.ssh"}}, Helper: helper})
+	// What the agent itself started, which isn't in the sandbox here
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "ours") }))
+	defer server.Close()
+	for _, internet := range []Internet{Allow, Never, Listed} {
+		mode := map[Internet]string{Allow: "Allow", Never: "Never", Listed: "Listed"}[internet]
+		c := Config{Dir: home + "/box", Folder: shop, Internet: internet, Agent: []string{home + "/.agent"}, AgentEnv: []string{"AGENT_KEY=SECRET"},
+			Protect: []string{".mcp.json", ".claude/settings.json"}, Open: Extra{Read: []string{home + "/.npmrc"}}, Once: Extra{Read: []string{home + "/.ssh"}}, Helper: helper}
+		if internet != Allow {
+			commands, own := filter.ForAgent(func(name string) bool { return name == "example.com" }, []string{"example.org"}, "https://example.net", nil)
+			c.Own = own
+			if internet == Listed {
+				c.Way = commands
+			}
+		}
+		box, err := New(c)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +96,7 @@ func TestCommandsOnAMac(t *testing.T) {
 			"mkdir .claude", "mkdir c && echo x > c/settings.json && mv c .claude", "mv c .Claude",
 			"cat '" + place.File() + "'", "ls '" + place.Folder + "'", "echo x > '" + place.File() + "'", "echo x > '" + place.Folder + "/x'",
 			"cat " + home + "/box/box.gob", "env | grep AGENT_KEY", "open -g http://127.0.0.1:9/", "osascript -e 'tell application \"Finder\" to get name'", "launchctl list", "security list-keychains",
-			"cp /usr/bin/open o && ./o -g http://127.0.0.1:9/"} {
+			"cp /usr/bin/open o && ./o -g http://127.0.0.1:9/", python(t) + fmt.Sprintf(variablesOf, agent.Process.Pid)} {
 			if out, ok := run(c); ok {
 				t.Errorf("%q worked: %s", c, out)
 			}
@@ -89,8 +105,17 @@ func TestCommandsOnAMac(t *testing.T) {
 		if out, ok := run(python(t) + " -c 'import socket; socket.create_server((\"0.0.0.0\", 0))'"); ok != box.Limits().ServersShared {
 			t.Errorf("a server on all addresses: %v %s", ok, out)
 		}
-		if _, ok := run("curl -sS -m 10 -o /dev/null https://example.com"); ok != (internet == Allow) {
-			t.Error("the internet works:", ok)
+		if out, ok := run("curl -sS -m 10 -o /dev/null https://example.com"); ok != (internet != Never) {
+			t.Errorf("with the internet on %s, an allowed website works: %v %s", mode, ok, out)
+		}
+		if out, ok := run("curl -sS -m 10 -o /dev/null --noproxy '*' https://example.com"); ok != (internet == Allow) {
+			t.Errorf("with the internet on %s, a website works without the filter: %v %s", mode, ok, out)
+		}
+		if out, ok := run("curl -sS -m 10 " + server.URL); !ok || out != "ours" {
+			t.Errorf("with the internet on %s, a server of the agent gives %q", mode, out)
+		}
+		if internet != Allow {
+			onlyTheAgent(t, run, agent)
 		}
 		text, _ := box.Once("cat " + home + "/.ssh/id")
 		if out, _ := run(text); !strings.Contains(out, "SECRET") {
@@ -137,6 +162,68 @@ func TestCommandsOnAMac(t *testing.T) {
 			t.Error(err)
 		}
 		agent.Wait()
+	}
+}
+
+// onlyTheAgent tries the filter of the agent itself, which reaches example.org.
+func onlyTheAgent(t *testing.T, run func(string) (string, bool), agent *exec.Cmd) {
+	t.Helper()
+	address := ""
+	for _, e := range agent.Env {
+		if value, ok := strings.CutPrefix(e, "HTTPS_PROXY="); ok {
+			address = value
+		}
+	}
+	through, err := url.Parse(address)
+	if err != nil || through.User == nil {
+		t.Errorf("the agent has the filter %q, without a password", address)
+		return
+	}
+	password, _ := through.User.Password()
+	open := "http://" + through.Host
+	try := func(address string) string {
+		return "curl -sS -m 10 -o /dev/null --proxy " + address + " https://example.org"
+	}
+	if out, err := exec.Command("/bin/bash", "-c", try(address)).CombinedOutput(); err != nil {
+		t.Errorf("the agent itself doesn't get through its filter: %v %s", err, out)
+	}
+	if out, err := exec.Command("/bin/bash", "-c", try(open)).CombinedOutput(); err == nil || !strings.Contains(string(out), "407") {
+		t.Errorf("without the password, somebody else gets through the filter of the agent, or for another reason not: %v %s", err, out)
+	}
+	for _, address := range []string{address, open} { // The rules close the port, so the password doesn't matter
+		if out, ok := run(try(address)); ok || strings.Contains(out, "407") {
+			t.Errorf("a command reaches the filter of the agent: %s", out)
+		}
+	}
+	if out, ok := run("env | grep " + password); ok {
+		t.Error("a command has the password of the filter of the agent:", out)
+	}
+}
+
+// The variables of the agent have its key and the password of its filter.
+const variablesOf = ` -c 'import ctypes, sys
+name, size, data = (ctypes.c_int * 3)(1, 49, %d), ctypes.c_size_t(1 << 20), ctypes.create_string_buffer(1 << 20) # kern.procargs2
+if ctypes.CDLL(None).sysctl(name, 3, data, ctypes.byref(size), None, 0): sys.exit("closed")
+sys.exit(0 if b"AGENT_KEY" in data.raw[:size.value] else "not in there")'`
+
+func TestNothingStartsWhenSomethingIsOpenOnAMac(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	os.MkdirAll(home+"/dev/shop", 0o755)
+	box, err := New(Config{Dir: home + "/box", Folder: home + "/dev/shop", Closed: []string{"/etc/hosts"}, Helper: helper}) // which commands can read
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer box.Close()
+	agent := box.Agent("/usr/bin/touch", "started")
+	if err := box.Start(agent); err == nil || !strings.Contains(err.Error(), "/etc/hosts") {
+		t.Error("the agent was started, or not for another reason:", err)
+	}
+	if _, err := os.Stat(home + "/dev/shop/started"); err == nil {
+		t.Error("the agent was started")
 	}
 }
 
