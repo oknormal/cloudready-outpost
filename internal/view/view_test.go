@@ -264,6 +264,9 @@ func TestEverySettingCanBeSet(t *testing.T) {
 			seen++
 			for _, value := range one.Values {
 				now := s.Settings
+				if one.ID == settings.PreferredBrowser && value.Value == string(settings.Other) {
+					now.Sandbox = protocol.SandboxOff // Other is only allowed with the sandbox off
+				}
 				if err := set(&now, one.ID, value.Value); err != nil {
 					t.Errorf("%s %s: %v", one.ID, value.Value, err)
 				}
