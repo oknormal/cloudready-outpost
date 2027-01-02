@@ -84,7 +84,7 @@ func (w wantedSetting) changes() (all []settings.Wanted) {
 }
 
 func (a *Agent) wantedSetting(input jsontext.Value) (w wantedSetting, err error) {
-	if json.Unmarshal(input, &w, json.RejectUnknownMembers(true)) != nil || (w.Wait == "") == (w.Setting == "" || strings.TrimSpace(w.Value) == "") || w.Wait != "" && w.Setting+w.Value != "" {
+	if json.Unmarshal(input, &w, json.RejectUnknownMembers(true)) != nil || (w.Wait == "") == (w.Setting == "" || strings.TrimSpace(w.Value) == "") || w.Wait != "" && w.Setting+w.Value != "" || w.Wait == "" && len(w.changes()) == 0 {
 		return w, errors.New("this tool takes `setting` and `value`, or only `wait`")
 	}
 	return w, nil

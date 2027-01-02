@@ -127,7 +127,7 @@ func TestProposingSettings(t *testing.T) {
 	folder := Resolved(t.TempDir())
 	host := &settled{answer: make(chan string, 1)}
 	a := &Agent{Keeper: &Keeper{Waiting: 20 * time.Millisecond}, Job: agents.Job{Folder: folder, Kind: settings.Kind{Way: settings.WayACP}}, Host: host, Project: NewProject(folder)}
-	for _, input := range []string{`{}`, `{"setting":"deploy"}`, `{"setting":"deploy","value":" "}`, `{"value":"allow"}`, `{"setting":"deploy","value":"allow","wait":"proposal_x"}`, `{"setting":"deploy","wait":"proposal_x"}`,
+	for _, input := range []string{`{}`, `{"setting":"deploy"}`, `{"setting":"deploy","value":" "}`, `{"setting":"websites-add","value":", ,"}`, `{"value":"allow"}`, `{"setting":"deploy","value":"allow","wait":"proposal_x"}`, `{"setting":"deploy","wait":"proposal_x"}`,
 		`{"setting":"deploy","value":"allow","reason":"The person wants it"}`, `{"changes":[]}`, `[]`} {
 		if text, wrong := calls(t, a, ProposeSettings, input); !wrong || !strings.Contains(text, "this tool takes") || host.looked != 0 {
 			t.Error(input, wrong, text)
