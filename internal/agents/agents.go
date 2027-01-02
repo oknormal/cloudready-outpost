@@ -2,6 +2,7 @@
 package agents
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -92,6 +93,23 @@ type Job struct {
 	Sandbox protocol.Sandbox
 	// Helps is the name of the agent that this one does something for, see Helping. It has no chat then, and no Address.
 	Helps string
+}
+
+// Runtime is what CloudReady gets about an agent of this job, in a run of it. What was asked for and what the agent said come from whoever talked to it.
+func (j Job) Runtime(run string, generation int64, state string) protocol.Runtime {
+	m := protocol.Runtime{Start: j.Start, Run: run, Provider: j.Kind.ID, Role: cmp.Or(j.Role, protocol.ChatRole), Generation: max(generation, 1), State: state, Request: j.Request}
+	if j.Policy != nil {
+		m.Revision = j.Policy.Revision
+	}
+	return m
+}
+
+// ModelIDs are those of the first models, as many as fit in a protocol.Runtime.
+func ModelIDs(models []protocol.ModelEntry) (ids []string) {
+	for _, m := range models[:min(len(models), 64)] {
+		ids = append(ids, m.ID)
+	}
+	return ids
 }
 
 // Anywhere says that this agent works in every project of the person on this computer, and not only in Folder: it is their own, and they turned the sandbox

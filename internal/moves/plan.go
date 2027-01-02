@@ -156,13 +156,13 @@ func whose(p Project, all []Product) (names []string, first bool) {
 			return slices.ContainsFunc(p.Folders, func(folder string) bool { return holds(folder, at) })
 		})
 	}) {
-		claims(func(one Product) bool { return plain(one.Name) != "" && plain(one.Name) == plain(filepath.Base(p.ID)) })
+		claims(func(one Product) bool { return Plain(one.Name) != "" && Plain(one.Name) == Plain(filepath.Base(p.ID)) })
 	}
 	return names, first
 }
 
-// plain is what counts when a folder is compared with a product: its letters and digits.
-func plain(name string) string {
+// Plain is what counts when a folder is compared with a product: its letters and digits.
+func Plain(name string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return unicode.ToLower(r)
