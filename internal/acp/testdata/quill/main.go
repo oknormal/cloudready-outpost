@@ -23,6 +23,7 @@
 //	quill wait                   goes on until it is stopped
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end. After crash FILE it does that once
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
+//	quill abandon SERVER NAME {} use a tool and not wait for it
 //	quill ends WHY               end the turn for this reason of the protocol
 //
 // It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --quits ends its turn after one, --always offers no yes for once, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
@@ -381,6 +382,9 @@ func (q *quill) turn(id jsontext.Value, text string, stop chan struct{}, no func
 			q.say("%s", with)
 		case "ends":
 			why = with
+		case "abandon":
+			parts := strings.SplitN(with, " ", 3)
+			q.servers[parts[0]].send(map[string]any{"id": "abandoned", "method": "tools/call", "params": map[string]any{"name": parts[1], "arguments": jsontext.Value(parts[2])}})
 		case "access":
 			u := map[string]any{"toolCallId": "access", "title": "shell", "kind": "execute", "rawInput": map[string]any{"command": with}, "status": "pending"}
 			u["sessionUpdate"] = "tool_call"

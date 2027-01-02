@@ -61,12 +61,47 @@ type talks struct {
 	steered []chat.Block // what it got while that ran
 	pending []chat.Block // what the person sent while it worked
 	spoke   bool         // it said something in the chat since the last message
+	turns   int          // how many began
+	runs    int          // the number of the one that runs, or 0
+}
+
+// begins is for each turn. What it gives back is for its end, and can be called more than once.
+func (t *talks) begins() (ends func()) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.turns++
+	t.runs = t.turns
+	return func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.runs = 0
+	}
+}
+
+func (t *talks) turnNow() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.runs
+}
+
+// waitsIn is waits for a turn that still runs.
+func (t *talks) waitsIn(turn int) []chat.Block {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if turn == 0 || turn != t.runs {
+		return nil
+	}
+	return t.hands()
 }
 
 // waits hands over what the person sent while it worked.
 func (t *talks) waits() []chat.Block {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	return t.hands()
+}
+
+func (t *talks) hands() []chat.Block {
 	blocks := t.pending
 	t.pending = nil
 	if len(blocks) > 0 {
@@ -390,7 +425,7 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 
 // offers makes the tools of CloudReady for this agent, with which Outpost also says in the chat what the agent wrote.
 func (s *Session) offers() {
-	s.tools = &chat.Tools{Chat: s.chat, BeforeCall: s.beforeNativeTool, Waits: func() []chat.Block { return s.gets(s.waits()) }, Called: func(tool string) {
+	s.tools = &chat.Tools{Chat: s.chat, BeforeCall: s.beforeNativeTool, Turn: s.turnNow, Waits: func(turn int) []chat.Block { return s.gets(s.waitsIn(turn)) }, Called: func(tool string) {
 		if slices.Contains(speaking, tool) {
 			s.said(true)
 		}
@@ -638,6 +673,8 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 	}
 	s.fresh = false
 	s.got()
+	over := s.begins()
+	defer over()
 	blocks = s.takes(blocks)
 	s.reading.Lock()
 	s.text.Reset()
@@ -724,6 +761,7 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 			return
 		}
 		stopped, late = true, time.After(cmp.Or(s.runner.Patience, cut))
+		over()
 		s.StopHelpers()
 		since() // now, because what a command leaves can't be told apart once its shell is gone
 		if s.runner.Each {
@@ -775,6 +813,7 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 				returnInput(h)
 			}
 		case e := <-ended:
+			over()
 			if hearing { // it is told of that before the turn is over
 				hearing = false
 				hears()

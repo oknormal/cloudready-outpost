@@ -30,12 +30,12 @@ func delegatedTools(t *testing.T) (*Tools, chan map[string]jsontext.Value) {
 		json.MarshalWrite(w, map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
 	}))
 	t.Cleanup(server.Close)
-	tools := &Tools{Chat: &Chat{http: server.Client(), address: server.URL, session: "parent-session", silent: time.Second, pauses: []time.Duration{time.Millisecond}}, Called: func(string) {}, Waits: func() []Block { return nil }}
+	tools := &Tools{Chat: &Chat{http: server.Client(), address: server.URL, session: "parent-session", silent: time.Second, pauses: []time.Duration{time.Millisecond}}, Called: func(string) {}, Turn: func() int { return 0 }, Waits: func(int) []Block { return nil }}
 	return tools, calls
 }
 func TestDelegatedBridgeFiltersListAndCalls(t *testing.T) {
 	tools, calls := delegatedTools(t)
-	tools.Waits = func() []Block { t.Fatal("child consumed parent chat input"); return nil }
+	tools.Waits = func(int) []Block { t.Fatal("child consumed parent chat input"); return nil }
 	tools.Called = func(string) { t.Fatal("child reported parent's turn") }
 	serve := tools.Delegated(func() string { return "run_verified_child" })
 	data, _ := json.Marshal(serve(t.Context(), jsontext.Value(`{"id":1,"method":"tools/list","params":{}}`)))

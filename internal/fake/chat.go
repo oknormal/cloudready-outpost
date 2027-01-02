@@ -246,6 +246,11 @@ func (c *Chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.said = append(c.said, m.Params.Name+" "+string(m.Params.Arguments))
+		if m.Params.Name == "simulate" { // as the real one, which can take most of a minute
+			c.mu.Unlock()
+			time.Sleep(time.Second)
+			c.mu.Lock()
+		}
 		result := text("Done: " + m.Params.Name)
 		if m.Params.Name == "report_turn" {
 			result["_meta"] = map[string]string{"cloudready.dev/turns": "recorded"}

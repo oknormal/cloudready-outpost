@@ -44,7 +44,7 @@ type incoming struct {
 
 func newManagedChat(cloud *chat.Chat, turns *chat.Turns) *managedChat {
 	return &managedChat{
-		cloud: cloud, turns: turns, tools: &chat.Tools{Chat: cloud, Waits: func() []chat.Block { return nil }, Called: func(string) {}},
+		cloud: cloud, turns: turns, tools: &chat.Tools{Chat: cloud, Turn: func() int { return 0 }, Waits: func(int) []chat.Block { return nil }, Called: func(string) {}},
 		heard: make(chan incoming, 2), pending: make(map[string]*chat.Delivery),
 	}
 }

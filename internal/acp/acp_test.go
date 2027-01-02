@@ -410,6 +410,20 @@ func TestMessagesWhileItWorks(t *testing.T) {
 	}
 }
 
+// What a tool brings along is lost when the agent doesn't wait for it any more.
+func TestNoMessageGoesToAnAbandonedTool(t *testing.T) {
+	r := computer(t, false)
+	r.start()
+	r.Say("quill abandon cloudready simulate {}\nquill say FIRST")
+	r.answers("FIRST")
+	r.Say("quill run sleep 2\nquill say SECOND")
+	fake.Eventually(t, "it works", r.busy)
+	r.Say("quill say THIRD")
+	r.sent <- struct{}{}
+	r.answers("SECOND")
+	r.answers("THIRD")
+}
+
 func TestItEndsByItself(t *testing.T) {
 	r := computer(t, false)
 	r.start()

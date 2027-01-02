@@ -14,7 +14,7 @@ import (
 const failed = `{"content":[{"type":"text","text":"Something went wrong."}],"isError":true}`
 
 func tools(c *Chat) *Tools {
-	return &Tools{Chat: c, Waits: func() []Block { return nil }, Called: func(string) {}}
+	return &Tools{Chat: c, Turn: func() int { return 0 }, Waits: func(int) []Block { return nil }, Called: func(string) {}}
 }
 
 // What an agent wrote is in the chat before it hears anything new, whatever goes wrong meanwhile.

@@ -19,9 +19,12 @@ const Ends = "You don't have to listen: end your turn when you are done, and the
 type Tools struct {
 	Chat *Chat
 	Run  func() string
-	// Waits gives what the person sent meanwhile, and hands it over with that. Nothing when there is nothing.
-	Waits func() []Block
-	// Called hears of each tool that worked, before the agent does.
+	// Turn is the number of the turn that runs. 0 when none does.
+	Turn func() int
+	// Waits gives what the person sent meanwhile to a call of this turn, and hands it over with that. Nothing when there is nothing, or when the turn is over:
+	// the agent may not wait for the call any more then.
+	Waits func(turn int) []Block
+	// Called hears of each tool that worked in the turn that runs, before the agent does.
 	Called func(tool string)
 	// BeforeCall waits for any native delivery that must precede this tool.
 	BeforeCall func(context.Context) error
@@ -204,13 +207,14 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 	if asks.Name == "report_turn" || asks.Name == "report_usage" {
 		return nil, &Error{-32602, "this tool is used by Outpost"}
 	}
+	turn := t.Turn()
 	if t.BeforeCall != nil {
 		if err := t.BeforeCall(ctx); err != nil {
 			return nil, err
 		}
 	}
 	if asks.Name == "listen" {
-		waiting := t.Waits()
+		waiting := t.Waits(turn)
 		if len(waiting) == 0 {
 			waiting = []Block{Text(Ends)}
 		}
@@ -233,10 +237,10 @@ func (t *Tools) call(ctx context.Context, params jsontext.Value) (any, error) {
 	if json.Unmarshal(said, &result) != nil {
 		return said, nil
 	}
-	if string(result["isError"]) != "true" {
+	if string(result["isError"]) != "true" && turn == t.Turn() {
 		t.Called(asks.Name)
 	}
-	if waiting := t.Waits(); len(waiting) > 0 {
+	if waiting := t.Waits(turn); len(waiting) > 0 {
 		all := WithQueued(blocks(result["content"]), waiting)
 		if result["content"], err = json.Marshal(raws(all)); err != nil {
 			return nil, err
