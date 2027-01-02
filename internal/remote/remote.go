@@ -27,9 +27,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"mvdan.cc/sh/v3/syntax"
 
@@ -195,7 +198,7 @@ func (r *Remotes) read(ctx context.Context, one *repository) (err error) {
 			is = is && fetches
 		}
 		// The agent gets a command with this name in it
-		if !is || value == "" || !branchFits(name) {
+		if !is || value == "" || !branchForm.MatchString(name) || !branchFits(name) {
 			continue
 		}
 		a := one.remotes[name]
@@ -262,9 +265,23 @@ var (
 	logins     = regexp.MustCompile(`://[^/\s]+@`) // up to the last @, as git reads it
 )
 
+// branchFits says whether something can be the name of a branch, as git check-ref-format does. People read it in questions, so nothing is taken that they can't see
+// or that turns the text around it. It has to be quoted in a command.
 func branchFits(b string) bool {
-	return branchForm.MatchString(b) && len(b) <= 250 && b != "HEAD" && !strings.HasPrefix(b, "refs/") && !strings.Contains(b, "..") && !strings.Contains(b, "//") &&
-		!strings.Contains(b, "@{") && !strings.HasSuffix(b, "/") && !strings.HasSuffix(b, ".") && !strings.HasSuffix(b, ".lock") && !strings.Contains(b, "/.")
+	if b == "" || len(b) > 250 || b == "HEAD" || b == "@" || strings.ContainsAny(b[:1], "-+") || strings.HasPrefix(b, "refs/") || !utf8.ValidString(b) {
+		return false
+	}
+	for _, c := range b {
+		if !unicode.IsPrint(c) || strings.ContainsRune(" ~^:?*[\\", c) {
+			return false
+		}
+	}
+	for part := range strings.SplitSeq(b, "/") {
+		if part == "" || part[0] == '.' || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	return !strings.Contains(b, "..") && !strings.Contains(b, "@{") && !strings.HasSuffix(b, ".")
 }
 
 // away says that an address leads to another computer. A path on this one is refused: a push there runs the hooks of that repository, and an agent
@@ -422,7 +439,7 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 		return nil, err
 	}
 	if !branchFits(branch) {
-		return nil, errors.New("give the name of one branch, such as fix-login. Tags and deleting branches are up to the person")
+		return nil, fmt.Errorf("%q isn't a name that a branch can have here. Give the name of one, such as fix-login. Tags and deleting branches are up to the person", branch)
 	}
 	// Taken before anybody is asked: a yes counts for this commit, and not for what comes onto the branch meanwhile
 	commit, err := r.at(ctx, f, "refs/heads/"+branch)
@@ -475,10 +492,12 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 		if err != nil {
 			return Done{}, err
 		}
+		ref := "refs/remotes/" + name + "/" + branch
 		return Done{
-			Text:   strings.TrimSpace(fmt.Sprintf("Pushed %s to %s (%s), at %.12s.\n%s", branch, name, shown(to), commit, said)),
-			Folder: cmp.Or(path, f.path),
-			Then:   fmt.Sprintf("git update-ref refs/remotes/%s/%s %s", name, branch, commit),
+			Text:       strings.TrimSpace(fmt.Sprintf("Pushed %s to %s (%s), at %.12s.\n%s", branch, name, shown(to), commit, said)),
+			Folder:     cmp.Or(path, f.path),
+			Then:       quoted([]string{"git", "update-ref", ref, commit}),
+			PowerShell: "git update-ref " + PowerShell(ref) + " " + commit,
 		}, nil
 	}
 	return action, nil
@@ -613,22 +632,31 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		commit, ref, _ := strings.Cut(strings.TrimSpace(line), " ")
 		has[ref] = commit
 	}
-	updates, count := []string{}, 0
+	updates, count, left := []string{}, 0, []string{}
 	branches := map[string]bool{}
 	for ref, commit := range has {
 		if b, ok := strings.CutPrefix(ref, "refs/remote/heads/"); ok {
 			count++
-			if branches[b] = true; branchFits(b) && has["refs/folder/remotes/"+name+"/"+b] != commit {
+			if branches[b] = true; !branchFits(b) {
+				left = append(left, strconv.Quote(b))
+			} else if has["refs/folder/remotes/"+name+"/"+b] != commit {
 				updates = append(updates, fmt.Sprintf("update refs/remotes/%s/%s %s\n", name, b, commit))
 			}
-		} else if t, ok := strings.CutPrefix(ref, "refs/remote/tags/"); ok && branchFits(t) && has["refs/folder/tags/"+t] == "" {
-			updates = append(updates, fmt.Sprintf("update refs/tags/%s %s\n", t, commit))
+		} else if t, ok := strings.CutPrefix(ref, "refs/remote/tags/"); ok && has["refs/folder/tags/"+t] == "" {
+			if !branchFits(t) {
+				left = append(left, strconv.Quote(t))
+			} else {
+				updates = append(updates, fmt.Sprintf("update refs/tags/%s %s\n", t, commit))
+			}
 		}
 	}
 	gone, deletes := r.gone(ctx, name, has, branches)
 	more := ""
 	if len(gone) > 0 {
 		more += fmt.Sprintf(" Gone there, and still in your folder: %s. To remove one, run git branch -dr %s/<name>.", some(gone), name)
+	}
+	if len(left) > 0 {
+		more += fmt.Sprintf(" Left out, because of their names: %s.", some(left))
 	}
 	if len(updates)+len(deletes) == 0 {
 		return Done{Folder: cmp.Or(path, f.path), Text: fmt.Sprintf("Nothing is new on %s, which has %d branches.", name, count) + more}, nil
@@ -661,7 +689,7 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		}
 		done.Then += "git update-ref --stdin < {}/" + file.name
 		// PowerShell can't give a file to a program as it is: it puts line ends of Windows on each line, which git takes for a part of the name
-		done.PowerShell += "Get-Content -LiteralPath {}/" + file.name + " | ForEach-Object { $one = $_ -split ' '; " + file.powershell + " }"
+		done.PowerShell += "Get-Content -Encoding UTF8 -LiteralPath {}/" + file.name + " | ForEach-Object { $one = $_ -split ' '; " + file.powershell + " }"
 	}
 	bundle := r.path(f) + ".bundle"
 	os.Remove(bundle)
@@ -944,6 +972,11 @@ func find(program string) string {
 	p, _ := exec.LookPath(program)
 	return p
 }
+
+// PowerShell writes a text as PowerShell reads it. There, what ends a string in single quotes has to be there twice.
+func PowerShell(text string) string { return "'" + quotes.Replace(text) + "'" }
+
+var quotes = strings.NewReplacer("'", "''", "‘", "‘‘", "’", "’’", "‚", "‚‚", "‛", "‛‛")
 
 // quoted writes a command as someone would type it.
 func quoted(args []string) string {

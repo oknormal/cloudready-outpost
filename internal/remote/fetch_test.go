@@ -1,6 +1,8 @@
 package remote
 
 import (
+	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -61,5 +63,65 @@ func TestABranchThatIsGone(t *testing.T) {
 	hub.Git(t, r.folder, "config", "--global", "fetch.prune", "true")
 	if done := r.fetched(); strings.Contains(done.Text, "still in your folder") || strings.Contains(hub.Git(t, r.folder, "branch", "-r"), "old") {
 		t.Error(done)
+	}
+}
+
+// Git takes all of these, and GitHub too.
+var ordinary = []string{"fix/größe", "修正", "fix(login)", "sam's-fix", "feat!", "a,b", "a&b", "100%", "#12-fix", `"quoted"`, "$(touch${IFS}RAN)", "a;b", "x`id`"}
+
+func TestBranchesWithOtherNames(t *testing.T) {
+	r := set(t, func(r *try) {
+		for _, b := range ordinary {
+			hub.Git(t, r.folder, "branch", b)
+		}
+	})
+	for _, b := range ordinary {
+		done, err := r.push(b, false)
+		if err != nil {
+			t.Errorf("%s: %v", b, err)
+			continue
+		}
+		r.then(done) // the agent runs it without a question, so the name has to be quoted
+		if hub.Git(t, r.folder, "rev-parse", "origin/"+b) != hub.Git(t, r.folder, "rev-parse", b) {
+			t.Errorf("git in the folder doesn't know about the push of %s", b)
+		}
+		if _, err := exec.LookPath("pwsh"); err == nil {
+			cmd := exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command", strings.Replace(done.PowerShell, "origin/", "more/", 1))
+			cmd.Dir = r.folder
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s: %s", done.PowerShell, out)
+			}
+		}
+	}
+	if said := hub.Git(t, r.folder, "status", "--porcelain"); said != "" {
+		t.Error("a name ran something:", said)
+	}
+	for _, b := range []string{"", "-f", "--all", "+main", "main:main", ":main", "refs/heads/main", "HEAD", "@", "a b", "a..b", "a\nb", "*", "a~1", "a^", "x.lock", "x.lock/a", "@{u}", "a\\b",
+		"a/.b", "/a", "a/", "a.", "a\u202eb", "a\u200bb", "a\xffb"} {
+		if a, err := r.Push(t.Context(), "", "origin", b, false); err == nil {
+			t.Errorf("%q is no branch: %s", b, a.Exact)
+		}
+	}
+}
+
+func TestFetchBranchesWithOtherNames(t *testing.T) {
+	r := set(t, nil)
+	shop := r.hub.Folder + "/shop.git"
+	for _, b := range ordinary {
+		hub.Git(t, shop, "branch", b, "main")
+	}
+	hub.Git(t, shop, "branch", "a\u200bb", "main")
+	done := r.fetched()
+	has := hub.Git(t, r.folder, "-c", "core.quotePath=false", "branch", "-r")
+	for _, b := range ordinary {
+		if !strings.Contains(has, "origin/"+b) {
+			t.Errorf("%s isn't there", b)
+		}
+	}
+	if !strings.Contains(done.Text, `because of their names: "a\u200bb".`) {
+		t.Error(done.Text)
+	}
+	if _, err := os.Stat(r.folder + "/RAN"); err == nil {
+		t.Error("a name ran something")
 	}
 }

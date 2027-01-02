@@ -216,7 +216,7 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	a.mu.Unlock()
 	then, quote := done.Then, func(path string) (string, error) { return syntax.Quote(path, syntax.LangBash) }
 	if powershell && done.PowerShell != "" {
-		then, quote = done.PowerShell, func(path string) (string, error) { return "'" + quotes.Replace(path) + "'", nil }
+		then, quote = done.PowerShell, func(path string) (string, error) { return remote.PowerShell(path), nil }
 	}
 	if len(done.Files) > 0 {
 		a.mu.Lock()
@@ -243,9 +243,6 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	}
 	return fmt.Sprintf("%s\n\nNow run exactly this%s in %s:\n%s", done.Text, with, done.Folder, then), nil
 }
-
-// quotes writes what ends a string in single quotes twice, as PowerShell reads it.
-var quotes = strings.NewReplacer("'", "''", "‘", "‘‘", "’", "’’", "‚", "‚‚", "‛", "‛‛")
 
 // Hand remembers a command that Outpost gave the agent, which needs no permission of its own.
 func (a *Agent) Hand(command string) {
