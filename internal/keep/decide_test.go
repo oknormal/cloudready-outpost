@@ -83,3 +83,37 @@ func TestCommandsTakenAway(t *testing.T) {
 		}
 	}
 }
+// A folder that git takes for a repository has settings and hooks too, whatever its name is.
+func TestProtected(t *testing.T) {
+	folder := Resolved(t.TempDir())
+	for _, name := range []string{"gd/HEAD", "gd/config", "gd/objects/x", "gd/refs/heads/main", "notes/HEAD", "notes/refs/a.txt"} {
+		put(t, filepath.Join(folder, name), "x")
+	}
+	put(t, filepath.Join(folder, "half", "objects", "x"), "x")
+	put(t, filepath.Join(folder, "half", "refs", "x"), "x")
+	for path, want := range map[string]bool{
+		".git/config": true, "sub/.git/hooks/pre-commit": true, ".GIT/config": true, ".git": true, ".mcp.json": true, ".claude/settings.json": true,
+		"gd/config": true, "gd/hooks/pre-commit": true, "gd/hooks/more/x": true, "gd/HEAD": true, "gd/new": true,
+		"half/HEAD":  true, // which makes it one
+		"notes/HEAD": false, "notes/config": false, "half/config": false, "src/main.go": false, ".github/workflows/test.yml": false, ".gitignore": false, "gd.txt": false,
+		"HEAD": false, "objects": false, "refs/x": false,
+	} {
+		if got := Protected(filepath.Join(folder, filepath.FromSlash(path))); got != want {
+			t.Errorf("%s: %v", path, got)
+		}
+	}
+	// A worktree inside a bare repository has a .git file of its own, so its files aren't part of the bare repository above it.
+	bare := filepath.Join(folder, "shop.git")
+	for _, d := range []string{"objects", "refs", "worktrees/main", "main/src"} {
+		os.MkdirAll(filepath.Join(bare, d), 0o700)
+	}
+	put(t, filepath.Join(bare, "HEAD"), "ref: refs/heads/main\n")
+	put(t, filepath.Join(bare, "main", ".git"), "gitdir: "+bare+"/worktrees/main\n")
+	for path, want := range map[string]bool{
+		"main/src/a.go": false, "main/new.go": false, "config": true, "hooks/pre-commit": true, "main/.git": true, "worktrees/main/config.worktree": true,
+	} {
+		if got := Protected(filepath.Join(bare, filepath.FromSlash(path))); got != want {
+			t.Errorf("bare %s: %v", path, got)
+		}
+	}
+}

@@ -288,7 +288,33 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 	return "", No("This is outside of your folder, %s. When the work needs it, say so.", a.Job.Folder)
 }
 
-// protected says whether a file is one that runs something outside of the sandbox, in whichever project. Upper and lower case don't count, because they
+// inRepository says that a file is in a folder that git takes for a repository, whatever that is called: a bare one, or where the ".git" of another folder
+// leads. One that makes it a repository counts too.
+func inRepository(path string) bool {
+	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+		there := func(name string) bool {
+			if rel, err := filepath.Rel(dir, path); err == nil {
+				if top, _, _ := strings.Cut(filepath.ToSlash(rel), "/"); strings.EqualFold(top, name) {
+					return true
+				}
+			}
+			_, err := os.Lstat(filepath.Join(dir, name))
+			return err == nil
+		}
+		if there("HEAD") && there("objects") && there("refs") {
+			return true
+		}
+		// A worktree inside a bare repository has a .git of its own, so the bare one above it doesn't hold its files
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			return false
+		}
+		if dir == filepath.Dir(dir) {
+			return false
+		}
+	}
+}
+
+// Protected says whether a file is one that runs something outside of the sandbox, in whichever project. Upper and lower case don't count, because they
 // don't for some systems, and .GIT is .git there. Neither do letters that are joined: the disk of a Mac takes conﬁg for config.
 func Protected(path string, more ...string) bool {
 	parts := strings.Split(joined.Replace(filepath.ToSlash(path)), "/")
@@ -300,6 +326,9 @@ func Protected(path string, more ...string) bool {
 		if strings.EqualFold(parts[i], ".git") {
 			return true
 		}
+	}
+	if inRepository(path) {
+		return true
 	}
 	return slices.ContainsFunc(slices.Concat(Protect, more), func(name string) bool { // or what is in it, when it is a folder
 		n := strings.Count(name, "/") + 1
