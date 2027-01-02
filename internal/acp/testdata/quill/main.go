@@ -24,7 +24,7 @@
 //	quill fail, login, crash     end the turn with an error, for want of a login, and with its own end. After crash FILE it does that once
 //	quill limit FILE             end the turn with an error of its model, for as long as there is this file
 //
-// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --quits ends its turn after one, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
+// It also does what a test of Outpost asks for. After "acp" it takes flags: --forgets can't go on with a session, --rash asks for nothing, --shrugs does it after a no too, --quits ends its turn after one, --always offers no yes for once, --careful asks before each tool of a server, --looks runs git for itself before a command, --alone uses no
 // servers, and --terminal wants a terminal. For app-server see codex.go, and for prints prints.go.
 package main
 
@@ -322,8 +322,14 @@ func (q *quill) got(l line) {
 
 // allowed asks before it does something.
 func (q *quill) allowed(tool map[string]any) bool {
-	said := q.ask("session/request_permission", map[string]any{"sessionId": q.session, "toolCall": tool, "options": []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"},
-		map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}})
+	options := []any{map[string]any{"optionId": "always", "kind": "allow_always", "name": "Always"}, map[string]any{"optionId": "no", "kind": "reject_once", "name": "No"}}
+	if !has("--always") {
+		options = append(options, map[string]any{"optionId": "yes", "kind": "allow_once", "name": "Yes"})
+	}
+	said := q.ask("session/request_permission", map[string]any{"sessionId": q.session, "toolCall": tool, "options": options})
+	if has("--always") {
+		os.WriteFile(filepath.Join(home(), "permission.json"), said.Result, 0o600)
+	}
 	return strings.Contains(string(said.Result), `"yes"`) || has("--shrugs")
 }
 

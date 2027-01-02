@@ -350,6 +350,10 @@ func (s protocolOf) permission(ctx context.Context, l Line, working *sync.WaitGr
 			kind = "allow_once"
 		}
 		chosen, ok := w.choice(kind)
+		if allow && !ok && ctx.Err() == nil {
+			s.refuses(w.Tool, "It was allowed once, and the agent only takes a yes for always.")
+			chosen, ok = w.choice("reject_once")
+		}
 		if ctx.Err() != nil || !ok {
 			s.Answer(l, cancelled)
 			return
@@ -379,13 +383,17 @@ func (s *Session) Question(ctx context.Context, working *sync.WaitGroup, u Use, 
 			s.asked(u)
 		}
 		if !v.Allow && ctx.Err() == nil {
-			s.Host.Log("Refused %q: %s", u.Title, v.Why)
-			s.reading.Lock()
-			s.nos = append(s.nos, v.Why)
-			s.reading.Unlock()
+			s.refuses(u, v.Why)
 		}
 		answer(ctx, v.Allow)
 	})
+}
+
+func (s *Session) refuses(u Use, why string) {
+	s.Host.Log("Refused %q: %s", u.Title, why)
+	s.reading.Lock()
+	defer s.reading.Unlock()
+	s.nos = append(s.nos, why)
 }
 
 // opens is for one question, which ends with its turn.

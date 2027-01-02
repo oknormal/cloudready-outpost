@@ -377,3 +377,25 @@ func TestNoTurnWithoutAMessage(t *testing.T) {
 		t.Error(talks)
 	}
 }
+
+// A yes that can't be given is a no that the agent and the log hear of.
+func TestAYesOnlyForAlways(t *testing.T) {
+	r := computer(t, false)
+	r.job.Kind.Command = append(r.job.Kind.Command, "--always")
+	r.start()
+	r.Say("quill quits echo hi")
+	fake.Eventually(t, "it goes on without it", func() bool {
+		talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+		if len(talks) != 1 {
+			return false
+		}
+		data, _ := os.ReadFile(talks[0])
+		return strings.Contains(string(data), "something was refused: It was allowed once,")
+	})
+	if answer, _ := os.ReadFile(filepath.Join(r.home, ".quill", "permission.json")); !strings.Contains(string(answer), `"optionId":"no"`) {
+		t.Errorf("%s", answer)
+	}
+	if !strings.Contains(r.logged(), "only takes a yes for always") {
+		t.Error(r.logged())
+	}
+}
