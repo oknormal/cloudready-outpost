@@ -107,32 +107,12 @@ func (r *Runner) Verify(ctx context.Context, job agents.Job, host agents.Host) e
 		if job.NewRun != nil {
 			run, gen = job.NewRun()
 		}
-		var rev int64
-		if job.Policy != nil {
-			rev = job.Policy.Revision
-		}
-		var modelIDs []string
-		for _, m := range inv.Models {
-			if len(modelIDs) >= 64 {
-				break
-			}
-			modelIDs = append(modelIDs, m.ID)
-		}
-		job.Report(protocol.Runtime{
-			Start:           job.Start,
-			Run:             run,
-			Generation:      gen,
-			Provider:        provider,
-			Role:            role,
-			Revision:        rev,
-			State:           "verified",
-			RequestedModel:  wantModel,
-			RequestedEffort: wantEffort,
-			Model:           actualModel,
-			Effort:          actualEffort,
-			Request:         job.Request,
-			Models:          modelIDs,
-		})
+		m := job.Runtime(run, gen, "verified")
+		m.Provider = provider
+		m.RequestedModel, m.RequestedEffort = wantModel, wantEffort
+		m.Model, m.Effort = actualModel, actualEffort
+		m.Models = agents.ModelIDs(inv.Models)
+		job.Report(m)
 	}
 	return nil
 }
