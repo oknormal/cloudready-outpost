@@ -57,6 +57,8 @@ func appServer() {
 	c.read(os.Stdin, c.got)
 }
 
+var refuses = regexp.MustCompile(`(?m)^quill refuse (.+)$`) // the turn itself
+
 func (c *codex) got(l line) {
 	var p struct {
 		Model    string `json:"model"`
@@ -213,6 +215,10 @@ func (c *codex) got(l line) {
 		yes(map[string]any{"thread": map[string]any{"id": c.session, "model": model, "reasoningEffort": c.effort}})
 	case "turn/start":
 		os.WriteFile(filepath.Join(home(), "turn-start.json"), l.Params, 0o600)
+		if m := refuses.FindStringSubmatch(text); m != nil {
+			no(m[1])
+			return
+		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.turn, c.queue, c.more, c.stop = fmt.Sprintf("turn-%d", time.Now().UnixNano()), []string{text}, make(chan struct{}, 10), make(chan struct{})

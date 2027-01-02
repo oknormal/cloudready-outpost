@@ -786,7 +786,11 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 			case e.err == nil:
 				state = "completed"
 			}
-			return s.ended(ctx, e.why, e.err, stopped)
+			err := s.ended(ctx, e.why, e.err, stopped)
+			if e.err != nil && (err == nil || errors.Is(err, errLimit)) {
+				s.TurnStarted(ctx) // given back, what the agent refused would come again at once, for as long as it does
+			}
+			return err
 		}
 	}
 }

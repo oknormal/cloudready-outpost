@@ -234,6 +234,30 @@ func TestCodexReportsCumulativeScheduledUsage(t *testing.T) {
 	})
 }
 
+// A message that isn't taken would come again at once.
+func TestCodexRefusesATurn(t *testing.T) {
+	for why, needs := range map[string]string{"The input is too long": "+turn-failed The input is too long", "429 Too many requests": "+usage-limit 429 Too many requests"} {
+		r := codexHere(t, false)
+		r.EnableTurns()
+		r.Start()
+		r.Say("quill refuse " + why)
+		fake.Eventually(t, "the person hears that", func() bool { return r.Needed() == needs })
+		states := func() (all []string) {
+			for _, line := range r.Said() {
+				if _, of, ok := strings.Cut(line, `"state":"`); ok && strings.HasPrefix(line, "report_turn ") {
+					state, _, _ := strings.Cut(of, `"`)
+					all = append(all, state)
+				}
+			}
+			return all
+		}
+		fake.Eventually(t, "the turn is over", func() bool { return len(states()) > 0 && !slices.Equal(states(), []string{"started"}) })
+		if got := states(); !slices.Equal(got, []string{"started", "failed"}) {
+			t.Error(why, got)
+		}
+	}
+}
+
 func TestCodexSaysWhenItsLimitEnds(t *testing.T) {
 	r := codexHere(t, false)
 	defer func() {
