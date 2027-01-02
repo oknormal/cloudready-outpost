@@ -47,8 +47,9 @@ type Keeper struct {
 	// Memory holds agents to their limits. Without it there are none.
 	Memory *memory.Guard
 
-	docker  dockers
-	cleaned sync.Once
+	docker   dockers
+	cleaned  sync.Once
+	agreeing sync.Mutex // for the file with the addresses that somebody agreed to
 	// Browsers are those that they have now.
 	Browsers InUse
 }

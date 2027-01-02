@@ -459,6 +459,9 @@ type probeHost struct{ s settings.Settings }
 func (probeHost) Ask(context.Context, protocol.Asked, string, string, ...protocol.Why) (agents.Answer, error) {
 	return agents.Answer{}, agents.ErrNotAllowed
 }
+func (probeHost) AskAddress(context.Context, protocol.Asked, string, string) (agents.Answer, error) {
+	return agents.Answer{}, agents.ErrNotAllowed
+}
 func (probeHost) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
 	return agents.Answer{}, agents.ErrNotAllowed
 }

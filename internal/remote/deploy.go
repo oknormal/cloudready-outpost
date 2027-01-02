@@ -8,6 +8,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 const (
@@ -59,9 +61,16 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 	if write && (f.format == "sha1") != (len(oid) == 40) {
 		return DeployRef{}, errors.New("the commit ID doesn't match this repository's object format")
 	}
+	command := []string{"outpost", "deploy-ref", operation}
+	if write {
+		command = append(command, oid)
+	}
+	needs := &use{permission: protocol.AskedPushMain, folder: f.path, exact: func(address string) string {
+		return quoted(command) + " (" + quoted([]string{address}) + ", " + ref + ")"
+	}}
 	to := a.push
 	if write { // what is asked about is where it goes
-		to, err = r.reach(ctx, a.push, func(at string) error {
+		to, err = r.reach(ctx, a.push, needs, func(at string) error {
 			_, err := r.deployRefID(ctx, at, ref)
 			return err
 		})
@@ -69,12 +78,7 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 			return DeployRef{}, err
 		}
 	}
-	command := []string{"outpost", "deploy-ref", operation}
-	if write {
-		command = append(command, oid)
-	}
-	exact := quoted(command) + " (" + quoted([]string{shown(to)}) + ", " + ref + ")"
-	return DeployRef{Exact: exact, Folder: f.path, Write: write, Do: func(ctx context.Context) (DeployResult, error) {
+	return DeployRef{Exact: needs.exact(shown(to)), Folder: f.path, Write: write, Do: func(ctx context.Context) (DeployResult, error) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		// The folder and address can have changed while the person was asked.
@@ -88,14 +92,14 @@ func (r *Remotes) Deploy(ctx context.Context, path, operation, oid string) (Depl
 		switch operation {
 		case "read-prod":
 			var commit string
-			_, err := r.reach(ctx, a.push, func(at string) (err error) {
+			_, err := r.reach(ctx, a.push, needs, func(at string) (err error) {
 				commit, err = r.deployRefID(ctx, at, prodRef)
 				return err
 			})
 			return DeployResult{Commit: commit}, err
 		case "read-turn":
 			var holder *DeployHolder
-			_, err := r.reach(ctx, a.push, func(at string) (err error) {
+			_, err := r.reach(ctx, a.push, needs, func(at string) (err error) {
 				holder, err = r.deployHolder(ctx, f, at)
 				return err
 			})

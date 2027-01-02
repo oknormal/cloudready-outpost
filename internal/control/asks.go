@@ -131,6 +131,9 @@ func (y Yours) Question() (q ask.Question, whole bool) {
 	if y.Memory != nil {
 		q.Title = y.Title()
 	}
+	if y.Permission == protocol.AskedPullRequest { // only for an address, see agents.Host.AskAddress
+		q.Title = fmt.Sprintf("Allow %s’s agent to use another repository?", y.By)
+	}
 	command := ask.Visible(y.Exact)
 	if whole = ask.Fits(command); whole {
 		q.Text += "\n" + command

@@ -1132,6 +1132,7 @@ type request struct {
 	over    chan error // it doesn't wait any more, because the permissions changed. With nil, it has to be asked anew
 	since   time.Time
 	logins  []string // by name, when it is about these. See agents.Host.AskLogins
+	runner  bool     // who runs the computer answers it, whatever the settings say
 }
 
 // need is why an agent can't go on by itself.
@@ -2007,7 +2008,12 @@ func (h host) Ask(ctx context.Context, permission protocol.Asked, exact, folder 
 	if len(why) == 0 { // it is only asked when that is set to Ask
 		why = []protocol.Why{{Permission: permission}}
 	}
-	return h.ask(ctx, permission, nil, exact, folder, why)
+	return h.ask(ctx, permission, nil, false, exact, folder, why)
+}
+
+func (h host) AskAddress(ctx context.Context, permission protocol.Asked, exact, folder string) (agents.Answer, error) {
+	// No permission is why it is asked, and the exact text says what it is about
+	return h.ask(ctx, permission, nil, true, exact, folder, []protocol.Why{})
 }
 
 func (h host) AskLogins(ctx context.Context, names []string, exact, folder string, why ...protocol.Why) (agents.Answer, error) {
@@ -2020,7 +2026,7 @@ func (h host) AskLogins(ctx context.Context, names []string, exact, folder strin
 	if speaks != 0 && speaks < protocol.Sharing {
 		return agents.Answer{}, agents.ErrCantAsk
 	}
-	return h.ask(ctx, protocol.AskedDeploy, names, exact, folder, why)
+	return h.ask(ctx, protocol.AskedDeploy, names, true, exact, folder, why)
 }
 
 // loginsClosed says that an answer of CloudReady opens no logins. What the agent started with counts, unless it is stricter now.
@@ -2031,8 +2037,8 @@ func (c *Control) loginsClosed(a *agent) bool {
 // afterNo is how long a question without a yes keeps its place. All others of this connection wait behind what one agent asks.
 const afterNo = time.Minute
 
-// ask has names when the question is about these logins, and not about those that are open for deploying.
-func (h host) ask(ctx context.Context, permission protocol.Asked, names []string, exact, folder string, why []protocol.Why) (said agents.Answer, err error) {
+// ask has names when the question is about these logins, and not about those that are open for deploying. With `runner`, who runs the computer always answers.
+func (h host) ask(ctx context.Context, permission protocol.Asked, names []string, runner bool, exact, folder string, why []protocol.Why) (said agents.Answer, err error) {
 	var none agents.Answer
 	if len([]rune(exact)) > protocol.MaxExact {
 		return none, agents.ErrTooLong
@@ -2054,7 +2060,7 @@ func (h host) ask(ctx context.Context, permission protocol.Asked, names []string
 		return none, h.ctx.Err()
 	}
 	for {
-		said, again, err := h.askOnce(ctx, permission, names, exact, folder, fitting(why, exact))
+		said, again, err := h.askOnce(ctx, permission, names, runner, exact, folder, fitting(why, exact))
 		if !again {
 			return said, err
 		}
@@ -2062,12 +2068,12 @@ func (h host) ask(ctx context.Context, permission protocol.Asked, names []string
 }
 
 // askOnce is one question. It has to be asked `again` when somebody else is to be asked by now.
-func (h host) askOnce(ctx context.Context, permission protocol.Asked, names []string, exact, folder string, why []protocol.Why) (said agents.Answer, again bool, err error) {
+func (h host) askOnce(ctx context.Context, permission protocol.Asked, names []string, runner bool, exact, folder string, why []protocol.Why) (said agents.Answer, again bool, err error) {
 	q := &request{
 		message: protocol.AskPerson{
 			Request: "request_" + strings.ToLower(rand.Text()), Start: h.a.start, Permission: permission, Exact: exact, Folder: settings.Show(folder), Logins: []string{}, Why: why, Agent: h.as.ID,
 		},
-		answer: make(chan agents.Answer, 1), over: make(chan error, 1), since: time.Now(), logins: names,
+		answer: make(chan agents.Answer, 1), over: make(chan error, 1), since: time.Now(), logins: names, runner: runner,
 	}
 	h.c.mu.Lock()
 	if err := h.ctx.Err(); err != nil {

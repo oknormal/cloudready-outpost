@@ -822,7 +822,7 @@ Each part is a piece of `exact`, literally. A message with another one is refuse
 
 **A command that asks for a login by its name is always a `deploy` with `logins`**, whatever it does and however the permission `deploy` is set, and each time that it runs. For an agent of someone else, `to` is always `runner` then. With the setting "Never" for logins by an answer in a chat, `logins` is empty, and an [`answer`](#answer) opens none. A CloudReady before version 5 can't show this, so it isn't asked.
 
-**What an agent of someone else wants to push to main, merge or deploy, is up to who runs the computer** when `othersMay`, or what `people` has for that person, says `runner`, because it uses their logins. They see the exact command, the folder and whose agent it is, on the computer or in CloudReady, and nothing of the chat. On a product-only connection, they answer it on the computer. The person of the chat can't answer it:
+**What an agent of someone else wants to push to main, merge or deploy, is up to who runs the computer** when `othersMay`, or what `people` has for that person, says `runner`, because it uses their logins. They see the exact command, the folder and whose agent it is, on the computer or in CloudReady, and nothing of the chat. On a product-only connection, they answer it on the computer. The same goes for a repository elsewhere that agents of the product haven't used yet, whatever `othersMay` says. Such an `ask` has an empty `why`, can have the permission `pullRequest`, and says in a first line of `exact` that the answer counts from then on. The person of the chat can't answer it:
 
 ```json
 {

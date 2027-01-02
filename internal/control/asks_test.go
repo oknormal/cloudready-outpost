@@ -347,6 +347,46 @@ func TestLoginsForOneCommand(t *testing.T) {
 	}
 }
 
+// A yes to an address lets all agents of the product use the Git login there, so it is never the person of the chat who says it for someone else's computer.
+func TestARepositoryThatIsNew(t *testing.T) {
+	r := set(t, func(s *settings.Settings) {
+		sharing(s)
+		s.OthersPushMain = protocol.AskThem
+	})
+	r.server.Connected(1)
+	r.server.Send(ofNora(1))
+	r.server.Send(start(2))
+	theirs, mine := r.runner.Agent(t, 1), r.runner.Agent(t, 2)
+	if theirs.Job.By == "" {
+		theirs, mine = mine, theirs
+	}
+	for _, of := range []protocol.Asked{protocol.AskedPullRequest, protocol.AskedPushMain} {
+		exact := "git fetch https://github.com/sam/" + string(of)
+		q, got := r.asked(exact, func() (agents.Answer, error) { return theirs.Host.AskAddress(t.Context(), of, exact, r.folder) })
+		if q.To != protocol.ToRunner || q.Permission != of || len(q.Why) != 0 {
+			t.Errorf("%+v", q)
+		}
+		r.person.Answers <- ask.Yes
+		if one := <-got; !one.Allow || one.err != nil {
+			t.Errorf("%+v", one)
+		}
+		all := r.person.Asked()
+		if last := all[len(all)-1]; strings.Contains(last.Title, "use another repository?") != (of == protocol.AskedPullRequest) || !strings.Contains(last.Text, "It uses your login for Git.") {
+			t.Errorf("%+v", last)
+		}
+	}
+	q, got := r.asked("mine", func() (agents.Answer, error) {
+		return mine.Host.AskAddress(t.Context(), protocol.AskedPullRequest, "mine", r.folder)
+	})
+	if q.To != protocol.ToPerson {
+		t.Errorf("%+v", q)
+	}
+	r.server.Send(protocol.Answer{Request: q.Request, Allow: true})
+	if one := <-got; !one.Allow {
+		t.Errorf("%+v", one)
+	}
+}
+
 // An older CloudReady can't show which login it is about, so nobody would know what they allow.
 func TestLoginsWithAnOlderCloudReady(t *testing.T) {
 	r := set(t, nil)

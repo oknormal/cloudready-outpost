@@ -147,6 +147,9 @@ type Host interface {
 	// agent of someone else it is always who runs this computer that answers. Only with Answer.Logins may the command have them. ErrLoginsClosed means
 	// that the settings don't let an answer in the chat open one, and ErrCantAsk that this CloudReady can't show which logins it is about. Nobody was asked then.
 	AskLogins(ctx context.Context, names []string, exact, folder string, why ...protocol.Why) (Answer, error)
+	// AskAddress is Ask about a repository elsewhere that agents of the product haven't used yet, so that the yes counts for more than this one time. The one who
+	// calls it remembers that. For an agent of someone else it is always who runs this computer that answers, whose login for Git is used there.
+	AskAddress(ctx context.Context, permission protocol.Asked, exact, folder string) (Answer, error)
 	// Choose has the person say in the chat what happens with a message that the safeguards of Claude flagged, and waits, however long that takes. When ctx
 	// ends, it takes the question back. An error is never a choice. ErrCantAsk means that nobody was asked.
 	Choose(ctx context.Context) (protocol.Choice, error)

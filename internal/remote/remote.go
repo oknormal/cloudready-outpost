@@ -5,7 +5,7 @@
 // copy.go.
 //
 // The addresses are those that were in the folder before the agent started, and a repository that it makes itself can't be pushed. For the next agent
-// that one was there before, so an agent can still leave a repository with an address of its choice for a later one.
+// that one was there before, so somebody has to agree to each address that wasn't there from the beginning, see agreed.go.
 //
 // Without the sandbox, an agent of the person works in all of their repositories, see Everywhere. What is given up then is where an address comes from: it can
 // be from the agent. Nothing would be won by refusing that, because commands without a sandbox can open the login by themselves. All else stays: git doesn't run
@@ -44,6 +44,7 @@ type Remotes struct {
 	inFolder     int // how many of them Look was given. They are the first
 	everywhere   bool
 	closed       string     // the folder that Everywhere leaves out
+	agree        Agree      // nil when nobody has to be asked about an address
 	numbers      sync.Mutex // for the repositories, which Everywhere adds to
 	mu           sync.Mutex // one at a time: they share the folder
 }
@@ -70,7 +71,9 @@ type Action struct {
 	Permission protocol.Asked
 	Exact      string
 	Folder     string // of the repository
-	Do         func(context.Context) (Done, error)
+	// Asked is that somebody said yes to exactly this already, because it is for an address that wasn't used before.
+	Asked bool
+	Do    func(context.Context) (Done, error)
 }
 
 // Done is what the agent hears.
@@ -330,7 +333,7 @@ func (r *Remotes) repository(ctx context.Context, path string) (*repository, err
 			}
 		}
 		return nil, fmt.Errorf("the repository in %s wasn't there when you started, such as one that you cloned. Outpost doesn't use the login of the person for it, "+
-			"because its addresses can come from you. Tell the person: they can push it themselves, and an agent of a new chat can too", at)
+			"because its addresses can come from you. Tell the person: they can push it themselves, or ask an agent of a new chat and allow it there", at)
 	}
 	return nil, fmt.Errorf("%s isn't in a repository", path)
 }
@@ -418,8 +421,18 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if !branchFits(branch) {
 		return nil, errors.New("give the name of one branch, such as fix-login. Tags and deleting branches are up to the person")
 	}
+	args := []string{"push"}
+	if replace {
+		args = append(args, "--force-with-lease")
+	}
+	needs := &use{permission: protocol.AskedPullRequest, folder: f.path, exact: func(address string) string {
+		return quoted(append([]string{"git"}, append(args, address, branch)...))
+	}}
+	if isMain(branch) {
+		needs.permission = protocol.AskedPushMain
+	}
 	there, main := map[string]string(nil), ""
-	to, err := r.reach(ctx, a.push, func(at string) (err error) {
+	to, err := r.reach(ctx, a.push, needs, func(at string) (err error) {
 		there, main, err = r.there(ctx, at)
 		return err
 	})
@@ -436,11 +449,8 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 	if main == "" { // the remote has none, or it isn't there yet: then this can be the one
 		action.Permission = protocol.AskedPushMain
 	}
-	args := []string{"push"}
-	if replace {
-		args = append(args, "--force-with-lease")
-	}
-	action.Exact = quoted(append([]string{"git"}, append(args, shown(to), branch)...))
+	action.Exact = needs.exact(shown(to))
+	action.Asked = needs.saidTo(action)
 	action.Do = func(ctx context.Context) (Done, error) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -508,7 +518,11 @@ func (r *Remotes) there(ctx context.Context, address string) (branches map[strin
 //
 // git would follow that by itself. But a server can answer each time as it likes, and then a push would go elsewhere than what was looked at and what the person
 // was asked about. So nothing here follows, and the address that this gives has to be used for all that comes after it.
-func (r *Remotes) reach(ctx context.Context, address string, do func(string) error) (string, error) {
+// Nothing is sent to an address that nobody agreed to.
+func (r *Remotes) reach(ctx context.Context, address string, u *use, do func(string) error) (string, error) {
+	if err := r.allow(ctx, address, u); err != nil {
+		return "", err
+	}
 	err := do(address)
 	if err == nil || !strings.Contains(err.Error(), "The requested URL returned error: 30") {
 		return address, err
@@ -528,6 +542,11 @@ func (r *Remotes) reach(ctx context.Context, address string, do func(string) err
 		return "", fmt.Errorf("the server of %s sends git on to another address, and Outpost can't use that one", shown(address))
 	}
 	at = withLogin(at, address)
+	if !fits(at, address) {
+		if err := r.allow(ctx, at, u); err != nil {
+			return "", err
+		}
+	}
 	return at, do(at)
 }
 
@@ -540,6 +559,19 @@ func withLogin(address, from string) string {
 	}
 	to.User = u.User
 	return to.String()
+}
+
+// MayFetch asks about the address that Fetch would use, when that is needed.
+func (r *Remotes) MayFetch(ctx context.Context, path, name string) error {
+	f, a, err := r.find(ctx, path, name)
+	if err != nil {
+		return err
+	}
+	return r.allow(ctx, a.fetch, fetching(f))
+}
+
+func fetching(f *repository) *use {
+	return &use{permission: protocol.AskedPullRequest, folder: f.path, exact: func(address string) string { return quoted([]string{"git", "fetch", address}) }}
 }
 
 // Fetch gets all branches and tags of a remote. It gives them to the agent in a file, because git can't run in its folder here.
@@ -558,7 +590,7 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	if _, err := r.take(ctx, repository, f, "--prune", "+refs/*:refs/folder/*"); err != nil {
 		return Done{}, err
 	}
-	if _, err := r.reach(ctx, a.fetch, func(at string) error {
+	if _, err := r.reach(ctx, a.fetch, fetching(f), func(at string) error {
 		_, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", at,
 			"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*")
 		return err
@@ -641,7 +673,7 @@ func (r *Remotes) PullRequest(ctx context.Context, path, name, branch, base, tit
 	if draft {
 		args = append(args, "--draft")
 	}
-	return &Action{Permission: protocol.AskedPullRequest, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
+	return r.onIts(ctx, a.push, &Action{Permission: protocol.AskedPullRequest, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
 		if find("gh") == "" {
 			link := url.URL{Scheme: "https", Path: "/" + repository + "/compare/"}
 			link.Host, link.Path, _ = strings.Cut(repository, "/")
@@ -655,7 +687,17 @@ func (r *Remotes) PullRequest(ctx context.Context, path, name, branch, base, tit
 		}
 		said, err := r.hub(ctx, args...)
 		return Done{Text: "Created: " + said}, err
-	}}, nil
+	}})
+}
+
+// onIts gives an action on the server of an address, once somebody agreed to that one.
+func (r *Remotes) onIts(ctx context.Context, address string, a *Action) (*Action, error) {
+	u := &use{permission: a.Permission, folder: a.Folder, exact: func(string) string { return a.Exact }}
+	if err := r.allow(ctx, address, u); err != nil {
+		return nil, err
+	}
+	a.Asked = u.saidTo(a)
+	return a, nil
 }
 
 // Merge checks merging a pull request. It is as much as a push to main.
@@ -673,13 +715,13 @@ func (r *Remotes) Merge(ctx context.Context, path, name string, number int, how 
 		return nil, err
 	}
 	args := []string{"pr", "merge", fmt.Sprint(number), "--repo", repository, "--" + how}
-	return &Action{Permission: protocol.AskedPushMain, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
+	return r.onIts(ctx, a.push, &Action{Permission: protocol.AskedPushMain, Folder: f.path, Exact: quoted(append([]string{"gh"}, args...)), Do: func(ctx context.Context) (Done, error) {
 		if find("gh") == "" {
 			return Done{}, errors.New("GitHub's program \"gh\" isn't installed on this computer, so the person has to merge it")
 		}
 		said, err := r.hub(ctx, args...)
 		return Done{Text: strings.TrimSpace("Merged. " + said)}, err
-	}}, nil
+	}})
 }
 
 // onHub is a repository as gh wants it: host/owner/name.

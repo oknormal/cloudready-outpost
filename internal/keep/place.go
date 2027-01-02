@@ -56,6 +56,8 @@ func (k *Keeper) NewPlace(ctx context.Context, job agents.Job, host agents.Host)
 	}
 	if job.Anywhere() {
 		remotes.Everywhere(k.Store.Folder)
+	} else {
+		remotes.Ask(k.agree(job, host, remotes.Addresses()).ask)
 	}
 	at := NewProject(job.Project)
 	page := k.NewPage(job, host, p.Work, at)

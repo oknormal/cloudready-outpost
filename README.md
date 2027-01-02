@@ -71,6 +71,7 @@ Each product that a computer is connected to has a folder of its own there. Choo
 - **Projects can move along** when you give one of these products a new folder. See [Moving projects](#moving-projects).
 - **An agent starts in the project that was used last for its product**, or else in the repository with the same name as the product. When there is neither, it starts in the folder itself. It can go to another project at any time, and push and create pull requests there.
 - **Some folders are refused:** your home folder, system folders, folders with settings of your programs, and folders that contain Outpost or Claude Code itself. So are folders with more than 1000 repositories, including worktrees and submodules. Very long paths on macOS, and settings of Claude Code in most of the projects on Linux, can lower this limit: agents then don't start, and the local log says why. The same happens when a folder in it is yours but closed to you, because nothing in it could be protected.
+- **Your Git login is only used for repositories that you agreed to.** The addresses of the remotes that are in the folder when its first agent starts count. A project that comes into the folder later can be from an agent, so Outpost asks you once about each new address before it pushes there, fetches from it or makes a pull request. Your answer counts for all agents of this product. This doesn't apply [without the sandbox](#without-the-sandbox).
 - **Git settings and hooks** of all projects in the folder are protected from agents, and so are the settings of Claude Code in them, and of other agents that you have and Outpost knows. See [Protected files](internal/sandbox/README.md#protected-files).
 - **Settings of yours can be in the folder too**, such as in a repository with your dotfiles. Outpost protects those of Git and SSH there. Your shell runs others, such as `.bashrc`, with your full access, so look at what an agent changed in them.
 
@@ -89,7 +90,7 @@ When products share a folder and you give one of them another, Outpost lists the
 
 You choose under Outposts in the settings of a product whether others in it can use your computer for their agents. Nobody can before you also said yes on the computer itself. "Only for me" there counts, whatever CloudReady says.
 
-- **Their agents run on your computer.** They use your logins for the agents you enable and Git, and for deploying when you allow it. Pushes and commits have your name. They can open everything in the folder of that product.
+- **Their agents run on your computer.** They use your logins for the agents you enable and Git, and for deploying when you allow it. You are asked before they use a [repository elsewhere](#the-folder-of-a-product) that is new. Pushes and commits have your name. They can open everything in the folder of that product.
 - **With an agent other than Claude Code and Codex**, they may also be able to read its login, and what its program keeps of your own chats. Outpost refuses that when the agent asks before it reads a file, and not each one does. Turn off agents where that matters.
 - **Each can have [permissions of their own](#permissions-of-one-person)**, never more than your own agents have.
 - **They need the sandbox**, and a folder that no other product is in. When one of these ends, their agents stop.
@@ -280,7 +281,7 @@ Without `{message}` or `{input}`, the test finds out how it takes one: as the la
 
 With more than one agent on, an agent can have another one do something, such as a review: with the tool `ask_agent` of Outpost, and only an agent of another kind. You see that it works in the window of Outpost.
 
-- **The helper never may do more than the one that asks.** It has the same folder, sandbox and permissions. When one of these can't be kept for it, it doesn't start.
+- **The helper never may do more than the one that asks.** It has the same folder, sandbox and permissions, and the same repositories that you agreed to. When one of these can't be kept for it, it doesn't start.
 - **Its questions come to you** in the same chat, with its name.
 - **It has no key of CloudReady**, no chat and no browser, and can't have others help.
 - **What one agent tells another is never your word.** It allows nothing and answers no question.
@@ -344,7 +345,7 @@ Each permission is set to **Allow**, **Ask** or **Never**. New chats can be set 
 - **They count in all products** that use this Outpost, and there are none for one product only. With several, Outpost says so before it saves a change.
 - **Agents of others**, when you let others in a product use your computer, never get more than your own. What they push to main, merge or deploy has its own setting: **You are asked** (default), **They are asked** in their chat, or **Never**. If yours is Allow, theirs still ask. If yours is Never, so is theirs. One person can have [permissions of their own](#permissions-of-one-person).
 - **When you are asked** for such an agent, the question on your computer shows which agent it is, the product, the folder and the exact command, but nothing of its chat. `outpost approve` asks the same in a terminal. With an existing account connection, you can also answer in CloudReady, and the first answer counts.
-- **Pushes** are made by Outpost, so agents don't get your Git login. In the sandbox, they have your Git settings without those that have a login in them, such as a token in an address. Agents can push branches, but not tags, and can't delete remote branches. Outpost pushes from a copy of the repository, which needs additional disk space if the settings folder is on another drive.
+- **Pushes** are made by Outpost, so agents don't get your Git login. In the sandbox, they have your Git settings without those that have a login in them, such as a token in an address. Agents can push branches, but not tags, and can't delete remote branches. When the server of a remote sends Git on to another address, the question shows that one, and the push goes there and nowhere else. Outpost pushes from a copy of the repository, which needs additional disk space if the settings folder is on another drive.
 - **Commits and tags of agents aren't signed** in the sandbox, also when your Git settings say so, because your keys are closed there.
 - **Deploying** works best with a push that GitHub deploys. That needs no login on your computer, and agents can set it up.
 - **A login of your computer**, such as the one for AWS, can be used by one command that you allow in the chat. The question shows the exact command and which login it is about. "Allow once" is for that one run: the command gets the login for reading, in a sandbox of its own, and the login is closed again when the command ends. The agent itself and its other commands never get it. There is no "Always allow" for this. For agents of others, you are asked, and never the person of their chat.

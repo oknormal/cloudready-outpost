@@ -777,6 +777,9 @@ func (t *tester) Log(format string, values ...any) {
 	t.log = append(t.log, fmt.Sprintf(format, values...))
 }
 
+func (t *tester) AskAddress(context.Context, protocol.Asked, string, string) (agents.Answer, error) {
+	return agents.Answer{}, agents.ErrNotAllowed
+}
 func (t *tester) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
 	return agents.Answer{}, agents.ErrLoginsClosed
 }

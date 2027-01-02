@@ -37,8 +37,10 @@ const (
 )
 
 // NotAllowed is the answer when a permission says Never.
-func (a *Agent) NotAllowed(what string) Verdict {
-	if a.Job.By != "" {
+func (a *Agent) NotAllowed(what string) Verdict { return notAllowed(a.Job, what) }
+
+func notAllowed(job agents.Job, what string) Verdict {
+	if job.By != "" {
 		return No(never2, what)
 	}
 	return No(never, what)

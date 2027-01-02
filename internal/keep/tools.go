@@ -104,6 +104,7 @@ func (a *Agent) check(ctx context.Context, name string, input jsontext.Value) (w
 	case "merge":
 		does, err = a.Remotes.Merge(ctx, w.Folder, w.Remote, w.Number, w.How)
 	case "fetch":
+		err = a.Remotes.MayFetch(ctx, w.Folder, w.Remote)
 	default:
 		err = fmt.Errorf("there is no tool %q", name)
 	}
@@ -147,8 +148,10 @@ func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value
 		return No("%v", err)
 	}
 	if does != nil {
-		if v := a.Permitted(ctx, does.Permission, does.Exact, does.Folder); !v.Allow {
-			return v
+		if !does.Asked {
+			if v := a.Permitted(ctx, does.Permission, does.Exact, does.Folder); !v.Allow {
+				return v
+			}
 		}
 		a.mu.Lock()
 		a.granted = append(a.granted, grantFor(does))

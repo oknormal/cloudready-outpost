@@ -165,6 +165,10 @@ func (h *host) Ask(ctx context.Context, of protocol.Asked, exact, folder string,
 	}
 }
 
+func (h *host) AskAddress(ctx context.Context, of protocol.Asked, exact, folder string) (agents.Answer, error) {
+	return h.Ask(ctx, of, exact, folder)
+}
+
 func (h *host) AskLogins(ctx context.Context, names []string, exact, folder string, why ...protocol.Why) (agents.Answer, error) {
 	if h.never != nil {
 		return agents.Answer{}, h.never

@@ -132,6 +132,9 @@ func (r *try) questions() string {
 	r.asked = nil
 	return asked
 }
+func (r *try) AskAddress(ctx context.Context, of protocol.Asked, exact, folder string) (agents.Answer, error) {
+	return r.Ask(ctx, of, exact, folder)
+}
 func (r *try) AskLogins(context.Context, []string, string, string, ...protocol.Why) (agents.Answer, error) {
 	return agents.Answer{}, errors.New("nobody is here")
 }

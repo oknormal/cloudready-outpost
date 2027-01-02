@@ -123,7 +123,7 @@ func (c *Control) neverMay(a *agent, q *request) bool {
 
 // asksWho says who answers a question.
 func (c *Control) asksWho(a *agent, q *request) protocol.To {
-	if agents.AsksRunner(a.by, c.may(a), q.message.Permission) || q.logins != nil && a.by != "" { // it is a login of who runs this computer
+	if agents.AsksRunner(a.by, c.may(a), q.message.Permission) || q.runner && a.by != "" { // it is a login of who runs this computer
 		return protocol.ToRunner
 	}
 	return protocol.ToPerson
