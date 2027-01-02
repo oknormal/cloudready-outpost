@@ -28,6 +28,28 @@ func TestProtectedUnderOtherNames(t *testing.T) {
 	}
 }
 
+type heldBox struct {
+	ahead
+	held []string
+}
+
+func (b heldBox) Held() []string { return b.held }
+
+func TestHeldUnderOtherNames(t *testing.T) {
+	p := &asker{may: settings.Defaults()}
+	a := decides(t, p)
+	config := filepath.Join(a.Job.Folder, "config")
+	put(t, config, "x")
+	a.Box = heldBox{held: []string{config}}
+	ligature := filepath.Join(a.Job.Folder, "con\ufb01g")
+	if v := a.File(t.Context(), ligature, true); v.Allow {
+		t.Errorf("held path bypassed with ligature: %+v", v)
+	}
+	if v := a.File(t.Context(), strings.ToUpper(config), true); v.Allow {
+		t.Errorf("held path bypassed with case: %+v", v)
+	}
+}
+
 // asker says yes to everything that they are asked, and may change something before that.
 type asker struct {
 	agents.Host

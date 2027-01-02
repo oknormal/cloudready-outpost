@@ -284,7 +284,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 	if repositories.In(path, Resolved(a.Keeper.Store.Folder)) {
 		return "", No("The settings of Outpost are closed for agents. When one is in your way, say which.")
 	}
-	held := a.Box != nil && slices.ContainsFunc(a.Box.Held(), func(p string) bool { return strings.EqualFold(p, path) })
+	held := a.Box != nil && slices.ContainsFunc(a.Box.Held(), func(p string) bool { return strings.EqualFold(joined.Replace(p), joined.Replace(path)) })
 	if change && (held || Protected(path, a.Job.Protect...)) {
 		return "", No("Agents can't change %s, because the person's own programs run what is in it. Tell them what you would change.", path)
 	}
