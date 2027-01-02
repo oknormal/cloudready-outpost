@@ -149,7 +149,7 @@ func Of(s control.State) State {
 	if !v.Off {
 		for _, p := range s.Settings.Products {
 			if s.Legacy || len(s.Connections) == 0 || slices.ContainsFunc(s.Connections, func(one control.ProductAccess) bool { return one.ID == p.ID && one.Active }) {
-				v.Here = append(v.Here, Place{p.ID, p.Name})
+				v.Here = append(v.Here, Place{p.ID, s.Settings.NameOf(p)})
 			}
 		}
 	}

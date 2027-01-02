@@ -101,3 +101,12 @@ func TestForget(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 }
+
+func TestTwoProductsWithTheSameName(t *testing.T) {
+	s := Settings{CommonFolder: "/srv/dev", Products: []Product{{ID: "prod_a", Name: "Shop", Folder: "/srv/shop"}, {ID: "prod_b", Name: "shop"}, {ID: "prod_c", Name: "Blog"}}}
+	for i, want := range []string{"Shop (" + Show("/srv/shop") + ")", "shop (prod_b)", "Blog"} {
+		if got := s.NameOf(s.Products[i]); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}

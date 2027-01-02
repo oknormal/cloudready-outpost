@@ -176,6 +176,9 @@ func TestTheNamesOfSeveralAgentsOfAProduct(t *testing.T) {
 		t.Error(got)
 	}
 
+	c.settings.Products = append(c.settings.Products, settings.Product{ID: "prod_2", Name: "Shop"})
+	is(other, "Claude Code in Shop (prod_2)")
+
 	c.live = []*agent{{start: "start_a", by: "Nora", whose: "person_nora"}, {start: "start_b"}}
 	is(c.live[0], "")
 	is(c.live[1], "")

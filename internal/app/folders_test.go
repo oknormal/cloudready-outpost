@@ -190,3 +190,13 @@ func TestFoldersInATerminal(t *testing.T) {
 		t.Error("there is no such product")
 	}
 }
+
+func TestProductsWithTheSameName(t *testing.T) {
+	s := settings.Settings{Products: []settings.Product{{ID: "prod_a", Name: "Shop", Folder: "/srv/a"}, {ID: "prod_b", Name: "Shop", Folder: "/srv/b"}}}
+	if _, err := productOf(s, "shop"); err == nil || !strings.Contains(err.Error(), "prod_a ("+settings.Show("/srv/a")+"), prod_b ("+settings.Show("/srv/b")+")") {
+		t.Error(err)
+	}
+	if p, err := productOf(s, "prod_b"); err != nil || p.Folder != "/srv/b" {
+		t.Error(p, err)
+	}
+}

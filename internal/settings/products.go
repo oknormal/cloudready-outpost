@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
@@ -46,6 +47,18 @@ func (s Settings) FolderOf(id string) (folder string, own bool) {
 		return p.Folder, true
 	}
 	return s.CommonFolder, false
+}
+
+// NameOf is the name of a product, with its folder when another one here has the same.
+func (s Settings) NameOf(p Product) string {
+	if !slices.ContainsFunc(s.Products, func(other Product) bool { return other.ID != p.ID && strings.EqualFold(other.Name, p.Name) }) {
+		return p.Name
+	}
+	folder, own := s.FolderOf(p.ID)
+	if !own {
+		return fmt.Sprintf("%s (%s)", p.Name, p.ID)
+	}
+	return fmt.Sprintf("%s (%s)", p.Name, Show(folder))
 }
 
 // Folders are all that agents work in, each once.

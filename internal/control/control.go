@@ -1163,7 +1163,7 @@ func (a *agent) most() protocol.Need {
 // productOf is the name of its product now. It can have another one since the agent started.
 func (c *Control) productOf(a *agent) string {
 	if p := c.settings.Product(a.product.ID); p != nil {
-		return p.Name
+		return c.settings.NameOf(*p)
 	}
 	return a.product.Name
 }

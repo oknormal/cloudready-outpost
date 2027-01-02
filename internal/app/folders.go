@@ -238,7 +238,12 @@ func productOf(s settings.Settings, name string) (*settings.Product, error) {
 	case len(found) == 1:
 		return found[0], nil
 	case len(found) > 1:
-		return nil, fmt.Errorf("there are %d products with the name %s. Choose one with: outpost folders", len(found), name)
+		var ids []string
+		for _, p := range found {
+			folder, _ := s.FolderOf(p.ID)
+			ids = append(ids, fmt.Sprintf("%s (%s)", p.ID, settings.Show(folder)))
+		}
+		return nil, fmt.Errorf("there are %d products with the name %s. Name one by its id: %s", len(found), name, strings.Join(ids, ", "))
 	case name != "":
 		return nil, fmt.Errorf("this computer isn't connected to a product %q. There are: %s", name, strings.Join(names, ", "))
 	case len(s.Products) > 0 && len(s.Common()) == 0:
