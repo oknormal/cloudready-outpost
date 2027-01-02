@@ -322,6 +322,7 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 		}
 		c.Gate = p.Gate
 	}
+	c.Careful = a.Job.Settings.Permissions.Commands != protocol.Allow || a.Job.Settings.Permissions.Commit != protocol.Allow
 	// Commands can change files too. Where the agent itself is outside of the sandbox, nothing holds them back
 	if a.Job.Settings.Permissions.Edit == protocol.Never && (c.Gate != nil || !sandbox.LimitsHere().AgentOutside) {
 		c.ReadOnly = true

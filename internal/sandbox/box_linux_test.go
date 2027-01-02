@@ -247,6 +247,7 @@ func TestWhatRunsLaterStaysAsItIs(t *testing.T) {
 // What an agent wrote with its tool for files can name a program, and git status alone would start it.
 func TestGitStartsNothingByItself(t *testing.T) {
 	_, c := computer(t)
+	c.Careful = true
 	a := start(t, c)
 	ran := c.Folder + "/ran"
 	setting := "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = tree\n\tfsmonitor = touch " + ran + ";false\n"
@@ -259,6 +260,13 @@ func TestGitStartsNothingByItself(t *testing.T) {
 	if exists(ran) {
 		t.Error("git started what a file names")
 	}
+}
+
+// As tests of many projects have it for a remote.
+func TestBareRepositories(t *testing.T) {
+	_, c := computer(t)
+	a := start(t, c)
+	a.works("git init -q --bare /tmp/x.git && git -C /tmp/x.git symbolic-ref HEAD refs/heads/other && cd /tmp/x.git && git rev-parse --git-dir")
 }
 
 // See TestSettingsWithoutLogins

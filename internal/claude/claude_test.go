@@ -786,6 +786,21 @@ func TestFilesForReading(t *testing.T) {
 	}
 }
 
+// Git starts nothing by itself when somebody decides about commands.
+func TestGitWhenCommandsAreAsked(t *testing.T) {
+	for _, c := range []struct {
+		commands, commit protocol.Permission
+		careful          bool
+	}{{protocol.Allow, protocol.Allow, false}, {protocol.Never, protocol.Allow, true}, {protocol.Allow, protocol.Ask, true}} {
+		r := computer(t, true)
+		r.job.Settings.Permissions.Commands, r.job.Settings.Permissions.Commit = c.commands, c.commit
+		r.start()
+		if got := r.run("git config safe.bareRepository; echo over"); strings.Contains(got, "explicit") != c.careful || !strings.Contains(got, "over") {
+			t.Errorf("with commands %s and commits %s: %q", c.commands, c.commit, got)
+		}
+	}
+}
+
 func TestLinksOutOfTheFolder(t *testing.T) {
 	r := computer(t, true)
 	link(t, filepath.Join(r.home, ".ssh"), filepath.Join(r.folder, "link"))

@@ -69,6 +69,9 @@ type Config struct {
 
 	// Gate says whether each command may run, on Linux and Windows: a shell or git that the agent starts waits for it. Its ctx ends when the agent stops the command
 	Gate func(context.Context, Command) Answer `json:"-"`
+	// Careful is for an agent whose commands aren't all allowed: Git takes no folder as a repository only because it looks like one, and starts no
+	// core.fsmonitor, so that "git status" runs nothing that nobody saw. It is so with a Gate too
+	Careful bool
 	// ReadOnly has the folder, and Git folders outside of it, only for reading, on Linux and Windows
 	ReadOnly bool
 

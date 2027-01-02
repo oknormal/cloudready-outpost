@@ -103,6 +103,7 @@ func newBox(c Config) (b *box, err error) {
 	if c.Folder == "" {
 		return nil, errors.New("no folder for the agent")
 	}
+	c.Careful = c.Careful || c.Gate != nil
 	if c.Start == "" {
 		c.Start = c.Folder
 	}
@@ -445,10 +446,11 @@ func answers(port int) error {
 
 // ofGitHere are settings of git that count in the sandbox, and before those of the person and of a repository.
 func (c Config) ofGitHere(home string) (env []string) {
-	set := []string{
-		"branch.autoSetupMerge=false", // otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
-		// A folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
-		"safe.bareRepository=explicit", "core.fsmonitor=false",
+	// Otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
+	set := []string{"branch.autoSetupMerge=false"}
+	// A folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
+	if c.Careful {
+		set = append(set, "safe.bareRepository=explicit", "core.fsmonitor=false")
 	}
 	// The keys for signing are closed, so each commit of somebody who signs them would fail
 	if !slices.ContainsFunc(slices.Concat(c.Open.Read, c.Open.Write), func(p string) bool {
