@@ -351,7 +351,7 @@ Each permission is set to **Allow**, **Ask** or **Never**. New chats can be set 
 - **A login of your computer**, such as the one for AWS, can be used by one command that you allow in the chat. The question shows the exact command and which login it is about. "Allow once" is for that one run: the command gets the login for reading, in a sandbox of its own, and the login is closed again when the command ends. The agent itself and its other commands never get it. There is no "Always allow" for this. For agents of others, you are asked, and never the person of their chat.
 - `outpost logins --add <path>` opens a login for deploys in all projects instead. With Ask, only the approved command can read it. With Allow, every command of an agent can.
 - To open logins only with an answer on your computer, run `outpost permissions --chat-logins never`. An agent of yours then hears that it can't get one.
-- **Claude Code settings**, hooks and plugins of your own aren't used. `CLAUDE.md` and `AGENTS.md` of the project are.
+- **Claude Code settings**, hooks and plugins of your own aren't used. `CLAUDE.md` and `AGENTS.md` of the project are, and the agent is told of its rules in `.claude/rules` and its skills.
 
 ### Production deployment refs
 

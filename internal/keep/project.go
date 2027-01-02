@@ -166,6 +166,9 @@ func InstructionsOf(folder, path string) string {
 	if info, err := root.Stat(".claude/skills"); err == nil && info.IsDir() {
 		texts = append(texts, "The project has skills in .claude/skills, which aren't loaded. When a task sounds like one of them, read its SKILL.md.")
 	}
+	if info, err := root.Stat(".claude/rules"); err == nil && info.IsDir() {
+		texts = append(texts, "The project has rules in .claude/rules, which aren't loaded. Read those without `paths:` at their top before you start, and the others when you work on a file that they name.")
+	}
 	return strings.Join(texts, "\n\n")
 }
 
@@ -179,9 +182,13 @@ func read(root *os.Root, name string) string {
 		return ""
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, largest))
+	data, err := io.ReadAll(io.LimitReader(file, largest+1))
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(strings.ToValidUTF8(string(data), ""))
+	more := ""
+	if len(data) > largest {
+		data, more = data[:largest], "\n\n(This file goes on. It is too long to have all of it here, so read the rest in it.)"
+	}
+	return strings.TrimSpace(strings.ToValidUTF8(string(data), "")) + more
 }
