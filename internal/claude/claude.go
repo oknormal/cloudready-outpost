@@ -48,7 +48,8 @@ type Runner struct {
 	Pauses []time.Duration
 	// Grace is how long something unknown has to last before the person is told, and Again how long until a usage limit is tried again.
 	Grace, Again time.Duration
-	// Steady is how long after a crash the next one counts as the first again, when it did something for the person meanwhile.
+	// Steady is how long after a crash the next one counts as the first again, when it did something for the person meanwhile. Tests also set with it
+	// until when an end means that it can't go on with its session.
 	Steady time.Duration
 }
 
@@ -123,20 +124,23 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		if errors.As(err, &failure) {
 			return err
 		}
-		if restarted && s.id == "" { // that is no crash
+		if restarted && s.id == "" && time.Since(began) < cmp.Or(r.Steady, begins) { // that is no crash
 			host.Log("It can't go on with its session, so it starts anew: %v", err)
+			resume, restarted = "", false
 		} else if again && !(s.managed != nil && s.managed.did && time.Since(began) >= cmp.Or(r.Steady, steady)) { // what ended it can be what it continues with each time
 			return &agents.Failure{Reason: protocol.Crashed, Err: err}
 		} else {
 			again = true
 			host.Log("It ended by itself, so it is started once more: %v", err)
+			if !restarted || s.id != "" { // Claude Code only says its session after the first message, and until then it is the one from before
+				resume, restarted = s.id, false
+			}
 		}
 		if turns == nil {
 			if address, err = host.NewKey(ctx); err != nil {
 				return err
 			}
 		}
-		resume, restarted = s.id, false
 	}
 }
 

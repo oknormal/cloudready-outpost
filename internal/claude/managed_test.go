@@ -154,6 +154,23 @@ func TestManagedClaudeCrashesNowAndThen(t *testing.T) {
 	}
 }
 
+// Claude Code says its session only after the first message, which can be days after Outpost started it again.
+func TestManagedClaudeCrashesBeforeAMessage(t *testing.T) {
+	r, cloud, wait := managed(t, func(r *try) { r.runner.Steady, r.job.Resume = time.Millisecond, "session-7" })
+	r.begin(map[string]any{"exit": 3})
+	r.eventually("it is started once more", func() bool { return len(r.starts()) == 2 })
+	if s := r.starts()[1]; !strings.Contains(strings.Join(s.Args, " "), "--resume session-7") {
+		t.Errorf("%+v", s.Args)
+	}
+	cloud.Say("Go on")
+	wait(`"state":"started"`)
+	if said := r.file("heard"); !strings.Contains(said, "Outpost started you again") || !strings.Contains(said, "Go on") {
+		t.Error(said)
+	}
+	r.ended(map[string]any{"result": "I know what we did"})
+	wait("I know what we did")
+}
+
 // Programs in JavaScript cut a text between the two halves of an emoji, and write the half that is left.
 func TestManagedClaudeWithHalfAnEmoji(t *testing.T) {
 	r, cloud, wait := managed(t)
