@@ -63,7 +63,7 @@ type Settings struct {
 	Browser Browser `json:"browser,omitzero"`
 	// ChatLogins is Ask when an answer in a chat can open a login for deploying, and Never when only an answer at this computer can.
 	ChatLogins protocol.Permission `json:"chatLogins"`
-	// Websites are what agents reach with "Only these websites", as filter.Entry gives them. CloudReady isn't told.
+	// Websites are what agents reach with "Only these websites", as filter.Entry gives them. Outpost doesn't tell CloudReady.
 	Websites []string `json:"websites"`
 	// AgentLimit is how many agents can be there at the same time, those of others with them.
 	AgentLimit int `json:"agentLimit"`

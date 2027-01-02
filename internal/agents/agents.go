@@ -126,6 +126,26 @@ func AsksRunner(by string, s settings.Settings, of protocol.Asked) bool {
 	return by != "" && (of == protocol.AskedPushMain && s.OthersPushMain == protocol.AskRunner || of == protocol.AskedDeploy && s.OthersDeploy == protocol.AskRunner)
 }
 
+// SeesSettings says whether an agent can look at the settings of this computer and propose others. Only one of the person who runs it can, in its own chat. helps is for one that
+// does something for another agent: nobody could have asked it there.
+func SeesSettings(by, helps string, way settings.Way) bool {
+	return by == "" && helps == "" && way != settings.WayReplies
+}
+
+// Proposing is a Host through which an agent can look at the settings and propose others. It asks SeesSettings by itself. That of a test has none to look at.
+type Proposing interface {
+	// Settings are those of this computer, for an agent to read. They have nothing about other people, and no path of a login or of another product.
+	Settings() (string, error)
+	// Propose asks the person at this computer whether to change them, and gives the id with which Wait waits for the answer. Only a press there changes
+	// something. The question stays when the turn of the agent ends. An error is for the agent to read, and nobody was asked then.
+	Propose(all []settings.Wanted) (id string, err error)
+	// Wait gives what came of it, for the agent to read, or nothing when ctx ended first. Once it comes back early, with unseen, because nothing at this
+	// computer could show the question.
+	Wait(ctx context.Context, id string) (said string, unseen bool, err error)
+	// Proposed is what came of a proposal when nobody waits for it, once, or nothing. The agent gets it with its next message.
+	Proposed() string
+}
+
 // Host is what an agent needs from Outpost while it runs.
 type Host interface {
 	// Running says that the agent is there now, and which session it is in, for the Resume of a later Job. It comes each time that the agent began.
