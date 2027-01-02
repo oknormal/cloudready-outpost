@@ -360,6 +360,19 @@ func TestTakesOverTheSettingsOfBefore(t *testing.T) {
 	}
 }
 
+func TestBrokenSettingsAreNeverTheDefaults(t *testing.T) {
+	for _, text := range []string{"", "null", "[]", "1", `"on"`, `{"version":`} {
+		s := store(t)
+		written(t, s, text)
+		if found, err := s.Load(); err == nil || !strings.Contains(err.Error(), "are broken") {
+			t.Errorf("%q: %+v, %v", text, found, err)
+		}
+		if _, err := s.Change(func(*Settings) error { return nil }); err == nil {
+			t.Errorf("%q was written over", text)
+		}
+	}
+}
+
 func TestTheLaterNamesCount(t *testing.T) {
 	one, two := filepath.ToSlash(t.TempDir()), filepath.ToSlash(t.TempDir())
 	for _, version := range []string{"2", "3", "4"} {

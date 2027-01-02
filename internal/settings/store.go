@@ -144,6 +144,9 @@ func (s Store) load() (found Settings, old earlier, err error) {
 	if err = json.Unmarshal(data, &in, json.RejectUnknownMembers(true)); err == nil {
 		err = json.Unmarshal(data, &names)
 	}
+	if err == nil && in.Settings == nil { // it only says null
+		err = errors.New("there is nothing in it")
+	}
 	if err == nil {
 		found = *in.Settings
 		if _, both := names["agentLimit"]; !both && in.MostAgents != nil {
