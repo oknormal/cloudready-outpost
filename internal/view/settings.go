@@ -74,7 +74,7 @@ type Restart struct {
 
 const (
 	forAll   = "Agents that run get a change when you restart them"
-	forCards = "What uses the graphics card can reach its driver, a large part of the system that the sandbox doesn’t protect"
+	forCards = settings.Cards
 	// mostUsers is how many of them are listed, for the same reason as mostAsks. The command line knows all.
 	mostUsers = 300
 )
@@ -189,8 +189,7 @@ func settingsOf(s control.State) Settings {
 	if s.Sandbox == protocol.SandboxOff {
 		v.Sandbox.Notes = []string{"Your agents can work and push in every project on this computer. Your permissions count there too"}
 	}
-	shared := slices.ContainsFunc(s.Settings.Products, func(p settings.Product) bool { return p.Others == protocol.Yes })
-	shared = shared && (s.Legacy || len(s.Connections) == 0) || slices.ContainsFunc(s.Connections, func(p control.ProductAccess) bool { return p.Allowed })
+	shared := s.Shared()
 	for _, c := range settings.Choices {
 		now, c := c.Get(s.Settings), c.With(s.Sandbox)
 		one := settingOf(c)

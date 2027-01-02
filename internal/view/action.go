@@ -164,6 +164,13 @@ func (h Hands) do(a Action) error {
 		if a.Value != Yes && a.Value != No {
 			return fmt.Errorf("%q isn't an answer", a.Value)
 		}
+		if control.IsProposal(a.ID) {
+			found, err := c.AnswerProposal(a.ID, a.Value == Yes, h.Where)
+			if err != nil {
+				return err
+			}
+			return there(found)
+		}
 		return there(c.Answer(a.ID, a.Value == Yes) || c.Decide(a.ID, a.Value == Yes))
 	case Migrate:
 		return there(c.Migrate(a.ID))

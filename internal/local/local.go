@@ -29,6 +29,8 @@ const (
 	Answer  = "answer"
 	// Seen takes an agent that didn't come back off the list.
 	Seen = "seen"
+	// AnswerProposal is for what an agent of the person wants to change in the settings.
+	AnswerProposal = "propose-answer"
 	// Connect and Leave are the answers to one of State.Open. Leave also disconnects a product that is connected, in either way.
 	Connect = "connect"
 	Leave   = "leave"
@@ -69,7 +71,7 @@ const (
 
 type asks struct {
 	Do    string `json:"do"`
-	About string `json:"about"` // the start for Decide and StopAgent, the request for Answer, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, the code for Pair, the product for Upgrade and Allow, the hash for Migrate, and the test or the pairing for the others
+	About string `json:"about"` // the start for Decide and StopAgent, the request for Answer, the id for AnswerProposal, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, the code for Pair, the product for Upgrade and Allow, the hash for Migrate, and the test or the pairing for the others
 	Yes   bool   `json:"yes"`   // for Test, that it is turned on when it works
 	// Kind is for a Test of one that isn't known yet.
 	Kind *settings.Kind `json:"kind"`
@@ -101,7 +103,7 @@ type Said struct {
 	State control.State `json:"state"`
 	// Done says that it still waited for the decision, or that the agent for Migrate is still there.
 	Done bool `json:"done"`
-	// Failed is why it didn't work, for Restart, Connect, Leave, Allow, all that moves projects, all about a test, and the begin of a pairing.
+	// Failed is why it didn't work, for Restart, AnswerProposal, Connect, Leave, Allow, all that moves projects, all about a test, and the begin of a pairing.
 	Failed string `json:"failed"`
 	// Reasons are what was in the way, when nothing was moved because of something that the person can change.
 	Reasons []string `json:"reasons"`
@@ -177,7 +179,7 @@ func serve(line net.Conn, r Running) {
 	case Restart:
 		_, err := c.Restart("in a terminal")
 		said.Failed = failed(err)
-	case Decide, Answer, Seen:
+	case Decide, Answer, Seen, AnswerProposal:
 		if c.OfAgent(peer(line)) { // only a person can answer
 			return
 		}
@@ -186,6 +188,10 @@ func serve(line net.Conn, r Running) {
 			said.Done = c.Answer(asked.About, asked.Yes)
 		case Seen:
 			said.Done = c.Seen(asked.About)
+		case AnswerProposal:
+			var err error
+			said.Done, err = c.AnswerProposal(asked.About, asked.Yes, "in a terminal")
+			said.Failed = failed(err)
 		default:
 			said.Done = c.Decide(asked.About, asked.Yes)
 		}

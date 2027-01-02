@@ -330,6 +330,14 @@ func agent(a control.Agent) (Agent, bool) {
 	default:
 		is(Quiet, "waiting", "Waits for you to write")
 	}
+	if p := a.Proposes; p != nil && !a.Restarting { // whatever else it does meanwhile
+		q := p.Question("this chat")
+		one.Questions = append(one.Questions, Question{ID: p.ID, Title: q.Title, Text: p.About("this chat"), Exact: p.Exact(), Yes: q.Yes, No: q.No})
+		if !needs {
+			needs = true
+			is(Bad, "asks you", "Asks you something")
+		}
+	}
 	return one, needs
 }
 

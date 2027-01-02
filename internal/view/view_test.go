@@ -145,6 +145,33 @@ func TestQuestions(t *testing.T) {
 	}
 }
 
+func TestAProposalOfAnAgent(t *testing.T) {
+	p := &control.Proposal{ID: "proposal_x", Lines: []string{"Websites that agents may reach: add a.example", "Websites that agents may reach: add b.example"}, Means: "Agents can do more after this. "}
+	want := Question{ID: "proposal_x", Title: "Change settings of Outpost?", Text: "Your agent in this chat asks for it. Agents can do more after this. Press Change only if you asked for it.",
+		Exact: "Websites that agents may reach: add a.example\nWebsites that agents may reach: add b.example", Yes: "Change", No: "Don’t change"}
+	for _, c := range []struct {
+		change func(*control.Agent)
+		short  string
+		asks   bool
+	}{
+		{func(a *control.Agent) {}, "asks you", true},
+		{func(a *control.Agent) { a.Working = true }, "asks you", true},
+		{func(a *control.Agent) { a.Asks = 1 }, "needs you", true}, // what it needs in the chat is said all the same
+		{func(a *control.Agent) { a.Restarting = true }, "", false},
+	} {
+		one, needs := agent(runs("a", "Shop", func(a *control.Agent) { a.Proposes = p; c.change(a) }))
+		if !c.asks {
+			if len(one.Questions) != 0 {
+				t.Errorf("%+v", one)
+			}
+			continue
+		}
+		if !needs || one.Short != c.short || len(one.Questions) != 1 || one.Questions[0] != want {
+			t.Errorf("%v %+v", needs, one)
+		}
+	}
+}
+
 func TestTrouble(t *testing.T) {
 	at := func(change func(*control.State)) State { s := state(); change(&s); return Of(s) }
 	for _, c := range []struct {

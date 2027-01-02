@@ -392,6 +392,59 @@ func TestApproveTakesALostAgentOffTheList(t *testing.T) {
 	has(t, r.must("approve"), "Nothing waits for you")
 }
 
+func TestApproveWhatAnAgentProposes(t *testing.T) {
+	r := set(t)
+	r.person.Answers <- ask.Yes
+	if _, err := r.install(); err != nil {
+		t.Fatal(err)
+	}
+	r.server.Connected(1)
+	r.must("agents", "on", "claude-code")
+	r.server.Send(protocol.Start{Start: "start_1", Chat: "chat_1", Name: "Gift wrapping", Product: fake.Product, Key: fake.Key, Lasts: 600_000})
+	host := r.Runner.(*fake.Runner).Agent(t, 1).Host.(agents.Proposing)
+	proposes := func(value string) string {
+		t.Helper()
+		id, err := host.Propose([]settings.Wanted{{Setting: "deploy", Value: value}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		has(t, r.must("status"), "asks you something. Run: outpost approve")
+		return id
+	}
+	deploy := func() protocol.Permission {
+		s, _ := r.Store.Load()
+		return s.Permissions.Deploy
+	}
+	id, was := proposes("never"), deploy()
+	if _, err := r.do("approve"); err == nil || deploy() != was {
+		t.Error("approved without a terminal")
+	}
+	shown := &bytes.Buffer{}
+	r.Terminal = ask.Terminal{Open: func() (io.ReadWriteCloser, error) {
+		return struct {
+			io.Reader
+			io.Writer
+			io.Closer
+		}{strings.NewReader("change\n"), shown, io.NopCloser(nil)}, nil
+	}}
+	has(t, r.must("approve"), "Changed.")
+	if deploy() != protocol.Never {
+		t.Error(deploy())
+	}
+	has(t, shown.String(), "Change settings of Outpost?", "Your agent in “Gift wrapping” (", "Say Change only if you asked for it.", "> Deploy or publish: Ask → Never")
+	if said, _, err := host.Wait(t.Context(), id); err != nil || !strings.Contains(said, "The person changed it") {
+		t.Error(said, err)
+	}
+	has(t, r.must("approve"), "Nothing waits for you")
+
+	proposes("ask")
+	r.Terminal = typing("don't change\n")
+	has(t, r.must("approve"), "Nothing was changed.")
+	if deploy() != protocol.Never {
+		t.Error(deploy())
+	}
+}
+
 func TestWhatTheSandboxLacks(t *testing.T) {
 	if noSandbox() {
 		t.Skip("there is no sandbox here")

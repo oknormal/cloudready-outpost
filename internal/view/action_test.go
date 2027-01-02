@@ -186,6 +186,36 @@ func TestWhatIsPressed(t *testing.T) {
 	cant(Action{Do: AddSite, ID: "evil.example"}) // it wasn't refused to anyone
 	cant(Action{Do: Migrate, ID: strings.Repeat("a", 64)})
 	cant(Action{Do: "run", Value: "rm"})
+	// What an agent proposes, with a press in the window or in the menu
+	var host agents.Proposing
+	for n := range 3 {
+		if a := runner.Agent(t, n+4); a.Job.Start == "start_1" {
+			host = a.Host.(agents.Proposing)
+		}
+	}
+	proposed := func(value string) string {
+		t.Helper()
+		id, err := host.Propose([]settings.Wanted{{Setting: "push-main", Value: value}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if needs := Of(c.Look()).Needs; len(needs) != 1 || len(needs[0].Questions) != 1 || needs[0].Questions[0].ID != id {
+			t.Fatalf("%+v", needs)
+		}
+		return id
+	}
+	first := proposed("allow")
+	cant(Action{Do: Answer, ID: first, Value: "maybe"})
+	must(Action{Do: Answer, ID: first, Value: Yes})
+	cant(Action{Do: Answer, ID: first, Value: Yes})
+	if s, _ := store.Load(); s.Permissions.PushMain != protocol.Allow {
+		t.Errorf("%+v", s.Permissions)
+	}
+	must(Action{Do: Answer, ID: proposed("ask"), Value: No})
+	if s, _ := store.Load(); s.Permissions.PushMain != protocol.Allow {
+		t.Errorf("%+v", s.Permissions)
+	}
+
 	must(Action{Do: StopAll})
 	fake.Eventually(t, "all stopped", func() bool { return len(c.Look().Agents) == 0 })
 	must(Action{Do: Quit})

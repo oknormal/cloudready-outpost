@@ -128,7 +128,7 @@ func commands() []command {
 		{"prompt", "Show what Outpost tells every agent here first. Your part of it is changed in CloudReady", App.prompt},
 		{"websites", "Show the websites for \"Only these websites\", or change them, such as: websites --add example.com", App.websites},
 		{"logins", "Show the logins that agents may read for deploying, or change them, such as: logins --add ~/.aws", App.logins},
-		{"approve", "Answer what waits for you: new chats, what agents of others want to push or deploy, agents that need more memory, and agents that didn't come back", App.approve},
+		{"approve", "Answer what waits for you: new chats, what agents of others want to push or deploy, agents that need more memory, agents that didn't come back, and settings that an agent proposes", App.approve},
 		{"migrate", "Show your agents in terminals, or move one to Outpost, such as: migrate 1", App.migrate},
 		{"status", "Show the connection, the agents and the settings", App.status},
 		{"update", "Install a newer version now, or change whether Outpost does that by itself, such as: update --by-itself on", App.update},
@@ -959,6 +959,21 @@ func (a App) approve(ctx context.Context, arguments []string) error {
 			fmt.Fprintln(a.Out, "That isn't on the list any more.")
 		}
 	}
+	for _, one := range said.State.Agents { // last, so that an answer for something else never comes to one
+		if one.Proposes == nil {
+			continue
+		}
+		waiting++
+		chat := "a chat without a name"
+		if one.Name != "" {
+			chat = "“" + protocol.OneLine(one.Name, 60) + "”"
+		}
+		question := one.Proposes.Question(chat + " (" + one.Product + ")")
+		question.Text = strings.Replace(question.Text, "Press Change", "Say Change", 1) // nothing can be pressed here
+		if err := a.answer(ctx, question, local.AnswerProposal, one.Proposes.ID); err != nil {
+			return err
+		}
+	}
 	if waiting == 0 {
 		fmt.Fprintln(a.Out, "Nothing waits for you.")
 	}
@@ -981,8 +996,16 @@ func (a App) answer(ctx context.Context, question ask.Question, do, about string
 	if err != nil {
 		return err
 	}
-	if !done.Done {
+	switch {
+	case !done.Done:
 		fmt.Fprintln(a.Out, "That doesn't wait any more.")
+	case do == local.AnswerProposal && done.Failed != "":
+		return errors.New(done.Failed)
+	case do == local.AnswerProposal && answer == ask.Yes:
+		fmt.Fprintln(a.Out, "Changed.")
+		a.sayEarlier(done.State)
+	case do == local.AnswerProposal:
+		fmt.Fprintln(a.Out, "Nothing was changed.")
 	}
 	return nil
 }
@@ -1059,7 +1082,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 				state = "waits for you. Run: outpost approve"
 			} else if one.Restarting {
 				state = "restarting"
-			} else if len(one.Yours) > 0 {
+			} else if len(one.Yours) > 0 || one.Proposes != nil {
 				state = "asks you something. Run: outpost approve"
 			} else if one.By != "" && (one.Asks > 0 || one.Needs != "" && one.Needs != protocol.UsageLimit) {
 				state = "waits for an answer"
