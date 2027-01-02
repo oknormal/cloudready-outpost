@@ -7,9 +7,26 @@ package psec
 
 import (
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 )
+
+// ErrNone says that this Windows doesn't have the sandbox. With any other error it has one, and that doesn't work.
+var ErrNone = errors.New("this Windows doesn't have the sandbox yet")
+
+// answered makes an error of the code that a function of Windows gave.
+func answered(function string, code uint32) error {
+	switch code {
+	case 0x80004001, 0x80070032, 0x80070078: // Not implemented, not supported, and not implemented again: Windows has the function, and nothing behind it
+		return fmt.Errorf("%w: %s gave %#x", ErrNone, function, code)
+	}
+	if int32(code) < 0 {
+		return fmt.Errorf("%s gave %#x", function, code)
+	}
+	return nil
+}
 
 // Spec says what is open. The zero value opens nothing but what Windows opens for every such sandbox.
 type Spec struct {

@@ -52,15 +52,17 @@ type plan struct {
 }
 
 // Supported says whether this Windows has the sandbox: Windows 11 does from version 24H2 on, and Windows Server doesn't. It can still lack
-// something: see Problems.
+// something, or not work: see Problems. Agents start without it only where there is none.
 func Supported() bool {
 	_, _, err := psec.Supported()
-	return err == nil
+	return !errors.Is(err, psec.ErrNone)
 }
 
 func New(c Config) (Box, error) {
-	if _, _, err := psec.Supported(); err != nil {
+	if _, _, err := psec.Supported(); errors.Is(err, psec.ErrNone) {
 		return nil, fmt.Errorf("%w: %w", ErrNone, err)
+	} else if err != nil {
+		return nil, fmt.Errorf("the sandbox of Windows doesn't work: %w", err)
 	}
 	if c.Local != 0 {
 		return nil, errors.New("the sandbox of Windows can't open a server of this computer to agents, such as a CloudReady that runs here. " +
@@ -486,11 +488,13 @@ func (b *box) keep(name string, l lent) error {
 
 // Problems says what is missing for a sandbox. It tries one, because the number of a version says little about what works in it.
 func Problems(ctx context.Context) []Problem {
-	if _, _, err := psec.Supported(); err != nil {
-		return []Problem{{What: "This Windows has no sandbox for agents. It needs Windows 11, version 24H2 or later, with the updates of October 2026 or later"}}
-	}
 	failed := func(err error) []Problem {
 		return []Problem{{What: "The sandbox of Windows doesn't work: " + err.Error()}}
+	}
+	if _, _, err := psec.Supported(); errors.Is(err, psec.ErrNone) {
+		return []Problem{{What: "This Windows has no sandbox for agents. It needs Windows 11, version 24H2 or later, with the updates of October 2026 or later"}}
+	} else if err != nil {
+		return failed(err)
 	}
 	dir, err := os.MkdirTemp("", "cloudready-outpost-")
 	if err != nil {

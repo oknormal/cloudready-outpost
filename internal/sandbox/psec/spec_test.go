@@ -2,8 +2,25 @@ package psec
 
 import (
 	"encoding/binary"
+	"errors"
+	"strings"
 	"testing"
 )
+
+// An agent starts without the sandbox where Windows has none, and not because a call failed once.
+func TestAnswered(t *testing.T) {
+	for code, want := range map[uint32]string{0: "", 1: "", 0x80004001: "none", 0x80070032: "none", 0x80070078: "none", 0x80070005: "broken", 0x80004005: "broken", 0x8007000e: "broken", 0xc0000001: "broken"} {
+		got, err := "", answered("Ask", code)
+		if errors.Is(err, ErrNone) {
+			got = "none"
+		} else if err != nil {
+			got = "broken"
+		}
+		if got != want || err != nil && !strings.Contains(err.Error(), "Ask gave 0x") {
+			t.Errorf("%#x is %q and not %q: %v", code, got, want, err)
+		}
+	}
+}
 
 // reader follows a FlatBuffer as Windows does.
 type reader []byte

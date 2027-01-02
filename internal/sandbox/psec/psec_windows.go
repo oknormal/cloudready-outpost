@@ -43,22 +43,26 @@ func system(name string) string {
 // What Windows can do, as in Supported.
 const CanDeny = 1
 
-// Supported says which version of the sandbox this Windows has, and what it can do.
+// Supported says which version of the sandbox this Windows has, and what it can do. Only ErrNone says that it has none.
 func Supported() (minor uint16, flags uint64, err error) {
 	for _, p := range []*syscall.LazyProc{create, support, closing} {
 		if err := p.Find(); err != nil {
-			return 0, 0, errors.New("this Windows doesn't have the sandbox yet")
+			return 0, 0, ErrNone
 		}
 	}
-	if r, _, _ := support.Call(uintptr(unsafe.Pointer(&flags))); int32(r) < 0 {
-		return 0, 0, fmt.Errorf("QueryProcessSecurityEnvironmentSupport: %#x", uint32(r))
+	r, _, _ := support.Call(uintptr(unsafe.Pointer(&flags)))
+	if err := answered("QueryProcessSecurityEnvironmentSupport", uint32(r)); err != nil {
+		return 0, 0, err
 	}
 	if version.Find() == nil {
 		var available byte
 		var m uint32
 		r, _, _ := version.Call(1, uintptr(unsafe.Pointer(&available)), uintptr(unsafe.Pointer(&m)))
-		if int32(r) < 0 || available == 0 {
-			return 0, 0, fmt.Errorf("version 1 of the sandbox isn't there: %#x", uint32(r))
+		if err := answered("IsProcessSecurityEnvironmentVersionSupported", uint32(r)); err != nil {
+			return 0, 0, err
+		}
+		if available == 0 {
+			return 0, 0, fmt.Errorf("%w: it has no version 1", ErrNone)
 		}
 		minor = uint16(m)
 	}
