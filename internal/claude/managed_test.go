@@ -64,6 +64,23 @@ func TestManagedClaudeDeliversPromptsAndReportsNativeTurns(t *testing.T) {
 	}
 }
 
+func TestManagedClaudeAfterAFailedTurn(t *testing.T) {
+	r, cloud, wait := managed(t)
+	cloud.Say("First prompt")
+	wait(`"state":"started","delivery":"delivery-1"`)
+	r.ended(map[string]any{"is_error": true, "result": "API Error: 500"})
+	wait(`"state":"failed"`)
+	r.wantNeeds("+turn-failed")
+	cloud.Say("Again, please")
+	wait(`"state":"started","delivery":"delivery-2"`)
+	if r.needed() != "+turn-failed" {
+		t.Error("that it began says nothing about the message:", r.needed())
+	}
+	r.ended(map[string]any{"result": "All done"})
+	wait("All done")
+	r.wantNeeds("+turn-failed -turn-failed")
+}
+
 // Programs in JavaScript cut a text between the two halves of an emoji, and write the half that is left.
 func TestManagedClaudeWithHalfAnEmoji(t *testing.T) {
 	r, cloud, wait := managed(t)

@@ -660,6 +660,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 				later = time.Time{} // whatever ended this turn, it wasn't the limit
 				s.fine(protocol.UsageLimit)
 				if s.managed != nil {
+					if !m.IsError && !kept { // Outpost said its answer in the chat when it didn't do that itself
+						s.fine(protocol.TurnFailed)
+					}
 					if text := s.tells(); kept && text != "Call listen again." {
 						if err := s.managedText(text); err != nil {
 							return err
