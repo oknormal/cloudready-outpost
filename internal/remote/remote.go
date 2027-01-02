@@ -847,7 +847,7 @@ func (r *Remotes) Merge(ctx context.Context, path, name string, number int, how 
 		return nil, err
 	}
 	if find("gh") == "" {
-		return nil, errors.New("GitHub's program \"gh\" isn't installed on this computer, so the person has to merge it")
+		return nil, errors.New("GitHub's program \"gh\" isn't installed on this computer, so it has to be merged elsewhere")
 	}
 	if err := r.allow(ctx, a.push, &use{permission: protocol.AskedPullRequest, folder: f.path, exact: func(string) string {
 		return quoted([]string{"gh", "pr", "view", fmt.Sprint(number), "--repo", repository})
