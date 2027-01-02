@@ -102,6 +102,7 @@ type Control struct {
 	// The agents that this computer has, and what is known about each, by its id.
 	kinds       []settings.Kind
 	doing       map[string]doing
+	late        map[string]int // those that couldn't read their login right after the start, and how often looksLater looked since
 	versions    map[string]string
 	saidKinds   []protocol.Kind // as CloudReady knows them
 	relook      chan struct{}   // has room for one

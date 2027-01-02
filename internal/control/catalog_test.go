@@ -2,13 +2,16 @@ package control
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/journal"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -417,4 +420,65 @@ func TestValidateChoiceMatchesRequestedFieldsAndSupportsModelOnly(t *testing.T) 
 	if check(protocol.RoleChoice{}, protocol.Runtime{State: "verified"}) {
 		t.Fatal("empty choice with neither model nor effort must fail")
 	}
+}
+
+// keyring is an agent with its login in one that can be closed.
+type keyring struct {
+	agents.None
+	open  atomic.Bool
+	tries atomic.Int32
+}
+
+func (r *keyring) Discover(context.Context, agents.Job, agents.Host) (protocol.Inventory, error) {
+	r.tries.Add(1)
+	if !r.open.Load() {
+		return protocol.Inventory{}, errors.New("nobody is logged in")
+	}
+	return protocol.Inventory{}, nil
+}
+
+func TestALoginThatCanOnlyBeReadLater(t *testing.T) {
+	runner := &keyring{}
+	c := accountCatalogControl(t, runner)
+	c.doing, c.versions, c.changed, c.status = map[string]doing{}, map[string]string{}, make(chan struct{}), link.Status{State: link.Connecting}
+	c.config.Look, c.config.Journal = func(context.Context, settings.Kind) (string, error) { return "", nil }, journal.Open(filepath.Join(t.TempDir(), "log"))
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.kinds[0].Command, c.kinds[0].Tested = []string{program}, &settings.Tested{}
+	fails := func(after time.Duration) {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.began = time.Now().Add(-after)
+		c.came(&agent{kind: c.kinds[0]}, &agents.Failure{Reason: protocol.NotLoggedIn})
+	}
+	looks := func(after time.Duration, tries int32, want protocol.KindState) {
+		t.Helper()
+		c.mu.Lock()
+		c.began = time.Now().Add(-after)
+		c.mu.Unlock()
+		for range 2 {
+			c.looksAt(t.Context(), c.kinds[0])
+			c.working.Wait()
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if is := c.stateOf("codex"); runner.tries.Load() != tries || is != want {
+			t.Errorf("after %s it is %s, with %d tries", after, is, runner.tries.Load())
+		}
+	}
+	fails(10 * time.Second)
+	looks(30*time.Second, 0, protocol.NeedsLogin)
+	looks(2*time.Minute, 1, protocol.NeedsLogin)
+	runner.open.Store(true)
+	looks(4*time.Minute, 1, protocol.NeedsLogin)
+	looks(6*time.Minute, 2, protocol.Ready)
+
+	c.late = nil
+	fails(time.Hour) // somebody logged out
+	looks(2*time.Hour, 2, protocol.NeedsLogin)
+	c.kinds[0].Tested = nil // nobody has logged in yet
+	fails(10 * time.Second)
+	looks(2*time.Hour, 2, protocol.NeedsLogin)
 }

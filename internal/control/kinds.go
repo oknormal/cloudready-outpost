@@ -110,6 +110,13 @@ func (c *Control) came(a *agent, failure *agents.Failure) {
 	switch failure.Reason {
 	case protocol.NotLoggedIn:
 		c.is(a.kind.ID, doing{state: protocol.NeedsLogin, mark: mark(a.kind)})
+		worked := a.kind.Tested != nil || a.kind.Way == settings.WayOwn
+		if _, has := c.late[a.kind.ID]; !has && worked && time.Since(c.began) < 10*time.Minute {
+			if c.late == nil {
+				c.late = map[string]int{}
+			}
+			c.late[a.kind.ID] = 0
+		}
 	case protocol.NotInstalled, protocol.Outdated:
 		c.is(a.kind.ID, doing{state: protocol.CantStart})
 	case protocol.Limit:
@@ -175,6 +182,7 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 		c.is(k.ID, doing{state: protocol.CantStart})
 	case was == protocol.AtLimit:
 	case before != "" && before == mark(k): // this look can't see it. A turn or a test says it, or somebody logged in or updated it
+		c.looksLater(k)
 	default:
 		c.is(k.ID, doing{})
 	}
@@ -186,6 +194,32 @@ func (c *Control) looksAt(ctx context.Context, k settings.Kind) bool {
 	}
 	c.tellKinds() // a limit can be over
 	return now == protocol.Ready
+}
+
+// later is when looksLater does that, from the start of Outpost on. The last time is for agents that do without a keyring for an hour after it was closed once.
+var later = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, 70 * time.Minute}
+
+// looksLater starts an agent that couldn't read its login right after Outpost started, to see whether it can now: a keyring is closed until somebody types their
+// password. It does that only a few times, because some agents open a page to log in.
+func (c *Control) looksLater(k settings.Kind) {
+	n, late := c.late[k.ID]
+	d, can := c.config.Runner.(agents.Discoverer)
+	if !late || !can || n == len(later) || time.Since(c.began) < later[n] {
+		return
+	}
+	c.late[k.ID]++
+	c.probe(k, false, true, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
+		err := ctx.Err()
+		if err == nil {
+			_, err = d.Discover(ctx, job, h)
+		}
+		return func(current bool) {
+			if err == nil && current {
+				c.log("%s can read its login now", k.Name)
+				c.is(k.ID, doing{})
+			}
+		}
+	})
 }
 
 // kindFor is the agent that a Start is about, or why it can't be that one. `by` is whose it is, when that is someone else.

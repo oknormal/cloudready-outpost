@@ -277,7 +277,7 @@ func (c *Control) discoverOne(p *catalogScope, id, request string, now time.Time
 	}
 	o := &observation{stamp: stamp, state: state, at: now, result: protocol.Catalog{Stamp: stamp, Agent: id, Generation: generation}, waiting: map[*catalogScope][]string{p: {request}}}
 	c.observations[id] = o
-	c.probe(*k, false, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
+	c.probe(*k, false, false, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
 		result := o.result
 		result.Status, result.Why = "failed", "The agent could not report its models. Check its installation and sign-in."
 		if d, ok := c.config.Runner.(agents.Discoverer); ok && ctx.Err() == nil {
@@ -345,7 +345,7 @@ func (c *Control) validateChoice(p *catalogScope, m protocol.ValidateChoice) {
 		return
 	}
 	p.checks[m.Request] = true
-	c.probe(*k, true, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
+	c.probe(*k, true, false, func(ctx context.Context, job agents.Job, h probeHost) func(bool) {
 		result := protocol.Validated{Stamp: kindStamp(job.Kind), Request: m.Request, Agent: m.Agent, Role: m.Role, Why: "The agent could not confirm this model and effort. Check the selected release and your sign-in."}
 		if v, ok := c.config.Runner.(agents.Verifier); ok && ctx.Err() == nil {
 			job.Policy, job.Role, job.Preflight = m.Policy, m.Role, true
@@ -402,7 +402,7 @@ func runtimeConfirmsChoice(m protocol.ValidateChoice, r protocol.Runtime) bool {
 	return true
 }
 
-func (c *Control) probe(kind settings.Kind, validation bool, run func(context.Context, agents.Job, probeHost) func(bool)) {
+func (c *Control) probe(kind settings.Kind, validation, loggedOut bool, run func(context.Context, agents.Job, probeHost) func(bool)) {
 	if c.probes == nil {
 		c.probes = make(chan struct{}, 2)
 	}
@@ -426,7 +426,7 @@ func (c *Control) probe(kind settings.Kind, validation bool, run func(context.Co
 			defer func() { <-slots }()
 		case <-ctx.Done():
 		}
-		if state == protocol.NeedsLogin || state == protocol.CantStart || agents.Keeps(kind, s, box, "") != nil {
+		if state == protocol.NeedsLogin && !loggedOut || state == protocol.CantStart || agents.Keeps(kind, s, box, "") != nil {
 			cancel()
 		}
 		if kind.Way != settings.WayOwn {
