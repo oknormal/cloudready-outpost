@@ -214,6 +214,9 @@ func newBox(c Config) (b *box, err error) {
 	b.env = append(append(b.env, c.Env...), c.Open.Env...)
 	b.EnvPass = names(slices.Concat(c.Env, c.Open.Env))
 	b.EnvOnly = names(c.AgentEnv)
+	if c.Own != nil && c.Way == nil { // The filter of the agent is closed to commands, so with its address they wouldn't even reach their own servers
+		b.EnvOnly = append(b.EnvOnly, names(proxy(0, ""))...)
+	}
 	return b, nil
 }
 

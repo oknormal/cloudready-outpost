@@ -147,6 +147,24 @@ type dead struct{}
 
 func (dead) Serve(net.Listener) error { return nil }
 
+// Without internet, a command still reaches what the agent started.
+func TestOwnServersWithoutInternet(t *testing.T) {
+	_, c := computer(t)
+	c.Internet = Never
+	_, c.Own = filter.ForAgent(func(string) bool { return false }, []string{"example.org"}, "https://example.net", nil)
+	a := start(t, c)
+	if got, _ := a.do("agent", "sh|-c|true; env"); strings.Contains(strings.ToLower(got), "_proxy=") {
+		t.Error("a command has the address of a filter that is closed to it:", got)
+	}
+	if got, _ := a.do("agent", "python3|-c|import os; print(os.environ['HTTPS_PROXY'])"); !strings.HasPrefix(got, "http://127.0.0.1:") {
+		t.Error("the agent itself has", got)
+	}
+	a.works("python3 -m http.server 3123 >/dev/null 2>&1 &")
+	if got := a.works("curl -sS -m 30 --retry 30 --retry-connrefused --retry-delay 1 http://localhost:3123/code"); got != "ours" {
+		t.Error(got)
+	}
+}
+
 func TestNoAgentWithoutAFilter(t *testing.T) {
 	_, c := computer(t)
 	c.Internet = Listed
