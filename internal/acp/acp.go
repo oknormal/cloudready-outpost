@@ -78,6 +78,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 	defer place.End()
 	its := &talks{chat: chat.New(host, job.Address, r.Version), session: job.Resume, changed: job.Resume != ""}
+	defer its.chat.Close()
 	for again := false; ; {
 		s := r.newSession(place, files, its)
 		s.Agent.HelperStarting = func() {

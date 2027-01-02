@@ -47,3 +47,15 @@ func TestNothingStaysOfATurn(t *testing.T) {
 		fake.Eventually(t, "it listens", func() bool { return !r.busy() })
 	})
 }
+
+func TestNothingStaysOfAnAgent(t *testing.T) {
+	r := computer(t, false)
+	stays(t, 10, func(i int) {
+		r.start()
+		word := fmt.Sprintf("AGENT-%d-", i)
+		r.Say("quill say " + word)
+		r.answers(word)
+		r.stop()
+		r.ends()
+	})
+}

@@ -75,6 +75,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	var turns *chat.Turns
 	if r.Version != "" && job.Helps == "" && !older(version, "2.1.358") {
 		cloud = chat.New(host, address, r.Version)
+		defer cloud.Close()
 		cloud.Title = "Claude Code"
 		if turns, err = cloud.EnableTurns(ctx); err != nil {
 			return err

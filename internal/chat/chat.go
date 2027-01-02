@@ -106,6 +106,14 @@ func New(host agents.Host, address, version string) *Chat {
 	}}
 }
 
+// Close releases idle HTTP connections kept by this chat's transport.
+func (c *Chat) Close() {
+	if c == nil || c.http == nil {
+		return
+	}
+	c.http.CloseIdleConnections()
+}
+
 type line struct {
 	ID     jsontext.Value `json:"id"`
 	Method string         `json:"method"`
