@@ -83,6 +83,9 @@ func (w Wanted) Theirs() error {
 }
 
 func (w Wanted) theirs(why string) error {
+	if w.Setting == TheLogins || w.Setting == AddsWebsite {
+		return fmt.Errorf("%s The person can do it with %q", why, w.Command())
+	}
 	return fmt.Errorf("%s The person can do it in the window of Outpost, or with %q", why, w.Command())
 }
 

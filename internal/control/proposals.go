@@ -393,7 +393,11 @@ func (c *Control) listed(s State, a *agent) string {
 	var b strings.Builder
 	say := func(format string, values ...any) { fmt.Fprintf(&b, format+"\n", values...) }
 	theirs := func(setting string) string {
-		return "Only the person changes it: " + settings.Wanted{Setting: setting}.Command()
+		cmd := settings.Wanted{Setting: setting}.Command()
+		if setting == settings.TheLogins {
+			return "Only the person changes it with " + cmd
+		}
+		return "Only the person changes it. Change it in the window or with " + cmd
 	}
 	// can are the values that make sense now, or why there is only the one that it has
 	can := func(setting string, now string, values ...string) string {

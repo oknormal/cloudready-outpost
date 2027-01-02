@@ -47,15 +47,15 @@ func TestAnAgentOfThePersonSeesTheSettings(t *testing.T) {
 	has(t, text,
 		"  push-main: ask. Push to main or master, and merge. Can be allow, ask, never\n",
 		"  deploy: ask. Deploy or publish. Can be ask, never\n", // a login is open
-		"  others-deploy: runner. Agents of others: deploy or publish. Only the person changes it: outpost permissions --others-deploy\n",
-		"  sandbox: on. Only the person changes it: outpost permissions --sandbox\n",
+		"  others-deploy: runner. Agents of others: deploy or publish. Only the person changes it. Change it in the window or with outpost permissions --others-deploy\n",
+		"  sandbox: on. Only the person changes it. Change it in the window or with outpost permissions --sandbox\n",
 		"  internet: listed. Agent's internet, such as for packages and GitHub. Can be allow, listed, never\n",
 		"  websites: example.com, registry.npmjs.org. ",
 		"  browser-internet: ask. Browser that agents can open: public internet. Can be never, ask\n",
 		"  preferred-browser: headless. Preferred browser. Nothing else now: it doesn't count while agent-browser is never\n",
 		"  agent-limit: 6. ",
-		"  agents: claude-code (the default), quill. ",
-		"  logins: AWS. ")
+		"  agents: claude-code (the default), quill. Those that are turned on. Only the person changes it. Change it in the window or with outpost agents\n",
+		"  logins: AWS. Logins for deploying that agents can read. Only the person changes it with outpost logins\n")
 	for _, private := range []string{"secret profile", ".aws", "Nora", "graphics", "You started with"} {
 		if strings.Contains(text, private) {
 			t.Errorf("%q is in\n%s", private, text)

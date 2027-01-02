@@ -88,9 +88,16 @@ func TestWhatAnAgentCanPropose(t *testing.T) {
 	theirs := []Wanted{{TheSandbox, "off"}, {TheSandbox, "on"}, {"others-push-main", "never"}, {"others-deploy", "person"}, {"chat-logins", "never"}, {TheLogins, "~/.aws"}, {OtherBrowser, "Firefox"},
 		{PreferredBrowser, "other"}, {TheAgents, "codex"}, {TheFolder, "~/shop"}}
 	for _, one := range theirs {
-		if err := one.Theirs(); err == nil || !strings.Contains(err.Error(), `"outpost `) {
+		err := one.Theirs()
+		if err == nil || !strings.Contains(err.Error(), `"outpost `) {
 			t.Errorf("%s: %v", one, err)
 		}
+		if inWindow := one.Setting != TheLogins; strings.Contains(err.Error(), "in the window") != inWindow {
+			t.Errorf("%s: window hint %v in %v", one, inWindow, err)
+		}
+	}
+	if err := (Wanted{AddsWebsite, "*.example.com"}).Held(func() Settings { s := Defaults(); s.Permissions.Internet = protocol.Listed; return s }(), protocol.SandboxOn); err == nil || strings.Contains(err.Error(), "in the window") {
+		t.Errorf("wildcard website: %v", err)
 	}
 	for _, one := range []Wanted{{"deploy", "allow"}, {"internet", "allow"}, {TheLimit, "9"}, {TheUpdates, "off"}, {AddsWebsite, "example.com"}, {PreferredBrowser, "debugger"}} {
 		if err := one.Theirs(); err != nil {
