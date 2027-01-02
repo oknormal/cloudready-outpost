@@ -523,3 +523,15 @@ func TestWhatIsHeld(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestProductAgentQuestionsUseCalledName(t *testing.T) {
+	y := control.Yours{Request: "req_1", By: "Product", Called: "Claude Code in Shop", Product: "Shop", Folder: "~/shop", Permission: protocol.AskedPullRequest}
+	q := yours(y)
+	if strings.Contains(q.Title, "Product’s agent") || q.Title != "Claude Code in Shop wants to use another repository" {
+		t.Errorf("unexpected question title: %+v", q)
+	}
+	y.Called = "Claude Code in Shop, since 14:05"
+	if q := yours(y); q.Title != "Claude Code in Shop, since 14:05, wants to use another repository" {
+		t.Errorf("unexpected question title with time: %+v", q)
+	}
+}

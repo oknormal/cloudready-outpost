@@ -182,7 +182,9 @@ func (h host) MoreMemory(ctx context.Context, limit int64, reason string) (strin
 		a.memory.asked = q
 		c.log("Asked for %s, as %s: a memory limit of %s in place of %s", a.who(), q.id, ram.Text(limit), ram.Text(now.Limit))
 		c.tell()
-		go c.showMemory(a, q, a.asMemory(q))
+		y := a.asMemory(q)
+		y.Called = c.calls(a)
+		go c.showMemory(a, q, y)
 	}
 	c.mu.Unlock()
 	select {
@@ -265,7 +267,7 @@ func (a *agent) asMemory(q *memoryQuestion) Yours {
 func (y Yours) Title() string {
 	who := "an agent"
 	if y.By != "" {
-		who = y.By + "’s agent"
+		who = y.Who()
 	}
 	return fmt.Sprintf("Let %s use up to %s of memory?", who, ram.Text(y.Memory.Wants))
 }

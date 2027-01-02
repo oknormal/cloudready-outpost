@@ -386,7 +386,7 @@ func yours(y control.Yours) Question {
 		q.Title, q.Yes = y.Title(), "Allow"
 	}
 	if y.Permission == protocol.AskedPullRequest { // only for an address, see agents.Host.AskAddress
-		q.Title = y.By + "’s agent wants to use another repository"
+		q.Title = y.Who() + " wants to use another repository"
 	}
 	return q
 }

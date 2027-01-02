@@ -132,7 +132,7 @@ func (y Yours) Question() (q ask.Question, whole bool) {
 		q.Title = y.Title()
 	}
 	if y.Permission == protocol.AskedPullRequest { // only for an address, see agents.Host.AskAddress
-		q.Title = fmt.Sprintf("Allow %s’s agent to use another repository?", y.By)
+		q.Title = fmt.Sprintf("Allow %s to use another repository?", y.Who())
 	}
 	command := ask.Visible(y.Exact)
 	if whole = ask.Fits(command); whole {

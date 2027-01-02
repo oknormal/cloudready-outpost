@@ -16,6 +16,8 @@ import (
 // calledAs is the name of an agent in "outpost status", which is also how a command names it.
 func calledAs(one control.Agent) string {
 	switch {
+	case one.Called != "":
+		return one.Called
 	case one.By != "":
 		return control.Whose(one.By)
 	case one.Name == "":

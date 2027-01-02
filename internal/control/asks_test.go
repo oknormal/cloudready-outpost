@@ -12,6 +12,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/ask"
+	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -384,6 +385,18 @@ func TestARepositoryThatIsNew(t *testing.T) {
 	r.server.Send(protocol.Answer{Request: q.Request, Allow: true})
 	if one := <-got; !one.Allow {
 		t.Errorf("%+v", one)
+	}
+	y := control.Yours{By: "Product", Called: "Claude Code in Shop", Permission: protocol.AskedPullRequest}
+	if q, _ := y.Question(); strings.Contains(q.Title, "Product’s agent") || q.Title != "Allow Claude Code in Shop to use another repository?" {
+		t.Errorf("unexpected pull request question: %+v", q)
+	}
+	y.Called = "Claude Code in Shop, since 14:05"
+	if q, _ := y.Question(); q.Title != "Allow Claude Code in Shop, since 14:05, to use another repository?" {
+		t.Errorf("unexpected pull request question with time: %+v", q)
+	}
+	y.Memory = &control.MoreMemory{Wants: 4 << 30}
+	if got := y.Title(); strings.Contains(got, "Product’s agent") || !strings.HasPrefix(got, "Let Claude Code in Shop, since 14:05, use up to ") {
+		t.Errorf("unexpected memory question: %q", got)
 	}
 }
 

@@ -50,6 +50,17 @@ func TestStopAgentsAndNotOutpost(t *testing.T) {
 	has(t, r.must("status"), "Shop: Connected")
 }
 
+func TestCalledAsUsesCalledName(t *testing.T) {
+	one := control.Agent{By: "Product", Called: "Claude Code in Shop"}
+	if got := calledAs(one); got != "Claude Code in Shop" {
+		t.Errorf("calledAs returned %q, want %q", got, "Claude Code in Shop")
+	}
+	legacy := control.Agent{By: "Nora Lindqvist"}
+	if got := calledAs(legacy); got != "Nora Lindqvist's agent" {
+		t.Errorf("calledAs returned %q, want %q", got, "Nora Lindqvist's agent")
+	}
+}
+
 func TestWebsitesThatWereRefused(t *testing.T) {
 	r := installed(t)
 	has(t, r.must("websites", "--refused"), "No website was refused")
