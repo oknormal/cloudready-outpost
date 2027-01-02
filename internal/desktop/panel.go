@@ -174,18 +174,26 @@ func (p *panel) ask(ctx context.Context, q ask.Question) (answer ask.Answer, sho
 		p.take(to, one)
 		return ask.None, false
 	}
-	select {
-	case answer = <-one.answer:
-		return answer, true
-	case err := <-told: // it was closed, or the desktop has no notifications with buttons
-		p.take(to, one)
-		return ask.None, err == nil
-	case <-ctx.Done():
-		p.take(to, one)
-		return ask.None, true
-	case <-p.lost:
-		p.take(to, one)
-		return ask.None, false
+	for {
+		select {
+		case answer = <-one.answer:
+			return answer, true
+		case err := <-told: // it was closed, or the desktop has no notifications with buttons
+			p.mu.Lock()
+			reads := to.open
+			p.mu.Unlock()
+			if reads { // the person opened the window meanwhile, so the question waits there
+				continue
+			}
+			p.take(to, one)
+			return ask.None, err == nil
+		case <-ctx.Done():
+			p.take(to, one)
+			return ask.None, true
+		case <-p.lost:
+			p.take(to, one)
+			return ask.None, false
+		}
 	}
 }
 

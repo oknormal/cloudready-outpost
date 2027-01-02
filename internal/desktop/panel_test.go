@@ -268,6 +268,30 @@ func TestAQuestionIsToldWhereTheWindowWouldTakeTheKeyboard(t *testing.T) {
 			t.Errorf("%+v", got)
 		}
 		synctest.Wait() // fails when the notification is still waiting at the end
+
+		// Once it is in the open window, it stays there when the notification goes, and counts as closed only with the window
+		for _, one := range []press{{}, {err: errors.New("no buttons")}} {
+			for _, want := range []ask.Answer{ask.Yes, ask.None} {
+				f.is(false)
+				all = p.asks(t.Context(), connects)
+				p.comes(window.Open{})
+				presses <- one
+				synctest.Wait()
+				if q := f.question(); len(all) > 0 || q == nil || q.Title != connects.Title {
+					t.Fatalf("the question went with the notification: %+v", q)
+				}
+				if want == ask.Yes {
+					p.act(window.Small, window.Action{Do: window.Answer, ID: f.question().ID, Value: view.Yes})
+				} else {
+					f.is(false)
+				}
+				if got := <-all; got != (said{want, true}) {
+					t.Errorf("%+v", got)
+				}
+				later()
+			}
+		}
+		p.comes(window.Open{})
 		before := told
 		all = p.asks(t.Context(), connects) // the window is open already
 		if told != before || f.question() == nil {
