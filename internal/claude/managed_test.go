@@ -83,6 +83,49 @@ func TestManagedClaudeAfterAFailedTurn(t *testing.T) {
 	r.wantNeeds("+turn-failed -turn-failed")
 }
 
+// An event of Monitor begins a turn, and nothing that Outpost sent did.
+func TestManagedClaudeBeginsATurnByItself(t *testing.T) {
+	r, cloud, wait := managed(t)
+	said := func(text string) (times int) {
+		for _, s := range cloud.Said() {
+			times += strings.Count(s, text)
+		}
+		return times
+	}
+	completed := func(turns int) {
+		t.Helper()
+		r.eventually(fmt.Sprint("turns that are over: ", turns), func() bool { return said(`"state":"completed"`) == turns })
+	}
+	cloud.Say("Watch the deploy, and tell me when it fails")
+	wait(`"state":"started","delivery":"delivery-1"`)
+	r.ended(map[string]any{"result": "I watch it"})
+	completed(1)
+
+	r.saysText(nil)
+	r.ended(map[string]any{"result": "The deploy failed"})
+	wait("The deploy failed")
+	completed(2)
+
+	r.uses("mcp__cloudready__reply", "Sent") // it says it by itself
+	r.ended(map[string]any{"result": "I told them"})
+	completed(3)
+	if said("I told them") > 0 {
+		t.Error("it was said twice")
+	}
+
+	r.callsIn("a1", "b1", "Bash")
+	r.front("b1")
+	cloud.Say("That is the wrong branch")
+	wait(`"state":"steered","delivery":"delivery-2"`)
+	r.wantMoved("b1") // or the message waits until the command is over
+	r.ended(map[string]any{"result": "I use the other one"})
+	wait("I use the other one")
+	completed(4)
+	if got := said(`"state":"started"`); got != 4 {
+		t.Errorf("%d turns began", got)
+	}
+}
+
 // An agent lives for as long as its chat, so a crash days ago says nothing about this one.
 func TestManagedClaudeCrashesNowAndThen(t *testing.T) {
 	r, cloud, wait := managed(t, func(r *try) { r.runner.Steady = time.Millisecond })

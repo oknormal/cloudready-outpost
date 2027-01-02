@@ -144,14 +144,7 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 	c.asked = c.asked || delivery != nil
 	c.refresh = nil // The runtime has accepted the delivery.
 	if c.turn == nil {
-		c.turn = c.turns.New(delivery)
-		c.meter.Store(c.turn.Usage())
-		if sink := c.turn.Usage(); sink != nil && s.resume == "" {
-			c.usage = newRunUsage(sink)
-		}
-		c.spoke, c.stopped = false, false
-		c.turn.Started(ctx)
-		s.busy(true)
+		s.turnBegan(ctx, delivery)
 	} else if delivery != nil {
 		c.spoke = false
 		c.turn.Steered(ctx, delivery)
@@ -164,6 +157,19 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 
 // beside tells CloudReady whether subagents go on beside its turns.
 func (c *managedChat) beside(ctx context.Context, runs bool) { c.turns.Background(ctx, c.room, runs) }
+
+// turnBegan is also for a turn that Claude Code began by itself, such as for an event of Monitor. It has no delivery.
+func (s *session) turnBegan(ctx context.Context, delivery *chat.Delivery) {
+	c := s.managed
+	c.turn = c.turns.New(delivery)
+	c.meter.Store(c.turn.Usage())
+	if sink := c.turn.Usage(); sink != nil && s.resume == "" {
+		c.usage = newRunUsage(sink)
+	}
+	c.spoke, c.stopped = false, false
+	c.turn.Started(ctx)
+	s.busy(true)
+}
 
 func (s *session) managedResult(ctx context.Context, m message, kept bool) bool {
 	c := s.managed

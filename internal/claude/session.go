@@ -611,6 +611,9 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					idle = false
 					next.Stop()
 					known()
+					if s.managed != nil && s.managed.turn == nil && m.Type == "assistant" {
+						s.turnBegan(ctx, nil)
+					}
 					if failed = word(m.Error); m.Type == "assistant" && failed == "" {
 						later = time.Time{}
 						s.next("")
