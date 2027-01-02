@@ -41,6 +41,9 @@ const (
 // OpenSettings opens the window at its settings. Only the menu has it.
 const OpenSettings view.Do = "open-settings"
 
+// OpenQuestion opens the window at the question with the ID of the Action. Only the menu has it too.
+const OpenQuestion view.Do = "open-question"
+
 // Of gives the menu. It is only there where a click on the icon can't open the window. On top is what concerns all of Outpost, always at the same place.
 // Below that are what holds up all agents, what the person has to answer about a product, and each agent, as one line with a submenu.
 func Of(v view.State) []Item {
@@ -243,6 +246,8 @@ func question(a view.Agent, q view.Question) []Item {
 			lines("exact", command)
 		}
 		in.add(Item{Key: "yes " + q.ID, Text: q.Yes, Press: view.Action{Do: view.Answer, ID: q.ID, Value: view.Yes}})
+	} else if q.Here {
+		in.add(Item{Key: "asks " + q.ID, Text: "See the whole command in Outpost", Press: view.Action{Do: OpenQuestion, ID: q.ID}})
 	} else {
 		in.add(Item{Key: "asks " + q.ID, Text: "See the whole command in CloudReady", Press: view.Action{Do: view.OpenAsks, ID: q.ID}})
 	}

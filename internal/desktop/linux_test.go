@@ -777,21 +777,29 @@ func TestTheWindowOpensFromANotification(t *testing.T) {
 		t.Errorf("opening the window is no answer: %+v", got)
 	}
 
+	// A question that is only answered in the window
+	long := asks(ask.Question{Title: "Allow Nora’s agent to push?", Text: "too long", Yes: "Open Outpost", No: "Don’t allow", ID: "request_1", Opens: true}, true)
+	c.Emit(notesPath, notes+".ActivationToken", uint32(3), "token-3")
+	c.Emit(notesPath, notes+".ActionInvoked", uint32(3), "yes")
+	if got := <-long; got.answer != ask.Yes || !slices.Equal(got.tokens, []string{"token-3"}) {
+		t.Errorf("the window doesn't open: %+v", got)
+	}
+
 	// Xfce makes a button of what the others have beside the buttons
 	g.mu.Lock()
 	g.name = "Xfce Notify Daemon"
 	g.mu.Unlock()
 	onXfce := asks(push, true)
-	c.Emit(notesPath, notes+".ActionInvoked", uint32(3), "open")
-	if got := <-onXfce; len(got.tokens) != 1 || !strings.HasSuffix(g.shown[2], "|open,Open Outpost,no,Don’t allow") {
-		t.Errorf("%+v: %s", got, g.shown[2])
+	c.Emit(notesPath, notes+".ActionInvoked", uint32(4), "open")
+	if got := <-onXfce; len(got.tokens) != 1 || !strings.HasSuffix(g.shown[3], "|open,Open Outpost,no,Don’t allow") {
+		t.Errorf("%+v: %s", got, g.shown[3])
 	}
 
 	// Without a window, all is as it was, but on GNOME. There zenity shows the command
 	third := asks(push, false)
-	c.Emit(notesPath, notes+".ActionInvoked", uint32(4), "yes")
-	if got := <-third; got.answer != ask.Yes || !strings.HasSuffix(g.shown[3], "|yes,Allow,no,Don’t allow") {
-		t.Errorf("%+v: %s", got, g.shown[3])
+	c.Emit(notesPath, notes+".ActionInvoked", uint32(5), "yes")
+	if got := <-third; got.answer != ask.Yes || !strings.HasSuffix(g.shown[4], "|yes,Allow,no,Don’t allow") {
+		t.Errorf("%+v: %s", got, g.shown[4])
 	}
 	if _, err := c.RequestName("org.gnome.Shell", dbus.NameFlagDoNotQueue); err != nil {
 		t.Fatal(err)
@@ -799,7 +807,7 @@ func TestTheWindowOpensFromANotification(t *testing.T) {
 	if got, err := question(t.Context(), push, nil); got != ask.None || err == nil {
 		t.Errorf("a command in a notification of GNOME: %v, %v", got, err)
 	}
-	if shown, _ := g.count(); shown != 4 {
+	if shown, _ := g.count(); shown != 5 {
 		t.Error(g.shown)
 	}
 }

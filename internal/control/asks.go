@@ -34,6 +34,8 @@ type Yours struct {
 	// Memory is for AskedMemory, and Name that of the chat then. Exact is the reason that the agent gives.
 	Memory *MoreMemory `json:"memory,omitzero"`
 	Name   string      `json:"name,omitzero"`
+	// Here says that only an answer on this computer counts, because CloudReady doesn't say whose it is.
+	Here bool `json:"here"`
 }
 
 func (a *agent) yours() []Yours {
@@ -51,7 +53,8 @@ func (a *agent) yours() []Yours {
 
 func (a *agent) asYours(q *request) Yours {
 	y := Yours{Request: q.message.Request, By: a.by, Product: a.product.Name, ProductID: a.product.ID, Permission: q.message.Permission, Exact: q.message.Exact, Folder: q.message.Folder,
-		Logins: []string{}, Since: q.since, Why: q.message.Why}
+		Logins: []string{}, Since: q.since, Why: q.message.Why,
+		Here: a.scope != nil && a.scope.version >= protocol.ProductOnly}
 	if y.Permission == protocol.AskedDeploy {
 		y.Logins = settings.Kinds(a.logins)
 	}
@@ -182,12 +185,19 @@ func (c *Control) askRunner(ctx context.Context, a *agent, r *request) {
 func (c *Control) askHere(ctx context.Context, a *agent, y Yours) {
 	q, whole := y.Question()
 	q.ID, q.Exact = y.Request, whole
+	where := "CloudReady"
+	if y.Here {
+		where = "Outpost"
+	}
 	if !whole {
-		q.Yes = "Open CloudReady"
-		q.Text += "\nThe command is too long to show it here. See all of it in CloudReady, or run: outpost approve"
+		q.Yes, q.Opens = "Open "+where, y.Here
+		q.Text += "\nThe command is too long to show it here. See all of it in " + where + ", or run: outpost approve"
 	}
 	answered := func(yes bool) {
 		if yes && !whole {
+			if y.Here {
+				return // the window opens by itself
+			}
 			c.browse(c.config.Open, a.settings.Server+"/app/"+a.product.ID+"/settings/outposts")
 		} else if !c.Answer(y.Request, yes) {
 			c.log("The answer to %s on this computer came too late", y.Request)

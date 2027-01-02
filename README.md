@@ -181,7 +181,7 @@ Where a click on the icon can't open the window, there is a menu. These are alwa
 Below are all agents, by product, and first those that need you. Each has a menu of its own:
 
 - **Your agent:** "Open chat in cloudready.dev" and "Stop this agent".
-- **An agent of someone else:** "Stop this agent", and its question when it has one, with "Allow once" and "Don't allow". A command that is too long for the menu is answered in CloudReady.
+- **An agent of someone else:** "Stop this agent", and its question when it has one, with "Allow once" and "Don't allow". A command that is too long for the menu is answered in the window of Outpost.
 
 When not all of them fit, the others are together in one entry at the end, such as "12 more agents". Above the agents, the menu says when Outpost is logged out or can't reach CloudReady, and when a product waits for your answer.
 
@@ -343,7 +343,7 @@ Each permission is set to **Allow**, **Ask** or **Never**. New chats can be set 
 - **Files on Never** makes the folder read-only in the sandbox, also for commands. So nothing can be committed either. On macOS, commands can still change files then: set "Run commands" to Ask or Never too.
 - **They count in all products** that use this Outpost, and there are none for one product only. With several, Outpost says so before it saves a change.
 - **Agents of others**, when you let others in a product use your computer, never get more than your own. What they push to main, merge or deploy has its own setting: **You are asked** (default), **They are asked** in their chat, or **Never**. If yours is Allow, theirs still ask. If yours is Never, so is theirs. One person can have [permissions of their own](#permissions-of-one-person).
-- **When you are asked** for such an agent, the question on your computer and in CloudReady shows which agent it is, the product, the folder and the exact command, but nothing of its chat. The first answer counts. `outpost approve` asks the same in a terminal.
+- **When you are asked** for such an agent, the question on your computer shows which agent it is, the product, the folder and the exact command, but nothing of its chat. `outpost approve` asks the same in a terminal. With an existing account connection, you can also answer in CloudReady, and the first answer counts.
 - **Pushes** are made by Outpost, so agents don't get your Git login. In the sandbox, they have your Git settings without those that have a login in them, such as a token in an address. Agents can push branches, but not tags, and can't delete remote branches. Outpost pushes from a copy of the repository, which needs additional disk space if the settings folder is on another drive.
 - **Commits and tags of agents aren't signed** in the sandbox, also when your Git settings say so, because your keys are closed there.
 - **Deploying** works best with a push that GitHub deploys. That needs no login on your computer, and agents can set it up.

@@ -120,6 +120,8 @@ type Question struct {
 	// ask.Visible does that.
 	Exact   string
 	Yes, No string // what the answers are called
+	// Here says that only an answer on this computer counts.
+	Here bool
 }
 
 // Joining is a product that the person has to answer something about: whether this computer is connected to it, or whether others can use it here.
@@ -368,7 +370,7 @@ func lost(l control.Lost) Agent {
 
 // yours is something that an agent of someone else wants to do with the logins of this computer.
 func yours(y control.Yours) Question {
-	q := Question{ID: y.Request, Title: y.Who() + " wants to push to main, or merge", Text: y.About(), Exact: y.Exact, Yes: "Allow once", No: "Don’t allow"}
+	q := Question{ID: y.Request, Title: y.Who() + " wants to push to main, or merge", Text: y.About(), Exact: y.Exact, Yes: "Allow once", No: "Don’t allow", Here: y.Here}
 	if y.Permission == protocol.AskedDeploy {
 		q.Title = y.Who() + " wants to deploy"
 	}

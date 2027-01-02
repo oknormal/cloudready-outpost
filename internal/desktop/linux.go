@@ -175,7 +175,7 @@ func question(ctx context.Context, q ask.Question, opens func(token string)) (as
 	if err == nil || ctx.Err() != nil {
 		switch pressed {
 		case view.Yes:
-			if q.Page != "" && opens != nil {
+			if (q.Page != "" || q.Opens) && opens != nil {
 				opens(token)
 			}
 			return ask.Yes, nil

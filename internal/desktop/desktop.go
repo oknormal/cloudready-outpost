@@ -91,6 +91,15 @@ func (d *Desktop) opens(o window.Open) error {
 	return nil
 }
 
+// openAt is opens for something that was pressed elsewhere. When the window can't open, it says what is missing.
+func (d *Desktop) openAt(o window.Open) error {
+	err := d.opens(o)
+	if err != nil {
+		d.Tell("Outpost can’t open", err.Error())
+	}
+	return err
+}
+
 var errLate = errors.New("The window of Outpost didn’t open in time. Try again in a moment")
 
 // whyNot says to a person why the window doesn't open.
@@ -156,6 +165,9 @@ func (d *Desktop) Ask(ctx context.Context, q ask.Question) (ask.Answer, error) {
 		answer, err := question(here, q, opens)
 		if err == nil && answer == ask.Yes && q.Page != "" && p != nil && !opened {
 			p.comes(window.Open{Page: q.Page})
+		}
+		if err == nil && answer == ask.Yes && q.Opens && !opened {
+			go d.openAt(window.Open{Ask: q.ID})
 		}
 		moves := here.Err() != nil
 		end()

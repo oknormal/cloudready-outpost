@@ -357,7 +357,7 @@ The computer answers with [`ended`](#ended).
 
 ### `answer`
 
-What was said to an [`ask`](#ask) in CloudReady: by the person of the chat, or by who runs the computer when the `ask` has `to` with `runner`. CloudReady refuses an answer of anybody else.
+What was said to an [`ask`](#ask) in CloudReady: by the person of the chat, or by who runs the computer when the `ask` has `to` with `runner`. CloudReady refuses an answer of anybody else. On a [product-only connection](#product-only-work-protocol-14), Outpost ignores an answer to one with `to` with `runner`: only one on the computer counts there.
 
 ```json
 { "type": "answer", "request": "request_t6mw3zq8xb5kv9hn2rdf", "allow": true }
@@ -822,7 +822,7 @@ Each part is a piece of `exact`, literally. A message with another one is refuse
 
 **A command that asks for a login by its name is always a `deploy` with `logins`**, whatever it does and however the permission `deploy` is set, and each time that it runs. For an agent of someone else, `to` is always `runner` then. With the setting "Never" for logins by an answer in a chat, `logins` is empty, and an [`answer`](#answer) opens none. A CloudReady before version 5 can't show this, so it isn't asked.
 
-**What an agent of someone else wants to push to main, merge or deploy, is up to who runs the computer** when `othersMay`, or what `people` has for that person, says `runner`, because it uses their logins. They see the exact command, the folder and whose agent it is, on the computer or in CloudReady, and nothing of the chat. The person of the chat can't answer it:
+**What an agent of someone else wants to push to main, merge or deploy, is up to who runs the computer** when `othersMay`, or what `people` has for that person, says `runner`, because it uses their logins. They see the exact command, the folder and whose agent it is, on the computer or in CloudReady, and nothing of the chat. On a product-only connection, they answer it on the computer. The person of the chat can't answer it:
 
 ```json
 {

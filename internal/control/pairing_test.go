@@ -854,6 +854,31 @@ func TestTheNameOfAnAgentOfAProduct(t *testing.T) {
 	fake.Eventually(t, "the question on the desktop", func() bool {
 		return slices.ContainsFunc(person.Asked(), func(q ask.Question) bool { return q.Title == "Allow Claude Code in Shop to push to main, or merge?" })
 	})
+
+	// A yes from CloudReady doesn't count for it, so nobody is sent there for a command that is too long
+	allowed := make(chan agents.Answer, 1)
+	go func() {
+		said, _ := agent.Host.Ask(agent.Ctx, protocol.AskedDeploy, "echo "+strings.Repeat("a ", 300), folder)
+		allowed <- said
+	}()
+	person.Answers <- ask.No // to the one before
+	var long ask.Question
+	fake.Eventually(t, "the long one", func() bool {
+		all := person.Asked()
+		long = all[len(all)-1]
+		return long.Title == "Allow Claude Code in Shop to deploy?"
+	})
+	if long.Yes != "Open Outpost" || !long.Opens || !strings.Contains(long.Text, "See all of it in Outpost, or run: outpost approve") {
+		t.Errorf("%+v", long)
+	}
+	person.Answers <- ask.Yes
+	fake.Never(t, "opening it is an answer", func() bool { return len(allowed) > 0 })
+	if q := view.Of(c.Look()).Needs[0].Questions[0]; !q.Here || !c.Answer(q.ID, true) {
+		t.Errorf("%+v", q)
+	}
+	if said := <-allowed; !said.Allow {
+		t.Error("it wasn't allowed")
+	}
 }
 
 // CloudReady starts a chat that had no room when it hears of room. It only sees by itself when an agent of the same connection ends.

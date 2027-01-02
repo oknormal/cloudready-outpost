@@ -359,6 +359,14 @@ Nora Lindqvist’s agent (asks you)
 	}
 }
 
+func TestALongCommandThatIsOnlyAnsweredHere(t *testing.T) {
+	q := pushes(strings.Repeat("make deploy ", 200))
+	q.Here = true
+	if got := find(t, of(state(noras(q))), "See the whole command in Outpost").Press; got != (view.Action{Do: OpenQuestion, ID: "request_1"}) {
+		t.Errorf("%+v", got)
+	}
+}
+
 // Nobody allows a command in the menu that they can't see all of.
 func TestLongCommands(t *testing.T) {
 	for _, c := range []struct {

@@ -330,7 +330,9 @@ func (t *tray) listen(e *entry) {
 		press, off := e.shown.Press, e.shown.Gray
 		e.mu.Unlock()
 		if press.Do == menu.OpenSettings {
-			go t.openSettings(token())
+			go t.openAt(window.Open{Settings: true, Token: token()})
+		} else if press.Do == menu.OpenQuestion {
+			go t.openAt(window.Open{Ask: press.ID, Token: token()})
 		} else if !off && press.Do != "" {
 			t.hands.Do(press) // a failure is in the log, and the menu goes on with what counts
 		}
@@ -338,11 +340,10 @@ func (t *tray) listen(e *entry) {
 	}
 }
 
-// openSettings opens the window there, also where it couldn't open so far. When it still can't, it says what is missing.
-func (t *tray) openSettings(token string) {
-	if err := t.desktop.opens(window.Open{Settings: true, Token: token}); err != nil {
-		t.c.Log("The settings were opened in the menu, but %v", err)
-		t.desktop.Tell("Outpost can’t open", err.Error())
+// openAt opens the window there, also where it couldn't open so far.
+func (t *tray) openAt(o window.Open) {
+	if err := t.desktop.openAt(o); err != nil {
+		t.c.Log("Something was opened in the menu, but %v", err)
 	}
 }
 
