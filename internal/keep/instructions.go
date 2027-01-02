@@ -35,7 +35,7 @@ func (k *Keeper) Told(ctx context.Context, job agents.Job) (string, error) {
 	if job.Sandbox == protocol.SandboxOn {
 		box = ahead{}
 	}
-	return Instructions(job, found, job.Project, box, k.shows(job)), nil
+	return InstructionsWithTurns(job, found, job.Project, box, k.shows(job), true), nil
 }
 
 // Instructions are what the agent has to know about where it is and what it may do: Outpost's part of the starting prompt. The person can read it, see
