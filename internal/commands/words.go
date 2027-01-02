@@ -2,6 +2,7 @@ package commands
 
 import (
 	"io"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,6 +36,7 @@ func newScope(file *syntax.File) *scope {
 	s := &scope{map[string]expand.Variable{}, map[*syntax.CmdSubst]string{}}
 	times := map[string]int{}
 	anything := false // another text runs here, and can set all of them
+	var dynamicCmds []*syntax.Word
 	markVar := func(name string) {
 		if i := strings.IndexByte(name, '['); i >= 0 {
 			name = name[:i]
@@ -115,15 +117,12 @@ func newScope(file *syntax.File) *scope {
 			if n.Op == syntax.Inc || n.Op == syntax.Dec {
 				markArithmLHS(n.X)
 			}
+		case *syntax.FuncDecl:
+			anything = true
 		case *syntax.LetClause:
 			for _, expr := range n.Exprs {
 				if w, ok := expr.(*syntax.Word); ok {
-					if val, ok := plainWord(w); !ok || strings.ContainsRune(val, ',') {
-						anything = true
-						continue
-					} else if name, ok := letTarget(val); ok {
-						markVar(name)
-					} else if strings.ContainsAny(val, "=") || strings.Contains(val, "++") || strings.Contains(val, "--") {
+					if val, ok := plainWord(w); !ok || strings.ContainsAny(val, "=,") || strings.Contains(val, "++") || strings.Contains(val, "--") {
 						anything = true
 					}
 				}
@@ -165,13 +164,18 @@ func newScope(file *syntax.File) *scope {
 			for i < len(n.Args) {
 				cmd, ok := plainWord(n.Args[i])
 				if !ok {
-					return true
+					break
 				}
 				if cmd == "builtin" {
 					i++
 					if i < len(n.Args) {
-						if w, ok := plainWord(n.Args[i]); ok && w == "--" {
-							i++
+						if w, ok := plainWord(n.Args[i]); ok {
+							if w == "--" {
+								i++
+							} else if strings.HasPrefix(w, "-") && w != "-" {
+								anything = true
+								return true
+							}
 						}
 					}
 					continue
@@ -187,14 +191,14 @@ func newScope(file *syntax.File) *scope {
 							j++
 							break
 						}
-						if strings.ContainsAny(w, "vV") {
+						if strings.ContainsAny(w[1:], "vV") {
 							return true
 						}
-						if w == "-p" {
-							j++
-							continue
+						if strings.Trim(w[1:], "p") != "" {
+							anything = true
+							return true
 						}
-						break
+						j++
 					}
 					i = j
 					continue
@@ -206,11 +210,12 @@ func newScope(file *syntax.File) *scope {
 			}
 			cmd, ok := plainWord(n.Args[i])
 			if !ok {
+				dynamicCmds = append(dynamicCmds, n.Args[i])
 				return true
 			}
 			rest := n.Args[i+1:]
 			switch cmd {
-			case "eval", "source", ".", "let":
+			case "eval", "source", ".", "let", "trap", "alias", "unalias", "enable", "shopt", "bind", "complete", "compgen", "fc", "builtin", "command":
 				anything = true
 			case "declare", "typeset", "local", "export", "readonly", "nameref":
 				var flags []string
@@ -331,6 +336,8 @@ func newScope(file *syntax.File) *scope {
 					}
 				}
 			case "getopts":
+				times["OPTARG"] += 2
+				times["OPTIND"] += 2
 				var pos []*syntax.Word
 				ended := false
 				for _, w := range rest {
@@ -345,6 +352,8 @@ func newScope(file *syntax.File) *scope {
 				}
 				if len(pos) >= 2 {
 					markWord(pos[1])
+				} else {
+					anything = true
 				}
 			case "unset":
 				ended := false
@@ -402,7 +411,55 @@ func newScope(file *syntax.File) *scope {
 		}
 		return true
 	})
+	for _, w := range dynamicCmds {
+		name, ok := simpleParam(w)
+		if !ok {
+			clear(s.known)
+			break
+		}
+		v, ok := s.known[name]
+		if !ok || !v.Set || v.Kind != expand.String || hazy(v.Str) || !safeDynamicCmd(v.Str) {
+			clear(s.known)
+			break
+		}
+	}
 	return s
+}
+
+func simpleParam(w *syntax.Word) (string, bool) {
+	if w == nil || len(w.Parts) != 1 {
+		return "", false
+	}
+	part := w.Parts[0]
+	if dq, ok := part.(*syntax.DblQuoted); ok {
+		if len(dq.Parts) != 1 {
+			return "", false
+		}
+		part = dq.Parts[0]
+	}
+	p, ok := part.(*syntax.ParamExp)
+	if !ok || p.Param == nil || p.Excl || p.NestedParam != nil || p.Flags != nil || p.Exp != nil ||
+		p.Index != nil || p.Slice != nil || p.Repl != nil || p.Names != 0 || p.Length || p.Width || p.IsSet {
+		return "", false
+	}
+	return p.Param.Value, true
+}
+
+func safeDynamicCmd(val string) bool {
+	if strings.ContainsAny(val, ";|&()<>`$\"'*?![]{}~=\n\r\t") {
+		return false
+	}
+	fields := strings.Fields(val)
+	if len(fields) == 0 || strings.HasPrefix(fields[0], "-") {
+		return false
+	}
+	switch path.Base(fields[0]) {
+	case "eval", "source", ".", "let", "read", "mapfile", "readarray", "printf", "getopts", "unset",
+		"declare", "typeset", "local", "export", "readonly", "nameref", "trap", "alias", "unalias",
+		"enable", "shopt", "bind", "complete", "compgen", "fc", "builtin", "command", "exec", "set":
+		return false
+	}
+	return true
 }
 
 // places are variables with a folder.
@@ -466,19 +523,6 @@ func isArithmAssign(op syntax.BinAritOperator) bool {
 		return true
 	}
 	return false
-}
-
-var arithmTarget = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\]\s*)?(?:[+\-*/%&|^]?=|<<=|>>=|&&=|\|\|=|\^\^=|\*\*=|\+\+|--)|^(?:\+\+|--)\s*([A-Za-z_][A-Za-z0-9_]*)`)
-
-func letTarget(s string) (string, bool) {
-	m := arithmTarget.FindStringSubmatch(strings.TrimSpace(s))
-	if m == nil {
-		return "", false
-	}
-	if m[1] != "" {
-		return m[1], true
-	}
-	return m[2], true
 }
 
 // Get is for expand, which asks for each variable here.

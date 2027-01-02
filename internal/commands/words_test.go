@@ -259,6 +259,16 @@ func TestMutatedVariablesNotConstant(t *testing.T) {
 		`((x++)); git $x; x=status`,
 		`let "x=0"; git $x; x=status`,
 		`let "a=1, x=2"; git $x; x=status`,
+		`c=eval; $c 'x=push'; git $x; x=status`,
+		`c=read; $c x <<< push; git $x; x=status`,
+		`c=eval; builtin $c 'x=push'; git $x; x=status`,
+		`c=eval; command $c 'x=push'; git $x; x=status`,
+		`command -pp read x <<< push; git $x; x=status`,
+		`command -pp eval 'x=push'; git $x; x=status`,
+		`getopts "p:" opt -p push; git $OPTARG; OPTARG=status`,
+		`trap 'x=push' DEBUG; true; git $x; x=status`,
+		`$(echo read) x <<< push; git $x; x=status`,
+		`let "y=x=0"; git $x; x=status`,
 	} {
 		f := Look(command)
 		if !f.Other {
@@ -273,6 +283,16 @@ func TestMutatedVariablesNotConstant(t *testing.T) {
 		`((x++)); git $x; x=status`,
 		`let "x=0"; git $x; x=status`,
 		`let "a=1, x=2"; git $x; x=status`,
+		`let "y=x=0"; git $x; x=status`,
+		`c=eval; $c 'x=push'; git $x; x=status`,
+		`c=read; $c x <<< push; git $x; x=status`,
+		`c=eval; builtin $c 'x=push'; git $x; x=status`,
+		`c=eval; command $c 'x=push'; git $x; x=status`,
+		`command -pp read x <<< push; git $x; x=status`,
+		`command -pp eval 'x=push'; git $x; x=status`,
+		`getopts "p:" opt -p push; git $OPTARG; OPTARG=status`,
+		`trap 'x=0' DEBUG; git $x; x=status`,
+		`$(printf read) x <<< zero; git $x; x=status`,
 		`unset 'x'; git $x; x=status`,
 		`declare -u x; x=status; git $x`,
 	} {
