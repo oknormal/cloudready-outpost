@@ -129,10 +129,11 @@ func commands() []command {
 		{"websites", "Show the websites for \"Only these websites\", or change them, such as: websites --add example.com", App.websites},
 		{"logins", "Show the logins that agents may read for deploying, or change them, such as: logins --add ~/.aws", App.logins},
 		{"approve", "Answer what waits for you: new chats, what agents of others want to push or deploy, and agents that need more memory", App.approve},
+		{"migrate", "Show your agents in terminals, or move one to Outpost, such as: migrate 1", App.migrate},
 		{"status", "Show the connection, the agents and the settings", App.status},
 		{"update", "Install a newer version now, or change whether Outpost does that by itself, such as: update --by-itself on", App.update},
 		{"start", "Start Outpost in the background", App.start},
-		{"stop", "Stop Outpost and its agents. It stays connected to your account", App.stop},
+		{"stop", "Stop Outpost and its agents, or with --agents only the agents. It stays connected to your account", App.stop},
 		{"login", "Log this computer in again, in your browser", App.login},
 		{"logout", "Stop the agents and log this computer out, also of products that were connected with a code. The folders and the permissions stay", App.logout},
 		{"uninstall", "Disconnect this computer, and delete the settings and the log", App.uninstall},
@@ -840,11 +841,16 @@ func (a App) websites(_ context.Context, arguments []string) error {
 			return nil
 		}
 	}
+	var refused bool
 	if _, err := a.flags("websites", arguments, func(set *flag.FlagSet) {
+		set.BoolVar(&refused, "refused", false, "Show the websites that agents couldn't open")
 		set.Func("add", "A website that agents may reach, such as example.com, or *.example.com for all below it", add("Added", (*settings.Settings).AddWebsite))
 		set.Func("remove", "A website that they may not reach any more", add("Removed", (*settings.Settings).RemoveWebsite))
 	}); err != nil {
 		return err
+	}
+	if refused && len(changes) == 0 {
+		return a.refused()
 	}
 	now, err := a.Store.Load()
 	if err != nil {
@@ -1056,13 +1062,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 			count += len(one.Helpers)
 		}
 		fmt.Fprintf(a.Out, "\nAgents: %d of %d\n", count, said.State.Settings.AgentLimit)
-		for _, one := range said.State.Agents {
-			name := one.Name
-			if one.By != "" {
-				name = cmp.Or(one.Called, control.Whose(one.By))
-			} else if name == "" {
-				name = "New chat"
-			}
+		for i, one := range said.State.Agents {
 			state := string(one.State)
 			if one.State == protocol.Waiting {
 				state = "waits for you. Run: outpost approve"
@@ -1083,7 +1083,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 			} else if len(one.Helpers) > 0 {
 				state += ", with " + strings.Join(one.Helpers, " and ")
 			}
-			fmt.Fprintf(a.Out, "  %s, %s in %s: %s\n", name, one.Product, one.Folder, state)
+			fmt.Fprintf(a.Out, "  %d  %s, %s in %s: %s\n", i+1, calledAs(one), one.Product, one.Folder, state)
 			if one.Ended != "" {
 				fmt.Fprintf(a.Out, "    %s\n", one.Ended)
 			}
@@ -1354,8 +1354,19 @@ func (a App) run(ctx context.Context, arguments []string) error {
 }
 
 func (a App) stop(ctx context.Context, arguments []string) error {
-	if _, err := a.flags("stop", arguments, nil); err != nil {
+	var agents bool
+	var one string
+	if _, err := a.flags("stop", arguments, func(set *flag.FlagSet) {
+		set.BoolVar(&agents, "agents", false, "Only stop the agents. Outpost goes on")
+		set.StringVar(&one, "agent", "", "Only stop this agent, by its name or number in \"outpost status\"")
+	}); err != nil {
 		return err
+	}
+	if agents && one != "" {
+		return errors.New("--agents stops all of them, and --agent only one. Take one of the two")
+	}
+	if agents || one != "" {
+		return a.stopSome(agents, one)
 	}
 	was, err := a.end(ctx)
 	if err != nil {

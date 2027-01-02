@@ -54,7 +54,12 @@ const (
 	Upgrade  = "upgrade"
 	// Allow is whether people of a product can run agents here.
 	Allow = "allow"
-	Quit  = "quit"
+	// StopAgent stops one agent and StopAgents all of them, and Outpost goes on.
+	StopAgent  = "stop-agent"
+	StopAgents = "stop-agents"
+	// Migrate moves the chat of an agent in a terminal to Outpost: see State.Terminals.
+	Migrate = "migrate"
+	Quit    = "quit"
 	// Front opens the window, or brings it to the front. That is all it does: it is for whoever starts Outpost from the apps while it runs, and it never
 	// answers anything.
 	Front = "front"
@@ -62,7 +67,7 @@ const (
 
 type asks struct {
 	Do    string `json:"do"`
-	About string `json:"about"` // the start for Decide, the request for Answer, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, the code for Pair, the product for Upgrade and Allow, and the test or the pairing for the others
+	About string `json:"about"` // the start for Decide and StopAgent, the request for Answer, the product for Leave and PlanMove, the version for Update, the id for Move and UndoMove, the agent for Test, the code for Pair, the product for Upgrade and Allow, the hash for Migrate, and the test or the pairing for the others
 	Yes   bool   `json:"yes"`   // for Test, that it is turned on when it works
 	// Kind is for a Test of one that isn't known yet.
 	Kind *settings.Kind `json:"kind"`
@@ -92,7 +97,7 @@ type Running struct {
 // Said is the answer.
 type Said struct {
 	State control.State `json:"state"`
-	// Done says that it still waited for the decision.
+	// Done says that it still waited for the decision, or that the agent for Migrate is still there.
 	Done bool `json:"done"`
 	// Failed is why it didn't work, for Restart, Connect, Leave, Allow, all that moves projects, all about a test, and the begin of a pairing.
 	Failed string `json:"failed"`
@@ -111,7 +116,7 @@ var ErrNotRunning = errors.New("Outpost isn't running")
 var ErrOlder = errors.New("the Outpost that runs is older than this command. Start it again with: outpost stop, outpost start")
 
 // later are those that it had no answer to in an earlier version. Then it closes the connection.
-var later = []string{Pair, PairFolder, PairConnect, PairCancel, Upgrades, Upgrade, Allow}
+var later = []string{Pair, PairFolder, PairConnect, PairCancel, Upgrades, Upgrade, Allow, StopAgent, StopAgents, Migrate}
 
 const patience = 5 * time.Second
 
@@ -233,6 +238,13 @@ func serve(line net.Conn, r Running) {
 		said.Failed = failed(c.BeginProductUpgrade(asked.About))
 	case Allow:
 		said.Failed = failed(c.SetProductAccess(asked.About, asked.Yes))
+	case StopAgent:
+		c.StopAgent(asked.About)
+	case StopAgents:
+		c.Log("Stopping all agents, in a terminal")
+		c.StopAll()
+	case Migrate:
+		said.Done = c.Migrate(asked.About)
 	case Quit:
 		defer r.Quit()
 	case Front:

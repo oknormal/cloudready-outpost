@@ -336,7 +336,7 @@ The permissions and the sandbox are the same for all agents of a computer. Any o
 
 When a chat is connected to Claude Code in a terminal on the same computer, CloudReady can offer to move it to Outpost. Claude Code has to be started with the command from CloudReady. It can work in any folder.
 
-After you choose "Migrate" in the chat, or the agent in the window of Outpost, the old agent finishes its task and writes a handover. A new agent starts, reads it, and takes over when it is ready. Then Outpost asks the program in the terminal to end. If anything fails before that, the old agent stays and continues.
+After you choose "Migrate" in the chat, the agent in the window of Outpost, or its number with `outpost migrate`, the old agent finishes its task and writes a handover. A new agent starts, reads it, and takes over when it is ready. Then Outpost asks the program in the terminal to end. If anything fails before that, the old agent stays and continues.
 
 The new agent starts in the folder of the old one when that is inside [your folder](#the-folder-of-a-product), and in your folder otherwise. Taking over gives it no access to anything outside of your folder that it wouldn't have otherwise.
 
@@ -546,7 +546,7 @@ On macOS and Windows, agents in the sandbox don't have Docker yet. There, GitHub
 
 ### Websites
 
-With "Only these websites", everything that isn't on your list is refused. Add websites with `outpost websites --add <name>`, or from "Refused websites" in the settings of Outpost.
+With "Only these websites", everything that isn't on your list is refused. Add websites with `outpost websites --add <name>`, or from "Refused websites" in the settings of Outpost. `outpost websites --refused` shows the same list in a terminal.
 
 ## Security
 
@@ -585,9 +585,10 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | `outpost memory` | Show or change how much [memory](#memory) all agents can use together |
 | `outpost prompt` | Show Outpost's part of what every agent here is told first. `--product <name>` shows it for another product. Your part is changed in CloudReady |
 | `outpost approve` | Answer what waits for you |
-| `outpost websites` | Show or change the list of allowed websites |
+| `outpost websites` | Show or change the list of allowed websites. `--refused` shows those that agents couldn't open |
 | `outpost logins` | Show or change the logins that agents can use to deploy |
-| `outpost start`, `stop` | Start or stop Outpost |
+| `outpost start`, `stop` | Start or stop Outpost. `stop --agents` only stops the agents, and `stop --agent <name or number>` one of them, as `outpost status` shows it |
+| `outpost migrate` | Show [agents in a terminal](#agents-in-a-terminal) that can move to Outpost, and move one with its number |
 | `outpost open` | Open the window of Outpost |
 | `outpost login`, `logout` | Log in or out of CloudReady. The permissions are kept, and the folders are suggested again. Logging out deletes what CloudReady keeps about this computer, such as its prompt and who can use it. Products that were connected with a code are disconnected too, after a question |
 | `outpost uninstall` | Disconnect from every product, and remove settings, images of agents and autostart. It names the products that CloudReady couldn't be told about |
