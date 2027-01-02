@@ -54,7 +54,6 @@ type memoryQuestion struct {
 	id      string
 	wants   int64
 	reason  string
-	since   time.Time
 	over    chan struct{} // closes when it was answered, or doesn't wait any more
 	said    string        // for the agent, and so is no
 	no      error
@@ -177,7 +176,7 @@ func (h host) MoreMemory(ctx context.Context, limit int64, reason string) (strin
 			c.mu.Unlock()
 			return "", err
 		}
-		q = &memoryQuestion{id: "memory_" + strings.ToLower(rand.Text()), wants: limit, reason: reason, since: time.Now(), over: make(chan struct{}),
+		q = &memoryQuestion{id: "memory_" + strings.ToLower(rand.Text()), wants: limit, reason: reason, over: make(chan struct{}),
 			numbers: MoreMemory{Limit: now.Limit, Wants: limit, Uses: now.Use, Free: now.Free, Agents: now.All}}
 		a.memory.asked = q
 		c.log("Asked for %s, as %s: a memory limit of %s in place of %s", a.who(), q.id, ram.Text(limit), ram.Text(now.Limit))
@@ -259,7 +258,7 @@ func (c *Control) answerMemory(id string, allow bool) bool {
 }
 
 func (a *agent) asMemory(q *memoryQuestion) Yours {
-	return Yours{Request: q.id, By: a.by, Product: a.product.Name, ProductID: a.product.ID, Permission: AskedMemory, Exact: q.reason, Folder: settings.Show(a.project), Logins: []string{}, Since: q.since,
+	return Yours{Request: q.id, By: a.by, Product: a.product.Name, ProductID: a.product.ID, Permission: AskedMemory, Exact: q.reason, Folder: settings.Show(a.project), Logins: []string{},
 		Memory: &q.numbers, Name: a.name}
 }
 

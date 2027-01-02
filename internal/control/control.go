@@ -672,8 +672,7 @@ type State struct {
 	Sandbox protocol.Sandbox `json:"sandbox"`
 	// Graphics says that the setting for the graphics card changes something here.
 	Graphics bool `json:"graphics"`
-	// Browser is what CloudReady hears about the browser of agents, and NoBrowser what is in the way of settings.Headless and settings.Debugger, if anything is.
-	Browser   protocol.AgentBrowser          `json:"browser"`
+	// NoBrowser is what is in the way of settings.Headless and settings.Debugger, if anything is.
 	NoBrowser map[protocol.Permission]string `json:"noBrowser"`
 	// Users are who else uses the products, for each product where CloudReady said it.
 	Users []Users `json:"users"`
@@ -752,7 +751,6 @@ type Agent struct {
 	Legacy bool           `json:"legacy"`
 	Folder string         `json:"folder"`
 	State  protocol.State `json:"state"`
-	Since  time.Time      `json:"since"`
 	// Kind is which agent it is, for people, such as "Claude Code".
 	Kind string `json:"kind"`
 	// Working says that a running one does something, and doesn't only listen.
@@ -764,8 +762,6 @@ type Agent struct {
 	Needs protocol.Need `json:"needs"`
 	// Page says that OpenPage has something to show.
 	Page bool `json:"page"`
-	// Permissions that it has. They can be others than those of now, because one of the runner keeps those that it started with.
-	Permissions protocol.Permissions `json:"permissions"`
 	// Earlier says that it may do other things than one that starts now, and keeps what it has until Restart. The starting prompt doesn't count: an agent keeps
 	// the one that it started with.
 	Earlier bool `json:"earlier"`
@@ -806,7 +802,7 @@ func (c *Control) Look() State {
 		one := c.trial.Trial
 		s.Trial = &one
 	}
-	s.Browser, s.NoBrowser = c.config.agentBrowser(c.settings), map[protocol.Permission]string{}
+	s.NoBrowser = map[protocol.Permission]string{}
 	for _, one := range []protocol.Permission{settings.Headless, settings.Debugger} {
 		if lacks := c.config.lacksFor(one); lacks != "" {
 			s.NoBrowser[one] = lacks
@@ -834,8 +830,8 @@ func (c *Control) Look() State {
 			yours[i].Product, yours[i].Called = product, called
 		}
 		one := Agent{
-			Start: a.localID(), By: a.by, Called: called, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Legacy: a.scope == nil, Folder: settings.Show(a.project), State: a.state, Since: a.since,
-			Asks: a.asksPerson(), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
+			Start: a.localID(), By: a.by, Called: called, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Legacy: a.scope == nil, Folder: settings.Show(a.project), State: a.state,
+			Asks: a.asksPerson(), Yours: yours, Needs: a.most(), Working: a.working && a.state == protocol.Running, Page: a.page != nil,
 			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{}, Waits: a.memory.waits, Ended: a.lately(),
 		}
 		for _, h := range a.helpers {
@@ -1166,8 +1162,6 @@ func (c *Control) received(scope *productLink, m protocol.FromServer) {
 	case protocol.Called:
 		if scope == nil {
 			c.called = m.Name
-		} else {
-			scope.called = m.Name
 		}
 		c.tell()
 	case protocol.Show:
@@ -1343,9 +1337,8 @@ type request struct {
 	message protocol.AskPerson
 	answer  chan agents.Answer
 	over    chan error // it doesn't wait any more, because the permissions changed. With nil, it has to be asked anew
-	since   time.Time
-	logins  []string // by name, when it is about these. See agents.Host.AskLogins
-	runner  bool     // who runs the computer answers it, whatever the settings say
+	logins  []string   // by name, when it is about these. See agents.Host.AskLogins
+	runner  bool       // who runs the computer answers it, whatever the settings say
 }
 
 // need is why an agent can't go on by itself.
@@ -2289,7 +2282,7 @@ func (h host) askOnce(ctx context.Context, permission protocol.Asked, names []st
 		message: protocol.AskPerson{
 			Request: "request_" + strings.ToLower(rand.Text()), Start: h.a.start, Permission: permission, Exact: exact, Folder: settings.Show(folder), Logins: []string{}, Why: why, Agent: h.as.ID,
 		},
-		answer: make(chan agents.Answer, 1), over: make(chan error, 1), since: time.Now(), logins: names, runner: runner,
+		answer: make(chan agents.Answer, 1), over: make(chan error, 1), logins: names, runner: runner,
 	}
 	h.c.mu.Lock()
 	if err := h.ctx.Err(); err != nil {

@@ -122,7 +122,7 @@ func (c *Control) legacyFolder() string {
 	return ""
 }
 
-// Products supplies only the member grants for this binding.
+// has keeps what CloudReady says about this product. A web operator who isn't allowed any more by that is taken out of the settings.
 func (p *productLink) has(all []protocol.ForProduct) {
 	p.wanted = nil
 	for _, one := range all {
@@ -151,7 +151,7 @@ func untold(s settings.Settings) bool {
 	return s.Runner == "" && len(s.Products) == 0 && s.CommonFolder != ""
 }
 
-// products are what CloudReady hears about those that are here.
+// productsFor are what CloudReady hears about those that are here.
 func (c *Control) productsFor(scope *productLink) []protocol.ToldProduct {
 	list := []protocol.ToldProduct{}
 	for _, p := range c.settings.Products {
@@ -218,9 +218,7 @@ func (c *Control) folderOf(product string) (string, bool) {
 	return c.settings.FolderOf(product)
 }
 
-// shared says why no agent of someone else can work on a product here, or nothing. It looks at how the folders are now.
-func (c *Control) shared(product string) error { return c.sharedFor(nil, product) }
-
+// sharedFor says why no agent of someone else can work on a product here, or nothing. It looks at how the folders are now.
 func (c *Control) sharedFor(scope *productLink, product string) error {
 	s := c.settings
 	p := s.Product(product)

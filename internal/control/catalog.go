@@ -99,9 +99,6 @@ func (c *Control) catalogKinds(now []protocol.Kind, version int) []protocol.Kind
 		if local.Way == settings.WayOwn {
 			result[i].Adapter = protocol.ClaudeCode
 		}
-		// ACP remains the transport, including for first-class providers.
-		// The existing identity digest distinguishes standard commands without
-		// adding a new enum that older servers reject.
 	}
 	return result
 }

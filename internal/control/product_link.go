@@ -27,7 +27,6 @@ type productLink struct {
 	status      link.Status
 	back        chan struct{}
 	runner      string
-	called      string
 	wanted      *protocol.ForProduct
 	told        []protocol.ToldProduct
 	kinds       []protocol.Kind
@@ -205,14 +204,12 @@ func (c *Control) dropProductLink(p *productLink) {
 	c.stopConnectionAgents(p)
 }
 
-func (c *Control) stopConnectionAgents(p *productLink) (live []*agent) {
+func (c *Control) stopConnectionAgents(p *productLink) {
 	for _, a := range c.live {
 		if a.scope == p {
 			a.stop()
-			live = append(live, a)
 		}
 	}
-	return live
 }
 
 // Every connection receives only its own unfinished messages before Outpost shuts down.
@@ -289,7 +286,7 @@ func (t *productTransport) Opened(hello protocol.Hello, as protocol.Connected) {
 		}
 		t.staged = nil
 	}
-	p.runner, p.called, p.version = as.Runner, as.Name, hello.Protocol
+	p.runner, p.version = as.Runner, hello.Protocol
 	if p.upgrade != nil {
 		if err := p.adoptMigration(hello); err != nil {
 			t.failed = true

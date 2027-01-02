@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
@@ -25,10 +24,9 @@ type Yours struct {
 	ProductID  string         `json:"productId"`
 	Permission protocol.Asked `json:"permission"`
 	// Exact is what will run, as that agent wrote it. Show it with ask.Visible, and always all of it.
-	Exact  string    `json:"exact"`
-	Folder string    `json:"folder"`
-	Logins []string  `json:"logins"` // of what the command can read the login then, such as "AWS"
-	Since  time.Time `json:"since"`
+	Exact  string   `json:"exact"`
+	Folder string   `json:"folder"`
+	Logins []string `json:"logins"` // of what the command can read the login then, such as "AWS"
 	// Why are the permissions that it is asked for, as the message has them.
 	Why []protocol.Why `json:"why"`
 	// Memory is for AskedMemory, and Name that of the chat then. Exact is the reason that the agent gives.
@@ -53,7 +51,7 @@ func (a *agent) yours() []Yours {
 
 func (a *agent) asYours(q *request) Yours {
 	y := Yours{Request: q.message.Request, By: a.by, Product: a.product.Name, ProductID: a.product.ID, Permission: q.message.Permission, Exact: q.message.Exact, Folder: q.message.Folder,
-		Logins: []string{}, Since: q.since, Why: q.message.Why,
+		Logins: []string{}, Why: q.message.Why,
 		Here: a.scope != nil && a.scope.version >= protocol.ProductOnly}
 	if y.Permission == protocol.AskedDeploy {
 		y.Logins = settings.Kinds(a.logins)

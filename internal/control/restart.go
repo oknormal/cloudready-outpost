@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
@@ -26,7 +25,6 @@ type Lost struct {
 	Product string          `json:"product"`
 	Kind    string          `json:"kind"` // its name, such as Claude Code
 	Reason  protocol.Reason `json:"reason"`
-	At      time.Time       `json:"at"`
 }
 
 // mostLost is how many are kept.
@@ -119,7 +117,7 @@ func (c *Control) restarted(a *agent) bool {
 
 // lose writes down that an agent didn't come back.
 func (c *Control) lose(a *agent, reason protocol.Reason) {
-	c.lost = append(c.lost, Lost{Start: a.localID(), By: a.by, Called: c.calls(a), Chat: a.chat, Name: a.name, Product: c.productOf(a), Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
+	c.lost = append(c.lost, Lost{Start: a.localID(), By: a.by, Called: c.calls(a), Chat: a.chat, Name: a.name, Product: c.productOf(a), Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other)})
 	c.lost = c.lost[max(0, len(c.lost)-mostLost):]
 }
 

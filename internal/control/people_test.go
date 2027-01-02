@@ -160,12 +160,6 @@ func TestFilesTakenAwayFromSomeoneElse(t *testing.T) {
 	r.earlier("")
 }
 
-func withdrawn(r *trial, request string) bool {
-	return slices.ContainsFunc(r.server.Got(), func(m protocol.FromComputer) bool {
-		return m == protocol.FromComputer(protocol.Withdraw{Request: request})
-	})
-}
-
 func TestOpenQuestionsWhenPermissionsChange(t *testing.T) {
 	r, hers, his := two(t, nil)
 	// It goes to somebody else, and is another question for that

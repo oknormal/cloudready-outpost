@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/moves"
@@ -20,11 +19,10 @@ import (
 // Moving is what could come along from the folder that products share into the new folder of one of them. Only the person at this computer is asked about
 // it, and nothing moves before they say so.
 type Moving struct {
-	ID      string `json:"id"` // for Move
-	Product string `json:"product"`
-	Name    string `json:"name"`
-	From    string `json:"from"` // as people see them
-	To      string `json:"to"`
+	ID   string `json:"id"` // for Move
+	Name string `json:"name"`
+	From string `json:"from"` // as people see them
+	To   string `json:"to"`
 	// Projects are the exact list. Those that are Chosen are the suggestion.
 	Projects []moves.Project `json:"projects"`
 	// Stay are projects that can't move.
@@ -106,12 +104,11 @@ func (m Moving) Note() string { return moveNote }
 
 // Moved is a move that can be undone.
 type Moved struct {
-	ID       string    `json:"id"`
-	Name     string    `json:"name"` // of the product
-	From     string    `json:"from"` // where they were, as people see it, and where Undo brings them
-	To       string    `json:"to"`
-	Projects []string  `json:"projects"`
-	At       time.Time `json:"at"`
+	ID       string   `json:"id"`
+	Name     string   `json:"name"` // of the product
+	From     string   `json:"from"` // where they were, as people see it, and where Undo brings them
+	To       string   `json:"to"`
+	Projects []string `json:"projects"`
 }
 
 // planned is the last PlanMove. Only what the person saw can move.
@@ -228,7 +225,7 @@ func (c *Control) PlanMove(ctx context.Context, product, folder string) (Moving,
 	if err != nil {
 		return Moving{}, err
 	}
-	m := Moving{ID: "move_" + strings.ToLower(rand.Text()), Product: p.ID, Name: p.Name, To: settings.Show(place.Path)}
+	m := Moving{ID: "move_" + strings.ToLower(rand.Text()), Name: p.Name, To: settings.Show(place.Path)}
 	if s.CommonFolder == "" || s.CommonFolder == place.Path {
 		return m, nil
 	}
@@ -435,7 +432,7 @@ func (c *Control) placed(a *agent) error {
 func (c *Control) moved() []Moved {
 	list := []Moved{}
 	for _, r := range c.past {
-		list = append(list, Moved{ID: r.ID, Name: r.Name, From: settings.Show(r.From), To: settings.Show(r.To), Projects: r.Projects, At: r.At})
+		list = append(list, Moved{ID: r.ID, Name: r.Name, From: settings.Show(r.From), To: settings.Show(r.To), Projects: r.Projects})
 	}
 	return list
 }
