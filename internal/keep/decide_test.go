@@ -170,11 +170,20 @@ func TestLinksInTheTemporaryFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/tmp/q/login", "/tmp/q/new", "/tmp/l", "/tmp/q", "/tmp/./q/login", "/tmp//q/login", "/tmp/own/../q/login", "/tmp/q/../own/notes.txt", "/tmp/own/up/q/login", "/tmp/t/notes.txt",
-		"link/q/login", a.Job.Folder + "/link/l", "/var/../tmp/q/login"} {
+		"link/q/login", a.Job.Folder + "/link/l", "/var/../tmp/q/login", "/tmp/q/../.quill/login", "link/q/../.quill/login"} {
 		for _, change := range []bool{false, true} {
 			if v := a.File(t.Context(), path, change); v.Allow || !strings.Contains(v.Why, "link in /tmp") {
 				t.Errorf("%s, change %v: %+v", path, change, v)
 			}
+		}
+	}
+	direct := filepath.Join(a.Job.Folder, "direct")
+	if err := os.Symlink(filepath.Join(home, ".quill"), direct); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []bool{false, true} {
+		if v := a.File(t.Context(), "direct/../.quill/login", change); v.Allow {
+			t.Errorf("direct/../.quill/login, change %v: %+v", change, v)
 		}
 	}
 	for _, path := range []string{"/tmp/own/notes.txt", "/tmp/new/file.txt", "/tmp/file.txt", "link/own/notes.txt", "README.md"} {

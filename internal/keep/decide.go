@@ -273,7 +273,10 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 	if !filepath.IsAbs(asked) {
 		asked = a.Project.Now() + "/" + asked
 	}
-	path = Resolved(commands.In(a.Project.Now(), path))
+	path, clear := Where(a.Project.Now(), path)
+	if !clear {
+		return "", No("It isn't clear which file this is about. Use the path that it leads to.")
+	}
 	if a.linked(asked) || a.linked(path) {
 		return "", No("%s goes through a link in /tmp. Use the path that it leads to.", asked)
 	}
@@ -316,12 +319,18 @@ func (a *Agent) linked(path string) bool {
 	}
 	at := "/"
 	for part := range strings.SplitSeq(path, "/") {
-		at = filepath.Join(at, part)
-		if rest, err := filepath.Rel("/tmp", at); err != nil || !filepath.IsLocal(rest) {
+		if part == "" || part == "." {
 			continue
-		} else if info, err := os.Lstat(filepath.Join(a.Shared, rest)); err == nil && info.Mode()&os.ModeSymlink != 0 {
-			return true
 		}
+		if part != ".." {
+			check := filepath.Join(Resolved(at), part)
+			if rest, err := filepath.Rel("/tmp", check); err == nil && filepath.IsLocal(rest) {
+				if info, err := os.Lstat(filepath.Join(a.Shared, rest)); err == nil && info.Mode()&os.ModeSymlink != 0 {
+					return true
+				}
+			}
+		}
+		at = filepath.Join(at, part)
 	}
 	return false
 }
