@@ -1068,7 +1068,7 @@ func (r *Remotes) both(ctx context.Context, repository, protocols string, args .
 	if program == "" {
 		return "", "", errors.New("git isn't installed on this computer")
 	}
-	safe := []string{"-c", "core.hooksPath=" + filepath.Join(r.own, "no-hooks"), "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0",
+	safe := []string{"--no-pager", "-c", "core.hooksPath=" + filepath.Join(r.own, "no-hooks"), "-c", "core.fsmonitor=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0",
 		"-c", "http.followRedirects=false"} // see reach
 	if repository != "" {
 		safe = append(safe, "--git-dir="+repository)
