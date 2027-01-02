@@ -33,17 +33,11 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-// ports is how many ports of an agent the person can open.
-const ports = 10
-
 // Runner is an agents.Runner. main has to call sandbox.Hook, browser.Hook and hold.Hook first.
 type Runner struct {
 	*keep.Keeper
 	Version string // of Outpost
-	// The rest is for tests. More are further arguments for Claude Code and Env further variables, and Pauses are those
-	// before it is told to listen again.
-	Self   string
-	More   []string
+	// The rest is for tests. Env are further variables for Claude Code, and Pauses are those before it is told to listen again.
 	Env    []string
 	Pauses []time.Duration
 	// Grace is how long something unknown has to last before the person is told, and Again how long until a usage limit is tried again.
@@ -216,7 +210,7 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 		return nil, err
 	}
 	s.written = []string{filepath.Join(own, forAgent), filepath.Join(own, forItsAgents)}
-	argv := append(append([]string{s.program}, args...), s.runner.More...)
+	argv := append([]string{s.program}, args...)
 	env := []string{
 		"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", // the memory is shared with the person's own sessions
 		"CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",

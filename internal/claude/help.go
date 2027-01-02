@@ -72,7 +72,7 @@ func (s *session) help(ctx context.Context, lines <-chan message, ended chan err
 			}
 			switch m.Type {
 			case "control_request":
-				if !s.asked(ctx, m, broken, working) {
+				if !s.asked(ctx, m, working) {
 					s.Host.Log("Claude Code asked for something that Outpost doesn't know: %q %q", m.Request.Subtype, m.Request.Dialog)
 				}
 			case "control_cancel_request":

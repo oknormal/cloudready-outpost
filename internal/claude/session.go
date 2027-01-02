@@ -540,7 +540,7 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					known() // this is what it waits for, and it only came late
 					odd.Reset(patient)
 				}
-				if !s.asked(ctx, m, broken, working) {
+				if !s.asked(ctx, m, working) {
 					s.Host.Log("Claude Code asked for something that Outpost doesn't know: %q %q", m.Request.Subtype, m.Request.Dialog)
 					odd.Reset(patient)
 				}
@@ -808,7 +808,7 @@ func (s *session) busy(is bool) {
 
 // asked answers a request of Claude Code. That can take as long as the person does, so it is on the side. It says false for one that it doesn't know, which
 // gets an error.
-func (s *session) asked(ctx context.Context, m message, broken chan<- error, working *sync.WaitGroup) bool {
+func (s *session) asked(ctx context.Context, m message, working *sync.WaitGroup) bool {
 	if !m.Request.waits() && m.Request.Subtype != "mcp_message" {
 		s.answer(m.RequestID, nil, errors.New("not known"))
 		return false
