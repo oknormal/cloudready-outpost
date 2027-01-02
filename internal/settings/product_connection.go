@@ -244,13 +244,6 @@ func (s Store) RejectProductKey(before ProductConnection, recoverRotation bool) 
 	return nil, true, s.writeProductCredentials(found)
 }
 
-// ProductAccess says whether the current binding still has local approval.
-func (s Store) ProductAccess(connection ProductConnection) bool {
-	found, err := s.productCredentials()
-	binding := found.Products[connection.Product.ID]
-	return err == nil && binding.ProductConnection == connection && binding.Approved
-}
-
 // ChangeProductBinding records a local permission or lifecycle decision for the current binding.
 func (s Store) ChangeProductBinding(connection ProductConnection, change func(*ProductBinding)) error {
 	unlock, err := s.LockProductConnections()
