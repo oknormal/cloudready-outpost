@@ -26,7 +26,7 @@ type State struct {
 	Name string
 	// Count says how many agents are here, such as "3 of 6 agents, 2 working".
 	Count string
-	// Held says which products start no new agents here, such as "Paused in CloudReady". It is empty when all do.
+	// Held says which products start no new agents here, such as "Paused in CloudReady" or "Not connected: Shop". It is empty when all do.
 	Held string
 	// Agents is that number alone.
 	Agents int
@@ -226,6 +226,15 @@ func held(s control.State) string {
 		case len(names) > 0:
 			said = append(said, how.word)
 		}
+	}
+	var away []string
+	for _, p := range s.Connections {
+		if p.Active && (p.Link.State == link.Pausing || p.Link.State == link.TooOld) && s.Link.State == link.Connected { // otherwise the status says it for all
+			away = append(away, p.Name)
+		}
+	}
+	if slices.SortFunc(away, ByName); len(away) > 0 {
+		said = append(said, "Not connected: "+strings.Join(away, ", "))
 	}
 	return strings.Join(said, ". ")
 }

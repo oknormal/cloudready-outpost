@@ -479,4 +479,12 @@ func TestWhatIsHeld(t *testing.T) {
 	if got := line(); got != "No agents. Paused in CloudReady: Blog, Shop. Stopped in CloudReady: Mail" {
 		t.Error(got)
 	}
+	s.Held = nil
+	s.Connections = []control.ProductAccess{
+		{ID: "prod_shop", Name: "Shop", Active: true, Link: link.Status{State: link.Connected}}, {ID: "prod_blog", Name: "Blog", Active: true, Link: link.Status{State: link.Pausing}},
+		{ID: "prod_mail", Name: "Mail", Active: true, Link: link.Status{State: link.Connecting}},
+	}
+	if got := line(); got != "No agents. Not connected: Blog" {
+		t.Error(got)
+	}
 }
