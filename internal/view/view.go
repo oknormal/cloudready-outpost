@@ -4,6 +4,11 @@
 //	view.go       what there is to see: Of makes a State of what Control says
 //	settings.go   the settings in it
 //	action.go     what can be pressed: Hands does it
+//	agents.go     the page about the agents of this computer
+//	browser.go    which browser agents use
+//	check_help.go what to do when a test of an agent failed
+//	memory.go     the row about the memory of agents
+//	window.go     what the window shows and what can be pressed in it
 //
 // Names and commands in a State come from outside. Whoever draws them only ever shows them as text.
 package view

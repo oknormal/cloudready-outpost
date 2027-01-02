@@ -10,6 +10,9 @@
 //	policy.go     arguments and settings of the browser
 //	inside.go     the part that runs in the sandbox
 //	agent.go      the browser that an agent uses itself, with what it can say to it in devtools.go, and how it connects in socket.go
+//	rules.go      what an agent can say to its browser, and what not
+//	lately.go     whether there is a browser, for who asks often
+//	lacks_….go    what is missing on this computer for it
 //
 // An agent gives the number of a port, and nothing else. All that counts is in Config, which comes from the settings on this computer.
 //

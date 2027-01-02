@@ -3,6 +3,7 @@
 //
 //	terminals.go    finds them, and ends one
 //	claude.go       says what is Claude Code, and which key it connected with
+//	arguments.go    the parts of macOS that are only about text, so that they are tested everywhere
 //	linux.go …      reads and ends processes, for each system
 //
 // The programs here belong to the person and not to Outpost, so everything is checked before one is ended: see Finder.End.
