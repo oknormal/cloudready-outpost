@@ -37,7 +37,7 @@ func New(c Config) (Box, error) {
 }
 
 func (b *box) Limits() Limits {
-	return Limits{AgentOutside: true, ServersOpen: true, ServersShared: true}
+	return Limits{AgentOutside: true, ServersShared: true}
 }
 
 func (b *box) Self() string { return b.config.Helper }
