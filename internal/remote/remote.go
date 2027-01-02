@@ -642,7 +642,8 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	done.PowerShell = "Get-Content -LiteralPath {}/refs | ForEach-Object { $one = $_ -split ' '; git update-ref $one[1] $one[2] }"
 	bundle := r.path(f) + ".bundle"
 	os.Remove(bundle)
-	news, err := r.git(ctx, repository, "rev-list", "--max-count=1", "--glob=refs/remote/*", "--not", "--glob=refs/folder/*")
+	// With --objects, because a tag with a message is an object of its own, which can be on a commit that is there already
+	news, err := r.git(ctx, repository, "rev-list", "--objects", "--max-count=1", "--glob=refs/remote/*", "--not", "--glob=refs/folder/*")
 	if err != nil {
 		return Done{}, err
 	}
