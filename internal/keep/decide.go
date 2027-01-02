@@ -256,7 +256,8 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 	if repositories.In(path, Resolved(a.Keeper.Store.Folder)) {
 		return "", No("The settings of Outpost are closed for agents.")
 	}
-	if change && Protected(path, a.Job.Protect...) {
+	held := a.Box != nil && slices.ContainsFunc(a.Box.Held(), func(p string) bool { return strings.EqualFold(p, path) })
+	if change && (held || Protected(path, a.Job.Protect...)) {
 		return "", No("Agents can't change %s, because the person's own programs run what is in it. Tell them what you would change.", path)
 	}
 	if Within(path, a.Job.Folder) {

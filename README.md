@@ -72,6 +72,7 @@ Each product that a computer is connected to has a folder of its own there. Choo
 - **An agent starts in the project that was used last for its product**, or else in the repository with the same name as the product. When there is neither, it starts in the folder itself. It can go to another project at any time, and push and create pull requests there.
 - **Some folders are refused:** your home folder, system folders, folders with settings of your programs, and folders that contain Outpost or Claude Code itself. So are folders with more than 1000 repositories, including worktrees and submodules. Very long paths on macOS, and settings of Claude Code in most of the projects on Linux, can lower this limit: agents then don't start, and the local log says why. The same happens when a folder in it is yours but closed to you, because nothing in it could be protected.
 - **Git settings and hooks** of all projects in the folder are protected from agents, and so are the settings of Claude Code in them, and of other agents that you have and Outpost knows. See [Protected files](internal/sandbox/README.md#protected-files).
+- **Settings of yours can be in the folder too**, such as in a repository with your dotfiles. Outpost protects those of Git and SSH there. Your shell runs others, such as `.bashrc`, with your full access, so look at what an agent changed in them.
 
 ### Moving projects
 

@@ -79,3 +79,48 @@ func TestSettingsWithoutLogins(t *testing.T) {
 		t.Error("of nothing:", got)
 	}
 }
+
+// Somebody has their dotfiles in the folder of a product, and settings for the projects in it beside them.
+func TestSettingsOfThePersonInTheFolder(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev := filepath.Join(home, "dev")
+	for name, text := range map[string]string{
+		"dev/dotfiles/gitconfig":    "[include]\n\tpath = ~/dev/always\n\tpath = .config/more\n[includeIf \"gitdir:~/dev/\"]\n\tpath = ~/dev/.gitconfig\n[core]\n\tpath = ~/dev/code\n",
+		"dev/always":                "[include]\n\tpath = other\n\tpath = always\n",
+		"dev/other":                 "",
+		"dev/code":                  "",
+		"dev/dotfiles/git/config":   "[include]\n\tpath = ~/dev/gone/settings\n\tpath = ~/dev\n",
+		"dev/dotfiles/ssh/config":   "",
+		".config/more":              "[include]\n\tpath = ~/dev/always\n",
+		"dev/dotfiles/ssh/unneeded": "",
+	} {
+		p := filepath.Join(home, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for at, to := range map[string]string{".gitconfig": "gitconfig", ".config/git": "git", ".ssh": "ssh"} {
+		if err := os.Symlink(filepath.Join(dev, "dotfiles", to), filepath.Join(home, at)); err != nil {
+			t.Skip(err) // Windows wants rights for it
+		}
+	}
+	b := &box{inside: inside{Dir: home, Home: home, Folder: dev}}
+	spots := b.ofPerson()
+	want := []string{}
+	for _, name := range []string{"dotfiles/ssh/config", "dotfiles/gitconfig", "dotfiles/git/config", "always", ".gitconfig", "other"} {
+		want = append(want, filepath.Join(dev, name))
+	}
+	slices.Sort(want)
+	if got := slices.Sorted(slices.Values(b.Held())); !slices.Equal(got, want) || len(spots) != len(want) {
+		t.Errorf("held are %q and not %q", got, want)
+	}
+	if missing := []string{filepath.Join(dev, "gone/settings")}; !slices.Equal(b.risky, missing) {
+		t.Errorf("missing is %q and not %q", b.risky, missing)
+	}
+}

@@ -133,7 +133,7 @@ func (b *box) inGitNow() (list []spot) {
 // with the files that would be in them.
 func (b *box) closable() (spots []spot, missing map[string][]string) {
 	missing = map[string][]string{}
-	for _, s := range slices.Concat(b.inRoots(), b.inGit()) {
+	for _, s := range slices.Concat(b.inRoots(), b.ofPerson(), b.inGit()) {
 		if !real(s.base, s.dir) {
 			first := s.dir
 			for up := filepath.Dir(first); up != s.base && !exists(up); up = filepath.Dir(up) {

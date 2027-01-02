@@ -54,6 +54,7 @@ type box struct {
 	ports   []int
 	kept    []net.Listener         // on these ports until Start, so that no other program gets one
 	risky   []string               // Files for Appeared that aren't there yet
+	held    []string               // Files of projects that are settings of the person
 	unknown error                  // Why it isn't known what has to be protected
 	fixed   map[string]os.FileInfo // Linux: what somebody outside could replace, and what it was. For Appeared
 	links   map[string][]string    // Where else something open is, because of links to it in the home folder
@@ -265,6 +266,8 @@ func (b *box) Commands() int {
 	}
 	return int(info.Size())
 }
+
+func (b *box) Held() []string { return slices.Clone(b.held) }
 
 func (b *box) Appeared() (found []string) {
 	for _, p := range b.risky {

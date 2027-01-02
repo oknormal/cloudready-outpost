@@ -145,6 +145,9 @@ type Box interface {
 	Ports() []int
 	// Dial connects to one of Ports, and to nothing else.
 	Dial(ctx context.Context, port int) (net.Conn, error)
+	// Held are files in Folder that Git and SSH of the person take their settings from, such as what ~/.gitconfig leads to. No command can change them.
+	// On a Mac, the caller has to see to it that the agent itself doesn't either.
+	Held() []string
 	// Appeared lists files that run something outside of the sandbox and were not there at New, or were replaced since where that leaves a moment
 	// without protection. The person should hear about them.
 	Appeared() []string

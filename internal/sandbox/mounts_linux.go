@@ -59,7 +59,7 @@ func (b *box) planned() (m mounts, err error) {
 		}
 	}
 	b.fixed = map[string]os.FileInfo{}
-	for _, s := range b.inRoots() {
+	for _, s := range slices.Concat(b.inRoots(), b.ofPerson()) {
 		if s.dir == s.base { // Files beside the code
 			for _, name := range s.names {
 				p := filepath.Join(s.dir, name)

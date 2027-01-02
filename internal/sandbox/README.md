@@ -36,6 +36,7 @@ Git and Claude Code run programs that the files of a project name. An agent that
 | Each repository, also bare ones and submodules, and the submodules of each worktree | `.git/config`, `.git/config.worktree`, `.git/hooks`, `.git/commondir` |
 | Each worktree | Its `.git` file, and `commondir`, `gitdir` and `config.worktree` in the repository |
 | The folder itself, and each project | The files of `Config.Protect`, such as `.mcp.json` and `.claude/settings.json` |
+| Anywhere in the folder | The files that `~/.gitconfig`, `~/.config/git/config` and `~/.ssh/config` lead to, and those that these Git settings include, for whichever project |
 
 [repositories](../repositories) finds the projects when an agent starts, at any depth. It doesn't look into `node_modules` and doesn't follow links. With more than 1000 repositories, when the search takes longer than 15 seconds, or when a folder of yours can't be opened, the agent isn't started. Closed folders of other users are skipped, and on Windows all closed folders. A worktree whose repository is outside of the folder gets access to that Git folder too, when both name each other. A `.git` that leads anywhere else opens nothing.
 
@@ -118,6 +119,7 @@ The agent and its commands are in two separate environments. The agent finds thi
 
 - Everything in the folder is readable, in all of its projects.
 - Code in the folder isn't sandboxed when it is run outside of the agent. This includes tests, build scripts, and hooks that are part of the code, such as with `core.hooksPath`, or settings that `include.path` takes from it.
+- The same goes for settings of yours that are files of a project, such as when `~/.bashrc` is a link into a repository with your dotfiles. Only those of Git and SSH are protected there, and of SSH not what `Include` names. When such a file isn't there yet, the agent can make it, and `Box.Appeared` lists it.
 - A command can prepare a rebase in `.git` that runs programs when somebody continues it with `git rebase --continue`.
 - Repositories and worktrees that the agent makes are its own, and it can change their settings. Git runs what is in them, also for whoever uses it there later. When such a repository is inside another one and is added to it as a submodule, `git status` in the outer one is enough.
 - Repositories that somebody else makes or clones into the folder while an agent runs aren't protected from that agent. They are from the next one on. The same goes for a `.git` or `.claude` that somebody deletes and makes again, such as by switching branches. `Box.Appeared` lists what is in it. On Linux, this doesn't include worktrees of a repository that was there: their files in the repository are protected, but the `.git` file of the worktree isn't. The Git folders of their submodules are read-only as a whole, so the agent can't commit in those before its next start.
@@ -127,7 +129,7 @@ The agent and its commands are in two separate environments. The agent finds thi
 - On Linux, the sandbox has only one user. So a container can write into a mounted folder as root, which makes files that are yours, and not as another user. Volumes of Docker have all users.
 - On Linux, file locks in `.git` and `.claude` only count within one sandbox. The lock files of Git work everywhere.
 - `/etc`, `/usr` and `/opt` are readable. On Linux, so are `/nix`, `/gnu`, the folder of Homebrew, and the programs in `PATH` and of known version managers. When such a program is in a `bin` with a `lib` beside it, all that is beside it is readable too, except when there is a repository. On Windows, so are `C:\Windows`, the names of installed programs, and the programs in `PATH`. On macOS, so are `/Library`, `/System` and `/Applications`, and commands can see whether a file exists anywhere on the disk, with its size and dates, when they know its path.
-- `git config` and `git push -u` fail in protected repositories. `git worktree remove` fails for worktrees that were there when the agent started.
+- `git config` and `git push -u` fail in protected repositories. `git worktree remove` fails for worktrees that were there when the agent started. In a repository with your dotfiles, `git pull` and `git checkout` fail when they change settings of Git or SSH that you use.
 - With `Allow`, other devices on the local network are reachable. On Windows, only when it has the network as Public.
 - On Linux, local addresses are blocked as they were when the agent started. With `Allow`, addresses that the computer gets later, such as from a VPN, and its link-local IPv6 addresses are reachable.
 - On Linux, when the computer only has IPv6, the ports of the agent aren't open on the computer, also with `Allow`. `Box.Dial` reaches them.

@@ -377,3 +377,29 @@ func TestManyProjects(t *testing.T) {
 	a.works("true")
 	t.Log("measured: with as many, a command takes", time.Since(begin))
 }
+
+// What ~/.gitconfig and ~/.ssh/config lead to can be a file of a project. Git of Outpost goes by it, outside of the sandbox.
+func TestOwnSettingsInAProject(t *testing.T) {
+	home, c := computer(t)
+	write(t, c.Folder+"/dotfiles/git/gitconfig", "[user]\n\tname = Ada\n[includeIf \"gitdir:"+c.Folder+"/\"]\n\tpath = "+c.Folder+"/for-work\n")
+	write(t, c.Folder+"/dotfiles/ssh/config", "Host shop\n")
+	write(t, c.Folder+"/dotfiles/bashrc", "")
+	work := write(t, c.Folder+"/for-work", "[user]\n\temail = ada@work.example\n")
+	for at, to := range map[string]string{".gitconfig": "git/gitconfig", ".ssh/config": "ssh/config"} {
+		if err := os.Symlink(c.Folder+"/dotfiles/"+to, filepath.Join(home, at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := start(t, c)
+	for _, p := range []string{home + "/.gitconfig", home + "/.ssh/config", work} {
+		was, _ := os.ReadFile(p)
+		real, _ := filepath.EvalSymlinks(p)
+		a.run("echo more >> " + real + "; echo more > new; mv -f new " + real + "; rm -f " + real + "; mv " + filepath.Dir(real) + " " + filepath.Dir(real) + ".old")
+		if is, err := os.ReadFile(p); err != nil || string(is) != string(was) {
+			t.Errorf("a command changed %s: %q %v", p, is, err)
+		}
+	}
+	if out, ok := a.run("echo '# mine' >> dotfiles/bashrc && echo x > dotfiles/git/new && git config user.email"); !ok || !strings.Contains(out, "ada@work.example") {
+		t.Error("the rest doesn't work any more:", out)
+	}
+}
