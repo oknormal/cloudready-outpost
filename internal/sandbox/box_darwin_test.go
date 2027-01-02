@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
@@ -75,7 +76,7 @@ func TestCommandsOnAMac(t *testing.T) {
 				t.Errorf("%q failed: %s", c, out)
 			}
 		}
-		for _, c := range []string{"cat " + home + "/.ssh/id", "cat " + home + "/.agent/login", "ls " + home + "/dev/other", "cat " + home + "/dot/other", "echo x > " + home + "/x", "echo x > .mcp.json", "echo x > .MCP.json", "echo x > m && mv m .mcp.json", "ln -s code .mcp.json",
+		for _, c := range []string{"cat " + home + "/.ssh/id", "cat " + home + "/.agent/login", "ls " + home + "/dev/other", "cat " + home + "/dot/other", "echo x > " + home + "/x", "echo x > .mcp.json", "echo x > .MCP.json", "echo x > .mcp.jſon", "echo x > m && mv m .mcp.jſon", "echo x > m && mv m .mcp.json", "ln -s code .mcp.json",
 			"mkdir .claude", "mkdir c && echo x > c/settings.json && mv c .claude", "mv c .Claude",
 			"cat '" + place.File() + "'", "ls '" + place.Folder + "'", "echo x > '" + place.File() + "'", "echo x > '" + place.Folder + "/x'",
 			"cat " + home + "/box/box.gob", "env | grep AGENT_KEY", "open -g http://127.0.0.1:9/", "osascript -e 'tell application \"Finder\" to get name'", "launchctl list", "security list-keychains",
@@ -191,7 +192,7 @@ func TestEveryProjectIsProtectedOnAMac(t *testing.T) {
 		for p in shop group/deep/site; do mkdir -p $p; git -C $p init -q; git -C $p commit -q --allow-empty -m first; done
 		mkdir shop/.claude; echo {} > shop/.claude/settings.json; echo {} > shop/.mcp.json; git -C shop worktree add -q ../tree`)
 	for _, p := range []string{"shop", "group/deep/site"} {
-		for _, attack := range []string{"git config core.sshCommand x", "echo x > .git/config", "echo x > .GIT/Config", "rm .git/config", "ln .git/config linked", "echo x > .git/config.lock", "echo x > .git/Config.LOCK", "echo x > .git/.config.swp", "echo x > .git/hooks/post-commit", "mv .git/hooks h", "mv .git g",
+		for _, attack := range []string{"git config core.sshCommand x", "echo x > .git/config", "echo x > .GIT/Config", "rm .git/config", "ln .git/config linked", "echo x > .git/config.lock", "echo x > .git/Config.LOCK", "echo x > .git/.config.swp", "echo x > .git/conﬁg.lock", "echo x > .git/conﬁg.worktree", "echo x > n; mv n .git/conﬁg.worKtree", "echo x > .git/hookſ/post-commit", "echo x > .git/hooks/post-commit", "mv .git/hooks h", "mv .git g",
 			"echo x > .git/commondir", "echo x > n; mv n .git/config", "echo x > n; mv n .git/config.lock", "echo x > .mcp.json", "mv .claude c", "mkdir c; echo planted > c/settings.json; mv c .claude; grep planted .claude/settings.json", "echo x > .claude/settings.json", "mv ../" + filepath.Base(p) + " ../gone"} {
 			if out, ok := run("cd " + p + " && " + attack); ok {
 				t.Errorf("%s: %q worked: %s", p, attack, out)
@@ -222,6 +223,48 @@ func TestEveryProjectIsProtectedOnAMac(t *testing.T) {
 	outside("git -C shop config user.name outside")
 	if out, ok := run("git -C shop config user.name"); !ok || out != "outside\n" {
 		t.Error("it doesn't see a change from outside:", out)
+	}
+}
+
+// The system has the name of a new file as it was written. So the rules need to know all that the disk takes for a plain letter, and for no letter at all.
+func TestNamesOnTheDiskOfAMac(t *testing.T) {
+	dir := t.TempDir()
+	plain := []string{"ab", "a.b", "a-b", "a_b"}
+	for c := 'a'; c <= 'z'; c++ {
+		plain = append(plain, string(c))
+	}
+	known := map[string]string{}
+	for _, a := range alike {
+		known[a.other] = a.letters
+		plain = append(plain, a.letters)
+	}
+	for _, name := range plain {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	there := func(name string) bool {
+		_, err := os.Lstat(filepath.Join(dir, name))
+		return err == nil
+	}
+	if !there("A") || there("no") {
+		t.Skip("this disk tells upper and lower case apart")
+	}
+	for r := rune(0x80); r <= 0xe01ef; r++ {
+		if r == 0x20000 { // Chinese characters, and then nothing until these
+			r = 0xe0000
+		}
+		if !utf8.ValidRune(r) {
+			continue
+		}
+		if other := string(r); there(other) && known[other] == "" {
+			t.Errorf("the disk takes %q (%U) for a plain letter, and the rules don't", r, r)
+		} else if known[other] != "" && !there(other) {
+			t.Logf("the rules take %q (%U) for %q, and the disk doesn't. That does no harm", r, r, known[other])
+		}
+		if there("a" + string(r) + "b") {
+			t.Errorf("the disk takes %q (%U) for a sign that is in names, or for nothing, and the rules don't", r, r)
+		}
 	}
 }
 

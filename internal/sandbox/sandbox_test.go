@@ -27,8 +27,8 @@ func TestSeatbeltProfile(t *testing.T) {
 		}
 		for _, must := range []string{
 			"(deny default)", `(subpath "/Users/x/dev/a \"b\"")`, `(subpath "/Users/x/.nvm")`,
-			`(deny file-write* (require-all (regex "^/Users/x/(dev|dev/a[+]b)/([.][mM][cC][pP][.][jJ][sS][oO][nN]|[.][cC](/|$)|[.]([.][mM][cC][pP][.][jJ][sS][oO][nN]))") (regex "^/.*")))`,
-			`(deny file-write* (require-all (regex "^/Users/x/(dev)/([.][cC](/|$))") `, `(deny file-write-unlink (require-all (regex "^/Users/x/dev/([.]git)$") `,
+			`(deny file-write* (require-all (regex "^/Users/x/(dev|dev/a[+]b)((/|/[.])([.][mM][cC][pP][.][jJ]([sS]|ſ)[oO][nN])|/([.][cC](/|$)))") (regex "^/.*")))`,
+			`(deny file-write* (require-all (regex "^/Users/x/(dev)(/([.][cC](/|$)))") `, `(deny file-write-unlink (require-all (regex "^/Users/x/dev/([.]git)$") `,
 			"(deny appleevent-send)", "(deny lsopen)", "(deny job-creation)",
 			`(literal "/usr/bin/open")`, `(literal "/usr/bin/osascript")`, `(literal "/bin/launchctl")`,
 		} {
@@ -112,6 +112,34 @@ func TestKeptNames(t *testing.T) {
 	git := keep{[]string{".mcp.json"}, []string{".git", ".claude"}, []string{"/x"}}.expressions()
 	if fits(git, "/x/.git") != 1 || fits(git, "/x/.GIT") != 1 || fits(git, "/x/.git/a") != 1 || fits(git, "/x/.gitignore") != 0 || fits(git, "/x/.mcp.json.tmp") != 1 || fits(git, "/x/.claude") != 1 {
 		t.Error(git)
+	}
+	// What the disk of a Mac takes for these letters. TestNamesOnTheDiskOfAMac asks it
+	for name, others := range map[string][]string{
+		"settings.json": {"ſettings.json", "settings.jſon", "SETTINGſ.JSON", "ſettingſ.jſon", "settings.json.tmp", ".ſettings.json.swp"},
+		"hooks":         {"hooKs", "hookſ", "HOOKſ/post-commit"},
+		"config":        {"conﬁg", "CONﬁG", "conﬁg.worKtree", "conﬁg.lock"},
+		"flash":         {"ﬂash", "flaſh"},
+		"class":         {"claß", "CLAẞ", "clasſ", "claſſ"},
+		"first":         {"ﬁrﬅ", "firﬆ", "firſt", "ﬁrſt"},
+		"office":        {"oﬀice", "ofﬁce", "oﬃce", "OFFICE", "oﬃce.lock"},
+		"raffle":        {"raﬀle", "rafﬂe", "raﬄe"},
+		"glass-street":  {"glaß-ﬆreet", "glasſ-ſtreet"},
+		"masst":         {"maßt", "masﬅ", "maſﬆ"},
+	} {
+		list := keep{begin: []string{name}, dirs: []string{"/x", "/y/größe"}}.expressions()
+		for _, other := range append(others, name, strings.ToUpper(name)) {
+			if fits(list, "/x/"+other) != 1 || fits(list, "/y/größe/"+other) != 1 {
+				t.Errorf("%s isn't refused, which is %s on a Mac: %q", other, name, list)
+			}
+		}
+		for _, other := range []string{"x" + name, name[1:], name[:len(name)-1], "x/" + name} {
+			if fits(list, "/x/"+other) != 0 {
+				t.Errorf("%s is refused, and only %s should be: %q", other, name, list)
+			}
+		}
+		if strings.ContainsAny(strings.Join(list, ""), "?*") {
+			t.Error("the system doesn't take this as it is meant:", list)
+		}
 	}
 }
 

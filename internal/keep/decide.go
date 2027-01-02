@@ -280,9 +280,9 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 }
 
 // protected says whether a file is one that runs something outside of the sandbox, in whichever project. Upper and lower case don't count, because they
-// don't for some systems, and .GIT is .git there.
+// don't for some systems, and .GIT is .git there. Neither do letters that are joined: the disk of a Mac takes conﬁg for config.
 func Protected(path string, more ...string) bool {
-	parts := strings.Split(filepath.ToSlash(path), "/")
+	parts := strings.Split(joined.Replace(filepath.ToSlash(path)), "/")
 	for i, part := range parts {
 		if runtime.GOOS == "windows" { // where ".git." and ".git::$INDEX_ALLOCATION" are .git too
 			part, _, _ = strings.Cut(part, ":")
@@ -302,6 +302,9 @@ func Protected(path string, more ...string) bool {
 		return false
 	})
 }
+
+// joined has all letters that count as several. EqualFold knows the other ways to write one, such as ſ for s.
+var joined = strings.NewReplacer("\ufb00", "ff", "\ufb01", "fi", "\ufb02", "fl", "\ufb03", "ffi", "\ufb04", "ffl", "\u00df", "ss", "\u1e9e", "ss", "\ufb05", "st", "\ufb06", "st")
 
 // resolved follows the links in a path, as far as it is there.
 func Resolved(path string) string {

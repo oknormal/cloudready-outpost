@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // The profile for sandbox-exec of macOS, for the commands of an agent. It is made on every system, so that its tests run everywhere.
@@ -150,7 +151,7 @@ type keep struct {
 //   - "^(/a/b)/\.?(x)[^/]*(/|$)" doesn't match /a/b/x. So there is no "?" and no "*" here, and a dot is "[.]". The check at the start tries all that has a rule.
 //   - It makes one automaton of all expressions, paths and names for one kind of access. That takes long with many, and it can only have 64 KB. Those with
 //     a loop stay apart, so each gets a second condition with one. It is always true.
-//   - All of it can have 512 KB when it is compiled, which is up to half as much again as its text. 1000 projects with 1000 worktrees have 313 KB of text.
+//   - All of it can have 512 KB when it is compiled, which is up to half as much again as its text. 1000 projects with 1000 worktrees have less than 300 KB of text.
 const (
 	longest  = 600
 	always   = `(regex "^/.*")`
@@ -167,10 +168,14 @@ func (k keep) expressions() []string {
 	for _, name := range k.exact {
 		exact = append(exact, anyCase(name)+"(/|$)")
 	}
+	ends := []string{} // Each name only once: with all ways to write them they are long, and the text can't be
 	if len(begin) > 0 {
-		exact = append(exact, "[.]("+strings.Join(begin, "|")+")")
+		ends = append(ends, "(/|/[.])("+strings.Join(begin, "|")+")")
 	}
-	return under(k.dirs, "/("+strings.Join(append(begin, exact...), "|")+")")
+	if len(exact) > 0 {
+		ends = append(ends, "/("+strings.Join(exact, "|")+")")
+	}
+	return under(k.dirs, "("+strings.Join(ends, "|")+")")
 }
 
 // under gives expressions for what comes after any of these folders.
@@ -221,18 +226,59 @@ func asItIs(text string) string {
 	return b.String()
 }
 
-// anyCase matches a name. The disks of a Mac take .MCP.json for .mcp.json, and for a file that isn't there yet the
+// alike is what the disk of a Mac takes for these letters, besides upper and lower case. It folds names as Unicode does, and nothing else becomes a letter
+// of English. All of these are several bytes, so they can't be in brackets.
+var alike = []struct{ letters, other string }{{"s", "\u017f"}, {"k", "\u212a"}, {"ss", "\u00df"}, {"ss", "\u1e9e"}, {"st", "\ufb05"}, {"st", "\ufb06"},
+	{"ff", "\ufb00"}, {"fi", "\ufb01"}, {"fl", "\ufb02"}, {"ffi", "\ufb03"}, {"ffl", "\ufb04"}}
+
+// anyCase matches a name. The disks of a Mac take .MCP.json for .mcp.json, and .mcp.jſon too. For a file that isn't there yet the
 // system only has the name as it was given. Of the folder that it is in, it has the real one.
 func anyCase(name string) string {
 	var b strings.Builder
-	for _, r := range name {
-		if low, up := unicode.ToLower(r), unicode.ToUpper(r); low != up {
-			b.WriteString("[" + string(low) + string(up) + "]")
-		} else {
-			b.WriteString(asItIs(string(r)))
+	for name != "" {
+		_, n := utf8.DecodeRuneInString(name)
+		for i := 0; i < n; i++ { // Letters that can be one together, such as "fi", stay together
+			for _, a := range alike {
+				if begins(name[i:], a.letters) {
+					n = max(n, i+len(a.letters))
+				}
+			}
 		}
+		if ways := spelled(name[:n]); len(ways) > 1 {
+			b.WriteString("(" + strings.Join(ways, "|") + ")")
+		} else {
+			b.WriteString(ways[0])
+		}
+		name = name[n:]
 	}
 	return b.String()
+}
+
+// spelled gives expressions for all ways to write a few letters.
+func spelled(text string) (ways []string) {
+	if text == "" {
+		return []string{""}
+	}
+	r, n := utf8.DecodeRuneInString(text)
+	first := asItIs(string(r))
+	if low, up := unicode.ToLower(r), unicode.ToUpper(r); low != up {
+		first = "[" + string(low) + string(up) + "]"
+	}
+	for _, rest := range spelled(text[n:]) {
+		ways = append(ways, first+rest)
+	}
+	for _, a := range alike {
+		if begins(text, a.letters) {
+			for _, rest := range spelled(text[len(a.letters):]) {
+				ways = append(ways, a.other+rest)
+			}
+		}
+	}
+	return ways
+}
+
+func begins(text, letters string) bool {
+	return len(text) >= len(letters) && strings.EqualFold(text[:len(letters)], letters)
 }
 
 func quote(p string) string {
