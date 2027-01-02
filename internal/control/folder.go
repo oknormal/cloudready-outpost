@@ -40,7 +40,9 @@ type Place struct {
 // At looks at a folder that somebody chose for a product. `alone` is for a product that can't share: a new one, or one that others use.
 func (f Folders) At(ctx context.Context, s settings.Settings, id, name, path string, alone bool) (Place, error) {
 	full, err := f.Store.Usable(path, f.Programs...)
-	if err == nil {
+	if errors.Is(err, os.ErrNotExist) {
+		err = fmt.Errorf("%s isn't there", settings.Show(path))
+	} else if err == nil {
 		err = s.InTheWay(id, name, full, alone, f.worked())
 	}
 	if err != nil {

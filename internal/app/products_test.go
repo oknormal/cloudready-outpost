@@ -206,6 +206,13 @@ func TestConnectAsksForTheFolder(t *testing.T) {
 	}
 }
 
+func TestATypedFolderThatIsNotThere(t *testing.T) {
+	r := set(t)
+	if _, err := r.where().At(t.Context(), settings.Settings{}, "prod_shop", "Shop", filepath.Join(filepath.Dir(r.Folder), "blog"), true); err == nil || err.Error() != at("~/blog isn't there") {
+		t.Error(err)
+	}
+}
+
 func TestConnectMakesTheFolderOnceItIsAgreedTo(t *testing.T) {
 	r := set(t)
 	r.coded().gives("AB3CD-EF5GH", "prod_shop", "Shop")
