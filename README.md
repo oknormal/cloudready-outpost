@@ -123,7 +123,7 @@ They are a normal window, which you can move, resize and minimize. It stays open
 - **Products** shows each product’s folder and connection state. Manage changes its folder or key; you can also connect or disconnect a product. Disconnect stops that product’s agents on this computer.
 - **Refused websites** is there when agents couldn't open some. You can add them to the list.
 
-**The agent limit** is how many agents run at a time on this computer. It counts at once, and also for agents of others. When you choose fewer than are running, none of them is stopped, and no new one starts until there is room. `outpost limit <number>` does the same.
+**The agent limit** is how many agents run at a time on this computer. One that waits for your permission to start has a place too. It counts at once, and also for agents of others. When you choose fewer than are running, none of them is stopped, and no new one starts until there is room. `outpost limit <number>` does the same.
 
 ### Memory
 
