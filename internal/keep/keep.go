@@ -5,11 +5,14 @@
 //	place.go         what stays when it is started once more
 //	box.go           its folder and its sandbox
 //	decide.go        answers what it wants to do
+//	gate.go          what its shells and git ask in the sandbox, whether the agent asks or not
 //	logins.go        opens a login of the computer for one command
+//	deploy.go        the relay for deployment refs, whose writes need both deploy and push to main
 //	tools.go         the tools that it gets from Outpost, for pushing and pull requests
 //	page.go          one more, which shows a page to the person
 //	browsing.go      two more, for a browser of its own
 //	project.go       another one, with which it says what it works on
+//	help.go          the tool with which it asks another agent of this computer
 //	docker.go        its Docker
 //	memory.go        asks for more memory than it has
 //	instructions.go  what it is told

@@ -34,7 +34,7 @@ var closeTool = func() tool {
 	return t
 }()
 
-// browsing is that browser of one agent. It is the same one after Claude Code was started again.
+// Browsing is that browser of one agent. It is the same one after the agent was started again.
 type Browsing struct {
 	Browser *browser.ForAgent
 	mu      sync.Mutex
@@ -96,7 +96,7 @@ func (u *InUse) Free(which string, h *Holder) {
 	}
 }
 
-// lacksBrowser is what is in the way of the browser that this agent would have, on this computer.
+// LacksBrowser is what is in the way of the browser that this agent would have, on this computer.
 func (k *Keeper) LacksBrowser(job agents.Job) string {
 	switch is := job.Browses(); is {
 	case settings.Headless, settings.Debugger:
@@ -105,7 +105,7 @@ func (k *Keeper) LacksBrowser(job agents.Job) string {
 	return ""
 }
 
-// noBrowser says why an agent has no browser of Outpost, for the agent, or nothing when it has one.
+// NoBrowser says why an agent has no browser of Outpost, for the agent, or nothing when it has one.
 func NoBrowser(job agents.Job) string {
 	chose, b := "the person", job.Settings.Browser
 	if job.By != "" {
@@ -128,7 +128,7 @@ func NoBrowser(job agents.Job) string {
 	return job.NoBrowser
 }
 
-// newBrowsing gives nil when the agent has no browser that Outpost starts.
+// NewBrowsing gives nil when the agent has no browser that Outpost starts.
 func (k *Keeper) NewBrowsing(job agents.Job, host agents.Host, work string) *Browsing {
 	if NoBrowser(job) != "" {
 		return nil
@@ -163,7 +163,7 @@ func (k *Keeper) NewBrowsing(job agents.Job, host agents.Host, work string) *Bro
 	return b
 }
 
-// attach is for an agent that starts. In a sandbox the way to the browser is there already, see makeBox.
+// Attach is for an agent that starts. In a sandbox the way to the browser is there already, see makeBox.
 func (b *Browsing) Attach(box sandbox.Box) (detach func(), err error) {
 	if box != nil {
 		b.reached(fmt.Sprintf("127.0.0.1:%d", sandbox.BrowserPort))

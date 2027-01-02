@@ -9,7 +9,7 @@ import (
 
 const nonblock = 0
 
-// followed is a path without links, of a file or folder that is there. It also follows junctions, which filepath.EvalSymlinks leaves as they are, and
+// Followed is a path without links, of a file or folder that is there. It also follows junctions, which filepath.EvalSymlinks leaves as they are, and
 // which a command can make without any rights.
 func Followed(path string) (string, error) {
 	name, err := windows.UTF16PtrFromString(path)

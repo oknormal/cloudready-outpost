@@ -17,7 +17,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-// project is the one that an agent works in now. It is the same after Claude Code was started again. It is only what a tool takes when nothing else is
+// Project is the one that an agent works in now. It is the same after the agent was started again. It is only what a tool takes when nothing else is
 // said, and what the person sees: the agent can open all of its folder anyway, and without the sandbox all that the person can.
 type Project struct {
 	mu   sync.Mutex

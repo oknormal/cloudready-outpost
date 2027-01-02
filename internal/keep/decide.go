@@ -430,7 +430,7 @@ func Protected(path string, more ...string) bool {
 // joined has all letters that count as several. EqualFold knows the other ways to write one, such as ſ for s.
 var joined = strings.NewReplacer("\ufb00", "ff", "\ufb01", "fi", "\ufb02", "fl", "\ufb03", "ffi", "\ufb04", "ffl", "\u00df", "ss", "\u1e9e", "ss", "\ufb05", "st", "\ufb06", "st")
 
-// resolved follows the links in a path, as far as it is there.
+// Resolved follows the links in a path, as far as it is there.
 func Resolved(path string) string {
 	if to, err := Followed(path); err == nil {
 		return to

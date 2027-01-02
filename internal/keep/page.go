@@ -26,7 +26,7 @@ var pageTool = func() tool {
 	return t
 }()
 
-// page is the window of an agent. It is the same one after Claude Code was started again, so that it still counts that the person closed it.
+// Page is the window of an agent. It is the same one after the agent was started again, so that it still counts that the person closed it.
 type Page struct {
 	host   agents.Host
 	window *browser.Browser
@@ -69,7 +69,7 @@ func (p *Page) Detach() {
 // names, so nothing else looks like this.
 var said = regexp.MustCompile(`<message [^<>]*\bid="([^"<>]+)"`)
 
-// Heard looks for new messages of the person. The result of a tool comes from Claude Code itself: neither a command nor the model can make one up.
+// Heard looks for new messages of the person. The result of a tool comes from the agent's program itself: neither a command nor the model can make one up.
 func (p *Page) Heard(content jsontext.Value) {
 	var texts []string
 	var blocks []struct {
