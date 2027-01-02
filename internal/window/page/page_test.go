@@ -100,24 +100,19 @@ func TestPageKnowsAll(t *testing.T) {
 	fields(reflect.TypeFor[window.State]())
 }
 
-func TestVersionRowProgress(t *testing.T) {
+// runs has Node try the script of the page with a small DOM of its own, without a web view.
+func runs(t *testing.T, test string) {
+	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
-		t.Skip("Node is needed to exercise the page renderer")
+		t.Skip("Node is needed to run the page")
 	}
-	command := exec.CommandContext(t.Context(), node, "testdata/update.mjs")
-	if output, err := command.CombinedOutput(); err != nil {
+	if output, err := exec.CommandContext(t.Context(), node, "testdata/"+test).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, output)
 	}
 }
 
-func TestAgentsPageFixtures(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("Node is needed to exercise the page renderer")
-	}
-	command := exec.CommandContext(t.Context(), node, "testdata/agents.mjs")
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, output)
-	}
-}
+func TestVersionRowProgress(t *testing.T) { runs(t, "update.mjs") }
+func TestAgentsPageFixtures(t *testing.T) { runs(t, "agents.mjs") }
+func TestProductSettings(t *testing.T)    { runs(t, "products.mjs") }
+func TestCopyProblems(t *testing.T)       { runs(t, "copy-problems.cjs") }

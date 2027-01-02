@@ -2,39 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
+import { all, Element, script as source, text } from './dom.mjs';
 
-class Element {
-  constructor(tag, data) {
-    this.nodeName = tag.toUpperCase();
-    this.nodeType = data === undefined ? 1 : 3;
-    this.data = data;
-    this.attrs = new Map();
-    this.childNodes = [];
-    this.classList = { contains: () => false };
-  }
-  setAttribute(k, v) { this.attrs.set(k, String(v)); }
-  getAttribute(k) { return this.attrs.get(k) ?? null; }
-  hasAttribute(k) { return this.attrs.has(k); }
-  removeAttribute(k) { this.attrs.delete(k); }
-  get attributes() { return [...this.attrs].map(([name, value]) => ({ name, value })); }
-  append(child) {
-    if (!(child instanceof Element)) child = new Element('#text', String(child));
-    child.remove();
-    child.parent = this;
-    this.childNodes.push(child);
-  }
-  insertBefore(child, at) {
-    child.remove();
-    child.parent = this;
-    this.childNodes.splice(at ? this.childNodes.indexOf(at) : this.childNodes.length, 0, child);
-  }
-  remove() {
-    if (this.parent) this.parent.childNodes.splice(this.parent.childNodes.indexOf(this), 1);
-    this.parent = undefined;
-  }
-  get firstChild() { return this.childNodes[0]; }
-  get nextSibling() { return this.parent?.childNodes[this.parent.childNodes.indexOf(this) + 1]; }
-}
 const document = {
   getElementById: () => Object.assign(new Element('main'), { querySelector() {} }),
   createElement: tag => new Element(tag),
@@ -44,8 +13,7 @@ const document = {
 };
 const actions = [];
 const context = { document, window: { chrome: { webview: { postMessage: value => actions.push(JSON.parse(value).act) } } }, addEventListener() {} };
-const html = readFileSync(new URL('../page.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('  window.outpost =', `
+const script = source.replace('  window.outpost =', `
   draw = () => {};
   globalThis.ui = {
     render: () => el('main', {}, settings()),
@@ -60,8 +28,6 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)[1].replace('  window.o
 runInNewContext(script, context);
 const fixture = JSON.parse(readFileSync(new URL('products-state.json', import.meta.url), 'utf8'));
 const { ui } = context;
-const all = root => [root, ...root.childNodes.flatMap(all)];
-const text = root => root.nodeType === 3 ? root.data : root.childNodes.map(text).join('');
 const render = () => ui.render();
 const button = (label, root = render()) => all(root).find(n => n.nodeName === 'BUTTON' && (n.getAttribute('aria-label') === label || text(n) === label));
 const set = a => ui.state({ ...structuredClone(fixture), settings: { ...structuredClone(fixture.settings), agents: a } });
