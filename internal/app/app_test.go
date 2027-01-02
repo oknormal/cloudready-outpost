@@ -250,7 +250,7 @@ func TestFromInstallToUninstall(t *testing.T) {
 		slices.Contains(said.State.Settings.Websites, "gitlab.com") {
 		t.Errorf("the one that runs has the earlier websites: %v, %v", said.State.Settings.Websites, err)
 	}
-	if hello := r.server.Connected(2); hello.Permissions.Deploy != protocol.Never || hello.Permissions.NewChat != protocol.Ask {
+	if hello := r.server.Connected(3); hello.Permissions.Deploy != protocol.Never || hello.Permissions.NewChat != protocol.Ask {
 		t.Errorf("%+v", hello.Permissions)
 	}
 
