@@ -345,6 +345,28 @@ func TestStoreOfPnpm(t *testing.T) {
 	}
 }
 
+func TestNamesInAnotherNetwork(t *testing.T) {
+	_, c := computer(t)
+	before := namesFile
+	t.Cleanup(func() { namesFile = before })
+	namesFile = write(t, t.TempDir()+"/resolv.conf", "nameserver 10.9.9.53\n")
+	a := start(t, c)
+	for _, has := range []struct{ computer, box string }{
+		{"nameserver 10.9.9.53\n", "nameserver " + dns},
+		{"# Of a VPN\nsearch example.com\nnameserver 10.9.8.53\nnameserver 2001:db8::53\nnameserver 127.0.0.1\n", "nameserver 10.9.8.53\nnameserver 2001:db8::53"},
+		{"nameserver 127.0.0.53\n", "nameserver " + dns},
+	} {
+		write(t, namesFile, has.computer)
+		got := ""
+		for end := time.Now().Add(3 * namesWait); got != has.box && time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			got = a.works("cat /etc/resolv.conf")
+		}
+		if own, _ := a.do("agent", "cat|/etc/resolv.conf"); got != has.box || strings.TrimSpace(own) != has.box {
+			t.Errorf("with %q, commands have %q and the agent %q", has.computer, got, own)
+		}
+	}
+}
+
 func TestAnotherVersionOfAProgram(t *testing.T) {
 	home, c := computer(t)
 	uv, browsers := home+"/.local/share/uv/python/", home+"/.cache/ms-playwright/"

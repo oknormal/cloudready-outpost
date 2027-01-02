@@ -67,6 +67,7 @@ type box struct {
 	alone   bool            // It is a box of Lend itself
 	quit    <-chan struct{} // Start ends early when it closes
 	door    *door           // to its servers, where its ports aren't open on this computer
+	gone    chan struct{}   // Linux: closes with the box
 	pasta   string
 	bash    string
 	mu      sync.Mutex
@@ -383,6 +384,10 @@ func (b *box) Close() error {
 	}
 	if b.door != nil {
 		b.door.Close()
+	}
+	if b.gone != nil {
+		close(b.gone)
+		b.gone = nil
 	}
 	b.letGo()
 	freePorts(b.ports)

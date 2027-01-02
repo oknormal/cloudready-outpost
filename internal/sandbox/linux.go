@@ -32,8 +32,6 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/docker"
 )
 
-const dns = "169.254.1.1" // pasta answers here, and asks the computer
-
 // How it fits together. Each line runs in the one above it:
 //
 //	pasta                          a network for this agent
@@ -120,7 +118,9 @@ func (b *box) build() (err error) {
 		}
 	}
 	c := b.config
-	for name, content := range map[string]string{"resolv.conf": "nameserver " + dns + "\n", "box.gob": ""} {
+	now := namesNow()
+	named := now()
+	for name, content := range map[string]string{"resolv.conf": named, "box.gob": ""} {
 		if err := os.WriteFile(filepath.Join(b.Dir, name), []byte(content), 0o700); err != nil {
 			return err
 		}
@@ -340,6 +340,9 @@ func (b *box) build() (err error) {
 	b.Closed = slices.DeleteFunc(b.Closed, func(p string) bool {
 		return slices.ContainsFunc(opened, func(o string) bool { return within(o, p) })
 	})
+	if c.Own == nil {
+		b.followNames(now, named)
+	}
 	return b.finish(opened)
 }
 

@@ -99,6 +99,8 @@ The driver is then within reach of everything in the box. It is a large part of 
 
 On Linux, `Listed` uses a network namespace with only localhost. The filter listens on a Unix socket that is mounted into the sandbox. See [filter](../filter/README.md).
 
+On Linux, the box asks the nameserver of the computer through pasta, which keeps the one from the start. When `/etc/resolv.conf` names another one later, such as after a change of network, the box gets it within 5 seconds.
+
 ## Linux
 
 Requires bubblewrap, pasta and `/dev/fuse`. `Problems` returns what is missing, with the command that fixes it.

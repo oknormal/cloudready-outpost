@@ -1,0 +1,63 @@
+package sandbox
+
+import (
+	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	dns       = "169.254.1.1" // pasta answers here, and asks the nameserver that the computer had when the agent started
+	namesWait = 5 * time.Second
+)
+
+var namesFile = "/etc/resolv.conf" // Another one in tests
+
+// namesNow says what resolv.conf has in the box at this moment. After a change of network, such as to another Wi-Fi or a VPN, nothing answers where pasta asks. Then
+// the box asks the new nameservers itself. It can't ask one that runs on this computer.
+func namesNow() func() string {
+	file := namesFile
+	first := nameservers(file)
+	return func() string {
+		list := nameservers(file)
+		if len(list) == 0 || slices.Equal(list, first) {
+			list = []string{dns}
+		}
+		return "nameserver " + strings.Join(list, "\nnameserver ") + "\n"
+	}
+}
+
+// followNames goes on until the box is closed. It writes into the file that is there, because that one is mounted in the box.
+func (b *box) followNames(names func() string, before string) {
+	b.gone = make(chan struct{})
+	go func(gone <-chan struct{}) {
+		for {
+			select {
+			case <-gone:
+				return
+			case <-time.After(namesWait):
+			}
+			if now := names(); now != before && os.WriteFile(filepath.Join(b.Dir, "resolv.conf"), []byte(now), 0o700) == nil {
+				before = now
+			}
+		}
+	}(b.gone)
+}
+
+// nameservers are those in a resolv.conf that don't run on this computer.
+func nameservers(file string) (list []string) {
+	data, _ := os.ReadFile(file)
+	for line := range strings.Lines(string(data)) {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != "nameserver" {
+			continue
+		}
+		if ip, err := netip.ParseAddr(f[1]); err == nil && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() && !ip.IsUnspecified() {
+			list = append(list, f[1])
+		}
+	}
+	return list
+}
