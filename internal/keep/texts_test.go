@@ -165,6 +165,7 @@ func TestWhatEachAgentIsTold(t *testing.T) {
 						has(part, false)
 					}
 				}
+				has("`git config`, `git push -u`, `git submodule update --init` and programs that set up hooks fail", full && job.Sandbox == protocol.SandboxOn && p.Commands != protocol.Never)
 				if job.Helps != "" {
 					for _, part := range []string{"`reply`", "add_files", "draw_artifact", "connect_aws", "say in the chat", "Say in the chat", "End your turn"} {
 						has(part, false)

@@ -127,7 +127,7 @@ func around(say func(string, ...any), job agents.Job, found repositories.Found, 
 	if box != nil {
 		say("- You are in a sandbox. Other folders, the real home folder and logins are closed on purpose. The home folder and /tmp are empty at the start and gone at the end.")
 		if commands {
-			say("- `git config` and `git push -u` fail in repositories that were there when you started: the settings of git are closed.")
+			say("- In repositories that were there when you started, the settings and hooks of git are closed. So `git config`, `git push -u`, `git submodule update --init` and programs that set up hooks fail. For a submodule that isn't there yet, use `git -c submodule.NAME.url=URL -c submodule.NAME.active=true submodule update`. When `npm install` ends with an error about .git/hooks, run it with --ignore-scripts.")
 			if !own { // these have a gate
 				say("- Write the variables that a command needs into its text, such as `PORT=3000 npm start`. Those that you set in another way can be missing.")
 			}
