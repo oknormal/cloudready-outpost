@@ -30,8 +30,20 @@ func kindIdentity(k settings.Kind) string {
 			}
 		}
 	}
-	raw, _ := json.Marshal([]any{k.ID, k.Way, k.Command, k.Login})
+	raw, _ := json.Marshal([]any{k.ID, k.Way, withoutHome(k.Command), withoutHome(k.Login)})
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
+}
+
+// withoutHome has ~ for the home folder. Its name is mostly that of the person, and short enough to be found from a hash.
+func withoutHome(words []string) []string {
+	said, end := slices.Clone(words), string(filepath.Separator)
+	home, err := os.UserHomeDir()
+	for i, word := range said {
+		if err == nil {
+			said[i] = strings.TrimSuffix(strings.ReplaceAll(word+end, home+end, "~"+end), end)
+		}
+	}
+	return said
 }
 
 // Account changes invalidate the cached list without changing saved choices.

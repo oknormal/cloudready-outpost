@@ -358,6 +358,28 @@ func TestKnownACPWireIdentity(t *testing.T) {
 	}
 }
 
+func TestTheIdentityOfAnAgentHasNoHomeFolder(t *testing.T) {
+	var sent []string
+	for _, name := range []string{"nora.smith", "sam"} {
+		home := filepath.Join(t.TempDir(), name)
+		t.Setenv("HOME", home)
+		t.Setenv("USERPROFILE", home)
+		for _, command := range [][]string{
+			{filepath.Join(home, ".local", "bin", "quill"), "acp", "--settings=" + filepath.Join(home, "quill.json"), "--in", home},
+			{filepath.Join(home, ".local", "bin", "quill"), "acp", "--settings=" + filepath.Join(home, "other.json"), "--in", home},
+			{home + "s/quill"},
+		} {
+			sent = append(sent, kindIdentity(settings.Kind{ID: "quill", Way: settings.WayACP, Command: command, Login: []string{filepath.Join(home, ".quill")}}))
+		}
+	}
+	if sent[0] != sent[3] || sent[1] != sent[4] {
+		t.Error("the same agent is another one in another home folder")
+	}
+	if sent[0] == sent[1] || sent[2] == sent[5] {
+		t.Error("different commands are the same")
+	}
+}
+
 func TestValidateChoiceMatchesRequestedFieldsAndSupportsModelOnly(t *testing.T) {
 	check := func(choice protocol.RoleChoice, reported protocol.Runtime) bool {
 		pol := &protocol.Policy{

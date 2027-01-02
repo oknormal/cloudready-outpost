@@ -651,6 +651,9 @@ At most 40, each with:
 | `can` | What it is able to do. See below |
 | `others` | True for enabled agents. Older Outposts may send false when the agent was only enabled for the owner. Outpost access and permissions still apply. |
 | `first` | It is taken when nobody names one. At most one is |
+| `adapter` | How Outpost talks with it: `claude-code`, `codex`, `acp` or `replies`. Only from protocol 12 on |
+| `identity` | 64 hexadecimal digits, a hash of its command and of the place of its login, with `~` for the home folder. CloudReady only compares it. Only from protocol 12 on |
+| `stamp` | 64 hexadecimal digits that are different after an update or another login, so that an old list of models doesn't count any more. Only from protocol 12 on |
 
 | In `can` | |
 | --- | --- |
@@ -662,7 +665,7 @@ At most 40, each with:
 
 - Each is `yes`, `no` or `unknown`. **`yes` only comes from a test on this computer**, never from what the agent says about itself.
 - An agent that isn't turned on isn't named, also when it was found here.
-- **Nothing else about an agent is sent**: not its command, not where its login is, and not which account that is.
+- **Nothing else about an agent is sent**: not its command and not where its login is, apart from that hash, and not which account that is.
 
 ### `prompt`
 
