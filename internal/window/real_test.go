@@ -40,6 +40,7 @@ func TestRealWindow(t *testing.T) {
 	}
 	press := func(after string) {
 		t.Helper()
+		time.Sleep(700 * time.Millisecond) // right after the rows moved, a press counts for nothing
 		run("document.querySelector('.line .btn').click()")
 		select {
 		case a := <-acts:

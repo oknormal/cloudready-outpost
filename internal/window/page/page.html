@@ -189,7 +189,7 @@ nav small { font-weight: 700; }
   const SETTLE = 600;
   const root = document.getElementById('window'), apart = root.classList.contains('apart');
   if (apart) document.title = 'Outpost settings';
-  let state, view = 'home', page = 'permissions', unfolded = '', sure, settled = 0, order = '', wide = 400, said = '', limit, gigabytes, later = 0;
+  let state, view = 'home', page = 'permissions', unfolded = '', sure, settled = 0, order = '', stands = 0, places = '', wide = 400, said = '', limit, gigabytes, later = 0;
   const chosen = new Map(); // of a question with items: what is chosen, by the id of the question
   const sent = new Set(); // questions that were answered just now
   let draft; // what is typed about the other browser and isn't saved. Not undefined means that this one is being chosen
@@ -207,6 +207,8 @@ nav small { font-weight: 700; }
   };
   const say = (what) => pass(JSON.stringify(what));
   const act = (what, id, value, items, who, typed) => say({ act: { do: what, id, value, items, who, typed } });
+  /** A press that does something to one of several. It counts once all buttons stood in their places for SETTLE, so that it never gets the next one. */
+  const still = (press) => () => { if (performance.now() >= stands) press(); };
 
   // ---- Making and changing what is on the page
   /** An element. `about` has its attributes, and `press` for what happens when it is pressed. What is false or missing isn't there. */
@@ -334,7 +336,7 @@ nav small { font-weight: 700; }
       a.chat ? el('button', { type: 'button', class: 'agent', press: () => act('open-chat', a.id) }, text) : el('div', { class: 'agent' }, text),
       a.page && button('link small', 'Page', () => act('open-page', a.id), { 'aria-label': `Open the page of ${a.name}` }),
       buttons,
-      a.lost ? button('btn', 'OK', () => act('seen', a.id), { 'aria-label': `OK: ${a.name}` }) : button('btn', 'Stop', () => act('stop', a.id), { 'aria-label': `Stop ${a.name}` }));
+      a.lost ? button('btn', 'OK', still(() => act('seen', a.id)), { 'aria-label': `OK: ${a.name}` }) : button('btn', 'Stop', still(() => act('stop', a.id)), { 'aria-label': `Stop ${a.name}` }));
   };
 
   /** Folder choices in the question about giving each product its own folder. */
@@ -377,7 +379,7 @@ nav small { font-weight: 700; }
     terminals() {
       return [back('Migrate terminal agents', 'home'), el('section', { key: 'terminals' }, el('p', { class: 'text small' }, 'Each terminal agent writes a handoff. An Outpost agent then continues in the same chat.'),
         state.terminals?.map((t) => el('div', { class: 'line', key: t.id }, el('div', { class: 'agent' }, el('b', { class: 'name' }, t.folder), t.asked && el('small', {}, 'Moves once it has finished its task')),
-          !t.asked && button('btn', 'Migrate', () => act('migrate', t.id), { 'aria-label': `Migrate the agent in ${t.folder}` }))))];
+          !t.asked && button('btn', 'Migrate', still(() => act('migrate', t.id)), { 'aria-label': `Migrate the agent in ${t.folder}` }))))];
     },
 
     question: () => asks(state.question),
@@ -652,7 +654,7 @@ nav small { font-weight: 700; }
           el('div', { class: 'text whole' }, folderSettings(s))),
           s.moves?.length && el('section', { key: 'moves' }, el('h2', {}, 'Moved projects'), s.moves.map((m) => el('div', { class: 'line', key: m.id },
             el('div', { class: 'agent' }, el('b', { class: 'name' }, m.name), el('small', {}, m.about)),
-            button('btn', 'Undo', () => act('undo-move', m.id), { 'aria-label': `Undo moving the projects of ${m.name}`, disabled: s.locked })))),
+            button('btn', 'Undo', still(() => act('undo-move', m.id)), { 'aria-label': `Undo moving the projects of ${m.name}`, disabled: s.locked })))),
           el('section', { key: 'connect' }, el('div', { class: 'text' },
             button('btn blue', 'Connect a product', () => openPair(), { disabled: s.locked || !s.canPair || p.busy })))];
       },
@@ -689,7 +691,7 @@ nav small { font-weight: 700; }
               button('btn', 'Turn off', () => act('turn-off', k.id), { 'aria-label': `Turn off ${k.name}`, disabled: s.locked }), remove(k))), goes(k)))),
           !a.on?.length && note('None, so no agent can start here.')),
           a.off?.length && el('section', { key: 'off' }, el('h2', {}, 'Found Agents'), el('div', { class: 'rows' }, a.off.map((k) => el('div', { key: k.id }, row(k, [remove(k),
-            button('btn', 'Turn on', () => { if (k.needs) type(k.form); else { tried = true; act('turn-on', k.id); } }, { 'aria-label': `Turn on ${k.name}`, disabled: off })]), goes(k))))),
+            button('btn', 'Turn on', still(() => { if (k.needs) type(k.form); else { tried = true; act('turn-on', k.id); } }), { 'aria-label': `Turn on ${k.name}`, disabled: off })]), goes(k))))),
           (a.adds || a.note) && el('section', { key: 'add' }, el('div', { class: 'text' }, a.note && el('small', {}, a.note), a.adds && button('btn', "Don't see your agent here? Any agent which supports Agent Client Protocol (ACP) can be added.", () => type({ command: '', name: '', login: '' }), { disabled: off }),
             button('link small', 'Or submit a PR to add it.', () => act('agent-list'))))];
       },
@@ -705,8 +707,8 @@ nav small { font-weight: 700; }
               el('small', { role: 'status' }, p.allowed ? 'Allowed on this computer' : 'Waiting for local approval')),
             p.wrong && wrong(p.wrong),
             el('div', { class: 'answers' }, p.allowed
-              ? button('btn', 'Revoke local approval', () => act('allow-product', p.id, 'no'), { disabled: s.locked })
-              : button('btn blue', 'Allow product use', () => act('allow-product', p.id, 'yes'), { disabled: !p.canAllow || s.locked }))))),
+              ? button('btn', 'Revoke local approval', still(() => act('allow-product', p.id, 'no')), { disabled: s.locked })
+              : button('btn blue', 'Allow product use', still(() => act('allow-product', p.id, 'yes')), { disabled: !p.canAllow || s.locked }))))),
           s.groups?.map((g) => el('section', { key: g.name }, g.name !== this.name && el('h2', {}, g.name),
             rows(g.settings, s.locked, (id, value) => act('set', id, value)), g.notes?.map(note)))];
       },
@@ -754,7 +756,7 @@ nav small { font-weight: 700; }
       name: 'Refused websites',
       is: () => state.settings.refused?.length,
       parts: () => el('section', { key: 'sites' }, el('p', { class: 'text small' }, 'Allow the domains your agents need to access.'),
-        state.settings.refused.map((site) => el('div', { class: 'set', key: site }, el('span', { class: 'grow' }, site), button('link', 'Add', () => act('add-site', site), { 'aria-label': `Add ${site}`, disabled: state.settings.locked })))),
+        state.settings.refused.map((site) => el('div', { class: 'set', key: site }, el('span', { class: 'grow' }, site), button('link', 'Add', still(() => act('add-site', site)), { 'aria-label': `Add ${site}`, disabled: state.settings.locked })))),
     },
   };
 
@@ -827,6 +829,9 @@ nav small { font-weight: 700; }
     if (has !== document.activeElement) (has?.isConnected && !has.disabled ? has : rest()).focus({ preventScroll: true });
     wide = q ? (q.folders || q.items ? 620 : 560) : 400;
     measure();
+    const at = JSON.stringify([...root.querySelectorAll('button')].map((b) => [b.parentElement.closest('[key]')?.getAttribute('key'), keyOf(b), b.offsetTop])); // not their words, which are new all the time
+    if (at !== places) stands = performance.now() + SETTLE;
+    places = at;
   }
 
   /** Tells what holds the page how much room it needs. A command can have thousands of lines, and what holds the page takes no more than 100,000 pixels. */
@@ -891,7 +896,7 @@ nav small { font-weight: 700; }
     /** It opens now, with an Open. */
     open(o) {
       unfolded = '';
-      order = '';
+      order = places = '';
       if (apart) {
         turn(Object.hasOwn(pages, o.page ?? '') ? o.page : o.limit ? 'general' : 'permissions');
         ((o.limit && [...root.querySelectorAll('.step')].at(-1)) || rest()).focus({ preventScroll: true });

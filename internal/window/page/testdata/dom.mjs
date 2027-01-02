@@ -37,8 +37,18 @@ export class Element {
   }
   get firstChild() { return this.childNodes[0]; }
   get nextSibling() { return this.parent?.childNodes[this.parent.childNodes.indexOf(this) + 1]; }
+  get parentElement() { return this.parent; }
+  matches(selector) { return selector === '[key]' ? this.hasAttribute('key') : this.nodeName === selector.toUpperCase(); }
   querySelector() { return null; }
-  closest(tag) { return this.nodeName === tag.toUpperCase() ? this : this.parent?.closest(tag); }
+  querySelectorAll(selector) { return all(this).slice(1).filter((n) => n.nodeType === 1 && n.matches(selector)); }
+  closest(selector) { return this.matches(selector) ? this : this.parent?.closest(selector); }
+  /** As if each section and each row were one pixel high. */
+  get offsetTop() {
+    let root = this;
+    while (root.parent) root = root.parent;
+    const before = all(root);
+    return before.slice(0, before.indexOf(this)).filter((n) => ['HEADER', 'SECTION', 'DIV'].includes(n.nodeName)).length;
+  }
   focus() {}
   scrollTo() {}
   getBoundingClientRect() { return { height: this.height ?? 300 }; }
