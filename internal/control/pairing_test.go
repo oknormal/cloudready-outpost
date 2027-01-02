@@ -1322,3 +1322,18 @@ func checkMigrationRestart(t *testing.T, before, after protocol.Agreed) {
 		}
 	}
 }
+
+func TestAProductThatIsPausedInCloudReady(t *testing.T) {
+	folder := pairTestFolder(t)
+	a := mockProduct("shop", "Shop", "AB3CD-EF5GH")
+	ready := make(chan settings.Store, 1)
+	server := mockScopedServer(t, ready, a)
+	c, store, _, _ := pairingControl(t, settings.Store{}, server.URL, folder, nil)
+	ready <- store
+	reviewPairing(t, c, a.code, folder)
+	scopedHello(t, a)
+	for work, line := range map[protocol.Work]string{protocol.Paused: "Paused in CloudReady", protocol.Halted: "Stopped in CloudReady", protocol.Open: ""} {
+		sendScoped(t, a, protocol.Products{Products: []protocol.ForProduct{{ID: a.product.ID, Name: a.product.Name, Others: protocol.Some, People: 1, Work: work}}})
+		fake.Eventually(t, string(work), func() bool { return view.Of(c.Look()).Held == line })
+	}
+}

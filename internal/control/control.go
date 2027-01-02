@@ -537,6 +537,12 @@ func (c *Control) held() []Held {
 			list = append(list, Held{one.Name, one.Work})
 		}
 	}
+	for _, p := range c.productLinks {
+		if one := p.wanted; one != nil && (one.Work == protocol.Paused || one.Work == protocol.Halted) && p.current() && p.upgrade == nil {
+			list = append(list, Held{one.Name, one.Work})
+		}
+	}
+	slices.SortFunc(list, func(a, b Held) int { return strings.Compare(a.Name, b.Name) })
 	return list
 }
 
