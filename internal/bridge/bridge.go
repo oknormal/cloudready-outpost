@@ -187,9 +187,15 @@ func (s server) serve(ctx context.Context, c net.Conn) {
 			leave()
 			return
 		}
-		one, stop := context.WithCancel(ctx)
 		id := string(m.ID)
 		mu.Lock()
+		if _, exists := open[id]; exists {
+			mu.Unlock()
+			s.open.leave()
+			leave()
+			continue
+		}
+		one, stop := context.WithCancel(ctx)
 		open[id] = stop
 		mu.Unlock()
 		working.Go(func() {

@@ -249,3 +249,21 @@ func TestPassing(t *testing.T) {
 		t.Error("nobody answers there")
 	}
 }
+
+func TestADuplicateRequestIsSkipped(t *testing.T) {
+	s := serving(t)
+	c, r := connected(t, s.socket)
+	io.WriteString(c, `{"id":1,"method":"slow"}`+"\n"+`{"id":1,"method":"slow"}`+"\n")
+	within(t, "the first", s.started)
+	select {
+	case id := <-s.started:
+		t.Fatalf("duplicate request %s started", id)
+	case <-time.After(100 * time.Millisecond):
+	}
+	io.WriteString(c, `{"method":"notifications/cancelled","params":{"requestId":1}}`+"\n")
+	if id := within(t, "its end", s.ended); id != "1" {
+		t.Error(id)
+	}
+	io.WriteString(c, `{"id":2,"method":"quick"}`+"\n")
+	hears(t, r, `"id":2`)
+}
