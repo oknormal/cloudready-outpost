@@ -150,18 +150,24 @@ func once(ctx context.Context, s *acp.Session, kind settings.Kind, text string, 
 	argv, input := kind.With(text)
 	p, err := s.Once(ctx, argv, input, quiet)
 	answer := printed(p.Out)
-	said := func() string { return cmp.Or(acp.Shown(p.Err), acp.Shown(answer), "nothing") }
+	said := func() string { return cmp.Or(acp.Shown(p.Err), "nothing") }
 	switch {
 	case errors.Is(err, acp.ErrQuiet) && answer == "":
 		return "", acp.Failing("%s printed nothing for %s, so it was stopped.", kind.Name, lasts(quiet))
 	case errors.Is(err, acp.ErrQuiet):
-		return "", acp.Failing("%s stopped printing and didn't end for %s, so it was stopped. The last that it printed: %s", kind.Name, lasts(quiet), acp.Shown(answer))
+		no := acp.Failing("%s stopped printing and didn't end for %s, so it was stopped.", kind.Name, lasts(quiet))
+		no.Printed = "The last that it printed: " + acp.Shown(answer)
+		return "", no
 	case errors.Is(err, acp.ErrEndless):
 		return "", acp.Failing("%s didn't stop printing, so it was stopped.", kind.Name)
 	case err != nil:
 		return "", err
 	case p.Failed != nil:
-		return "", acp.Failing("%s ended with an error (%v): %s", kind.Name, p.Failed, said())
+		no := acp.Failing("%s ended with an error (%v): %s", kind.Name, p.Failed, said())
+		if acp.Shown(p.Err) == "" && answer != "" {
+			no.Printed = "The last that it printed: " + acp.Shown(answer)
+		}
+		return "", no
 	case answer == "":
 		return "", acp.Failing("%s ended and printed no answer. It said: %s", kind.Name, said())
 	}

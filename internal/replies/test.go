@@ -45,10 +45,14 @@ func (r *Runner) Test(ctx context.Context, job agents.Job, doing func(string)) (
 				job.Check("start", "Start the agent", "passed", "")
 				job.Check("reply", "Reply to a message", "passed", "")
 				return nil
-			case errors.As(err, &no) && acp.WantsLogin(no.Message):
-				return no
 			case errors.As(err, &no):
 				said = no.Message
+				if no.Printed != "" {
+					said += " " + no.Printed
+				}
+				if acp.WantsLogin(said) {
+					return no
+				}
 			case err != nil:
 				return err
 			}

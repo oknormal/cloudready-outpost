@@ -35,6 +35,10 @@ func TestAnErrorHasNoPathsOfTheComputer(t *testing.T) {
 			t.Errorf("%q: %q", said, got)
 		}
 	}
+	no := &Wrong{Message: "Quill stopped printing.", Printed: "The last that it printed: " + filepath.Join(home, "shop", "a.go")}
+	if strings.Contains(no.Error(), "a.go") || s.words(no) != "Quill stopped printing. The last that it printed: …" {
+		t.Errorf("error=%q words=%q", no.Error(), s.words(no))
+	}
 }
 
 // What came while it worked was taken from the chat, and nobody sends it again.

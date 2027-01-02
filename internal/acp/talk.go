@@ -45,6 +45,8 @@ type Wrong struct {
 	// Limit says that it is a usage limit, and Until when that is over, for a way that knows it. For others the words tell.
 	Limit bool      `json:"-"`
 	Until time.Time `json:"-"`
+	// Printed is what a reply-only agent wrote to stdout before failing; people see it, the log does not.
+	Printed string `json:"-"`
 }
 
 func (w *Wrong) Error() string {

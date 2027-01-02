@@ -467,6 +467,9 @@ var (
 // words is an error of the agent for the person, without what is only for this computer. The log has all of it.
 func (s *Session) words(no *Wrong) string {
 	text := no.Message
+	if no.Printed != "" {
+		text += " " + no.Printed
+	}
 	home, _ := os.UserHomeDir()
 	for _, folder := range []string{s.Project.Now(), home} { // there can be a space in these
 		if len(folder) > 3 {
