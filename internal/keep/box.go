@@ -314,7 +314,11 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 		if p.Gate == nil {
 			return nil, fmt.Errorf("nothing looks at the commands of %s", a.Job.Kind.Name)
 		}
-		c.Gate, c.ReadOnly = p.Gate, a.Job.Settings.Permissions.Edit == protocol.Never
+		c.Gate = p.Gate
+	}
+	// Commands can change files too. Where the agent itself is outside of the sandbox, nothing holds them back
+	if a.Job.Settings.Permissions.Edit == protocol.Never && (c.Gate != nil || !sandbox.LimitsHere().AgentOutside) {
+		c.ReadOnly = true
 	}
 	// Everything else is Never. With a list, New refuses to go on without both filters
 	if is := a.Job.Settings.Permissions.Internet; is == protocol.Allow {

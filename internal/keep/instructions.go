@@ -162,8 +162,8 @@ func InstructionsWithTurns(job agents.Job, found repositories.Found, at string, 
 		if word == "" {
 			word = "no"
 		}
-		if one.of == protocol.AskedEdit && one.is == protocol.Never && !own && box != nil {
-			word = "no. You can read them, and write in " + map[bool]string{false: "/tmp", true: "the folder that $TEMP names, which is /tmp in Git Bash"}[runtime.GOOS == "windows"]
+		if one.of == protocol.AskedEdit && one.is == protocol.Never && box != nil && (!own || p.Commands != protocol.Never && !box.Limits().AgentOutside) {
+			word = "no. " + map[bool]string{false: "You", true: "Commands"}[own] + " can read them, and write in " + map[bool]string{false: "/tmp", true: "the folder that $TEMP names, which is /tmp in Git Bash"}[runtime.GOOS == "windows"]
 		}
 		say("- %s: %s", one.what, word)
 	}

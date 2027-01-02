@@ -696,6 +696,33 @@ func TestPermissions(t *testing.T) {
 	})
 }
 
+// Without the permission for files, a command can't change them either.
+func TestFilesForReading(t *testing.T) {
+	r := computer(t, true)
+	r.job.Settings.Permissions.Edit = protocol.Never
+	r.write("dev/shop/src/code", "ours")
+	for _, d := range []string{"do", "done"} {
+		os.MkdirAll(filepath.Join(r.folder, d), 0o700) // the agent can't make them
+	}
+	told, err := r.runner.Keeper.Told(t.Context(), r.job)
+	if err != nil || !strings.Contains(told, "Read and change files in your folder: no. Commands can read them, and write in ") {
+		t.Error(told, err)
+	}
+	r.start()
+	r.begin(map[string]any{"run": "echo x > README.md; rm -rf src; echo x > new; cat README.md > /tmp/read"})
+	r.eventually("the command is over", func() bool {
+		all, _ := filepath.Glob(r.runner.Store.Agents() + "/*/box/tmp/read")
+		if len(all) == 0 {
+			return false
+		}
+		data, _ := os.ReadFile(all[0])
+		return string(data) == "A shop\n"
+	})
+	if r.file("README.md") != "A shop\n" || r.file("src/code") != "ours" || r.file("new") != "" {
+		t.Error("a command changed files")
+	}
+}
+
 func TestLinksOutOfTheFolder(t *testing.T) {
 	r := computer(t, true)
 	link(t, filepath.Join(r.home, ".ssh"), filepath.Join(r.folder, "link"))
