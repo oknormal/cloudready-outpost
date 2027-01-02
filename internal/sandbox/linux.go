@@ -181,7 +181,17 @@ func (b *box) build() (err error) {
 		opened, both := graphics()
 		devices, system = opened, append(system, both...)
 	}
-	shared := bind("--ro-bind", c.Programs...)
+	shared := []mount{}
+	for _, p := range c.Programs {
+		versions, err := b.versions(p)
+		if err != nil {
+			return err
+		}
+		if versions == nil {
+			versions = bind("--ro-bind", p)
+		}
+		shared = append(shared, versions...)
+	}
 	places, err := b.gitSettings()
 	if err != nil {
 		return err
@@ -328,6 +338,31 @@ func (b *box) build() (err error) {
 		return slices.ContainsFunc(opened, func(o string) bool { return within(o, p) })
 	})
 	return b.finish(opened)
+}
+
+// versions are what is in a folder where a project gets another version of a program when it needs one: another Python of uv, or another browser of
+// Playwright. So what the person has is there for reading, and the folder itself is that of the box. It is nil for all other folders.
+func (b *box) versions(folder string) (found []mount, err error) {
+	if folder != filepath.Join(b.Home, ".local/share/uv/python") && folder != filepath.Join(b.Home, ".cache/ms-playwright") {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return nil, err
+	}
+	found = []mount{}
+	for _, e := range entries {
+		p := filepath.Join(folder, e.Name())
+		if strings.HasPrefix(e.Name(), ".") { // Locks and the like
+			continue
+		}
+		if to, err := os.Readlink(p); err == nil { // uv has one for cpython-3.12, and makes it again for a newer 3.12.x
+			found = append(found, mount{"--symlink", to, p})
+		} else {
+			found = append(found, mount{"--ro-bind", p, p})
+		}
+	}
+	return found, nil
 }
 
 // Where the filters are in the boxes. The port is the same in both, because each has a network of its own.

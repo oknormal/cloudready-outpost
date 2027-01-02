@@ -329,6 +329,35 @@ func TestWorktreesAndSubmodulesStayAsTheyAre(t *testing.T) {
 }
 
 // Such as /home/ada, which leads to /data/home/ada.
+func TestAnotherVersionOfAProgram(t *testing.T) {
+	home, c := computer(t)
+	uv, browsers := home+"/.local/share/uv/python/", home+"/.cache/ms-playwright/"
+	write(t, uv+"cpython-3.12.11/bin/python", "3.12.11")
+	write(t, uv+".lock", "")
+	write(t, browsers+"chromium-1254/chrome", "1254")
+	write(t, browsers+".links/x", "SECRET")
+	if err := os.Symlink("cpython-3.12.11", uv+"cpython-3.12"); err != nil {
+		t.Fatal(err)
+	}
+	c.Programs = Programs()
+	a := start(t, c)
+	if got := a.works("cat " + uv + "cpython-3.12/bin/python " + browsers + "chromium-1254/chrome"); got != "3.12.111254" {
+		t.Error("those of the person:", got)
+	}
+	if got, ok := a.do("agent", "cat|"+uv+"cpython-3.12/bin/python"); !ok {
+		t.Error("the agent has no Python:", got)
+	}
+	a.works("mkdir -p " + uv + "cpython-3.11.9/bin " + browsers + "__dirlock " + browsers + "chromium-1300 && touch " + uv + ".lock")
+	a.works("cd " + uv + " && ln -s cpython-3.11.9 new && mv -T new cpython-3.12 && test -d cpython-3.12/bin")
+	a.fails("echo x > " + uv + "cpython-3.12.11/bin/python")
+	a.fails("rm -rf " + browsers + "chromium-1254")
+	for p, want := range map[string]bool{uv + "cpython-3.12/bin/python": true, browsers + "chromium-1254/chrome": true, uv + "cpython-3.11.9": false, browsers + "chromium-1300": false} {
+		if _, err := os.Stat(p); (err == nil) != want {
+			t.Error(p, err)
+		}
+	}
+}
+
 // As fnm and Nix have it, and who keeps ~/bin elsewhere.
 func TestLinksInPath(t *testing.T) {
 	home, c := computer(t)
