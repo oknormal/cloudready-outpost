@@ -365,7 +365,7 @@ Without `gh`, only the checksum can be checked, which doesn't show who made the 
 
 Outpost can update itself while no agent works, from the version after 0.6 on. The setup asks whether it may, and [Updates](../README.md#updates) says how that goes. `outpost status` and the settings say whether it is out of date. To update right away, run `outpost update`, or press "Update" in the settings under General. "Check now" there looks for a release from today too.
 
-To see which releases there are, it asks github.com, without any data about you or your computer.
+To see which releases there are, it asks `api.github.com`, without any data about you or your computer.
 
 ### What an update checks
 
@@ -375,7 +375,9 @@ The same as the steps above, and nothing is installed without all of it:
 2. Its attestation says that it was built by the workflow `release.yml` of `oknormal/cloudready-outpost`, for the tag of that release, on a runner of GitHub.
 3. On macOS, its signature is valid and Apple notarized it.
 
-For the attestation, Outpost downloads one fixed version of the GitHub CLI from its releases, compares it with a checksum that is in Outpost, and deletes it afterwards. It doesn't use a `gh` of yours or your login. That `gh` also asks `tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com` for the certificates that are valid now. If your network blocks one of these addresses, Outpost can't update itself.
+For the attestation, Outpost downloads one fixed version of the GitHub CLI from its releases, compares it with a checksum that is in Outpost, and deletes it afterwards. It doesn't use a `gh` of yours or your login. That `gh` also asks `tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com` for the certificates that are valid now.
+
+If your network only allows some addresses, an update needs all of these: `github.com`, `api.github.com`, `release-assets.githubusercontent.com`, `tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`.
 
 ### By hand
 
