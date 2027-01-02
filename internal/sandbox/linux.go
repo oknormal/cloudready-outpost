@@ -1045,7 +1045,9 @@ func (in *inside) enter(p payload) error {
 	if in.Net {
 		args = append(args, "--net")
 	}
-	return syscall.Exec(in.Nsenter, slices.Concat(args, []string{"--"}, then), clean)
+	err = syscall.Exec(in.Nsenter, slices.Concat(args, []string{"--"}, then), clean)
+	runtime.KeepAlive(f) // Go closes a file that nothing uses any more
+	return err
 }
 
 // insideEnter is the last step before a command: it is in the box already.
