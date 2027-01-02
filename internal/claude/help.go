@@ -34,8 +34,8 @@ func (r *Runner) Help(ctx context.Context, job agents.Job, host agents.Host, pro
 		return "", err
 	}
 	defer place.End()
-	s := &session{Agent: place.Agent(""), runner: r, program: program, asks: keep.Asked(job, prompt), waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
-		tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
+	s := r.newSession(place.Agent(""), program)
+	s.asks = keep.Asked(job, prompt)
 	if err := s.run(ctx, place.Work); err != nil {
 		return "", err
 	}

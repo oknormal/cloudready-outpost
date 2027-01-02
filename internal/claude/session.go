@@ -64,6 +64,10 @@ type session struct {
 	inventory *protocol.Inventory
 }
 
+func (r *Runner) newSession(agent *keep.Agent, program string) *session {
+	return &session{Agent: agent, runner: r, program: program, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{}, tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
+}
+
 // Longest line of Claude Code, such as one with a picture in it.
 const longest = 64 << 20
 

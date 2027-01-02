@@ -82,8 +82,8 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	var refresh *incoming
 	resume, restarted := job.Resume, job.Resume != ""
 	for again := false; ; {
-		s := &session{Agent: place.Agent(address), runner: r, program: program, resume: resume, restarted: restarted, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{},
-			tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
+		s := r.newSession(place.Agent(address), program)
+		s.resume, s.restarted = resume, restarted
 		if turns != nil {
 			s.managed = newManagedChat(cloud, turns)
 			s.managed.refresh = refresh
@@ -248,7 +248,8 @@ func (r *Runner) Discover(ctx context.Context, job agents.Job, host agents.Host)
 	}
 	defer place.End()
 	inv := protocol.Inventory{}
-	s := &session{Agent: place.Agent(""), runner: r, program: program, inventory: &inv, waiting: map[string]chan response{}, open: map[string]context.CancelFunc{}, tools: map[string]*use{}, needs: map[protocol.Need]func(){}}
+	s := r.newSession(place.Agent(""), program)
+	s.inventory = &inv
 	if err = s.run(ctx, place.Work); err != nil {
 		return protocol.Inventory{}, err
 	}
