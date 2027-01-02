@@ -127,6 +127,44 @@ func TestCommandsTakenAway(t *testing.T) {
 		}
 	}
 }
+// /tmp is a folder of its own for an agent on Linux, so a link in there leads somewhere that isn't seen from outside of the sandbox.
+func TestLinksInTheTemporaryFolder(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only on Linux, /tmp of an agent is another one than that of the computer")
+	}
+	home := Resolved(t.TempDir())
+	t.Setenv("HOME", home)
+	p := &person{may: settings.Defaults()}
+	a := decides(t, p)
+	put(t, filepath.Join(home, ".quill", "login"), "SECRET")
+	put(t, filepath.Join(a.Shared, "own", "notes.txt"), "mine")
+	for name, to := range map[string]string{"q": home + "/.quill", "own/up": "..", "l": home + "/.quill/login", "t": "/tmp/own"} {
+		if err := os.Symlink(to, filepath.Join(a.Shared, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("/tmp", filepath.Join(a.Job.Folder, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/tmp/q/login", "/tmp/q/new", "/tmp/l", "/tmp/q", "/tmp/./q/login", "/tmp//q/login", "/tmp/own/../q/login", "/tmp/q/../own/notes.txt", "/tmp/own/up/q/login", "/tmp/t/notes.txt",
+		"link/q/login", a.Job.Folder + "/link/l", "/var/../tmp/q/login"} {
+		for _, change := range []bool{false, true} {
+			if v := a.File(t.Context(), path, change); v.Allow || !strings.Contains(v.Why, "link in /tmp") {
+				t.Errorf("%s, change %v: %+v", path, change, v)
+			}
+		}
+	}
+	for _, path := range []string{"/tmp/own/notes.txt", "/tmp/new/file.txt", "/tmp/file.txt", "link/own/notes.txt", "README.md"} {
+		if v := a.File(t.Context(), path, true); !v.Allow {
+			t.Errorf("%s: %+v", path, v)
+		}
+	}
+	a.Box = nil // then it is the one of the computer
+	if v := a.File(t.Context(), "/tmp/q/login", true); strings.Contains(v.Why, "link in /tmp") {
+		t.Errorf("without the sandbox: %+v", v)
+	}
+}
+
 // A folder that git takes for a repository has settings and hooks too, whatever its name is.
 func TestProtected(t *testing.T) {
 	folder := Resolved(t.TempDir())

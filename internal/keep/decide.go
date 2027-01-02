@@ -268,7 +268,14 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 	if path == "" {
 		return "", No("It isn't clear which file this is about.")
 	}
+	asked := path
+	if !filepath.IsAbs(asked) {
+		asked = a.Project.Now() + "/" + asked
+	}
 	path = Resolved(commands.In(a.Project.Now(), path))
+	if a.linked(asked) || a.linked(path) {
+		return "", No("%s goes through a link in /tmp. Use the path that it leads to.", asked)
+	}
 	// On Windows, the temporary folder of a sandboxed agent is beside the settings of Outpost, and it reads what it wrote there
 	if runtime.GOOS == "windows" && a.Box != nil && Within(path, Resolved(a.Shared)) {
 		return "", yes
@@ -298,6 +305,24 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 		return settings.Show(path), yes
 	}
 	return "", No("This is outside of your folder, %s. When the work needs it, say so.", a.Job.Folder)
+}
+
+// linked says whether a path goes through a link in /tmp. On Linux that is a folder of its own in the sandbox of an agent, so Resolved doesn't see what is in
+// it, and the program of the agent would follow the link to its login, which is open for it there.
+func (a *Agent) linked(path string) bool {
+	if runtime.GOOS != "linux" || a.Box == nil || a.Shared == "" {
+		return false
+	}
+	at := "/"
+	for part := range strings.SplitSeq(path, "/") {
+		at = filepath.Join(at, part)
+		if rest, err := filepath.Rel("/tmp", at); err != nil || !filepath.IsLocal(rest) {
+			continue
+		} else if info, err := os.Lstat(filepath.Join(a.Shared, rest)); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // inRepository says that a file is in a folder that git takes for a repository, whatever that is called: a bare one, or where the ".git" of another folder
