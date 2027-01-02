@@ -231,7 +231,9 @@ func (c *Control) showProposal(ctx context.Context, p *proposal, q ask.Question)
 // nothing.
 func (c *Control) AnswerProposal(id string, yes bool, where string) (found bool, err error) {
 	c.mu.Lock()
-	i := slices.IndexFunc(c.live, func(a *agent) bool { return a.proposes != nil && a.proposes.ID == id && !a.proposes.taken && a.ctx.Err() == nil })
+	i := slices.IndexFunc(c.live, func(a *agent) bool {
+		return a.proposes != nil && a.proposes.ID == id && !a.proposes.taken && a.ctx.Err() == nil
+	})
 	if i < 0 {
 		c.mu.Unlock()
 		return false, nil
