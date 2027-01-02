@@ -248,7 +248,11 @@ func TestWebsitesThatAnAgentNeeds(t *testing.T) {
 		found.Refused = []string{"stats.quill.example"}
 		return found, nil
 	})
+	quill.Command = append(quill.Command, "--name", "two words")
 	r.must(r.Try(quill, true, "in the test"))
+	if line := "Testing Quill, in the test: " + settings.Line(quill.Command); !strings.Contains(r.log(), line) {
+		t.Errorf("%q isn't in the log:\n%s", line, r.log())
+	}
 	is := r.step(control.Asking)
 	if is.Website != "stats.quill.example" {
 		t.Errorf("%+v", is)

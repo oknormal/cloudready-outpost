@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -434,7 +435,12 @@ func (c *Control) read() {
 	c.askAgain()
 }
 
-func (c *Control) log(format string, values ...any) { c.config.Journal.Write(format, values...) }
+// bodies are the texts of pull requests in the commands of agents.
+var bodies = regexp.MustCompile(`\$'--body=(?:[^'\\]|\\.)*'|'--body=[^']*'|"--body=(?:[^"\\]|\\.)*"|--body[= ](?:\$'(?:[^'\\]|\\.)*'|'[^']*'|"(?:[^"\\]|\\.)*"|[^\s;|&]+)`)
+
+func (c *Control) log(format string, values ...any) {
+	c.config.Journal.Write("%s", bodies.ReplaceAllString(fmt.Sprintf(format, values...), "--body=…"))
+}
 
 // Log is for the connection.
 func (c *Control) Log(format string, values ...any) { c.log(format, values...) }

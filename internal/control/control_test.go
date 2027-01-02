@@ -921,3 +921,21 @@ func folderIn(hello protocol.Hello) string {
 	}
 	return hello.Products[0].Folder
 }
+
+func TestTheLogHasNoTextOfAPullRequest(t *testing.T) {
+	r := set(t, nil)
+	r.server.Connected(1)
+	r.server.Send(start(1))
+	a := r.runner.Agent(t, 1)
+	for _, command := range []string{
+		`gh pr create --repo shop/web --title=Fix $'--body=It\'s what\nthe customer wrote' --draft`,
+		`gh pr create --repo shop/web --title=Fix '--body=what the customer wrote' --draft`,
+		`gh pr create --title Fix --body "what the \"customer\" wrote" --draft`,
+	} {
+		a.Host.Log("Running for the agent: %s", command)
+	}
+	log := r.log()
+	if strings.Contains(log, "customer") || strings.Contains(log, "wrote") || strings.Count(log, "Fix --body=… --draft") != 3 {
+		t.Errorf("the log: %s", log)
+	}
+}

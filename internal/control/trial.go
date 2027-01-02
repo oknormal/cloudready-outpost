@@ -103,7 +103,7 @@ func (c *Control) try(kind settings.Kind, keep bool, where string) error {
 	}
 	ctx, stop := context.WithCancel(c.life)
 	t.stop, c.trial = stop, t
-	c.log("Testing %s, %s: %q", kind.Name, where, kind.Command)
+	c.log("Testing %s, %s: %s", kind.Name, where, settings.Line(kind.Command))
 	c.tell()
 	c.working.Go(func() {
 		defer close(t.over)
