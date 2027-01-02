@@ -652,7 +652,7 @@ func TestOldSessionsGo(t *testing.T) {
 			t.Fatal(err)
 		}
 		dir := t.TempDir()
-		if _, err := arguments(r.job, dir, "", "", false); err != nil {
+		if _, err := arguments(r.job, dir, "", "", "", false); err != nil {
 			t.Fatal(err)
 		}
 		data, err := os.ReadFile(filepath.Join(dir, "settings.json"))
