@@ -445,7 +445,7 @@ func in(m Message, version int) (Message, error) {
 			return nil, fmt.Errorf("%s: a version before %d doesn't know it", m.kind(), Updating)
 		}
 	case Show, Prompt:
-		return nil, fmt.Errorf("%s: only a version before %d knows it", m.(Message).kind(), Telling)
+		return nil, fmt.Errorf("%s: only a version before %d knows it", m.kind(), Telling)
 	case Start:
 		if version < Browsing {
 			return start7{m.Start, m.Chat, m.Name, m.Product, m.Key, m.Lasts, m.Takes, m.By, m.Own, m.Prompt}, nil
@@ -494,7 +494,7 @@ func before6(m Message) (Message, error) {
 	case AskPerson:
 		return ask8{m.Request, m.Start, m.Permission, m.Exact, m.Folder, m.To, m.Logins, m.Why}, nil
 	case Usage, Update:
-		return nil, fmt.Errorf("%s: a version before %d doesn't know it", m.(Message).kind(), Telling)
+		return nil, fmt.Errorf("%s: a version before %d doesn't know it", m.kind(), Telling)
 	}
 	return m, nil
 }
@@ -523,7 +523,7 @@ func before5(m Message) (Message, error) {
 		}
 		return ask4{m.Request, m.Start, m.Permission, m.Exact, m.Folder}, nil
 	case Products, Called, Show, Answered, ProductsHere, Prompt, Leave, Migrate, Usage, Update:
-		return nil, fmt.Errorf("%s: a version before %d doesn't know it", m.(Message).kind(), Sharing)
+		return nil, fmt.Errorf("%s: a version before %d doesn't know it", m.kind(), Sharing)
 	}
 	return m, nil
 }
