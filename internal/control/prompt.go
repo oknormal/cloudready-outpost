@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -33,9 +34,20 @@ func Told(ctx context.Context, config Config, s settings.Settings, product strin
 	if err := there(folder); err != nil {
 		return "", fmt.Errorf("%s isn’t there any more, so no agent can start", settings.Show(folder))
 	}
+	kinds, err := config.Store.Kinds()
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(kinds, func(k settings.Kind) bool { return k.On && k.First })
+	if i < 0 {
+		i = slices.IndexFunc(kinds, func(k settings.Kind) bool { return k.On })
+	}
+	if i < 0 {
+		return "", errors.New("no agent is turned on here yet")
+	}
 	projects, _ := recallProjects(config.Store.Projects())
 	silent := func(string, ...any) {}
-	return config.Runner.Told(ctx, config.withLogins(agents.Job{Product: about, Folder: folder, Only: only, Settings: s, Sandbox: config.sandbox(s),
+	return config.Runner.Told(ctx, config.withLogins(agents.Job{Kind: kinds[i], Product: about, Folder: folder, Only: only, Settings: s, Sandbox: config.sandbox(s),
 		Project: startsIn(ctx, config, projects.workedIn(product), folder, about, silent)}, "", silent))
 }
 

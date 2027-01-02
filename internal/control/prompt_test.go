@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -222,6 +224,10 @@ func TestTold(t *testing.T) {
 	}
 	if got, err := r.Told(t.Context(), ""); err != nil || !strings.Contains(got, r.folder) { // the folder of all
 		t.Errorf("%q, %v", got, err)
+	}
+	command := control.Config{Store: r.store, Runner: agents.Kinds{Own: map[string]agents.Runner{protocol.ClaudeCode: r.runner}}}
+	if got, err := control.Told(t.Context(), command, r.Look().Settings, ""); err != nil || !strings.Contains(got, r.folder) {
+		t.Errorf("for the command: %q, %v", got, err)
 	}
 	for _, id := range []string{"prod_gone", "prod_other"} {
 		if got, err := r.Told(t.Context(), id); err == nil {
