@@ -158,6 +158,7 @@ type Control struct {
 	update           update.State
 	status           link.Status
 	refused          [Refused]refusal
+	began            time.Time
 	ending           bool
 	back             chan struct{}                    // closes when the legacy connection is back
 	measuringBack    chan struct{}                    // closes when any connection comes back
@@ -206,8 +207,12 @@ func New(config Config) (*Control, error) {
 	return c, nil
 }
 
+// mounting is how long after the start of Outpost a disk can still come.
+const mounting = 5 * time.Minute
+
 // Run connects and works until ctx ends. Its agents have stopped then.
 func (c *Control) Run(ctx context.Context) {
+	c.began = time.Now()
 	c.log("Outpost %s runs", c.config.Version)
 	c.sweep()
 	unguarded := c.guard()
@@ -1472,7 +1477,7 @@ var errDeclined = errors.New("the person said no")
 
 // approved waits for the person when new chats are set to Ask. Only a yes goes on.
 func (c *Control) approved(a *agent) error {
-	if err := there(a.folder); err != nil {
+	if err := c.arrives(a); err != nil {
 		return err
 	}
 	if a.settings.Permissions.NewChat == protocol.Allow {
@@ -1564,6 +1569,31 @@ func there(folder string) error {
 		return &agents.Failure{Reason: protocol.FolderGone, Err: fmt.Errorf("%s isn't there any more", settings.Show(folder))}
 	}
 	return nil
+}
+
+// arrives is there for an agent that comes back after the computer was started: its disk can be mounted later than Outpost starts.
+func (c *Control) arrives(a *agent) error {
+	err := there(a.folder)
+	if err == nil {
+		return nil
+	}
+	c.mu.Lock()
+	_, starts := c.connectionState(a.scope)
+	before := slices.ContainsFunc(starts.all, func(s start) bool { return s.Product == a.product.ID && s.State == protocol.CutOff })
+	c.mu.Unlock()
+	if left := mounting - time.Since(c.began); before && left > 0 {
+		c.log("Waiting for the folder of %s: %v", a.about(), err)
+		for over := time.After(left); err != nil; err = there(a.folder) {
+			select {
+			case <-a.ctx.Done():
+				return a.ctx.Err()
+			case <-over:
+				return err
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
+	return err
 }
 
 // work runs the program of an agent.

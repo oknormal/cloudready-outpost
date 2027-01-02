@@ -426,3 +426,20 @@ func TestARestartStaysInTheProject(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDiskComesAfterOutpost(t *testing.T) {
+	r := set(t, nil)
+	r.server.Connected(1)
+	r.server.Send(start(1))
+	r.states("start_1", "starting running")
+	r.quit() // the computer starts again
+	away := r.folder + "-not-mounted"
+	r.must(os.Rename(r.folder, away))
+	r.run()
+	r.server.Connected(2)
+	r.server.Send(start(2)) // what CloudReady does then
+	r.states("start_2", "starting")
+	fake.Never(t, "it gave up", func() bool { return r.server.States("start_2") != "starting" })
+	r.must(os.Rename(away, r.folder))
+	r.states("start_2", "starting running")
+}
