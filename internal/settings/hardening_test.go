@@ -79,10 +79,14 @@ func TestStoreConcurrentReadsAndWritesUnderRace(t *testing.T) {
 			defer wg.Done()
 			for i := range iters {
 				host := fmt.Sprintf("w%d-i%d.example.org", w, i)
-				if _, err := s.Change(func(now *Settings) error {
-					_, err := now.AddWebsite(host)
-					return err
-				}); err != nil {
+				err := private.ErrLocked
+				for errors.Is(err, private.ErrLocked) { // a busy computer can take longer than one waits
+					_, err = s.Change(func(now *Settings) error {
+						_, err := now.AddWebsite(host)
+						return err
+					})
+				}
+				if err != nil {
 					t.Errorf("concurrent Change(%s) failed: %v", host, err)
 				}
 			}

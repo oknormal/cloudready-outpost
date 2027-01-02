@@ -18,7 +18,7 @@ import (
 const Unfinished = ".new-"
 
 // ErrLocked says that another program holds the lock.
-var ErrLocked = errors.New("Outpost is running already, and uses this")
+var ErrLocked = errors.New("something else is changing this right now. Try again in a moment")
 
 // Folder makes the folder if it isn't there, and closes it to everyone else.
 func Folder(path string) error {
@@ -99,11 +99,11 @@ func patient(do func() error) error {
 
 // Lock waits a few seconds for the lock at path. The system lets go of it when the program ends, however it ends.
 func Lock(path string) (unlock func(), err error) {
-	for range 100 {
+	for range 500 { // often, because who waits longest isn't the next one
 		if unlock, err = TryLock(path); !errors.Is(err, ErrLocked) {
 			return unlock, err
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(10 * time.Millisecond)
 	}
 	return nil, err
 }
