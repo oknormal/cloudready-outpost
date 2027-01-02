@@ -1315,11 +1315,15 @@ func (a App) run(ctx context.Context, arguments []string) error {
 	if _, err := a.flags("run", arguments, nil); err != nil {
 		return err
 	}
-	if _, err := a.Store.Load(); err != nil { // before the folder is made
-		if !errors.Is(err, settings.ErrNone) {
-			a.journal().Write("%v", err)
-		}
+	// Nobody sees the output of one that runs in the background, and "start" and "open" name the log
+	failed := func(err error) error {
+		a.journal().Write("Outpost couldn't start: %v", err)
 		return err
+	}
+	if _, err := a.Store.Load(); errors.Is(err, settings.ErrNone) { // before the folder is made
+		return err
+	} else if err != nil {
+		return failed(err)
 	}
 	if err := private.Folder(a.Store.Folder); err != nil {
 		return err
@@ -1332,7 +1336,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 		return errors.New("Outpost runs already")
 	}
 	if err != nil {
-		return err
+		return failed(err)
 	}
 	unlock = sync.OnceFunc(unlock)
 	defer unlock()
@@ -1355,7 +1359,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 		Together: a.Together, Pick: a.Pick, Show: show, Graphics: a.Graphics, Browser: a.Browser, Update: press, Check: check, Memory: a.Memory,
 	})
 	if err != nil {
-		return err
+		return failed(err)
 	}
 	before := ctx
 	ctx, quit := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
@@ -1365,7 +1369,7 @@ func (a App) run(ctx context.Context, arguments []string) error {
 		updater = a.updater(c, func() { newer = true; quit() })
 	}
 	if err := local.Serve(ctx, a.Store.Socket(), local.Running{Control: c, NoIcon: a.Icon.Missing, Front: a.Icon.Front, Quit: quit}); err != nil {
-		return fmt.Errorf("other commands couldn't reach Outpost: %w", err)
+		return failed(fmt.Errorf("other commands couldn't reach Outpost: %w", err))
 	}
 	over := make(chan struct{})
 	var updating sync.WaitGroup

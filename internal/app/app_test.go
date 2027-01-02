@@ -18,6 +18,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/local"
+	"github.com/oknormal/cloudready-outpost/internal/private"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -140,6 +141,28 @@ func TestUninstallAfterACrash(t *testing.T) {
 	r.must("uninstall")
 	if _, err := os.Stat(r.Store.Folder); !os.IsNotExist(err) {
 		t.Error("the folder of Outpost is still there")
+	}
+}
+
+func TestTheLogSaysWhyOutpostDoesntStart(t *testing.T) {
+	for what, breaks := range map[string]func(r *trial){
+		"the list of agents": func(r *trial) {
+			private.Write(filepath.Join(r.Store.Folder, "agents.json"), []byte(`{"kinds":[{"id":`))
+		},
+		"settings":       func(r *trial) { private.Write(r.Store.File(), []byte("null")) },
+		"couldn't reach": func(r *trial) { os.MkdirAll(filepath.Join(r.Store.Socket(), "in the way"), 0o700) },
+	} {
+		r := set(t)
+		if _, err := r.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		breaks(r)
+		if _, err := r.do("run"); err == nil {
+			t.Fatal("it runs, without ", what)
+		}
+		if log, _ := os.ReadFile(r.Store.Log()); !strings.Contains(string(log), "Outpost couldn't start") || !strings.Contains(string(log), what) {
+			t.Errorf("%s: the log says %q", what, log)
+		}
 	}
 }
 
