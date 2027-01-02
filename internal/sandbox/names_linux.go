@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -18,12 +19,20 @@ var namesFile = "/etc/resolv.conf" // Another one in tests
 
 // namesNow says what resolv.conf has in the box at this moment. After a change of network, such as to another Wi-Fi or a VPN, nothing answers where pasta asks. Then
 // the box asks the new nameservers itself. It can't ask one that runs on this computer.
-func namesNow() func() string {
+func (b *box) namesNow() func() string {
 	file := namesFile
 	first := nameservers(file)
 	return func() string {
 		list := nameservers(file)
-		if len(list) == 0 || slices.Equal(list, first) {
+		if b.only6 { // pasta doesn't answer there
+			if len(list) == 0 {
+				list = nameservers("/run/systemd/resolve/resolv.conf") // Those that systemd-resolved asks
+			}
+			list = slices.DeleteFunc(list, func(s string) bool { return !strings.Contains(s, ":") })
+		} else if slices.Equal(list, first) {
+			list = nil
+		}
+		if len(list) == 0 {
 			list = []string{dns}
 		}
 		return "nameserver " + strings.Join(list, "\nnameserver ") + "\n"
@@ -60,4 +69,16 @@ func nameservers(file string) (list []string) {
 		}
 	}
 	return list
+}
+
+// onlyIPv6 says whether that is all that leads out of this computer. Nothing is sent for it.
+func onlyIPv6() bool {
+	leads := func(network, to string) bool {
+		c, err := net.Dial(network, to)
+		if err == nil {
+			c.Close()
+		}
+		return err == nil
+	}
+	return !leads("udp4", "192.0.2.1:9") && leads("udp6", "[2001:db8::1]:9")
 }

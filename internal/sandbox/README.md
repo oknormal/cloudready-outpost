@@ -129,6 +129,7 @@ The agent and its commands are in two separate environments. The agent finds thi
 - `git config` and `git push -u` fail in protected repositories. `git worktree remove` fails for worktrees that were there when the agent started.
 - With `Allow`, other devices on the local network are reachable. On Windows, only when it has the network as Public.
 - On Linux, local addresses are blocked as they were when the agent started. With `Allow`, addresses that the computer gets later, such as from a VPN, and its link-local IPv6 addresses are reachable.
+- On Linux, when the computer only has IPv6, the ports of the agent aren't open on the computer, also with `Allow`. `Box.Dial` reaches them.
 - On macOS, the agent process isn't sandboxed, and other local servers are reachable. They include the filter for the commands of another agent with `Listed`, so its websites are too. The filter of an agent itself asks for a password that commands don't have.
 - On macOS, a server that listens on all addresses (`0.0.0.0`) is reachable from the local network, also with `Never`. Seatbelt can't distinguish it from `127.0.0.1`. Bind servers to `127.0.0.1`.
 - If a protected file such as `.mcp.json` doesn't exist at the start, commands can create it on Linux, and `Box.Appeared` lists it. This doesn't apply to files in `.git`, or in a `.claude` that exists. On Windows, commands can create `.claude/settings.json` when there is no `.claude`. On macOS they can't.

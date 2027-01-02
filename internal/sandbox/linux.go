@@ -118,7 +118,8 @@ func (b *box) build() (err error) {
 		}
 	}
 	c := b.config
-	now := namesNow()
+	b.only6 = onlyIPv6()
+	now := b.namesNow()
 	named := now()
 	for name, content := range map[string]string{"resolv.conf": named, "box.gob": ""} {
 		if err := os.WriteFile(filepath.Join(b.Dir, name), []byte(content), 0o700); err != nil {
@@ -619,7 +620,7 @@ const startIt = `exec "$0" "$@"`
 
 func (b *box) Agent(argv ...string) *exec.Cmd {
 	ports := "none"
-	if len(b.ports) > 0 && !b.Net {
+	if len(b.ports) > 0 && !b.Net && !b.only6 { // pasta ends when it should open an IPv4 address and has none itself
 		// Never "auto": that opens each port of the agent to the whole local network
 		ports = fmt.Sprintf("127.0.0.1/%d-%d", b.ports[0], b.ports[len(b.ports)-1])
 	}

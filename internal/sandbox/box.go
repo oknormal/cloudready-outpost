@@ -68,6 +68,7 @@ type box struct {
 	quit    <-chan struct{} // Start ends early when it closes
 	door    *door           // to its servers, where its ports aren't open on this computer
 	gone    chan struct{}   // Linux: closes with the box
+	only6   bool            // Linux: see onlyIPv6
 	pasta   string
 	bash    string
 	mu      sync.Mutex
