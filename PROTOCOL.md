@@ -1217,7 +1217,7 @@ Before a prompt, Outpost confirms the effective model and effort from the provid
 
 `inspect` identifies one current start and policy; `impact` returns each known root or child run once, its role and whether its effective selection would change. `why` distinguishes incomplete or unsupported inventory from zero affected agents. Model suggestions are bounded to 64 IDs. `apply` targets at most 64 explicit run identities and preserves that selection. Duplicate requests do not expand it; stale revisions cannot supersede a pending newer revision. Busy agents, approvals and active descendants defer a root replacement. A no-turn ephemeral preflight validates a replacement before stopping the existing process; failed preflight preserves the current session. A single-turn child remains busy until it ends, so its application is reported as waiting and then ended rather than interrupting its work. Retrying or restarting obtains a current server-authorized policy through `refresh` / `refreshed`.
 
-A `runtime` report names the current launch generation, run, provider, role and revision. `model` and `effort` contain only provider-confirmed values. `requestedModel` and `requestedEffort` describe the requested selection. `request` associates an application outcome with the delivery, and `replaces` names its original targeted run if replacement creates a new one. States are `verified`, `unsupported`, `failed`, `mismatched`, `waiting`, `paused` and `ended`. `verified` needs a `model` or an `effort`, because many agents let only one of them be chosen. An agent that runs although the chosen model or effort can't be used is `unsupported`, with what runs in `model` and `effort`. Reports from an obsolete local process are discarded; reconnect replays current runtime and child outcomes.
+A `runtime` report names the current launch generation, run, provider, role and revision. `model` and `effort` contain only provider-confirmed values. `requestedModel` and `requestedEffort` describe the requested selection. `request` associates an application outcome with the delivery, and `replaces` names its original targeted run if replacement creates a new one. States are `verified`, `unsupported`, `failed`, `mismatched`, `waiting`, `paused` and `ended`. `verified` needs a `model` or an `effort`, because many agents let only one of them be chosen. An agent that runs although the chosen model or effort can't be used is `unsupported`, with what runs in `model` and `effort`. `detail` is a sentence of Outpost about the state, up to 500 characters. Reports from an obsolete local process are discarded; reconnect replays current runtime and child outcomes.
 
 The managed policy and inventory do not cover independently started terminal clients or arbitrary programs started outside the controlled provider and helper paths. They cannot establish a global guarantee about all model calls made with the account's credentials. Unmanaged sessions require their own enforcement and reporting. Real no-turn checks use ephemeral sessions; this Codex client does not resume an ephemeral rollout after process exit, so that check does not prove a cross-process persistent restart.
 
@@ -1584,6 +1584,21 @@ CloudReady retains membership, enrollment and product grants, checks them before
 ### Subagents between turns
 
 CloudReady shows an agent as idle once its native turn has ended. When the `cloudready.dev/turns` capability has `background: true`, Outpost also reports subagents of Claude Code that run beside the turns, with `report_turn`: `state` is `background` as soon as one runs and again each minute, and `background_over` three seconds after the last one ended, unless another one began. The `turn` is `background`, and the `session` is that of the turns. Neither state begins or ends a turn. Commands in the background don't count, because one such as a development server never ends. A server without `background` gets neither.
+
+### What Outpost says in a chat
+
+Outpost connects to the MCP server of the chat for an agent that it manages, and passes on what the agent calls. It answers the agent's own `listen` itself. This is what comes from Outpost:
+
+| Call | What is in it |
+| --- | --- |
+| `initialize` | `outpost`, its version, and the name of the agent |
+| `listen` | `runtime`: the model and the effort of the agent, as far as they are known. `turn_session`: an id of this connection, which is also in the header `X-CloudReady-Turn-Session`. `urgent_only`: only what is to be read now |
+| `report_turn` | The ids of a turn and of the message that it is about, and whether it started, still runs, took in another message, left one for later, or how it ended |
+| `report_usage` | How many input, output and cached tokens a turn used, as the agent counted them. Only when CloudReady offers `cloudready.dev/usage`, which it does for scheduled runs |
+| `reply` | What the agent wrote last when it ended its turn without an answer in the chat, or why there is none. At most 12,000 bytes |
+| `plan_workstream`, `take_workstream`, `take_task`, `report_work` | Calls of the agent, in which Outpost sets `run`, the id of its run |
+
+An agent isn't shown `report_turn` and `report_usage`, and can't call them.
 
 ### CloudReady MCP tool changes
 
