@@ -534,6 +534,36 @@ func TestAskingForMoreThanCloudReadyTakes(t *testing.T) {
 	}
 }
 
+func TestAskingInALoop(t *testing.T) {
+	r := set(t, nil)
+	r.server.Connected(1)
+	r.server.Send(start(1))
+	a := r.runner.Agent(t, 1)
+	r.server.Send(start(2))
+	b := r.runner.Agent(t, 2)
+	for range 2 * protocol.MaxAsks {
+		ctx, over := context.WithTimeout(t.Context(), 5*time.Millisecond)
+		a.Host.Ask(ctx, protocol.AskedDeploy, "outpost deploy-ref acquire", r.folder)
+		over()
+	}
+	go b.Host.Ask(t.Context(), protocol.AskedCommands, "make", r.folder)
+	before := 0
+	fake.Eventually(t, "the question of the other agent", func() bool {
+		before = 0
+		for _, m := range r.server.Got() {
+			if q, ok := m.(protocol.AskPerson); ok && q.Exact == "make" {
+				return true
+			} else if ok {
+				before++
+			}
+		}
+		return false
+	})
+	if before > protocol.MaxAsks {
+		t.Errorf("%d questions that were taken back came before it", before)
+	}
+}
+
 func TestAskingInTheChat(t *testing.T) {
 	r := set(t, nil)
 	r.server.Connected(1)

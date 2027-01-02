@@ -1896,8 +1896,11 @@ func (c *Control) loginsClosed(a *agent) bool {
 	return a.settings.ChatLogins == protocol.Never || c.settings.ChatLogins == protocol.Never
 }
 
+// afterNo is how long a question without a yes keeps its place. All others of this connection wait behind what one agent asks.
+const afterNo = time.Minute
+
 // ask has names when the question is about these logins, and not about those that are open for deploying.
-func (h host) ask(ctx context.Context, permission protocol.Asked, names []string, exact, folder string, why []protocol.Why) (agents.Answer, error) {
+func (h host) ask(ctx context.Context, permission protocol.Asked, names []string, exact, folder string, why []protocol.Why) (said agents.Answer, err error) {
 	var none agents.Answer
 	if len([]rune(exact)) > protocol.MaxExact {
 		return none, agents.ErrTooLong
@@ -1905,7 +1908,14 @@ func (h host) ask(ctx context.Context, permission protocol.Asked, names []string
 	// What is too much for CloudReady would hold up all else that this computer has to say
 	select {
 	case h.a.places <- struct{}{}:
-		defer func() { <-h.a.places }()
+		defer func() {
+			free := func() { <-h.a.places }
+			if err == nil && !said.Allow || ctx.Err() != nil { // a command can ask in a loop, and take each question back or not care about the no
+				time.AfterFunc(afterNo, free)
+			} else {
+				free()
+			}
+		}()
 	case <-ctx.Done():
 		return none, ctx.Err()
 	case <-h.ctx.Done():
