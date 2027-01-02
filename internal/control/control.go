@@ -1485,7 +1485,11 @@ func (c *Control) approved(a *agent) error {
 	c.mu.Unlock()
 	asking, answered := context.WithCancel(a.ctx)
 	defer answered() // takes the question away when it was answered in another place
-	go c.once(asking, question, func(yes bool) {
+	show := c.once
+	if a.by != "" {
+		show = c.onScreen
+	}
+	go show(asking, question, func(yes bool) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if a.ctx.Err() == nil {

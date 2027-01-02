@@ -153,8 +153,19 @@ func (c *Control) Answer(id string, allow bool) bool {
 	return false
 }
 
-// askRunner puts it on the desktop, until ctx ends. Only one of these is there at a time, so that an agent of someone else can't fill the screen. The others
-// are in the window and in CloudReady meanwhile.
+// onScreen is once for what somebody else began. Only one of these is there at a time, so that they can't fill the screen. The others are in the window and in
+// CloudReady meanwhile.
+func (c *Control) onScreen(ctx context.Context, q ask.Question, answered func(yes bool)) {
+	select {
+	case c.screen <- struct{}{}:
+	case <-ctx.Done():
+		return
+	}
+	defer func() { <-c.screen }()
+	c.once(ctx, q, answered)
+}
+
+// askRunner puts it on the desktop, until ctx ends.
 func (c *Control) askRunner(ctx context.Context, a *agent, r *request) {
 	c.mu.Lock()
 	y := a.asYours(r)
@@ -176,11 +187,5 @@ func (c *Control) askHere(ctx context.Context, a *agent, y Yours) {
 			c.log("The answer to %s on this computer came too late", y.Request)
 		}
 	}
-	select {
-	case c.screen <- struct{}{}:
-	case <-ctx.Done():
-		return
-	}
-	defer func() { <-c.screen }()
-	c.once(ctx, q, answered)
+	c.onScreen(ctx, q, answered)
 }

@@ -2,12 +2,14 @@ package control_test
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/ask"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -331,4 +333,18 @@ func TestTheGraphicsCardInTheHello(t *testing.T) {
 		}
 		r.earlier("start_1") // it keeps what it started with
 	}
+}
+
+func TestOneQuestionOfOthersAtATime(t *testing.T) {
+	r := with(t, used(2, fake.Nora, omar), func(s *settings.Settings) { s.SetFor(fake.Nora, "new-chat", "ask") })
+	for i := range 3 {
+		r.server.Send(ofNora(i + 1))
+		r.states(fmt.Sprintf("start_%d", i+1), "waiting")
+	}
+	for i := range 3 {
+		fake.Eventually(t, "a question", func() bool { return r.person.Open() == 1 && len(r.person.Asked()) == i+1 })
+		fake.Never(t, "another one", func() bool { return r.person.Open() > 1 })
+		r.person.Answers <- ask.No
+	}
+	fake.Eventually(t, "nothing that waits", func() bool { return len(r.Look().Agents) == 0 })
 }
