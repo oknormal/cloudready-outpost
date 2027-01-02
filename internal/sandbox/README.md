@@ -124,7 +124,7 @@ The agent and its commands are in two separate environments. The agent finds thi
 - On Linux, file locks in `.git` and `.claude` only count within one sandbox. The lock files of Git work everywhere.
 - `/etc`, `/usr` and `/opt` are readable. On Windows, so are `C:\Windows`, the names of installed programs, and the programs in `PATH`.
 - `git config` and `git push -u` fail in protected repositories. `git worktree remove` fails for worktrees that were there when the agent started.
-- With `Allow`, other devices on the local network are reachable, except on Windows.
+- With `Allow`, other devices on the local network are reachable. On Windows, only when it has the network as Public.
 - On Linux, local addresses are blocked as they were when the agent started. With `Allow`, addresses that the computer gets later, such as from a VPN, and its link-local IPv6 addresses are reachable.
 - On macOS, the agent process isn't sandboxed, and other local servers are reachable.
 - On macOS, a server that listens on all addresses (`0.0.0.0`) is reachable from the local network, also with `Never`. Seatbelt can't distinguish it from `127.0.0.1`. Bind servers to `127.0.0.1`.
