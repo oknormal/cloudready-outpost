@@ -1468,7 +1468,8 @@ func (a App) uninstall(ctx context.Context, arguments []string) error {
 		}
 		ended = err == nil
 	}
-	if err := a.Store.Remove(); err != nil {
+	// After a crash, there is still what the agents had
+	if err := errors.Join(sandbox.Remove(a.Store.Agents()), a.Store.Remove()); err != nil {
 		return err
 	}
 	fmt.Fprintln(a.Out, "The settings, the login and the log of Outpost are deleted from this computer.")

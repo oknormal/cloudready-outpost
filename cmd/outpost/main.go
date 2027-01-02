@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"time"
 
@@ -89,7 +88,7 @@ func run() error {
 		Times: update.Usual, Patience: 2 * time.Minute, Settles: 5 * time.Second, Kept: kept,
 	}
 	lacks := browser.Lately(desktop.Screen)
-	person := &desktop.Desktop{Program: program, Version: version, Folder: filepath.Join(store.Folder, "window")}
+	person := &desktop.Desktop{Program: program, Version: version, Folder: store.Window()}
 	guard := memory.New(program, computer.Memory)
 	keeper := &keep.Keeper{Store: store, Screen: desktop.Screen, Memory: guard}
 	runner := agents.Kinds{

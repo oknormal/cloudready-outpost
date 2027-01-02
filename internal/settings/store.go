@@ -92,6 +92,9 @@ func (s Store) Agents() string { return s.path("agents") }
 // Browser has a profile for each product, of the browser that Outpost starts for agents in a window. The person is signed in to websites there.
 func (s Store) Browser() string { return s.path("browser") }
 
+// Window has what the windows of Outpost keep while they are open, on Windows.
+func (s Store) Window() string { return s.path("window") }
+
 // BrowserOf is the profile of one product. An id comes from CloudReady, so it is no name for a folder.
 func (s Store) BrowserOf(product string) string {
 	sum := sha256.Sum256([]byte(product))
@@ -311,7 +314,7 @@ func (s Store) Remove() error {
 		return len(digest) != 64 || err != nil
 	})
 	failed := []error{os.RemoveAll(filepath.Join(s.Docker(), "programs")), os.RemoveAll(filepath.Join(s.Docker(), "images")), remove(s.Docker())}
-	failed = append(failed, os.RemoveAll(s.Browser()))
+	failed = append(failed, os.RemoveAll(s.Browser()), os.RemoveAll(s.Window()))
 	for _, name := range drafts {
 		failed = append(failed, os.RemoveAll(name))
 	}

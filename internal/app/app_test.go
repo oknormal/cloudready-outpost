@@ -117,6 +117,30 @@ func has(t *testing.T, text string, all ...string) {
 	}
 }
 
+func TestUninstallAfterACrash(t *testing.T) {
+	r := set(t)
+	if _, err := r.Store.Change(func(*settings.Settings) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	// What agents had when Outpost was killed. The module cache of Go is closed for writing
+	box := filepath.Join(r.Store.Agents(), "abcdefgh", "box")
+	closed := filepath.Join(box, "tmp", "mod")
+	for _, folder := range []string{filepath.Join(box, "agent"), closed, filepath.Join(r.Store.Folder, "window", "data")} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, "mcp.json"), []byte("the key of a chat"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Chmod(closed, 0o500)
+	t.Cleanup(func() { os.Chmod(closed, 0o700) })
+	r.must("uninstall")
+	if _, err := os.Stat(r.Store.Folder); !os.IsNotExist(err) {
+		t.Error("the folder of Outpost is still there")
+	}
+}
+
 func TestFromInstallToUninstall(t *testing.T) {
 	r := set(t)
 	r.person.Answers <- ask.Yes
