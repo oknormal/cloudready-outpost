@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 // cloud is a CloudReady without a network, so that the clock of a test can be one that nobody waits for. It answers each call of a tool with a status,
@@ -141,6 +143,168 @@ func TestHearsAgainAfterTheNetworkChanged(t *testing.T) {
 		begun := time.Now()
 		if _, err := c.Listen(ctx, nil); err != nil || time.Since(begun) > time.Minute {
 			t.Errorf("after %v: %v", time.Since(begun), err)
+		}
+	})
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type reconnectingHost struct {
+	host
+	mu   sync.Mutex
+	back chan struct{}
+}
+
+func (h *reconnectingHost) Reconnected() <-chan struct{} {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.back == nil {
+		h.back = make(chan struct{})
+	}
+	return h.back
+}
+
+func (h *reconnectingHost) reconnect() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.back != nil {
+		close(h.back)
+	}
+	h.back = make(chan struct{})
+}
+
+func TestReady(t *testing.T) {
+	answer := func(r *http.Request, status int, session, body string) *http.Response {
+		h := http.Header{"Content-Type": {"application/json"}}
+		if session != "" {
+			h.Set("Mcp-Session-Id", session)
+		}
+		return &http.Response{StatusCode: status, Status: fmt.Sprint(status), Header: h, Request: r, Body: io.NopCloser(strings.NewReader(body))}
+	}
+	isInit := func(r *http.Request) (int, bool) {
+		var m struct {
+			ID     int    `json:"id"`
+			Method string `json:"method"`
+		}
+		return m.ID, json.UnmarshalRead(r.Body, &m) == nil && m.Method == "initialize"
+	}
+	t.Run("waits while away past pause limit", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tries := 0
+			statuses := []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusTooManyRequests}
+			c := New(host{}, "https://cloudready.example/mcp/KEY", "1")
+			c.http.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				id, ok := isInit(r)
+				if !ok {
+					return answer(r, http.StatusAccepted, "", ""), nil
+				}
+				if tries++; tries <= len(c.pauses)+3 {
+					return answer(r, statuses[tries%len(statuses)], "", "{}"), nil
+				}
+				return answer(r, http.StatusOK, "session1", fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"instructions":"ok"}}`, id)), nil
+			})
+			if _, err := c.Ready(t.Context()); err != nil || tries != len(c.pauses)+4 {
+				t.Errorf("after %d tries: %v", tries, err)
+			}
+		})
+	})
+	t.Run("waits on dial error and wakes on reconnect", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tries := 0
+			h := &reconnectingHost{}
+			c := New(h, "https://cloudready.example/mcp/KEY", "1")
+			c.pauses = []time.Duration{time.Minute}
+			c.http.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				id, ok := isInit(r)
+				if !ok {
+					return answer(r, http.StatusAccepted, "", ""), nil
+				}
+				if tries++; tries == 1 {
+					go func() {
+						time.Sleep(time.Second)
+						h.reconnect()
+					}()
+					return nil, &net.OpError{Op: "dial", Err: errors.New("connection refused")}
+				}
+				return answer(r, http.StatusOK, "session1", fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"instructions":"ok"}}`, id)), nil
+			})
+			begun := time.Now()
+			if _, err := c.Ready(t.Context()); err != nil || tries != 2 || time.Since(begun) > 2*time.Second {
+				t.Errorf("after %d tries and %v: %v", tries, time.Since(begun), err)
+			}
+		})
+	})
+	t.Run("stops at once when canceled", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			tries := 0
+			c := New(host{}, "https://cloudready.example/mcp/KEY", "1")
+			c.pauses = []time.Duration{time.Minute}
+			c.http.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				tries++
+				go func() {
+					time.Sleep(time.Second)
+					cancel()
+				}()
+				return answer(r, http.StatusServiceUnavailable, "", "{}"), nil
+			})
+			begun := time.Now()
+			if _, err := c.Ready(ctx); !errors.Is(err, context.Canceled) || tries != 1 || time.Since(begun) > 2*time.Second {
+				t.Errorf("after %d tries and %v: %v", tries, time.Since(begun), err)
+			}
+		})
+	})
+	t.Run("stops at once when refused", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			tries := 0
+			c := New(host{}, "https://cloudready.example/mcp/KEY", "1")
+			c.http.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				id, _ := isInit(r)
+				tries++
+				return answer(r, http.StatusOK, "", fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"instructions":"No room."}}`, id)), nil
+			})
+			_, err := c.Ready(t.Context())
+			var failure *agents.Failure
+			if !errors.As(err, &failure) || failure.Reason != protocol.Crashed || tries != 2 {
+				t.Errorf("after %d tries: %v", tries, err)
+			}
+		})
+	})
+	t.Run("stops after repeated other errors", func(t *testing.T) {
+		for _, one := range []struct {
+			name   string
+			status int
+			body   string
+			err    error
+		}{
+			{"500", http.StatusInternalServerError, "{}", nil},
+			{"400", http.StatusBadRequest, "{}", nil},
+			{"broken", 0, "", io.ErrUnexpectedEOF},
+			{"rpc", http.StatusOK, `{"jsonrpc":"2.0","id":%d,"error":{"code":-32000,"message":"boom"}}`, nil},
+		} {
+			t.Run(one.name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					tries := 0
+					c := New(host{}, "https://cloudready.example/mcp/KEY", "1")
+					c.http.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+						id, _ := isInit(r)
+						tries++
+						if one.err != nil {
+							return nil, one.err
+						}
+						body := one.body
+						if strings.Contains(body, "%d") {
+							body = fmt.Sprintf(body, id)
+						}
+						return answer(r, one.status, "", body), nil
+					})
+					if _, err := c.Ready(t.Context()); err == nil || tries != len(c.pauses) {
+						t.Errorf("after %d tries: %v", tries, err)
+					}
+				})
+			})
 		}
 	})
 }

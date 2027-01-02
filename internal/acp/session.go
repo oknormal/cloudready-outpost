@@ -508,6 +508,9 @@ func (s *Session) canRefresh() bool {
 
 // live gives it one message after another.
 func (s *Session) live(ctx context.Context) error {
+	if _, err := s.chat.Ready(ctx); err != nil { // one that begins while CloudReady is away could stay without the tools of it
+		return err
+	}
 	if err := s.begin(ctx); err != nil {
 		return err
 	}

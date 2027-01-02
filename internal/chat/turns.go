@@ -49,7 +49,7 @@ func (c *Chat) EnableTurns(ctx context.Context) (*Turns, error) {
 	if turns := c.turns.Load(); turns != nil {
 		return turns, nil
 	}
-	hello, err := c.Hello(ctx)
+	hello, err := c.Ready(ctx)
 	if err != nil {
 		return nil, err
 	}

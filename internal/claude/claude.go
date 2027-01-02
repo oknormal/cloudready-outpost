@@ -76,10 +76,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	if r.Version != "" && job.Helps == "" && !older(version, "2.1.358") {
 		cloud = chat.New(host, address, r.Version)
 		cloud.Title = "Claude Code"
-		probe, cancel := context.WithTimeout(ctx, 15*time.Second)
-		turns, err = cloud.EnableTurns(probe)
-		cancel()
-		if err != nil {
+		if turns, err = cloud.EnableTurns(ctx); err != nil {
 			return err
 		}
 		if turns == nil { // this key has been used to initialize the Outpost MCP client

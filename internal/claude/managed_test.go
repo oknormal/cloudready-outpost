@@ -187,6 +187,21 @@ func TestManagedClaudeWithHalfAnEmoji(t *testing.T) {
 	wait(`"state":"completed"`)
 }
 
+func TestManagedClaudeBeginsOnceCloudReadyIsThere(t *testing.T) {
+	r := computer(t, false)
+	cloud := fake.NewChat(t)
+	cloud.EnableTurns()
+	cloud.Down(true)
+	time.AfterFunc(2*time.Second, func() { cloud.Down(false) })
+	r.runner.Version = "test"
+	r.write(".claude/version", "2.1.358 (Claude Code)")
+	r.job.Address = cloud.Address("FIRSTKEY")
+	r.host.base = cloud.URL
+	r.start()
+	cloud.Say("First prompt")
+	fake.Eventually(t, "it hears that", func() bool { return strings.Contains(r.file("heard"), "First prompt") })
+}
+
 func TestManagedClaudeReportsMeasuredScheduledUsage(t *testing.T) {
 	for _, test := range []struct {
 		name          string

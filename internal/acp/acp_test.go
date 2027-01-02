@@ -427,6 +427,20 @@ func TestNoMessageGoesToAnAbandonedTool(t *testing.T) {
 	r.answers("THIRD")
 }
 
+// A session that begins while CloudReady is away would begin without its tools.
+func TestBeginsOnceCloudReadyIsThere(t *testing.T) {
+	r := computer(t, false)
+	r.Down(true)
+	back := time.AfterFunc(2*time.Second, func() { r.Down(false) })
+	r.start()
+	fake.Eventually(t, "it has a session", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return len(r.sessions) == 1 })
+	if back.Stop() {
+		t.Error("it didn't wait for CloudReady")
+	}
+	r.Say("quill say HELLO")
+	r.answers("HELLO")
+}
+
 func TestItEndsByItself(t *testing.T) {
 	r := computer(t, false)
 	r.start()

@@ -27,6 +27,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/loose"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 const (
@@ -116,6 +117,31 @@ type line struct {
 func (c *Chat) Hello(ctx context.Context) (Hello, error) {
 	_, _, hello, err := c.connect(ctx, "")
 	return hello, err
+}
+
+// Ready is Hello for the start of an agent: like Listen, it waits while CloudReady can't be reached, and ends when ctx ends, when CloudReady refuses the agent, or after repeated other errors.
+func (c *Chat) Ready(ctx context.Context) (Hello, error) {
+	for try, other := 0, 0; ; try++ {
+		back := c.host.Reconnected()
+		hello, err := c.Hello(ctx)
+		switch {
+		case err == nil || ctx.Err() != nil:
+			return hello, err
+		case errors.Is(err, errRefused):
+			return hello, &agents.Failure{Reason: protocol.Crashed, Err: err}
+		case !errors.Is(err, errAway):
+			if other++; other >= len(c.pauses) {
+				return hello, err
+			}
+		}
+		c.host.Log("The agent can't connect with its chat yet: %v", err)
+		select {
+		case <-ctx.Done():
+			return hello, ctx.Err()
+		case <-back:
+		case <-time.After(c.pause(try)):
+		}
+	}
 }
 
 // connect gives the connection. With `lost`, that one doesn't count any more.

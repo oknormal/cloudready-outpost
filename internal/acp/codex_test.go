@@ -234,6 +234,16 @@ func TestCodexReportsCumulativeScheduledUsage(t *testing.T) {
 	})
 }
 
+func TestCodexBeginsOnceCloudReadyIsThere(t *testing.T) {
+	r := codexHere(t, false)
+	r.EnableTurns()
+	r.Down(true)
+	time.AfterFunc(2*time.Second, func() { r.Down(false) })
+	r.Start()
+	r.Say("quill say HELLO")
+	r.Answers("HELLO")
+}
+
 // A message that isn't taken would come again at once.
 func TestCodexRefusesATurn(t *testing.T) {
 	for why, needs := range map[string]string{"The input is too long": "+turn-failed The input is too long", "429 Too many requests": "+usage-limit 429 Too many requests"} {
