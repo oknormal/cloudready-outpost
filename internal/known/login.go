@@ -7,7 +7,8 @@ import (
 
 // ClaudeLogIn is shared by Claude's readiness check and the agent settings.
 // https://code.claude.com/docs/en/troubleshoot-install#oauth-login-fails-in-wsl2-ssh-or-containers
-const ClaudeLogIn = "Run `claude auth login` in a terminal on the Outpost machine. Without a browser there, open the printed login URL in a browser on another device, then paste the returned code into that terminal yourself"
+const ClaudeLogIn = "Run `claude auth login` in a terminal on the Outpost machine. Without a browser there, open the printed login URL in a browser on another device, then paste the returned code into that terminal yourself. " +
+	"Do it without CLAUDE_CONFIG_DIR, when you have set that: Outpost uses the login in ~/.claude"
 
 const headlessSetup = "Set up this agent in a terminal on the Outpost machine, which may have no browser or desktop. Follow its documentation for device login or another supported headless method, such as a provider API key. The command shown here starts the agent for Outpost; it is not a login command. If no supported headless method is documented, stop and report that setup is blocked"
 

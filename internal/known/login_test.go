@@ -38,7 +38,7 @@ func TestHeadlessLogin(t *testing.T) {
 			t.Errorf("%+v: %s", k, got)
 		}
 	}
-	if got := HowToLogIn(settings.Kind{ID: protocol.ClaudeCode}); !strings.Contains(got, "claude auth login") || !strings.Contains(got, "paste the returned code") {
+	if got := HowToLogIn(settings.Kind{ID: protocol.ClaudeCode}); !strings.Contains(got, "claude auth login") || !strings.Contains(got, "paste the returned code") || !strings.Contains(got, "CLAUDE_CONFIG_DIR") {
 		t.Error(got)
 	}
 	for _, program := range []string{"codex", "codex-acp"} {
