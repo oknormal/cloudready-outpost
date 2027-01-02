@@ -553,6 +553,7 @@ type Agent struct {
 	// By is the name of the person whose agent it is, and empty for one of the person who runs this computer. Chat and Name are empty then: what someone
 	// else talks about is nobody's business here.
 	By      string `json:"by"`
+	Called  string `json:"called"` // what it is called when CloudReady doesn't say whose agent it is, such as "Claude Code in Shop". By is only a word then
 	Chat    string `json:"chat"`
 	Name    string `json:"name"`    // of the chat. Empty while nothing was said in it
 	Product string `json:"product"` // its name
@@ -635,15 +636,12 @@ func (c *Control) Look() State {
 		}
 	}
 	for _, a := range c.live {
-		product, yours := a.product.Name, a.yours()
-		if p := c.settings.Product(a.product.ID); p != nil { // it can have another name since the agent started
-			product = p.Name
-		}
+		product, called, yours := c.productOf(a), c.calls(a), a.yours()
 		for i := range yours {
-			yours[i].Product = product
+			yours[i].Product, yours[i].Called = product, called
 		}
 		one := Agent{
-			Start: a.localID(), By: a.by, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Legacy: a.scope == nil, Folder: settings.Show(a.project), State: a.state, Since: a.since,
+			Start: a.localID(), By: a.by, Called: called, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Legacy: a.scope == nil, Folder: settings.Show(a.project), State: a.state, Since: a.since,
 			Asks: a.asksPerson(), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
 			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{}, Waits: a.memory.waits, Ended: a.lately(),
 		}
@@ -1085,7 +1083,7 @@ type agent struct {
 	browser           protocol.ForBrowser // what it may use a browser for, and what who runs this computer wrote about that. Only in memory
 	logins            []string            // for deploying, that a command of it can get
 	state             protocol.State
-	since             time.Time
+	since             time.Time // CloudReady asked for it
 	key               string
 	until             time.Time     // when the key is over, by the clock on the wall
 	newKey            chan struct{} // closes when the key comes that was asked for
@@ -1162,16 +1160,66 @@ func (a *agent) most() protocol.Need {
 	return ""
 }
 
+// productOf is the name of its product now. It can have another one since the agent started.
+func (c *Control) productOf(a *agent) string {
+	if p := c.settings.Product(a.product.ID); p != nil {
+		return p.Name
+	}
+	return a.product.Name
+}
+
+// calls is Agent.Called. With more than one of the same kind for a product, it says since when that one is there.
+func (c *Control) calls(a *agent) string {
+	if !a.unnamed() {
+		return ""
+	}
+	name, at := a.kind.Name+" in "+c.productOf(a), ""
+	for _, other := range c.live {
+		if other == a || !other.unnamed() || other.product.ID != a.product.ID || other.kind.Name != a.kind.Name {
+			continue
+		}
+		if at == "" {
+			at = "15:04"
+		}
+		if other.since.Format("Jan 2 15:04") == a.since.Format("Jan 2 15:04") {
+			at = "15:04:05"
+		}
+	}
+	if at == "" {
+		return name
+	}
+	if a.since.Format("Jan 2") != time.Now().Format("Jan 2") {
+		at = "Jan 2, " + at
+	}
+	return name + since + a.since.Format(at)
+}
+
+const since = ", since "
+
+// within is a name of calls in the middle of a sentence.
+func within(name string) string {
+	if strings.Contains(name, since) {
+		return name + ","
+	}
+	return name
+}
+
+// unnamed says that CloudReady doesn't tell whose agent it is, which it never does on a connection of one product.
+func (a *agent) unnamed() bool { return a.by != "" && a.whose == a.start }
+
 func (a *agent) about() string {
 	which := ""
 	if a.kind.ID != protocol.ClaudeCode {
 		which = " (" + a.kind.ID + ")"
 	}
-	return fmt.Sprintf("%s%s about %s, in %s", theAgent(a.by, a.chat), which, a.product.Name, settings.Show(a.project))
+	return fmt.Sprintf("%s%s about %s, in %s", theAgent(a.by, a.whose, a.start, a.chat), which, a.product.Name, settings.Show(a.project))
 }
 
 // who is the chat of an agent, or whose it is.
 func (a *agent) who() string {
+	if a.unnamed() {
+		return "agent " + a.start
+	}
 	if a.by != "" {
 		return Whose(a.by)
 	}
@@ -1180,13 +1228,19 @@ func (a *agent) who() string {
 
 // called is the same at the start of a line.
 func (a *agent) called() string {
+	if a.unnamed() {
+		return "Agent " + a.start
+	}
 	if a.by != "" {
 		return Whose(a.by)
 	}
 	return "Chat " + a.chat
 }
 
-func theAgent(by, chat string) string {
+func theAgent(by, whose, start, chat string) string {
+	if by != "" && whose == start {
+		return "the agent " + start
+	}
 	if by != "" {
 		return Whose(by)
 	}
@@ -1271,7 +1325,7 @@ func (c *Control) begin(scope *productLink, m protocol.Start) {
 	if !own || !agree {
 		by, whose, m.Chat, m.Name = m.By.Name, m.By.ID, "", ""
 	}
-	who, about := theAgent(by, m.Chat), ""
+	who, about := theAgent(by, whose, m.Start, m.Chat), ""
 	if m.Takes != "" {
 		about = ", to take over from an agent in a terminal"
 		delete(c.migrating, m.Takes) // that is what came of it. When it fails, the person can press it again
@@ -1501,7 +1555,7 @@ func (c *Control) approved(a *agent) error {
 	}
 	c.log("Waiting to be approved on this computer: %s", a.about())
 	c.mu.Lock()
-	question := StartQuestion(a.by, a.product.Name, settings.Show(a.project), a.takes != nil)
+	question := Agent{By: a.by, Called: c.calls(a), Product: a.product.Name, Folder: settings.Show(a.project), Takes: a.takes != nil}.Question()
 	question.ID = a.localID()
 	c.mu.Unlock()
 	asking, answered := context.WithCancel(a.ctx)
@@ -1536,21 +1590,20 @@ func (c *Control) approved(a *agent) error {
 		// refresh must obtain the current saved policy before launching.
 		a.policyRead = true
 	}
-	a.state, a.since = protocol.Starting, time.Now()
+	a.state = protocol.Starting
 	c.saveFor(a, a.told())
 	c.sendFor(a, protocol.Agent(a.told()))
 	c.tell()
 	return nil
 }
 
-// StartQuestion is what the person is asked before an agent starts, when new chats are set to Ask. `by` is whose agent it is, when that is someone else.
-// `takes` is for one that takes over from an agent in a terminal.
-func StartQuestion(by, product, folder string, takes bool) ask.Question {
-	q := ask.Question{Title: "Start an agent for a new chat?", Text: fmt.Sprintf("%s, in %s", product, folder), Yes: "Start", No: "Not now"}
-	if by != "" {
-		q.Title = fmt.Sprintf("Start an agent for %s?", by)
+// Question is what the person is asked before this one starts, when new chats are set to Ask.
+func (a Agent) Question() ask.Question {
+	q := ask.Question{Title: "Start an agent for a new chat?", Text: fmt.Sprintf("%s, in %s", a.Product, a.Folder), Yes: "Start", No: "Not now"}
+	if a.By != "" && a.Called == "" {
+		q.Title = fmt.Sprintf("Start an agent for %s?", a.By)
 	}
-	if takes {
+	if a.Takes {
 		q.Title, q.Yes = "Take over the agent in a terminal?", "Take over"
 		q.Text += "\nThe one in the terminal ends when the new one is ready."
 	}
@@ -1883,7 +1936,7 @@ func (h host) Running(session string) {
 	if h.a.state != protocol.Starting {
 		return
 	}
-	h.a.state, h.a.since = protocol.Running, time.Now()
+	h.a.state = protocol.Running
 	h.c.saveFor(h.a, h.a.told())
 	h.c.sendFor(h.a, protocol.Agent(h.a.told()))
 	h.c.log("Started %s", h.a.about())

@@ -143,3 +143,40 @@ func TestRestartNextRespectsInFlightApplyBackChannel(t *testing.T) {
 		t.Fatal("restartNext did not unblock when applyBack closed")
 	}
 }
+
+func TestTheNamesOfSeveralAgentsOfAProduct(t *testing.T) {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 14, 5, 9, 0, time.Local)
+	c := &Control{settings: settings.Settings{Products: []settings.Product{{ID: "prod_1", Name: "Shop"}}}}
+	begins := func(product, kind string, at time.Time) *agent {
+		start := "start_" + string(rune('a'+len(c.live)))
+		a := &agent{start: start, by: "Product", whose: start, product: protocol.Product{ID: product, Name: "Ledger"}, kind: settings.Kind{Name: kind}, since: at}
+		c.live = append(c.live, a)
+		return a
+	}
+	is := func(a *agent, want string) {
+		t.Helper()
+		if got := c.calls(a); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	first := begins("prod_1", "Claude Code", today)
+	begins("prod_1", "Codex", today)
+	other := begins("prod_2", "Claude Code", today)
+	is(first, "Claude Code in Shop")
+	is(other, "Claude Code in Ledger")
+
+	begins("prod_1", "Claude Code", today.Add(-time.Hour))
+	yesterday := begins("prod_1", "Claude Code", today.AddDate(0, 0, -1))
+	is(first, "Claude Code in Shop, since 14:05")
+	is(yesterday, "Claude Code in Shop, since "+yesterday.since.Format("Jan 2")+", 14:05")
+	begins("prod_1", "Claude Code", today.Add(20*time.Second))
+	is(first, "Claude Code in Shop, since 14:05:09")
+	if got := (Yours{Called: c.calls(first)}).Who(); got != "Claude Code in Shop, since 14:05:09," {
+		t.Error(got)
+	}
+
+	c.live = []*agent{{start: "start_a", by: "Nora", whose: "person_nora"}, {start: "start_b"}}
+	is(c.live[0], "")
+	is(c.live[1], "")
+}

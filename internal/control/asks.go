@@ -1,6 +1,7 @@
 package control
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -19,6 +20,7 @@ import (
 type Yours struct {
 	Request    string         `json:"request"`
 	By         string         `json:"by"`      // whose agent it is
+	Called     string         `json:"called"`  // as of an Agent
 	Product    string         `json:"product"` // its name
 	ProductID  string         `json:"productId"`
 	Permission protocol.Asked `json:"permission"`
@@ -58,6 +60,9 @@ func (a *agent) asYours(q *request) Yours {
 	}
 	return y
 }
+
+// Who is whose agent it is, for the middle of a sentence.
+func (y Yours) Who() string { return cmp.Or(within(y.Called), y.By+"’s agent") }
 
 // About says what else there is to know before the answer: the product, the folder and what of this computer the command uses.
 func (y Yours) About() string {
@@ -116,9 +121,9 @@ func fitting(why []protocol.Why, exact string) []protocol.Why {
 
 // Question is what the person at this computer reads. `whole` says that the command is in it. Without that, nobody can allow it with this question.
 func (y Yours) Question() (q ask.Question, whole bool) {
-	q = ask.Question{Title: fmt.Sprintf("Allow %s’s agent to push to main, or merge?", y.By), Text: y.About(), Yes: "Allow", No: "Don’t allow"}
+	q = ask.Question{Title: fmt.Sprintf("Allow %s to push to main, or merge?", y.Who()), Text: y.About(), Yes: "Allow", No: "Don’t allow"}
 	if y.Permission == protocol.AskedDeploy {
-		q.Title = fmt.Sprintf("Allow %s’s agent to deploy?", y.By)
+		q.Title = fmt.Sprintf("Allow %s to deploy?", y.Who())
 	}
 	if y.Memory != nil {
 		q.Title = y.Title()
@@ -169,6 +174,7 @@ func (c *Control) onScreen(ctx context.Context, q ask.Question, answered func(ye
 func (c *Control) askRunner(ctx context.Context, a *agent, r *request) {
 	c.mu.Lock()
 	y := a.asYours(r)
+	y.Called = c.calls(a)
 	c.mu.Unlock()
 	c.askHere(ctx, a, y)
 }

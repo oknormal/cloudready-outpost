@@ -289,12 +289,12 @@ func needYou(n int) Status {
 
 // agent gives one as people see it, and says whether it waits for the person at this computer.
 func agent(a control.Agent) (Agent, bool) {
-	one := Agent{ID: a.Start, Name: name(a.By, a.Name, a.Product), Product: a.Product, Chat: a.By == "", Page: a.Page, Waits: a.State == protocol.Waiting, Note: a.Ended}
+	one := Agent{ID: a.Start, Name: name(a.By, a.Called, a.Name, a.Product), Product: a.Product, Chat: a.By == "", Page: a.Page, Waits: a.State == protocol.Waiting, Note: a.Ended}
 	is := func(tone Tone, short, text string) { one.Short, one.Doing = short, Status{text, tone} }
 	needs := false
 	switch {
 	case one.Waits:
-		q := control.StartQuestion(a.By, a.Product, a.Folder, a.Takes)
+		q := a.Question()
 		one.Questions, needs = []Question{{ID: a.Start, Title: q.Title, Text: q.Text, Yes: q.Yes, No: q.No}}, true
 		is(Bad, "waits for you", "Starts when you say so")
 	case a.Restarting: // what it asked goes away with that, and comes again
@@ -331,8 +331,10 @@ func agent(a control.Agent) (Agent, bool) {
 	return one, needs
 }
 
-func name(by, chat, product string) string {
+func name(by, called, chat, product string) string {
 	switch {
+	case called != "":
+		return called
 	case by != "":
 		return by + "’s agent"
 	case chat == "": // an older CloudReady leaves it out while nothing was said in the chat
@@ -360,15 +362,15 @@ func lost(l control.Lost) Agent {
 	if why == "" {
 		why = "the log says why"
 	}
-	return Agent{ID: l.Start, Name: name(l.By, l.Name, l.Product), Product: l.Product, Chat: l.By == "", Lost: true, Short: "didn’t come back",
+	return Agent{ID: l.Start, Name: name(l.By, l.Called, l.Name, l.Product), Product: l.Product, Chat: l.By == "", Lost: true, Short: "didn’t come back",
 		Doing: Status{"Didn’t come back after the restart: " + why, Bad}}
 }
 
 // yours is something that an agent of someone else wants to do with the logins of this computer.
 func yours(y control.Yours) Question {
-	q := Question{ID: y.Request, Title: y.By + "’s agent wants to push to main, or merge", Text: y.About(), Exact: y.Exact, Yes: "Allow once", No: "Don’t allow"}
+	q := Question{ID: y.Request, Title: y.Who() + " wants to push to main, or merge", Text: y.About(), Exact: y.Exact, Yes: "Allow once", No: "Don’t allow"}
 	if y.Permission == protocol.AskedDeploy {
-		q.Title = y.By + "’s agent wants to deploy"
+		q.Title = y.Who() + " wants to deploy"
 	}
 	if y.Memory != nil {
 		q.Title, q.Yes = y.Title(), "Allow"

@@ -364,7 +364,7 @@ func (c *Control) busy(product string, folders []string, to string) error {
 		}
 		who := "An agent"
 		if a.by != "" {
-			who = Whose(a.by)
+			who = cmp.Or(within(c.calls(a)), Whose(a.by))
 		}
 		i := slices.IndexFunc(folders, func(folder string) bool { return around(folder, a.project) })
 		text := ""

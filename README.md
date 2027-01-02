@@ -93,7 +93,7 @@ You choose under Outposts in the settings of a product whether others in it can 
 - **With an agent other than Claude Code and Codex**, they may also be able to read its login, and what its program keeps of your own chats. Outpost refuses that when the agent asks before it reads a file, and not each one does. Turn off agents where that matters.
 - **Each can have [permissions of their own](#permissions-of-one-person)**, never more than your own agents have.
 - **They need the sandbox**, and a folder that no other product is in. When one of these ends, their agents stop.
-- **You see whose agents are there**, and can stop them. You don't see what their chats are about. But whoever runs a computer could read what agents did on it.
+- **You see which agents are there**, and can stop them. You don't see what their chats are about. But whoever runs a computer could read what agents did on it.
 - **They get no window on your desktop**, and can't take over agents in your terminals.
 - **The [agent limit](#the-settings)** counts yours and theirs together.
 - **All agents share the memory, the processor and the processes of your computer**, without a limit for one of them. A command that takes too much slows down everything, or has the system end programs.
@@ -343,7 +343,7 @@ Each permission is set to **Allow**, **Ask** or **Never**. New chats can be set 
 - **Files on Never** makes the folder read-only in the sandbox, also for commands. So nothing can be committed either. On macOS, commands can still change files then: set "Run commands" to Ask or Never too.
 - **They count in all products** that use this Outpost, and there are none for one product only. With several, Outpost says so before it saves a change.
 - **Agents of others**, when you let others in a product use your computer, never get more than your own. What they push to main, merge or deploy has its own setting: **You are asked** (default), **They are asked** in their chat, or **Never**. If yours is Allow, theirs still ask. If yours is Never, so is theirs. One person can have [permissions of their own](#permissions-of-one-person).
-- **When you are asked** for such an agent, the question on your computer and in CloudReady shows whose agent it is, the product, the folder and the exact command, but nothing of its chat. The first answer counts. `outpost approve` asks the same in a terminal.
+- **When you are asked** for such an agent, the question on your computer and in CloudReady shows which agent it is, the product, the folder and the exact command, but nothing of its chat. The first answer counts. `outpost approve` asks the same in a terminal.
 - **Pushes** are made by Outpost, so agents don't get your Git login. In the sandbox, they have your Git settings without those that have a login in them, such as a token in an address. Agents can push branches, but not tags, and can't delete remote branches. Outpost pushes from a copy of the repository, which needs additional disk space if the settings folder is on another drive.
 - **Commits and tags of agents aren't signed** in the sandbox, also when your Git settings say so, because your keys are closed there.
 - **Deploying** works best with a push that GitHub deploys. That needs no login on your computer, and agents can set it up.
@@ -370,7 +370,7 @@ The relay is available without a sandbox and to regular commands in the Linux sa
 
 ### Permissions of one person
 
-CloudReady manages product membership and grants. New Outpost product connections receive opaque work references without user names, IDs or a roster. Outpost enforces the product’s folder, sandbox, limits and local approvals. There is no Users page.
+CloudReady manages product membership and grants. New Outpost product connections receive opaque work references without user names, IDs or a roster. Outpost names their agents by kind and product, such as “Claude Code in Shop”, and says since when each is there when there are several of a kind. Outpost enforces the product’s folder, sandbox, limits and local approvals. There is no Users page.
 
 Legacy connections retain their saved personal rules and operator delegation. The legacy terminal controls (`outpost permissions --users`, `--user` and `--as-others`) remain available to review those saved rules. Product-only upgrade is blocked while personal rules remain: review the intended access in CloudReady and explicitly reconcile the local rules first. An upgrade never silently deletes them or broadens access. Existing legacy product keys keep their old protocol until explicitly replaced with a new product connection.
 

@@ -19,7 +19,8 @@ import (
 // Lost is an agent that didn't come back when it was started again. It is only for people to see, until they have, or until its chat has another one.
 type Lost struct {
 	Start   string          `json:"start"`
-	By      string          `json:"by"` // as of an Agent, and so are the next three
+	By      string          `json:"by"` // as of an Agent, and so are the next four
+	Called  string          `json:"called"`
 	Chat    string          `json:"chat"`
 	Name    string          `json:"name"`
 	Product string          `json:"product"`
@@ -118,7 +119,7 @@ func (c *Control) restarted(a *agent) bool {
 
 // lose writes down that an agent didn't come back.
 func (c *Control) lose(a *agent, reason protocol.Reason) {
-	c.lost = append(c.lost, Lost{Start: a.localID(), By: a.by, Chat: a.chat, Name: a.name, Product: a.product.Name, Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
+	c.lost = append(c.lost, Lost{Start: a.localID(), By: a.by, Called: c.calls(a), Chat: a.chat, Name: a.name, Product: a.product.Name, Kind: a.kind.Name, Reason: cmp.Or(reason, protocol.Other), At: time.Now()})
 	c.lost = c.lost[max(0, len(c.lost)-mostLost):]
 }
 

@@ -822,6 +822,40 @@ func TestTwoScopedProductsShareCapacityAndIsolateJobsAndLocalApproval(t *testing
 	fake.Eventually(t, "Shop's job stopped through Shop's stream", func() bool { return agentA.Ctx.Err() != nil })
 }
 
+// CloudReady doesn't say whose agent one of a product's own connection is, so its name has to say which one it is.
+func TestTheNameOfAnAgentOfAProduct(t *testing.T) {
+	folder := pairTestFolder(t)
+	a := mockProduct("shop", "Shop", "AB3CD-EF5GH")
+	ready := make(chan settings.Store, 1)
+	server := mockScopedServer(t, ready, a)
+	c, store, runner, person := pairingControl(t, settings.Store{}, server.URL, folder, func(s *settings.Settings) { s.Permissions.NewChat = protocol.Ask })
+	ready <- store
+	id := reviewPairing(t, c, a.code, folder)
+	scopedHello(t, a)
+	waitPairing(t, c, "the local grant can be approved", func(control.State) bool { return lookProduct(c, id).CanAllow })
+	c.SetProductAccess(id, true)
+	scopedMessage(t, a, func(m protocol.ProductsHere) bool {
+		return len(m.Products) == 1 && m.Products[0].Others == protocol.Yes
+	})
+
+	sendScoped(t, a, scopedStart(a, "start_1"))
+	var v view.State
+	fake.Eventually(t, "it waits", func() bool { v = view.Of(c.Look()); return len(v.Needs) == 1 })
+	if one := v.Needs[0]; one.Name != "Claude Code in Shop" || one.Chat || one.Questions[0].Title != "Start an agent for a new chat?" {
+		t.Errorf("%+v", one)
+	}
+	person.Answers <- ask.Yes
+	agent := runner.Agent(t, 1)
+	go agent.Host.Ask(agent.Ctx, protocol.AskedPushMain, "git push", folder)
+	fake.Eventually(t, "it asks", func() bool { v = view.Of(c.Look()); return len(v.Needs) == 1 && len(v.Needs[0].Questions) == 1 })
+	if q := v.Needs[0].Questions[0]; q.Title != "Claude Code in Shop wants to push to main, or merge" {
+		t.Error(q.Title)
+	}
+	fake.Eventually(t, "the question on the desktop", func() bool {
+		return slices.ContainsFunc(person.Asked(), func(q ask.Question) bool { return q.Title == "Allow Claude Code in Shop to push to main, or merge?" })
+	})
+}
+
 // CloudReady starts a chat that had no room when it hears of room. It only sees by itself when an agent of the same connection ends.
 func TestRoomFromAnotherProductIsSaid(t *testing.T) {
 	folderA, folderB := pairTestFolder(t), pairTestFolder(t)

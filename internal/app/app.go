@@ -953,7 +953,7 @@ func (a App) approve(ctx context.Context, arguments []string) error {
 			continue
 		}
 		waiting++
-		question := control.StartQuestion(one.By, one.Product, one.Folder, one.Takes)
+		question := one.Question()
 		if one.Name != "" {
 			question.Text += fmt.Sprintf("\nThe chat is called %q.", one.Name)
 		}
@@ -1069,7 +1069,7 @@ func (a App) status(ctx context.Context, arguments []string) error {
 		for _, one := range said.State.Agents {
 			name := one.Name
 			if one.By != "" {
-				name = control.Whose(one.By)
+				name = cmp.Or(one.Called, control.Whose(one.By))
 			} else if name == "" {
 				name = "New chat"
 			}
