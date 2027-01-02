@@ -131,8 +131,8 @@ func (u updated) Tell(title, text string) {
 
 func (u updated) Restart() { u.restart() }
 
-// update shows whether there is a newer version, installs it, and changes whether Outpost does that by itself. An agent can type this, so a person has to
-// say yes on the desktop or in a terminal, always.
+// update shows whether there is a newer version, installs it, and changes whether Outpost does that by itself. An agent can type this, so a person is
+// always asked, on the desktop or in a terminal.
 func (a App) update(ctx context.Context, arguments []string) error {
 	itself := ""
 	if _, err := a.flags("update", arguments, func(set *flag.FlagSet) {

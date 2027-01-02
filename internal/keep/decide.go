@@ -149,6 +149,9 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 	case f.Merge:
 		return No(use, "merge")
 	}
+	if a.changesOutpost(f, cmp.Or(folder, a.Project.Now())) {
+		return No("Only the person changes Outpost and its settings. Say in the chat what they would have to change.")
+	}
 	is := a.required(f, names != nil)
 	order := []protocol.Asked{protocol.AskedDeploy, protocol.AskedCommands, protocol.AskedCommit}
 	for _, of := range order {

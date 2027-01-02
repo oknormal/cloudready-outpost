@@ -30,6 +30,8 @@ type Found struct {
 	// Deploys and Commits are the parts of the command that make it a Deploy or a Commit, as they are written there, for the person to see. What isn't
 	// written so, such as with "\" in a word, is left out.
 	Deploys, Commits []string
+	// Outposts is how each program that is called outpost is started, when that changes something in Outpost, such as its settings.
+	Outposts []string
 	// The words of those that aren't looked up in the text yet.
 	deploys, commits [][]string
 }
@@ -50,6 +52,7 @@ func (f *Found) and(o Found) {
 	f.Read = f.Read || o.Read
 	f.Other = f.Other || o.Other
 	f.Deploys, f.Commits = append(f.Deploys, o.Deploys...), append(f.Commits, o.Commits...)
+	f.Outposts = append(f.Outposts, o.Outposts...)
 	f.deploys, f.commits = append(f.deploys, o.deploys...), append(f.commits, o.commits...)
 }
 
@@ -277,6 +280,9 @@ func call(args []string, depth int) (f Found) {
 			f.deploying(args[0])
 		} else if word, ok := deploys(name, rest); ok {
 			f.deploying(args[0], word)
+		}
+		if name == "outpost" && !showsOutpost(rest) {
+			f.Outposts = append(f.Outposts, args[0])
 		}
 		if slices.Contains([]string{"npm", "pnpm", "yarn"}, name) && len(rest) > 1 && slices.Contains([]string{"exec", "dlx", "x"}, first(rest)) {
 			started(rest[slices.Index(rest, first(rest))+1:], depth, &f)

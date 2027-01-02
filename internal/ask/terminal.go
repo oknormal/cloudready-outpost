@@ -12,7 +12,7 @@ import (
 )
 
 // Terminal asks in the terminal that the command was typed in. It opens the terminal itself and doesn't read the input of the command, so an agent
-// or a script that only passes on some text can't answer for the person.
+// or a script that only passes on some text can't answer for the person. Without the sandbox, one that makes a terminal of its own can.
 type Terminal struct {
 	// Open is another terminal, for tests.
 	Open func() (io.ReadWriteCloser, error)
