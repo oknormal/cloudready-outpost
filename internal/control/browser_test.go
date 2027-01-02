@@ -275,11 +275,25 @@ func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
 			ready := make(chan settings.Store, 1)
 			server := mockScopedServer(t, ready, a, b)
 			store := settings.Store{Folder: filepath.Join(t.TempDir(), "outpost")}
-			workedOn(t, store, folderA, a.product.ID, b.product.ID)
 			c, _, runner, _ := pairingControl(t, store, server.URL, folderA, nil, folderB)
 			ready <- store
 			reviewPairing(t, c, a.code, folderA)
 			reviewPairing(t, c, b.code, folderB)
+			waitPairing(t, c, "the local grants can be approved", func(control.State) bool {
+				return lookProduct(c, a.product.ID).CanAllow && lookProduct(c, b.product.ID).CanAllow
+			})
+			c.SetProductAccess(a.product.ID, true)
+			c.SetProductAccess(b.product.ID, true)
+			scopedHello(t, a)
+			scopedHello(t, b)
+			sendScoped(t, a, scopedStart(a, "start_shop"))
+			if err := runner.Agent(t, 1).Host.Project(folderA); err != nil {
+				t.Fatal(err)
+			}
+			sendScoped(t, b, scopedStart(b, "start_ledger"))
+			if err := runner.Agent(t, 2).Host.Project(folderB); err != nil {
+				t.Fatal(err)
+			}
 			stays, goes := signedIn(t, store, a.product.ID), signedIn(t, store, b.product.ID)
 			stay := kept(t, store, storedBinding(t, store, a.product.ID).ProductConnection)
 			gone := kept(t, store, storedBinding(t, store, b.product.ID).ProductConnection)
@@ -290,10 +304,7 @@ func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
 				<-end
 				return ctx.Err()
 			})
-			waitPairing(t, c, "the local grant can be approved", func(control.State) bool { return lookProduct(c, b.product.ID).CanAllow })
-			c.SetProductAccess(b.product.ID, true)
-			scopedHello(t, b)
-			sendScoped(t, b, scopedStart(b, "start_ledger"))
+			sendScoped(t, b, scopedStart(b, "start_ledger_2"))
 			<-began
 			if err := disconnect(c, b); err != nil {
 				t.Fatal(err)
