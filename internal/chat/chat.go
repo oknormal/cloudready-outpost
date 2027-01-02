@@ -218,7 +218,7 @@ func (c *Chat) ask(ctx context.Context, address, session, method string, params 
 		return nil, "", errLost
 	case s == http.StatusBadGateway, s == http.StatusServiceUnavailable, s == http.StatusTooManyRequests:
 		return nil, "", fmt.Errorf("%w: it answered %s", errAway, response.Status)
-	case s >= 400 && s < 500:
+	case s == http.StatusBadRequest, s == http.StatusRequestEntityTooLarge:
 		return nil, "", &Error{s, "CloudReady doesn't take it: " + http.StatusText(s)}
 	case s != http.StatusOK:
 		return nil, "", fmt.Errorf("CloudReady answered %s", response.Status)

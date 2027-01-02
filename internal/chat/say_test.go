@@ -138,3 +138,29 @@ func TestAToolWaitsForTheTurn(t *testing.T) {
 		}
 	})
 }
+
+func TestAnAnswerAfterANoFromSomethingBetween(t *testing.T) {
+	for _, status := range []int{http.StatusForbidden, http.StatusProxyAuthRequired, http.StatusRequestTimeout} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				begun, said, log := time.Now(), 0, []string{}
+				c := connected(func(tool string) (int, string) {
+					if time.Since(begun) < 2*time.Minute {
+						return status, "{}"
+					}
+					if tool == "listen" {
+						return http.StatusOK, hello
+					}
+					said++
+					return http.StatusOK, recorded
+				})
+				c.host = host{log: &log}
+				tools(c).Reply(t.Context(), "The result of two hours")
+				c.Listen(t.Context(), nil)
+				if said != 1 {
+					t.Errorf("said %d times after %v: %q", said, time.Since(begun), log)
+				}
+			})
+		})
+	}
+}
