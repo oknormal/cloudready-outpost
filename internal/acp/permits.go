@@ -503,6 +503,13 @@ func (s *Session) decide(ctx context.Context, u Use) keep.Verdict {
 		return s.Files(ctx, paths, true)
 	case known && (kind == "read" || kind == "search" || len(paths) > 0 && slices.Contains(looks, in.verb())):
 		if s.Box != nil { // it opens what is in there, and nothing else
+			if s.Job.By != "" { // also its login, and what its program keeps of the chats of who runs the computer
+				for _, path := range paths {
+					if v := s.Place(path); !v.Allow {
+						return v
+					}
+				}
+			}
 			return yes
 		}
 		if len(paths) > 0 {

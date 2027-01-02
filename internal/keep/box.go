@@ -158,6 +158,12 @@ func (a *Agent) Enter(work string, p Program) (own string, end func(), err error
 	return own, over, nil
 }
 
+// Place says whether a file is in the folder of the agent, or in a temporary one of its own. It says nothing about the permission for files.
+func (a *Agent) Place(path string) Verdict {
+	_, v := a.file(path, false)
+	return v
+}
+
 // Streams are those of an agent.
 type Streams struct {
 	In, Out *os.File

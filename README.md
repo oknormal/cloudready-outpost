@@ -89,6 +89,7 @@ When products share a folder and you give one of them another, Outpost lists the
 You choose under Outposts in the settings of a product whether others in it can use your computer for their agents. Nobody can before you also said yes on the computer itself. "Only for me" there counts, whatever CloudReady says.
 
 - **Their agents run on your computer.** They use your logins for the agents you enable and Git, and for deploying when you allow it. Pushes and commits have your name. They can open everything in the folder of that product.
+- **With an agent other than Claude Code and Codex**, they may also be able to read its login, and what its program keeps of your own chats. Outpost refuses that when the agent asks before it reads a file, and not each one does. Turn off agents where that matters.
 - **Each can have [permissions of their own](#permissions-of-one-person)**, never more than your own agents have.
 - **They need the sandbox**, and a folder that no other product is in. When one of these ends, their agents stop.
 - **You see whose agents are there**, and can stop them. You don't see what their chats are about. But whoever runs a computer could read what agents did on it.
@@ -241,7 +242,7 @@ For a detected known agent, `outpost agents on antigravity -y` (or `--yes`) expl
 - **Websites:** with "Only these websites" and the sandbox, the test asks about each one that the agent can't work without. Your yes is only for this agent.
 - **Remove** takes it off the list. Its program, its login and its settings stay as they are.
 - **CloudReady hears** its name, its version, whether it is ready and what it can do, and never the command.
-- **Sharing an Outpost** gives people with permission to use it access to all its enabled agents. Their agents run in the sandbox.
+- **Sharing an Outpost** gives people with permission to use it access to all its enabled agents. Their agents run in the sandbox. What an agent keeps in the folder with its login may be readable for them, see [Who can use it](#who-can-use-it).
 - **It never gets the key of the chat.** Outpost waits for messages, and each one is a turn of the agent. Its tools for CloudReady go through Outpost.
 - **Stop** ends the commands that the agent started in that turn as well.
 

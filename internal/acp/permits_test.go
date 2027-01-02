@@ -3,6 +3,7 @@ package acp
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,6 +69,35 @@ func TestItAsksAndThePersonAnswers(t *testing.T) {
 			t.Error("it is there")
 		}
 	})
+}
+
+// Its program keeps its login and its chats where it can read them, and those are of who runs the computer.
+func TestAnAgentOfSomeoneElseOnlyReadsItsFolder(t *testing.T) {
+	r := computer(t, true).asks(func(p *protocol.Permissions) { p.Edit = protocol.Never })
+	r.job.By, r.job.Only = "Nora Lindqvist", true
+	r.write(".quill/sessions/one", "MARIGOLD")
+	r.start()
+	reads := func(n, path string) string {
+		said, asked := r.does(n, fmt.Sprintf(`quill shows {"toolCallId":%q,"title":"Read","kind":"read","rawInput":{"path":%q},"locations":[{"path":%[2]q}]}`, n, path))
+		if asked != "" {
+			t.Error(path, asked)
+		}
+		return said
+	}
+	for i, path := range []string{r.home + "/.quill/login", r.home + "/.quill/sessions/one", r.folder + "/../../.quill/login"} {
+		if said := reads("NO"+string(rune('A'+i)), path); strings.Contains(said, "allowed: true") {
+			t.Error(path, said)
+		}
+	}
+	own := []string{r.folder + "/README.md"}
+	if runtime.GOOS != "windows" { // where /tmp is another folder
+		own = append(own, "/tmp/note")
+	}
+	for i, path := range own {
+		if said := reads("YES"+string(rune('A'+i)), path); !strings.Contains(said, "allowed: true") {
+			t.Error(path, said)
+		}
+	}
 }
 
 func TestTheGateHoldsOneThatDoesNotAsk(t *testing.T) {
@@ -270,22 +300,22 @@ func TestItHearsWhyItsTurnEnded(t *testing.T) {
 
 func TestWhatAQuestionIsAbout(t *testing.T) {
 	for text, want := range map[string]string{
-		`{"rawInput":{"command":"ls -l","cwd":"/a"}}`:                                       "ls -l|/a|",
-		`{"rawInput":{"command":["bash","-lc","ls -l"],"workdir":"b"}}`:                     "ls -l|b|",
-		`{"rawInput":{"command":["git","commit","-m","a b"]}}`:                              "git commit -m 'a b'||",
-		`{"rawInput":{"cmd":"npm","args":["run","x y"]}}`:                                   "npm run 'x y'||",
-		`{"rawInput":{"command":["bash"]}}`:                                                 "||",
-		`{"rawInput":{"command":7}}`:                                                        "||",
-		`{"rawInput":"ls"}`:                                                                 "||",
-		`{"rawInput":{"command":"git log","env":{"GIT_EXTERNAL_DIFF":"./x y","LANG":"C"}}}`: "GIT_EXTERNAL_DIFF='./x y' git log||",
-		`{"rawInput":{"command":"ls","env":{"PATH":"/a","DEBUG":1,"X":["/b"]}}}`:            "PATH=/a X='[\"/b\"]' ls||",
-		`{"rawInput":{"command":"ls","env":[["PATH","/a"]]}}`:                               "env='[[\"PATH\",\"/a\"]]' ls||",
-		`{"rawInput":{"command":"ls","environment":[{"name":"PATH","value":"/a"}]}}`:        "PATH=/a ls||",
+		`{"rawInput":{"command":"ls -l","cwd":"/a"}}`:                                                             "ls -l|/a|",
+		`{"rawInput":{"command":["bash","-lc","ls -l"],"workdir":"b"}}`:                                           "ls -l|b|",
+		`{"rawInput":{"command":["git","commit","-m","a b"]}}`:                                                    "git commit -m 'a b'||",
+		`{"rawInput":{"cmd":"npm","args":["run","x y"]}}`:                                                         "npm run 'x y'||",
+		`{"rawInput":{"command":["bash"]}}`:                                                                       "||",
+		`{"rawInput":{"command":7}}`:                                                                              "||",
+		`{"rawInput":"ls"}`:                                                                                       "||",
+		`{"rawInput":{"command":"git log","env":{"GIT_EXTERNAL_DIFF":"./x y","LANG":"C"}}}`:                       "GIT_EXTERNAL_DIFF='./x y' git log||",
+		`{"rawInput":{"command":"ls","env":{"PATH":"/a","DEBUG":1,"X":["/b"]}}}`:                                  "PATH=/a X='[\"/b\"]' ls||",
+		`{"rawInput":{"command":"ls","env":[["PATH","/a"]]}}`:                                                     "env='[[\"PATH\",\"/a\"]]' ls||",
+		`{"rawInput":{"command":"ls","environment":[{"name":"PATH","value":"/a"}]}}`:                              "PATH=/a ls||",
 		`{"rawInput":{"CommandLine":"git status","Cwd":"/a","WaitMsBeforeAsync":5000,"toolSummary":"Check git"}}`: "git status|/a|",
 		`{"rawInput":{"commandLine":"pwd","WorkingDirectory":"/a"}}`:                                              "pwd|/a|",
 		`{"rawInput":{"command_line":"outpost status"}}`:                                                          "outpost status||",
 		`{"rawInput":{"command":"pwd","CommandLine":"rm -rf /"}}`:                                                 "||",
-		`{"locations":[{"path":"/a/b/c.go"}],"rawInput":{"path":"c.go"}}`:                   "||/a/b/c.go,c.go",
+		`{"locations":[{"path":"/a/b/c.go"}],"rawInput":{"path":"c.go"}}`:                                         "||/a/b/c.go,c.go",
 		`{"rawInput":{"Path":"/a/b.go"}}`:                                                                         "||/a/b.go",
 		`{"locations":[{"path":"/a/b.go","line":3}],"content":[{"type":"diff","path":"/a/c.go"}],"rawInput":{"path":"b.go","file_path":"/a/c.go","new_path":"/d"}}`: "||/a/b.go,/a/c.go,/d",
 	} {
