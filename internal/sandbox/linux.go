@@ -182,11 +182,15 @@ func (b *box) build() (err error) {
 		devices, system = opened, append(system, both...)
 	}
 	shared := bind("--ro-bind", c.Programs...)
-	for _, p := range []string{".gitconfig", ".config/git/config", ".config/git/ignore"} {
-		p = filepath.Join(b.Home, p)
-		if to, err := filepath.EvalSymlinks(p); err == nil {
-			shared = append(shared, mount{"--ro-bind", to, p})
-		}
+	places, err := b.gitSettings()
+	if err != nil {
+		return err
+	}
+	for _, p := range places {
+		shared = append(shared, mount{"--ro-bind", b.gitCopy(p), filepath.Join(b.Home, p)})
+	}
+	if to, err := filepath.EvalSymlinks(filepath.Join(b.Home, ".config/git/ignore")); err == nil {
+		shared = append(shared, mount{"--ro-bind", to, filepath.Join(b.Home, ".config/git/ignore")})
 	}
 	if b.Mounts, err = b.planned(); err != nil {
 		return err
@@ -287,7 +291,7 @@ func (b *box) build() (err error) {
 		hidden = append(hidden, mount{"--tmpfs", "", p})
 	}
 	outer := slices.Concat(system, devices, []mount{{"--tmpfs", "", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, bind("--bind", b.Dir),
-		bind("--ro-bind", b.Dir+"/box.gob"), []mount{{"--ro-bind", b.Dir + "/box.gob", boxFile}},
+		bind("--ro-bind", b.Dir+"/box.gob", b.gitCopy("")), []mount{{"--ro-bind", b.Dir + "/box.gob", boxFile}},
 		shared, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), hidden, standing, ways)
 	// The inner box is made in the outer one, where this program is elsewhere
 	inner := slices.Concat(system, []mount{{"--ro-bind", self, self}, {"--ro-bind", self, b.inside.Prefix}, {"--bind", b.Dir + "/home", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, shared, back)
@@ -696,6 +700,7 @@ func insideWatch() error {
 }
 
 func kill(cmd *exec.Cmd) { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+func hidden(*exec.Cmd)   {} // Only for Windows
 
 // only is the start of a command that has this box for itself. All that is left of it ends with the box, which ends with the command.
 func (b *box) only(command string, out []*os.File) (cmd *exec.Cmd, started func() error, end func(), err error) {

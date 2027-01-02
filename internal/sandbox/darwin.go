@@ -102,11 +102,9 @@ func (b *box) build() error {
 	opened := append([]string{c.Folder}, b.outside()...)
 	home, tmp := filepath.Join(b.Dir, "home"), filepath.Join(b.Dir, "tmp")
 	s := seatbelt{denied: denied, internet: c.Internet == Allow, graphics: c.Graphics, write: slices.Concat(opened, []string{home, tmp}, c.Open.Write),
-		read: slices.Concat(c.Programs, c.Open.Read, []string{c.Helper})}
-	for _, p := range []string{".gitconfig", ".config/git/config", ".config/git/ignore"} {
-		if p, err := filepath.EvalSymlinks(filepath.Join(b.Home, p)); err == nil {
-			s.read = append(s.read, p)
-		}
+		read: slices.Concat(c.Programs, c.Open.Read, []string{c.Helper, b.gitCopy("")})}
+	if p, err := filepath.EvalSymlinks(filepath.Join(b.Home, ".config/git/ignore")); err == nil {
+		s.read = append(s.read, p)
 	}
 	s.keeps, s.frozen = b.keeps(opened)
 	// Commands have a home folder of their own, because they can't write to the real one. What is open is there as a link
@@ -121,6 +119,18 @@ func (b *box) build() error {
 					return err
 				}
 			}
+		}
+	}
+	places, err := b.gitSettings()
+	if err != nil {
+		return err
+	}
+	for _, p := range places {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(home, p)), 0o700); err != nil {
+			return err
+		}
+		if err := os.Symlink(b.gitCopy(p), filepath.Join(home, p)); err != nil && !os.IsExist(err) {
+			return err
 		}
 	}
 	once := s
@@ -234,6 +244,7 @@ func (b *box) Start(cmd *exec.Cmd) error {
 }
 
 func kill(cmd *exec.Cmd) { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+func hidden(*exec.Cmd)   {} // Only for Windows
 
 // only is the start of a command that has this box for itself. What is left of it is ended by the program that hold puts around it.
 func (b *box) only(command string, out []*os.File) (cmd *exec.Cmd, started func() error, end func(), err error) {

@@ -151,12 +151,13 @@ func (b *box) build() error {
 	}
 	shared := psec.Spec{Read: slices.Concat(c.Programs, installed(slices.Concat(opened, []string{b.Home, b.Dir}, c.Closed)), c.Open.Read, protected, reads, []string{b.shell("box", "box")}),
 		Write: slices.Concat(writes, c.Open.Write, []string{p.Temp}), UI: noClipboard}
-	for _, g := range []string{".gitconfig", ".config/git/config"} {
-		if g, err := filepath.EvalSymlinks(filepath.Join(b.Home, g)); err == nil {
-			shared.Read = append(shared.Read, g)
-			b.env = append(b.env, "GIT_CONFIG_GLOBAL="+g)
-			break
-		}
+	places, err := b.gitSettings()
+	if err != nil {
+		return err
+	}
+	if len(places) > 0 {
+		shared.Read = append(shared.Read, b.gitCopy(""))
+		b.env = append(b.env, "GIT_CONFIG_GLOBAL="+b.gitCopy(places[0]))
 	}
 	online := func(s psec.Spec) psec.Spec {
 		s.Capabilities, s.Internet = []string{"internetClient"}, true
@@ -452,7 +453,8 @@ func (b *box) Start(cmd *exec.Cmd) error {
 }
 
 // kill ends sandbox-outer. Windows ends all that is in its boxes then.
-func kill(cmd *exec.Cmd) { cmd.Process.Kill() }
+func kill(cmd *exec.Cmd)   { cmd.Process.Kill() }
+func hidden(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true} }
 
 func runInside(mode string, args []string) error {
 	switch mode {

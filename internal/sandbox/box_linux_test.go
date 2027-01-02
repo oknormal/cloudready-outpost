@@ -261,6 +261,35 @@ func TestGitStartsNothingByItself(t *testing.T) {
 	}
 }
 
+// See TestSettingsWithoutLogins
+func TestLoginsInTheSettingsOfGit(t *testing.T) {
+	home, c := computer(t)
+	write(t, home+"/dot/gitconfig", "[user]\n\tname = Tess\n\temail = t@example.com\n[url \"https://x:SECRET@github.com/\"]\n\tinsteadOf = https://github.com/\n")
+	os.Symlink(home+"/dot/gitconfig", home+"/.gitconfig")
+	write(t, home+"/.config/git/config", "[http \"https://github.com/\"]\n\textraHeader = Authorization: Bearer SECRET\n[init]\n\tdefaultBranch = trunk\n")
+	a := start(t, c)
+	for _, how := range []string{"command", "agent"} {
+		for _, p := range []string{".gitconfig", ".config/git/config"} {
+			if got, ok := a.do(how, args(how, "cat|"+home+"/"+p)); !ok || strings.Contains(got, "SECRET") {
+				t.Errorf("the %s opens %s: %s", how, p, got)
+			}
+		}
+	}
+	if got := a.works("git config user.name; git config init.defaultBranch; git commit -q --allow-empty -m x && git log -1 --format=%ae"); got != "Tess\ntrunk\nt@example.com" {
+		t.Error(got)
+	}
+	// Otherwise it could have the next command of somebody who was asked start something else
+	for _, p := range []string{home + "/.gitconfig", c.Dir + "/git/.gitconfig"} {
+		if got, ok := a.do("agent", "git|config|--file|"+p+"|alias.x|!echo"); ok {
+			t.Error("the agent changed", p, got)
+		}
+		if got, ok := a.do("agent", "python3|-c|import sys; open(sys.argv[1], 'a').write('x')|"+p); ok {
+			t.Error("the agent itself changed", p, got)
+		}
+	}
+	a.fails("echo x >> ~/.gitconfig")
+}
+
 func TestCommitsOfSomebodyWhoSignsThem(t *testing.T) {
 	home, c := computer(t)
 	if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", home+"/.ssh/sign").CombinedOutput(); err != nil {

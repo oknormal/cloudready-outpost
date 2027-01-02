@@ -19,6 +19,7 @@ func (b *box) Limits() Limits { return Limits{} }
 func (b *box) Self() string   { return "" }
 
 func kill(cmd *exec.Cmd)                     { cmd.Process.Kill() }
+func hidden(*exec.Cmd)                       {}
 func runInside(string, []string) error       { return errors.New("unknown") }
 func (in *inside) enter(payload) error       { return ErrNone }
 func (in *inside) lend(string, string) error { return ErrNone }
