@@ -20,14 +20,7 @@ func (h host) nextRun() (string, int64) {
 	h.a.launchedRun = run
 	if h.c.speaksFor(h.a) >= protocol.Preferences {
 		if h.a.runtime != nil {
-			old := *h.a.runtime
-			old.State = "ended"
-			if h.a.endedRuns == nil {
-				h.a.endedRuns = map[string]protocol.Runtime{}
-			}
-			if len(h.a.endedRuns) < 64 {
-				h.a.endedRuns[old.Run] = old
-			}
+			h.a.runEnded()
 		}
 		m := protocol.Runtime{Start: h.a.start, Run: run, Provider: h.a.kind.ID, Role: protocol.ChatRole, Generation: h.a.generation, State: "waiting", Request: h.a.policyRequest, Replaces: h.a.replaces, Detail: "Checking model and reasoning effort before work begins"}
 		if h.a.policy != nil {
@@ -43,6 +36,19 @@ func (h host) nextRun() (string, int64) {
 	}
 	return run, h.a.generation
 }
+
+// runEnded keeps what the last run of an agent ran with, for a CloudReady that asks about it later. The controller lock is held.
+func (a *agent) runEnded() {
+	old := *a.runtime
+	old.State = "ended"
+	if a.endedRuns == nil {
+		a.endedRuns = map[string]protocol.Runtime{}
+	}
+	if len(a.endedRuns) < 64 {
+		a.endedRuns[old.Run] = old
+	}
+}
+
 func (h host) models(models []agents.ModelInfo) {
 	h.c.mu.Lock()
 	defer h.c.mu.Unlock()
@@ -66,14 +72,7 @@ func (h host) runtime(m protocol.Runtime) {
 		h.a.policyRequest, h.a.replaces = "", ""
 	}
 	if h.a.runtime != nil && h.a.runtime.Run != m.Run {
-		if h.a.endedRuns == nil {
-			h.a.endedRuns = map[string]protocol.Runtime{}
-		}
-		old := *h.a.runtime
-		old.State = "ended"
-		if len(h.a.endedRuns) < 64 {
-			h.a.endedRuns[old.Run] = old
-		}
+		h.a.runEnded()
 	}
 	h.a.runtime = &m
 	h.c.sendFor(h.a, m)
@@ -268,10 +267,28 @@ func (c *Control) applyHeld(a *agent) bool {
 	return a.product.ID != ""
 }
 
+// rests says that nothing of an agent is under way, so that it can be started anew without losing anything. Control.Busy asks less: an update can also come
+// while somebody has to do something that isn't a choice. The controller lock is held.
+func (a *agent) rests() bool {
+	return !a.working && !a.left && !a.due && !a.anew && len(a.helpers) == 0 && len(a.asks) == 0 && len(a.needs) == 0 && a.state == protocol.Running
+}
+
+// applied says what became of the preferences that an agent waits with, which is over then. The controller lock is held.
+func (c *Control) applied(a *agent, state, detail string) {
+	if a.runtime != nil {
+		r := *a.runtime
+		r.Request, r.Replaces = a.apply.request, ""
+		r.Revision = a.apply.policy.Revision
+		r.State, r.Detail = state, detail
+		c.sendFor(a, r)
+	}
+	a.apply = nil
+}
+
 // The controller lock is held. Busy work, approvals and descendants must finish first.
 func (c *Control) applyIfSafe(a *agent) {
 	pending := a.apply
-	if pending == nil || c.applyHeld(a) || a.ctx.Err() != nil || a.working || a.left || a.due || a.anew || len(a.helpers) > 0 || len(a.asks) > 0 || len(a.needs) > 0 || a.state != protocol.Running || a.runtime != nil && a.runtime.State == "paused" {
+	if pending == nil || c.applyHeld(a) || a.ctx.Err() != nil || !a.rests() || a.runtime != nil && a.runtime.State == "paused" {
 		return
 	}
 	if a.runtime == nil || a.runtime.Run != pending.run {
@@ -279,15 +296,7 @@ func (c *Control) applyIfSafe(a *agent) {
 		return
 	}
 	if a.policy != nil && pending.policy.Revision < a.policy.Revision {
-		if a.runtime != nil {
-			r := *a.runtime
-			r.Request, r.Replaces = pending.request, ""
-			r.Revision = pending.policy.Revision
-			r.State = "failed"
-			r.Detail = "A newer saved revision superseded this update"
-			c.sendFor(a, r)
-		}
-		a.apply = nil
+		c.applied(a, "failed", "A newer saved revision superseded this update")
 		return
 	}
 	if !pending.ready {
@@ -297,13 +306,7 @@ func (c *Control) applyIfSafe(a *agent) {
 		pending.checking = true
 		verifier, ok := c.config.Runner.(agents.Verifier)
 		if !ok {
-			r := *a.runtime
-			r.Request, r.Replaces = pending.request, ""
-			r.State = "unsupported"
-			r.Detail = "This provider cannot check a replacement safely"
-			r.Revision = pending.policy.Revision
-			c.sendFor(a, r)
-			a.apply = nil
+			c.applied(a, "unsupported", "This provider cannot check a replacement safely")
 			return
 		}
 		ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
@@ -326,18 +329,10 @@ func (c *Control) applyIfSafe(a *agent) {
 			}
 			pending.checking = false
 			if err != nil {
-				if a.runtime != nil {
-					r := *a.runtime
-					r.Request, r.Replaces = pending.request, ""
-					r.Revision = pending.policy.Revision
-					r.State = "failed"
-					r.Detail = "The replacement could not be verified; the current session was preserved"
-					c.sendFor(a, r)
-				}
-				a.apply = nil
+				c.applied(a, "failed", "The replacement could not be verified; the current session was preserved")
 				return
 			}
-			if c.applyHeld(a) || a.working || a.left || a.due || a.anew || len(a.helpers) > 0 || len(a.asks) > 0 || len(a.needs) > 0 || a.state != protocol.Running || a.runtime == nil || a.runtime.State == "paused" || a.runtime.Run != pending.run {
+			if c.applyHeld(a) || !a.rests() || a.runtime == nil || a.runtime.State == "paused" || a.runtime.Run != pending.run {
 				return
 			}
 			pending.ready = true
