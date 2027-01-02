@@ -60,8 +60,10 @@ type repository struct {
 	// broken is why it can't be used. Only who wants to use this one is told.
 	broken error
 	// odd says that it names a program for fetching, which isn't run here.
-	odd     bool
-	remotes map[string]addresses
+	odd bool
+	// elsewhere says that it has another server for files of Git LFS.
+	elsewhere bool
+	remotes   map[string]addresses
 	// Where it is, which one that is, and how it names objects.
 	git    string
 	is     os.FileInfo
@@ -189,6 +191,7 @@ func (r *Remotes) read(ctx context.Context, one *repository) (err error) {
 			one.format = formatOf(value)
 		}
 		one.odd = one.odd || oddForm.MatchString(key)
+		one.elsewhere = one.elsewhere || lfsElsewhere.MatchString(key)
 		rest, is := strings.CutPrefix(key, "remote.")
 		name, pushes := strings.CutSuffix(rest, ".pushurl")
 		if !pushes {
@@ -489,17 +492,28 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 		}
 		push = append(push, "--force-with-lease=refs/heads/"+branch+":"+had)
 	}
+	files, err := r.large(ctx, f, name, commit, there)
+	if err != nil {
+		return nil, err
+	}
 	action.Do = func(now context.Context) (Done, error) {
 		ctx := same(now, ctx)
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if err := r.sendLarge(ctx, f, to, files); err != nil {
+			return Done{}, err
+		}
 		said, err := r.out(ctx, r.path(f), "https:http:ssh", append(push, "--", to, commit+":refs/heads/"+branch)...)
 		if err != nil {
 			return Done{}, err
 		}
+		with := ""
+		if len(files) > 0 {
+			with = fmt.Sprintf(" with %d files of Git LFS", len(files))
+		}
 		ref := "refs/remotes/" + name + "/" + branch
 		return Done{
-			Text:       strings.TrimSpace(fmt.Sprintf("Pushed %s to %s (%s), at %.12s.\n%s", branch, name, shown(to), commit, said)),
+			Text:       strings.TrimSpace(fmt.Sprintf("Pushed %s to %s (%s), at %.12s%s.\n%s", branch, name, shown(to), commit, with, said)),
 			Folder:     cmp.Or(path, f.path),
 			Then:       quoted([]string{"git", "update-ref", ref, commit}),
 			PowerShell: "git update-ref " + PowerShell(ref) + " " + commit,
@@ -1031,12 +1045,21 @@ func (r *Remotes) hub(ctx context.Context, args ...string) (string, error) {
 	return out, nil
 }
 
+type input struct{} // in a context: what a program reads
+
+func reads(ctx context.Context, text string) context.Context {
+	return context.WithValue(ctx, input{}, text)
+}
+
 func (r *Remotes) run(ctx context.Context, program string, args []string, env ...string) (string, string, error) {
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = r.own
 	// Nobody could answer a question about a password
 	cmd.Env = append(Environment(), append(env, "SSH_ASKPASS=", "SSH_ASKPASS_REQUIRE=never", "LC_ALL=C")...)
 	apart(cmd)
+	if in, ok := ctx.Value(input{}).(string); ok {
+		cmd.Stdin = strings.NewReader(in)
+	}
 	cmd.WaitDelay = 2 * time.Second // ssh can go on to use its connection again (ControlPersist), and still has the pipe then
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs

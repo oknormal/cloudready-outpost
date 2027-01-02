@@ -29,14 +29,11 @@ const largestRef = 4 << 10
 
 // copied makes the copy, or brings it up to date, and says where it is. The lock has to be held.
 func (r *Remotes) copied(ctx context.Context, f *repository) (string, error) {
-	from, err := os.OpenRoot(f.git)
+	from, err := open(f)
 	if err != nil {
 		return "", err
 	}
 	defer from.Close()
-	if is, err := from.Stat("."); err != nil || !os.SameFile(is, f.is) {
-		return "", errOther
-	}
 	to := filepath.Join(r.own, "copy-"+filepath.Base(r.path(f)))
 	tables := false
 	if info, err := from.Lstat("reftable"); err == nil && info.IsDir() {
@@ -111,6 +108,19 @@ func (r *Remotes) copied(ctx context.Context, f *repository) (string, error) {
 		}
 	}
 	return to, nil
+}
+
+// open opens the Git folder of a repository, when it is still the same one.
+func open(f *repository) (*os.Root, error) {
+	from, err := os.OpenRoot(f.git)
+	if err != nil {
+		return nil, err
+	}
+	if is, err := from.Stat("."); err != nil || !os.SameFile(is, f.is) {
+		from.Close()
+		return nil, errOther
+	}
+	return from, nil
 }
 
 // share gives the copy a file with objects without needing the space again, where that is possible.
