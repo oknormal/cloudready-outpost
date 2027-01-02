@@ -805,7 +805,9 @@ func (r *Remotes) both(ctx context.Context, repository, protocols string, args .
 	if repository != "" {
 		safe = append(safe, "--git-dir="+repository)
 	}
-	return r.run(ctx, program, append(safe, args...), "GIT_ALLOW_PROTOCOL="+protocols, "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_CEILING_DIRECTORIES="+r.own)
+	// An agent can choose the server, so no program asks the person for a password, or gives theirs. Without GIT_ASKPASS, git goes by core.askPass and SSH_ASKPASS
+	return r.run(ctx, program, append(safe, args...), "GIT_ALLOW_PROTOCOL="+protocols, "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GCM_INTERACTIVE=never",
+		"GIT_CEILING_DIRECTORIES="+r.own)
 }
 
 func (r *Remotes) hub(ctx context.Context, args ...string) (string, error) {
@@ -820,7 +822,7 @@ func (r *Remotes) run(ctx context.Context, program string, args []string, env ..
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = r.own
 	// Nobody could answer a question about a password
-	cmd.Env = append(Environment(), append(env, "SSH_ASKPASS_REQUIRE=never", "LC_ALL=C")...)
+	cmd.Env = append(Environment(), append(env, "SSH_ASKPASS=", "SSH_ASKPASS_REQUIRE=never", "LC_ALL=C")...)
 	apart(cmd)
 	cmd.WaitDelay = 2 * time.Second // ssh can go on to use its connection again (ControlPersist), and still has the pipe then
 	var out, errs bytes.Buffer
