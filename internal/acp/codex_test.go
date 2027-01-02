@@ -401,12 +401,17 @@ func TestCodexChatStartupAppliesModelAndEffortAndFallsBackGracefully(t *testing.
 				r.Start()
 				r.Say("quill say FALLBACK_OK")
 				r.Answers("FALLBACK_OK")
-				if !tc.expectVerified {
-					select {
-					case m := <-reports:
-						t.Fatalf("fallback must not emit false verified runtime: %+v", m)
-					default:
+				state := "unsupported"
+				if tc.expectVerified {
+					state = "verified"
+				}
+				select {
+				case m := <-reports:
+					if m.State != state || m.Model != "test-model" || m.Effort == "" || m.RequestedModel != tc.model || m.RequestedEffort != tc.effort || (m.Detail == "") != tc.expectVerified {
+						t.Errorf("the chat hears %+v", m)
 					}
+				default:
+					t.Error("the chat hears nothing of the model")
 				}
 			})
 		}

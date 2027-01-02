@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -53,6 +54,7 @@ func (w *way) selectChatStartup(ctx context.Context) error {
 	if err := w.Job.Policy.Check(); err != nil {
 		return errors.New("Invalid product policy")
 	}
+	w.wanted = &choice
 	all, err := w.modelList(ctx)
 	if err != nil {
 		return err
@@ -144,12 +146,12 @@ func (w *way) report(state, detail, model string, effort *string) bool {
 			m.Detail = protocol.OneLine(m.Detail+" The client returned an invalid model identifier", 500)
 		}
 	}
-	if w.selection != nil {
-		if w.selection.Model != nil && (state != "verified" || m.Model == w.selection.Model.ID) {
-			m.RequestedModel = w.selection.Model.ID
+	if asked := cmp.Or(w.selection, w.wanted); asked != nil {
+		if asked.Model != nil && (state != "verified" || m.Model == asked.Model.ID) {
+			m.RequestedModel = asked.Model.ID
 		}
-		if w.selection.Effort != "" && (state != "verified" || m.Effort == w.selection.Effort) {
-			m.RequestedEffort = w.selection.Effort
+		if asked.Effort != "" && (state != "verified" || m.Effort == asked.Effort) {
+			m.RequestedEffort = asked.Effort
 		}
 	}
 	if m.State == "verified" && (m.Model == "" || m.Effort == "") {

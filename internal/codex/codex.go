@@ -60,6 +60,7 @@ type way struct {
 	aside         []string // what it wrote for the person while it went on
 	limits        limits   // as it said last
 	selection     *protocol.RoleChoice
+	wanted        *protocol.RoleChoice // what was chosen, also when Codex can't do that
 	fallback      bool
 	defaultEffort bool
 	catalog       []agents.ModelInfo
@@ -152,6 +153,7 @@ func (w *way) Begin(ctx context.Context) error {
 	}
 	w.fallback = false
 	w.defaultEffort = false
+	w.wanted = nil
 	if w.hasChatStartup() {
 		if err := w.selectChatStartup(ctx); err != nil {
 			if w.Job.Preflight {
@@ -338,7 +340,7 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 			if how == "thread/start" && answered(err) {
 				if w.selection != nil {
 					w.Host.Log("Codex could not start with the requested model or effort (%v); continuing with provider default", err)
-					w.selection = nil
+					w.wanted, w.selection = w.selection, nil
 					w.fallback = true
 					delete(with, "model")
 				}
@@ -390,11 +392,14 @@ func (w *way) thread(ctx context.Context, how string, with map[string]any, versi
 	if w.Job.Preflight && !matched {
 		return "", w.refused("failed", "Codex did not accept the requested chat startup setting", is.Model, is.Effort)
 	}
-	if w.Job.Report != nil && matched {
+	if w.Job.Report != nil {
 		if len(w.models) == 0 {
 			w.discover(ctx)
 		}
-		if is.Model != "" && is.Effort != nil {
+		switch {
+		case !matched: // without a word, the chat would say for good that this is being checked
+			w.report("unsupported", "This Codex can't use the chosen model or effort, so it runs with another", is.Model, is.Effort)
+		case is.Model != "" && is.Effort != nil:
 			w.SetRun(w.run)
 			if !w.report("verified", "", is.Model, is.Effort) {
 				is.Model, is.Effort, actualEffort = "", nil, ""
