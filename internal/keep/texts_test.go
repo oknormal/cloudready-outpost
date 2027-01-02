@@ -1,6 +1,7 @@
 package keep
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/memory"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
@@ -19,6 +21,9 @@ import (
 type noHelp struct{ agents.Host }
 
 func (noHelp) Helpers() []settings.Kind { return nil }
+func (noHelp) MoreMemory(context.Context, int64, string) (string, error) {
+	return "", nil
+}
 
 // told is an agent and what it is told.
 type told struct {
@@ -171,7 +176,7 @@ func TestWhatEachAgentIsTold(t *testing.T) {
 						has(part, false)
 					}
 				}
-				a := &Agent{Keeper: &Keeper{}, Job: job, Host: noHelp{}}
+				a := &Agent{Keeper: &Keeper{Memory: &memory.Guard{}}, Job: job, Host: noHelp{}}
 				if c.page {
 					a.Page = &Page{}
 				}
