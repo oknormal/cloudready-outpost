@@ -32,7 +32,7 @@ func inTheWindow() control.State {
 func TestWindow(t *testing.T) {
 	v := Of(inTheWindow())
 	w := v.Window()
-	if len(w.Asks) != 1 || w.Asks[0].Exact != "git push\u202e" || len(w.Needs) != 1 || len(w.Products) != 1 || len(w.Terminals) != 1 || w.Settings.Shared != "2 products share one" {
+	if len(w.Asks) != 1 || w.Asks[0].Exact != "git push\u202e" || len(w.Needs) != 1 || len(w.Products) != 1 || len(w.Terminals) != 1 || w.Settings.Shared != "2 share a folder" {
 		t.Fatalf("%+v", w)
 	}
 	for _, one := range []struct {

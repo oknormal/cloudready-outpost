@@ -134,7 +134,7 @@ func (s Settings) window() window.Settings {
 		case f.Path == "":
 			one.About = "No folder yet"
 		case f.With > 0:
-			w.Shared = Number(f.With+1, "product") + " share one"
+			w.Shared = fmt.Sprintf("%d share a folder", f.With+1)
 			one.About += ", with " + Number(f.With, "other product")
 		}
 		w.Folders = append(w.Folders, one)

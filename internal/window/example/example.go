@@ -243,7 +243,7 @@ func Settings() window.Settings {
 			{ID: "push-main", Label: "Push to main, and merge", Values: others},
 			{ID: "deploy", Label: "Deploy or publish", Values: others},
 		},
-		Folders: Split().Folders, Shared: "2 products share one",
+		Folders: Split().Folders, Shared: "2 share a folder",
 		Update: &window.Update{Version: "0.6.0", Text: "Up to date", Checks: true,
 			Itself: &window.Setting{ID: "updates", Label: "Update by itself", Value: "on", Values: []window.Value{{Value: "on", Label: "On"}, {Value: "off", Label: "Off"}}}},
 		Moves:   []window.Moved{{ID: "moved_1", Name: "Photo prints", About: "2 projects, from ~/dev to ~/products/photo-prints"}},

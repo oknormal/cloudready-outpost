@@ -252,7 +252,7 @@ type Settings struct {
 	Own   []Setting `json:"own,omitempty"`
 	// Restart is there while agents have earlier settings than these.
 	Restart *Restart `json:"restart,omitempty"`
-	// Folders are those of the products, and Shared says in short that some are in the same one, such as "2 products share one".
+	// Folders are those of the products, and Shared says in short that some are in the same one, such as "2 share a folder".
 	Folders []Folder `json:"folders,omitempty"`
 	Shared  string   `json:"shared,omitempty"`
 	// FolderWrong is why a request to disconnect a product failed.
