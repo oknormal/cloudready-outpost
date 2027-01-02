@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/commands"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -23,6 +24,9 @@ func (a *Agent) changesOutpost(f commands.Found, folder string) bool {
 	}
 	own, err := os.Stat(self)
 	return err != nil || slices.ContainsFunc(f.Outposts, func(started string) bool {
+		if strings.ContainsAny(started, "\uE000\uE001") { // unknown/named placeholders from commands
+			return true
+		}
 		at := settings.Typed(folder, started)
 		if started == filepath.Base(started) { // the shell of the agent can find it also where this program doesn't
 			if at, err = exec.LookPath(started); err != nil {
