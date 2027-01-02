@@ -842,7 +842,7 @@ An agent has at most 20 of these open. Outpost keeps what is more until one of t
 - **`browser-internet` isn't in the `hello`.** It is about the browser window that an agent can open, and not about the agent's own internet. The setting stays on the computer, and only its questions come here. A website that was allowed counts until the window closes.
 - **It is never cut.** Outpost refuses a longer command without asking, and tells the agent why.
 - Whoever shows it shows all of it, and makes characters visible that can't be seen.
-- CloudReady passes it on to the page of that chat, and doesn't keep it. It only remembers the id and the answer, until the agent has ended.
+- CloudReady keeps it while the question is open, at most 7 days, to show it on the page of that chat, and for an agent of someone else to who runs the computer. After that it only remembers the id and the answer, until the agent has ended.
 - After a new connection, Outpost sends each request that is still open again, with the same id. If CloudReady has an answer already, it sends that again.
 
 ### `answered`
