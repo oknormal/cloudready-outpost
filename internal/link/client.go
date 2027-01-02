@@ -24,15 +24,30 @@ type Client struct {
 	http          *http.Client
 }
 
+// Transport is for everything that is asked of CloudReady. In HTTP/2 all requests share one line. When that dies without a word, as with another network or
+// during sleep, each new request would go into it as well, for up to a quarter of an hour. So a quiet line is asked whether it is still there.
+func Transport() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableCompression = true // a compressed answer could hold back what comes
+	transport.HTTP2 = &http.HTTP2Config{SendPingTimeout: 30 * time.Second, PingTimeout: 15 * time.Second}
+	return transport
+}
+
 // NewClient has no credential during the setup.
 func NewClient(server, credential, version string) *Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.DisableCompression = true // a compressed answer could hold back events
 	return &Client{false, server, credential, version, &http.Client{
-		Transport: transport,
+		Transport: Transport(),
 		// CloudReady never sends anyone elsewhere. The credential must not end up there.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+}
+
+// anew has the next request open a line of its own. To close those that nobody uses isn't enough: a request that was just given up still uses its line for
+// a moment, and the next one would go into that.
+func (c *Client) anew() {
+	before := c.http.Transport.(*http.Transport)
+	c.http.Transport = before.Clone()
+	before.CloseIdleConnections()
 }
 
 func (c *Client) post(ctx context.Context, path string, body []byte) (*http.Response, error) {

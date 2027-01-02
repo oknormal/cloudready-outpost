@@ -131,7 +131,7 @@ func (l *Link) Run(ctx context.Context) error {
 	for tries := 0; ; {
 		l.side.Changed(Status{State: Connecting})
 		lasted, err := l.once(ctx, woke)
-		l.client.http.CloseIdleConnections() // otherwise the next try could take a line that is dead
+		l.client.anew() // the line can be dead
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
