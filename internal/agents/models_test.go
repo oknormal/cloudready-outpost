@@ -17,7 +17,7 @@ func TestReleaseSelection(t *testing.T) {
 	preview.Stability, other.Tier = Preview, "mid-size"
 	catalog := []ModelInfo{preview, fresh, old, other}
 	resolve := func(all []ModelInfo) (protocol.RoleChoice, error) {
-		return Resolve(p, "new", protocol.ChatRole, all, nil)
+		return Resolve(p, "new", protocol.ChatRole, all)
 	}
 	got, err := resolve(catalog)
 	if err != nil || got.Model.ID != fresh.ID {
@@ -57,16 +57,16 @@ func TestExactChatStartupAndNonChatRolesIgnored(t *testing.T) {
 		Blocks:    []protocol.ModelBlock{{Kind: "family", ID: "chosen"}},
 	}
 	exact := ModelInfo{ID: "chosen", Canonical: "chosen", Efforts: []string{"medium", "high"}}
-	got, err := Resolve(p, "another", protocol.ChatRole, []ModelInfo{exact}, nil)
+	got, err := Resolve(p, "another", protocol.ChatRole, []ModelInfo{exact})
 	if err != nil || got.Effort != "high" || got.Model.ID != "chosen" {
 		t.Fatalf("chat startup choice %v %v", got, err)
 	}
-	if _, err := Resolve(p, "another", protocol.ChatRole, nil, nil); err == nil {
+	if _, err := Resolve(p, "another", protocol.ChatRole, nil); err == nil {
 		t.Fatal("accepted absent exact model")
 	}
 	// Non-chat roles are not enforced at launch.
 	for _, role := range []protocol.Role{protocol.PlanningRole, protocol.ExecutionRole} {
-		got, err := Resolve(p, "another", role, nil, nil)
+		got, err := Resolve(p, "another", role, nil)
 		if err != nil || got.Model != nil || got.Effort != "" {
 			t.Fatalf("non-chat role %s was enforced: %+v %v", role, got, err)
 		}

@@ -41,19 +41,15 @@ type Job struct {
 	// TestCheck reports observed test progress, when this job is a capability test.
 	TestCheck func(TestCheck)
 
-	Preflight  bool
-	Discovery  bool
-	Run        string
-	Generation int64
-	Tools      func(context.Context, jsontext.Value) any
+	Preflight bool
+	Discovery bool
+	Tools     func(context.Context, jsontext.Value) any
 
 	Models  func([]ModelInfo)
 	Refresh func(context.Context) (*protocol.Policy, error)
 	Policy  *protocol.Policy
 	Role    protocol.Role
-	Parent  string
 	Request string
-	Refine  *protocol.RoleChoice
 	NewRun  func() (string, int64)
 	Report  func(protocol.Runtime)
 
@@ -237,10 +233,8 @@ var ErrLoginsClosed = errors.New("answers in the chat don't open logins on this 
 
 // Failure is why there is no agent. Err only goes in the log on this computer.
 type Failure struct {
-	// PolicyConflict marks a locally generated explanation safe to return to the caller.
-	PolicyConflict bool
-	Reason         protocol.Reason
-	Err            error
+	Reason protocol.Reason
+	Err    error
 	// Permission is the one that can't be kept, with protocol.CantKeep.
 	Permission protocol.Asked
 }
@@ -254,7 +248,7 @@ func (f *Failure) Error() string {
 
 func (f *Failure) Unwrap() error { return f.Err }
 
-// None can't run anything. It stands in until there is something that can.
+// None can't run anything. It is for tests.
 type None struct{}
 
 func (None) Run(context.Context, Job, Host) error {

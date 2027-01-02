@@ -39,14 +39,6 @@ func (w *way) selectChatStartup(ctx context.Context) error {
 		return nil
 	}
 	choice := w.Job.Policy.Choice(w.Job.Kind.ID, protocol.ChatRole)
-	if over := w.Job.Refine; over != nil {
-		if over.Model != nil {
-			choice.Model = over.Model
-		}
-		if over.Effort != "" {
-			choice.Effort = over.Effort
-		}
-	}
 	if (choice.Model == nil || choice.Model.ID == "" && choice.Model.Family == "" && choice.Model.Tier == "") && choice.Effort == "" {
 		w.selection = nil
 		return nil
@@ -66,7 +58,7 @@ func (w *way) selectChatStartup(ctx context.Context) error {
 		}
 	}
 	w.catalog = catalogOf(all)
-	resolved, err := agents.Resolve(w.Job.Policy, w.Job.Kind.ID, protocol.ChatRole, w.catalog, w.Job.Refine)
+	resolved, err := agents.Resolve(w.Job.Policy, w.Job.Kind.ID, protocol.ChatRole, w.catalog)
 	if err != nil {
 		return errors.New(protocol.OneLine(err.Error(), 500))
 	}
@@ -129,7 +121,7 @@ func (w *way) report(state, detail, model string, effort *string) bool {
 	if role == "" {
 		role = protocol.ChatRole
 	}
-	m := protocol.Runtime{Start: w.Job.Start, Run: w.run, Provider: w.Job.Kind.ID, Role: role, Revision: 0, Generation: w.generation, State: state, Detail: detail, Model: model, Parent: w.Job.Parent, Request: w.Job.Request, Models: w.models}
+	m := protocol.Runtime{Start: w.Job.Start, Run: w.run, Provider: w.Job.Kind.ID, Role: role, Revision: 0, Generation: w.generation, State: state, Detail: detail, Model: model, Request: w.Job.Request, Models: w.models}
 	if w.Job.Policy != nil {
 		m.Revision = w.Job.Policy.Revision
 	}

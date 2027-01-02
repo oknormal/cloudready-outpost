@@ -110,13 +110,7 @@ func (s *Session) SetRun(run string) {
 func (s *Session) CurrentRun() string {
 	s.reading.Lock()
 	defer s.reading.Unlock()
-	if s.runID != "" {
-		return s.runID
-	}
-	if s.Agent != nil {
-		return s.Job.Run
-	}
-	return ""
+	return s.runID
 }
 
 // RunsWith records what the client reported for the session it just opened.
@@ -447,19 +441,8 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 		}
 		return nil
 	}
-	if (isChat || s.Job.Preflight) && (s.Job.Policy != nil || s.Job.Refine != nil) {
-		var choice protocol.RoleChoice
-		if s.Job.Policy != nil {
-			choice = s.Job.Policy.Choice(s.Job.Kind.ID, role)
-		}
-		if s.Job.Refine != nil {
-			if s.Job.Refine.Model != nil {
-				choice.Model = s.Job.Refine.Model
-			}
-			if s.Job.Refine.Effort != "" {
-				choice.Effort = s.Job.Refine.Effort
-			}
-		}
+	if (isChat || s.Job.Preflight) && s.Job.Policy != nil {
+		choice := s.Job.Policy.Choice(s.Job.Kind.ID, role)
 		if choice.Model != nil {
 			wantModel = choice.Model.ID
 			wantTierOrFamily = wantModel == "" && (choice.Model.Family != "" || choice.Model.Tier != "")
@@ -548,7 +531,7 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 			checkChoice.Model = &protocol.ModelChoice{ID: observedModel}
 		}
 		if checkChoice.CheckOverride() == nil {
-			run, gen := s.CurrentRun(), s.Job.Generation
+			run, gen := s.CurrentRun(), int64(1)
 			if s.Job.NewRun != nil {
 				run, gen = s.Job.NewRun()
 			}
@@ -580,7 +563,6 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 					RequestedModel:  wantModel,
 					RequestedEffort: wantEffort,
 					State:           "verified",
-					Parent:          s.Job.Parent,
 					Request:         s.Job.Request,
 					Models:          modelIDs,
 				})

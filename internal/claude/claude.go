@@ -280,14 +280,6 @@ func (r *Runner) Verify(ctx context.Context, job agents.Job, host agents.Host) e
 		}
 		choice = job.Policy.Choice(provider, role)
 	}
-	if job.Refine != nil {
-		if job.Refine.Model != nil {
-			choice.Model = job.Refine.Model
-		}
-		if job.Refine.Effort != "" {
-			choice.Effort = job.Refine.Effort
-		}
-	}
 	var wantModel string
 	if choice.Model != nil {
 		if choice.Model.ID == "" && (choice.Model.Family != "" || choice.Model.Tier != "") {
@@ -363,12 +355,9 @@ func (r *Runner) Verify(ctx context.Context, job agents.Job, host agents.Host) e
 		}
 	}
 	if job.Report != nil {
-		run, gen := job.Run, job.Generation
+		run, gen := "", int64(1)
 		if job.NewRun != nil {
 			run, gen = job.NewRun()
-		}
-		if gen < 1 {
-			gen = 1
 		}
 		var rev int64
 		if job.Policy != nil {
@@ -393,7 +382,6 @@ func (r *Runner) Verify(ctx context.Context, job agents.Job, host agents.Host) e
 			RequestedEffort: wantEffort,
 			Model:           actualModel,
 			Effort:          actualEffort,
-			Parent:          job.Parent,
 			Request:         job.Request,
 			Models:          modelIDs,
 		})

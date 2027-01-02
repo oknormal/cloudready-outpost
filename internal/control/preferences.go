@@ -57,27 +57,25 @@ func (h host) runtime(m protocol.Runtime) {
 		return
 	}
 	m.Start = h.a.start
-	if m.Parent == "" {
-		if h.a.launchedRun != "" && (m.Run != h.a.launchedRun || m.Generation != h.a.generation) {
-			return
-		}
-		// A delivery belongs to exactly one replacement.
-		m.Request, m.Replaces = h.a.policyRequest, h.a.replaces
-		if m.State != "waiting" && m.State != "paused" {
-			h.a.policyRequest, h.a.replaces = "", ""
-		}
-		if h.a.runtime != nil && h.a.runtime.Run != m.Run {
-			if h.a.endedRuns == nil {
-				h.a.endedRuns = map[string]protocol.Runtime{}
-			}
-			old := *h.a.runtime
-			old.State = "ended"
-			if len(h.a.endedRuns) < 64 {
-				h.a.endedRuns[old.Run] = old
-			}
-		}
-		h.a.runtime = &m
+	if h.a.launchedRun != "" && (m.Run != h.a.launchedRun || m.Generation != h.a.generation) {
+		return
 	}
+	// A delivery belongs to exactly one replacement.
+	m.Request, m.Replaces = h.a.policyRequest, h.a.replaces
+	if m.State != "waiting" && m.State != "paused" {
+		h.a.policyRequest, h.a.replaces = "", ""
+	}
+	if h.a.runtime != nil && h.a.runtime.Run != m.Run {
+		if h.a.endedRuns == nil {
+			h.a.endedRuns = map[string]protocol.Runtime{}
+		}
+		old := *h.a.runtime
+		old.State = "ended"
+		if len(h.a.endedRuns) < 64 {
+			h.a.endedRuns[old.Run] = old
+		}
+	}
+	h.a.runtime = &m
 	h.c.sendFor(h.a, m)
 }
 func (h host) refreshPolicy(ctx context.Context) (*protocol.Policy, error) {
@@ -179,7 +177,7 @@ func policyImpact(a *agent, m protocol.Inspect) protocol.Impact {
 		impact.Why = "Some clients have not reported a live run"
 		return impact
 	}
-	choice, err := agents.Resolve(m.Policy, a.kind.ID, protocol.ChatRole, a.catalog, nil)
+	choice, err := agents.Resolve(m.Policy, a.kind.ID, protocol.ChatRole, a.catalog)
 	if err != nil {
 		impact.Why = protocol.OneLine(err.Error(), 500)
 		return impact
@@ -203,7 +201,7 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 	if a == nil || m.Policy == nil {
 		return
 	}
-	report := func(runtime *protocol.Runtime, role protocol.Role, provider string, refine *protocol.RoleChoice, state, detail string) {
+	report := func(runtime *protocol.Runtime, role protocol.Role, provider, state, detail string) {
 		if runtime == nil {
 			return
 		}
@@ -213,14 +211,6 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 		r.Detail = detail
 		r.Revision = m.Policy.Revision
 		target := m.Policy.Choice(provider, role)
-		if refine != nil {
-			if refine.Model != nil {
-				target.Model = refine.Model
-			}
-			if refine.Effort != "" {
-				target.Effort = refine.Effort
-			}
-		}
 		r.RequestedModel = ""
 		if target.Model != nil {
 			r.RequestedModel = target.Model.ID
@@ -233,30 +223,30 @@ func (c *Control) applyPolicy(scope *productLink, m protocol.Apply) {
 			continue
 		}
 		if ended, ok := a.endedRuns[run]; ok {
-			report(&ended, ended.Role, ended.Provider, nil, "ended", "This agent has ended")
+			report(&ended, ended.Role, ended.Provider, "ended", "This agent has ended")
 			continue
 		}
 		if a.runtime != nil && a.runtime.Run == run {
 			if a.ctx.Err() != nil {
-				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "ended", "This agent has ended")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, "ended", "This agent has ended")
 				continue
 			}
 			if a.policy != nil && m.Policy.Revision < a.policy.Revision || a.apply != nil && m.Policy.Revision < a.apply.policy.Revision {
-				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "failed", "A newer product settings revision is already present")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, "failed", "A newer product settings revision is already present")
 				continue
 			}
 			if a.apply != nil && a.apply.request == m.Request {
 				continue
 			}
-			if _, err := agents.Resolve(m.Policy, a.kind.ID, protocol.ChatRole, a.catalog, nil); err != nil {
-				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "unsupported", protocol.OneLine(err.Error(), 500))
+			if _, err := agents.Resolve(m.Policy, a.kind.ID, protocol.ChatRole, a.catalog); err != nil {
+				report(a.runtime, protocol.ChatRole, a.kind.ID, "unsupported", protocol.OneLine(err.Error(), 500))
 				continue
 			}
 			a.apply = &policyApply{request: m.Request, policy: m.Policy, run: run}
 			if a.runtime.State == "paused" || a.state != protocol.Running {
-				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "paused", "Paused agents stay paused until an authorized resume")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, "paused", "Paused agents stay paused until an authorized resume")
 			} else {
-				report(a.runtime, protocol.ChatRole, a.kind.ID, nil, "waiting", "Waiting for a safe point before applying preferences")
+				report(a.runtime, protocol.ChatRole, a.kind.ID, "waiting", "Waiting for a safe point before applying preferences")
 			}
 			continue
 		}

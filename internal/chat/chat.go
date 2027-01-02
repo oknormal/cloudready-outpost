@@ -5,6 +5,8 @@
 //	listen.go  waits for the person
 //	tools.go   passes on what the agent does with the tools of CloudReady
 //	say.go     says what the agent wrote at the end of a turn
+//	turns.go   tells CloudReady how the turns go
+//	usage.go   how many tokens they used
 package chat
 
 import (

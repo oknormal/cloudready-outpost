@@ -35,10 +35,8 @@ const (
 
 var missingRelease = errors.New("This provider does not report stable model tiers and release order. Choose a specific model ID")
 
-// Resolve chooses a canonical release for chat startup before any prompt.
-// Planning and execution roles are not enforced at launch, and legacy model blocks
-// do not prevent startup.
-func Resolve(policy *protocol.Policy, provider string, role protocol.Role, catalog []ModelInfo, refine *protocol.RoleChoice) (protocol.RoleChoice, error) {
+// Resolve chooses the model and effort of a chat before its first prompt. For any other role it gives nothing, because those aren't decided here.
+func Resolve(policy *protocol.Policy, provider string, role protocol.Role, catalog []ModelInfo) (protocol.RoleChoice, error) {
 	if policy == nil {
 		return protocol.RoleChoice{}, errors.New("model policy is missing")
 	}
@@ -46,14 +44,6 @@ func Resolve(policy *protocol.Policy, provider string, role protocol.Role, catal
 		return protocol.RoleChoice{}, nil
 	}
 	choice := policy.Choice(provider, protocol.ChatRole)
-	if refine != nil {
-		if refine.Model != nil {
-			choice.Model = refine.Model
-		}
-		if refine.Effort != "" {
-			choice.Effort = refine.Effort
-		}
-	}
 	if choice.Model == nil || choice.Model.ID == "" && choice.Model.Tier == "" && choice.Model.Family == "" {
 		choice.Model = nil
 		return choice, nil

@@ -453,8 +453,5 @@ func (w *way) hasChatStartup() bool {
 	if !w.isChatStartup() {
 		return false
 	}
-	if w.Job.Refine != nil {
-		return true
-	}
 	return w.Job.Policy != nil && w.Job.Policy.HasChoice(w.Job.Kind.ID, protocol.ChatRole)
 }

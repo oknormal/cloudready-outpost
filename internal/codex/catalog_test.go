@@ -30,12 +30,12 @@ func TestAmbiguousReleaseBlocksLatest(t *testing.T) {
 	hidden := model("gpt-6.13-codex")
 	hidden.Hidden = true
 	all = append(all, hidden)
-	c, err := agents.Resolve(p, "codex", protocol.ChatRole, catalogOf(all), nil)
+	c, err := agents.Resolve(p, "codex", protocol.ChatRole, catalogOf(all))
 	if err != nil || c.Model.ID != "gpt-6.10-codex" {
 		t.Fatalf("latest: %+v, %v", c, err)
 	}
 	all = append(all, model("gpt-6.12-codex-special"))
-	if _, err = agents.Resolve(p, "codex", protocol.ChatRole, catalogOf(all), nil); err == nil {
+	if _, err = agents.Resolve(p, "codex", protocol.ChatRole, catalogOf(all)); err == nil {
 		t.Fatal("unknown suffix must require a pin")
 	}
 }
@@ -64,14 +64,14 @@ func TestMajorNamesArePinOnly(t *testing.T) {
 		all := catalogOf([]availableModel{{ID: major, Model: major}, {ID: stable, Model: stable}})
 		model := &protocol.ModelChoice{Provider: "openai", Family: "gpt-" + suffix}
 		p := &protocol.Policy{Schema: 2, Providers: map[string]map[protocol.Role]protocol.RoleChoice{"codex": {protocol.ChatRole: {Model: model}}}}
-		if _, err := agents.Resolve(p, "codex", protocol.ChatRole, all[:1], nil); err == nil {
+		if _, err := agents.Resolve(p, "codex", protocol.ChatRole, all[:1]); err == nil {
 			t.Fatal("major-only catalog supplied Latest")
 		}
-		if got, err := agents.Resolve(p, "codex", protocol.ChatRole, all, nil); err != nil || got.Model.ID != stable {
+		if got, err := agents.Resolve(p, "codex", protocol.ChatRole, all); err != nil || got.Model.ID != stable {
 			t.Fatal(got, err)
 		}
 		model.ID = major
-		if got, err := agents.Resolve(p, "codex", protocol.ChatRole, all, nil); err != nil || got.Model.ID != major {
+		if got, err := agents.Resolve(p, "codex", protocol.ChatRole, all); err != nil || got.Model.ID != major {
 			t.Fatal(got, err)
 		}
 	}
