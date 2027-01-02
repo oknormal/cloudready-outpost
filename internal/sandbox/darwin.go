@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/oknormal/cloudready-outpost/internal/hold"
@@ -60,12 +61,15 @@ func (b *box) build() error {
 	}
 	denied := 0
 	if c.Own != nil {
+		login := guard(c.Own)
 		port, err := at(c.Own)
 		if err != nil {
 			return err
 		}
 		denied = port
-		b.env = append(b.env, proxy(port, "")...)
+		for _, e := range proxy(port, "") {
+			b.env = append(b.env, strings.Replace(e, "http://", "http://"+login, 1))
+		}
 	}
 	if c.Way != nil {
 		port, err := at(c.Way)

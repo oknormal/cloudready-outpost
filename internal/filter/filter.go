@@ -9,6 +9,7 @@ package filter
 
 import (
 	"context"
+	"crypto/subtle"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -93,6 +94,7 @@ func (r Refusal) ForAgent() string {
 // Filter is one way out. Make another one for whatever has a list of its own.
 type Filter struct {
 	config    Config
+	password  string // See Only
 	told      *told
 	plain     *httputil.ReverseProxy
 	dialer    net.Dialer
@@ -167,6 +169,14 @@ func ForAgent(allowed func(string) bool, needs []string, server string, refused 
 	return commands, own
 }
 
+// Only closes the filter to all who don't have this password, as any user. It is for one on a port that others find too. Call it before Serve.
+func (f *Filter) Only(password string) { f.password = password }
+
+func (f *Filter) knows(r *http.Request) bool {
+	_, password, _ := (&http.Request{Header: http.Header{"Authorization": r.Header["Proxy-Authorization"]}}).BasicAuth()
+	return f.password == "" || subtle.ConstantTimeCompare([]byte(password), []byte(f.password)) == 1
+}
+
 // Serve answers on a listener until that is closed. Then all of its connections end.
 func (f *Filter) Serve(l net.Listener) error {
 	defer f.Close()
@@ -184,6 +194,11 @@ func (f *Filter) server(h http.Handler) *http.Server {
 }
 
 func (f *Filter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !f.knows(r) {
+		w.Header().Set("Proxy-Authenticate", `Basic realm="Outpost"`)
+		http.Error(w, "Outpost: this way to the internet is only for an agent itself", http.StatusProxyAuthRequired)
+		return
+	}
 	select {
 	case f.places <- struct{}{}:
 		defer func() { <-f.places }()

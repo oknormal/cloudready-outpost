@@ -277,6 +277,40 @@ func TestWebsites(t *testing.T) {
 	}
 }
 
+func TestPassword(t *testing.T) {
+	page := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "page", r.Header.Get("Proxy-Authorization"))
+	})
+	plain, secure := httptest.NewServer(page), httptest.NewTLSServer(page)
+	defer plain.Close()
+	defer secure.Close()
+	s := set(t, Config{Allowed: certified})
+	s.at("80", plain.Listener.Addr())
+	s.at("443", secure.Listener.Addr())
+	s.filter.Only("right")
+	proxy := httptest.NewServer(s.filter)
+	defer proxy.Close()
+	s.proxy = proxy.Listener.Addr().String()
+	for _, try := range []struct {
+		who *url.Userinfo
+		ok  bool
+	}{{url.UserPassword("outpost", "right"), true}, {url.UserPassword("outpost", "wrong"), false}, {url.User("right"), false}, {nil, false}} {
+		c := s.client(secure.Client())
+		c.Transport.(*http.Transport).Proxy = http.ProxyURL(&url.URL{Scheme: "http", User: try.who, Host: s.proxy})
+		for _, address := range []string{"http://good.example/", "https://example.com/"} {
+			if got := read(c, address); try.ok && got != "200 OK page" || !try.ok && !strings.Contains(got, "Proxy Authentication Required") {
+				t.Errorf("%v gets for %s: %s", try.who, address, got)
+			}
+		}
+	}
+	if got := s.talk("GET / HTTP/1.0\r\n\r\n"); !strings.HasPrefix(got, "407") {
+		t.Error("without anything:", got)
+	}
+	if len(s.refused) > 0 {
+		t.Error("the person is told of", s.refused)
+	}
+}
+
 func TestRefused(t *testing.T) {
 	var arrived atomic.Int32
 	evil := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { arrived.Add(1) }))

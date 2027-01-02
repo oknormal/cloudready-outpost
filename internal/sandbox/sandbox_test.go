@@ -1,6 +1,9 @@
 package sandbox
 
 import (
+	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -8,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/filter"
 )
 
 // These look at the text of the profile, on every system. TestCommandsOnAMac uses it.
@@ -70,6 +76,33 @@ func TestSeatbeltProfile(t *testing.T) {
 	}
 	if strings.Contains(never, "mDNSResponder") {
 		t.Error("names can be looked up, which is a way out")
+	}
+}
+
+// On a Mac, every program finds the filter of an agent.
+func TestFilterOfTheAgentAsksForAPassword(t *testing.T) {
+	_, own := filter.ForAgent(func(string) bool { return false }, nil, "", nil)
+	login := guard(own)
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	go own.Serve(l)
+	for who, want := range map[string]int{login: 403, "": 407, "outpost:x@": 407, "outpost@": 407} {
+		through, err := url.Parse("http://" + who + l.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(through)}, Timeout: 10 * time.Second}
+		res, err := c.Get("http://website.example/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("%q gets %s and not %d", who, res.Status, want)
+		}
 	}
 }
 

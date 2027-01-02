@@ -137,6 +137,21 @@ type seatbelt struct {
 	denied      int // A port of this computer, or 0
 }
 
+// A port of a Mac is open to every program, also to the commands of other agents. So the filter of an agent itself asks for a password there. Only the
+// variables of the agent have it: commands don't get those, and can't read them elsewhere.
+type guarded interface{ Only(password string) }
+
+// guard gives what comes before the address of a filter for who may use it. Call it before the filter is open.
+func guard(w Way) (login string) {
+	f, ok := w.(guarded)
+	if !ok { // Such as in the box of Lend, where it is the filter for commands
+		return ""
+	}
+	password := newName()
+	f.Only(password)
+	return "outpost:" + password + "@"
+}
+
 // keep closes names in folders, for writing. It doesn't matter whether something is there already.
 type keep struct {
 	// Names, and all that begins with one, also after a dot. Git writes to "config.lock" and renames that to "config", and other programs do the
