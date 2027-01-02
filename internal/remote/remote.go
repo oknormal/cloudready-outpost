@@ -26,6 +26,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -766,7 +767,7 @@ func (r *Remotes) PullRequest(ctx context.Context, path, name, branch, base, tit
 	if strings.TrimSpace(title) == "" {
 		return nil, errors.New("it needs a title")
 	}
-	repository, err := onHub(a.push)
+	repository, err := r.onHub(ctx, a.push)
 	if err != nil {
 		return nil, err
 	}
@@ -811,7 +812,7 @@ func (r *Remotes) Merge(ctx context.Context, path, name string, number int, how 
 	if number < 1 || !slices.Contains([]string{"merge", "squash", "rebase"}, how) {
 		return nil, errors.New("give the number of a pull request, and merge, squash or rebase")
 	}
-	repository, err := onHub(a.push)
+	repository, err := r.onHub(ctx, a.push)
 	if err != nil {
 		return nil, err
 	}
@@ -855,20 +856,66 @@ func (r *Remotes) pull(ctx context.Context, repository string, number int) (is p
 	return is, nil
 }
 
-// onHub is a repository as gh wants it: host/owner/name.
-func onHub(address string) (string, error) {
-	host, path := "", ""
+// onHub is a repository as gh wants it: host/owner/name. What the person has set for git and ssh can have another name for the server, or for all of it.
+//
+// gh sends the token for GitHub Enterprise to any host that it is given, and an agent can have chosen this one. So only those count that the person uses it for.
+func (r *Remotes) onHub(ctx context.Context, address string) (string, error) {
+	other := errors.New("this only works for a repository on GitHub, or on a server of GitHub Enterprise that its program \"gh\" is logged in to. " +
+		"For others, give the person the link that the push gave")
+	if to, err := r.git(ctx, "", "ls-remote", "--get-url", "--", address); err == nil { // connects to nothing
+		address = strings.TrimSpace(to)
+	}
+	host, path, overSSH := "", "", true
 	if u, err := url.Parse(address); err == nil && strings.Contains(address, "://") {
-		host, path = u.Hostname(), u.Path
+		host, path, overSSH = u.Hostname(), u.Path, u.Scheme == "ssh"
 	} else if before, after, ok := strings.Cut(address, ":"); ok {
 		host, path = before[strings.LastIndex(before, "@")+1:], after
 	}
 	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
 	owner, name, ok := strings.Cut(path, "/")
 	if !ok || !nameForm.MatchString(owner) || !regexp.MustCompile(`^[\w.-]+$`).MatchString(name) || !nameForm.MatchString(host) {
-		return "", errors.New("this only works for a repository on GitHub. For others, give the person the link that the push gave")
+		return "", other
+	}
+	if ssh := find("ssh"); overSSH && ssh != "" {
+		ctx, done := context.WithTimeout(ctx, longest)
+		defer done()
+		said, _, _ := r.run(ctx, ssh, []string{"-G", "--", host}) // only says what is set for it
+		for line := range strings.Lines(said) {
+			if to, is := strings.CutPrefix(strings.TrimSpace(line), "hostname "); is && nameForm.MatchString(to) {
+				host = to
+			}
+		}
+	}
+	host = strings.ToLower(host)
+	if host == "ssh.github.com" || host == "www.github.com" {
+		host = "github.com"
+	}
+	if host != "github.com" && !strings.HasSuffix(host, ".ghe.com") && !slices.Contains(hosts(), host) {
+		return "", other
 	}
 	return host + "/" + owner + "/" + name, nil
+}
+
+// hosts are those that the person uses gh for. gh can't be asked: it says yes to all when there is a token for GitHub Enterprise.
+func hosts() []string {
+	all := []string{strings.ToLower(os.Getenv("GH_HOST"))}
+	folder := os.Getenv("GH_CONFIG_DIR")
+	if config := os.Getenv("XDG_CONFIG_HOME"); folder == "" && config != "" {
+		folder = filepath.Join(config, "gh")
+	}
+	if data := os.Getenv("AppData"); folder == "" && runtime.GOOS == "windows" && data != "" {
+		folder = filepath.Join(data, "GitHub CLI")
+	}
+	if home, err := os.UserHomeDir(); folder == "" && err == nil {
+		folder = filepath.Join(home, ".config", "gh")
+	}
+	text, _ := os.ReadFile(filepath.Join(folder, "hosts.yml"))
+	for line := range strings.Lines(string(text)) { // those at the top level
+		if name, _, is := strings.Cut(strings.Trim(line, "\"'\r\n"), ":"); is && nameForm.MatchString(strings.Trim(name, "\"'")) {
+			all = append(all, strings.ToLower(strings.Trim(name, "\"'")))
+		}
+	}
+	return all
 }
 
 // ---- Running git
