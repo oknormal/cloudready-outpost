@@ -227,7 +227,7 @@ type press struct {
 // New needs all fields that others can see, but Now.
 func New(u Updater) *Updater {
 	if u.Now == nil {
-		u.Now = time.Now
+		u.Now = func() time.Time { return time.Now().Round(0) } // Round takes away the clock that stands still while the computer sleeps
 	}
 	u.pressed, u.got, u.answered = make(chan press, 4), make(chan got, 1), make(chan func(), 1)
 	u.progress = make(chan Progress, 1)
@@ -358,6 +358,9 @@ func (u *Updater) step(ctx context.Context) {
 	}
 	may, said := u.Host.May()
 	r := &u.record
+	if r.Next.After(now.Add(u.Times.Look + u.Times.Spread)) { // the clock was wrong, and was set back
+		r.Next = now
+	}
 	byHand := len(u.waiting) > 0
 	if byHand && !u.now { // while it updates, there is nothing to look for
 		u.look(ctx, now, true)

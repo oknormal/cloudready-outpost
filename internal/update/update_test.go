@@ -296,6 +296,26 @@ func TestItCannotBeChecked(t *testing.T) {
 	})
 }
 
+// A computer that sleeps for most of the day looks as often as others, and so does one whose clock was wrong.
+func TestTheClock(t *testing.T) {
+	if now := New(Updater{}).Now(); strings.Contains(now.String(), "m=") {
+		t.Error("it goes by the clock that stands still while the computer sleeps:", now)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		h, off := &host{may: "on"}, 1000*day
+		w := start(t, h, func(w *world) {
+			w.latest = func() (string, error) { return "", nil }
+			w.Updater.Now = func() time.Time { return time.Now().Round(0).Add(with(h, func() time.Duration { return off })) }
+		})
+		w.pass(time.Hour)
+		h.set(func() { off = 0 })
+		w.pass(time.Hour)
+		if w.looks != 2 {
+			t.Errorf("looked %d times", w.looks)
+		}
+	})
+}
+
 func TestALostDownload(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := start(t, &host{may: "on"}, func(w *world) { w.get = func() error { return errors.New("connection reset by peer") } })
