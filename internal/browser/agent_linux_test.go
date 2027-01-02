@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -414,6 +415,96 @@ func TestWhoCanConnect(t *testing.T) {
 	b.End()
 	if _, _, err := b.Open(t.Context()); err == nil {
 		t.Error("it opened after the agent ended")
+	}
+}
+
+// What the person copied or selected in another program is for a page only once they paste it themselves.
+func TestAnAgentCantPaste(t *testing.T) {
+	xclip, err := exec.LookPath("xclip")
+	if err != nil {
+		t.Skip("xclip is needed, as another program of the screen")
+	}
+	var screen []string
+	b, s := forAgent(t, true, func(a *AgentConfig) { screen = a.Screen() }), &site{}
+	port := serve(t, s, http.HandlerFunc(shopping))
+	b.Attach(s)
+	for _, which := range []string{"clipboard", "primary"} {
+		x := exec.Command(xclip, "-quiet", "-selection", which)
+		x.Env, x.Stdin = screen, strings.NewReader("COPIED")
+		if err := x.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer x.Wait()
+		defer x.Process.Kill()
+	}
+	time.Sleep(time.Second)
+	c := connect(t, b.open(t)+"/devtools/browser")
+	p := c.page()
+	c.visit(p, address(port))
+	field := "document.body.innerHTML = '<textarea></textarea>'; document.querySelector('textarea').focus(); 'ready'"
+	value := "document.querySelector('textarea').value"
+	type press struct {
+		method string
+		params map[string]any
+	}
+	key := func(modifiers, code int, commands ...string) press {
+		params := map[string]any{"type": "rawKeyDown", "modifiers": modifiers, "windowsVirtualKeyCode": code}
+		if len(commands) > 0 {
+			params["commands"] = commands
+		}
+		return press{"Input.dispatchKeyEvent", params}
+	}
+	button := func(kind string) press {
+		return press{"Input.dispatchMouseEvent", map[string]any{"type": kind, "x": 30, "y": 20, "button": "middle", "clickCount": 1}}
+	}
+	ways := []press{key(2, 86), key(10, 86), key(8, 45), key(0, 65, "paste"), key(0, 65, "PasteAndMatchStyle"), button("mousePressed"), button("mouseReleased")}
+	for _, w := range ways {
+		c.run(p, field)
+		if _, wrong := c.ask(p, w.method, w.params); !strings.Contains(wrong, "Input.insertText") {
+			t.Errorf("%v: %q", w, wrong)
+		}
+	}
+	time.Sleep(time.Second)
+	if got := c.run(p, value); got != "" {
+		t.Error("the agent reads", got)
+	}
+	// The same keys without the rules, as when the person presses them: there is something to read
+	var all struct {
+		Pages []struct {
+			ID   string `json:"targetId"`
+			Type string `json:"type"`
+		} `json:"targetInfos"`
+	}
+	var at struct {
+		Session string `json:"sessionId"`
+	}
+	if err := b.tools.call("", "Target.getTargets", nil, &all); err != nil {
+		t.Fatal(err)
+	}
+	for _, page := range all.Pages {
+		if page.Type == "page" {
+			if err := b.tools.call("", "Target.attachToTarget", map[string]any{"targetId": page.ID, "flatten": true}, &at); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	c.run(p, field)
+	for _, kind := range []string{"rawKeyDown", "keyUp"} {
+		if err := b.tools.call(at.Session, "Input.dispatchKeyEvent", map[string]any{"type": kind, "modifiers": 2, "windowsVirtualKeyCode": 86, "nativeVirtualKeyCode": 86, "key": "v", "code": "KeyV"}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for end := time.Now().Add(10 * time.Second); c.run(p, value) != "COPIED"; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("nothing was copied, so this proves nothing")
+		}
+	}
+	// Text comes in as an agent should do it
+	c.run(p, field)
+	c.must(p, "Input.insertText", map[string]any{"text": "typed"})
+	if got := c.run(p, value); got != "typed" {
+		t.Error("typed text:", got)
 	}
 }
 

@@ -91,6 +91,14 @@ func permit(method string, params jsontext.Value, kindOf func(target string) str
 			return nil, errors.New("Outpost doesn't let agents send a request with " + strings.ToUpper(m))
 		}
 		return params, nil
+	case "Input.dispatchKeyEvent", "Input.dispatchMouseEvent", "Input.emulateTouchFromMouseEvent":
+		if p, err := pastes(params); err != nil {
+			return nil, err
+		} else if p {
+			return nil, errors.New("Outpost doesn't let agents paste with keys, commands or the middle button, because that reads what the person copied elsewhere." +
+				" Enter text with Input.insertText, and open a link in a new tab with Target.createTarget")
+		}
+		return params, nil
 	default:
 		if domain != "Target" && method != "Browser.getWindowForTarget" {
 			return params, nil // as it is, which can be large
@@ -148,6 +156,25 @@ func permit(method string, params jsontext.Value, kindOf func(target string) str
 		}
 	}
 	return json.Marshal(f, json.Deterministic(true))
+}
+
+// pastes says whether a key or a button makes the browser paste. That reads the clipboard of the whole screen, or what is selected in any program, and the
+// setting for the clipboard in policies doesn't count for it. Chrome goes by the number of a key, not by its name.
+func pastes(params jsontext.Value) (bool, error) {
+	const v, insert = 86, 45
+	const control, meta, shift = 2, 4, 8
+	var p struct {
+		Button    string   `json:"button"`
+		Commands  []string `json:"commands"`
+		Key       float64  `json:"windowsVirtualKeyCode"`
+		Modifiers float64  `json:"modifiers"`
+	}
+	if len(params) > 0 && json.Unmarshal(params, &p) != nil {
+		return false, errors.New("Outpost doesn't understand the parameters")
+	}
+	with := int(p.Modifiers)
+	return p.Button == "middle" || p.Key == v && with&(control|meta) != 0 || p.Key == insert && with&shift != 0 ||
+		slices.ContainsFunc(p.Commands, func(c string) bool { return strings.Contains(strings.ToLower(c), "paste") }), nil
 }
 
 // harmless is for clients that say what is so anyway.
