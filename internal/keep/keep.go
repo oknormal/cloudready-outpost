@@ -42,7 +42,7 @@ type Keeper struct {
 	Rests time.Duration
 	// Mine is for tests, which can't make something that belongs to someone else. It says whether a folder belongs to the person.
 	Mine func(string) bool
-	// Waiting is for tests: how long a call of AskAgent takes at most.
+	// Waiting is for tests: how long a call of AskAgent or ProposeSettings takes at most.
 	Waiting time.Duration
 	// Memory holds agents to their limits. Without it there are none.
 	Memory *memory.Guard

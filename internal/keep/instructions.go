@@ -82,6 +82,9 @@ func around(say func(string, ...any), job agents.Job, found repositories.Found, 
 	p := job.Settings.Permissions
 	own, commands, here := listens(job), p.Commands != protocol.Never, place(job)
 	anywhere := job.Anywhere()
+	if agents.SeesSettings(job.By, job.Helps, job.Kind.Way) {
+		say("- Only the person changes the settings of Outpost. When they ask about them or want another one, use %s and %s of %s, and never a command or a file.", LookAtSettings, ProposeSettings, Own)
+	}
 	list, more := listed(found)
 	alone := len(list) == 0 || len(list) == 1 && list[0] == job.Folder // the folder is the project
 	if anywhere {

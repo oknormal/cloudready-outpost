@@ -137,6 +137,18 @@ func (a *Agent) AllowTool(ctx context.Context, name string, input jsontext.Value
 		}
 		return Verdict{Allow: true} // calling it only asks: the person is asked each time, whatever the settings are
 	}
+	if name == LookAtSettings && a.seesSettings() {
+		if err := nothing(input); err != nil {
+			return No("%v", err)
+		}
+		return Verdict{Allow: true} // it only looks
+	}
+	if name == ProposeSettings && a.seesSettings() {
+		if _, err := a.wantedSetting(input); err != nil {
+			return No("%v", err)
+		}
+		return Verdict{Allow: true} // it is a question already
+	}
 	if isBrowserTool(name) {
 		if err := a.wantedBrowser(input); err != nil {
 			return No("%v", err)
@@ -178,6 +190,12 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 	}
 	if name == memory.Tool {
 		return a.moreMemory(ctx, input)
+	}
+	if name == LookAtSettings && a.seesSettings() { // for all others there is no such tool
+		return a.settings(input)
+	}
+	if name == ProposeSettings && a.seesSettings() {
+		return a.propose(ctx, input)
 	}
 	if isBrowserTool(name) {
 		return a.browse(ctx, name, input)
@@ -270,6 +288,9 @@ func (a *Agent) offered() []tool {
 	}
 	if a.asksForMemory() != nil {
 		list = append(list, memoryTool)
+	}
+	if a.seesSettings() {
+		list = append(list, settingsTool, proposeTool)
 	}
 	return list
 }

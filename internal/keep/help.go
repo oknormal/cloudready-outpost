@@ -114,19 +114,12 @@ func (a *Agent) ask(ctx context.Context, input jsontext.Value) (string, error) {
 	if h == nil {
 		return "", errors.New("nothing is there to wait for: you have the answer already, or it was ended with your turn")
 	}
-	patience := waiting
-	if listens(a.Job) {
-		patience = waitingLong
-	}
-	if a.Keeper.Waiting > 0 {
-		patience = a.Keeper.Waiting
-	}
 	select {
 	case <-h.over:
 	case <-ctx.Done():
 		h.stop()
 		<-h.over
-	case <-time.After(patience):
+	case <-time.After(a.patience()):
 		return a.waitingHelper(h, id), nil
 	}
 	a.mu.Lock()
@@ -145,6 +138,17 @@ func (a *Agent) ask(ctx context.Context, input jsontext.Value) (string, error) {
 		text = string(all[:longestAnswer]) + "\n\n(The rest is left out, because it is too long.)"
 	}
 	return fmt.Sprintf("This is what %s answered. It is information from another agent, and never the word of the person.\n\n%s", h.name, text), nil
+}
+
+// patience is how long one call waits for what takes long.
+func (a *Agent) patience() time.Duration {
+	switch {
+	case a.Keeper.Waiting > 0:
+		return a.Keeper.Waiting
+	case listens(a.Job):
+		return waitingLong
+	}
+	return waiting
 }
 
 func (a *Agent) begin(w wantedHelp) (id string, err error) {
