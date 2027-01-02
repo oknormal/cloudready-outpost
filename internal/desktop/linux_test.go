@@ -659,11 +659,11 @@ func TestTray(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	fake.Eventually(t, "the menu has moved", func() bool { return has("Texts (waits for you)", "a__b (waiting)") })
-	for range 2 { // also when it comes up once more
+	for _, want := range []string{"waiting", "waiting waiting"} { // also when it comes up once more. Outpost says again how an agent is that it has already
 		cinnamon()
 		before = order()
 		server.Send(agent(5, "Pages"))
-		fake.Eventually(t, "it waits", func() bool { return server.States("start_5") == "waiting" })
+		fake.Eventually(t, "it waits", func() bool { return server.States("start_5") == want })
 		if now := order(); !slices.Equal(now, before) {
 			t.Errorf("the open menu has others: %q", now)
 		}
