@@ -39,7 +39,7 @@ func (a *Agent) deploymentRelay() []string {
 		a.Host.Log("The deployment ref relay couldn't clear its socket: %v", err)
 		return deployRelayEnv(self, "")
 	}
-	stop, err := bridge.Serve(context.Background(), socket, a.serveDeploy)
+	stop, err := bridge.Serve(context.Background(), socket, bridge.Relay, a.serveDeploy)
 	if err != nil {
 		a.Host.Log("The deployment ref relay couldn't start: %v", err)
 		return deployRelayEnv(self, "")

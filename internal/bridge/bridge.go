@@ -57,22 +57,41 @@ func pass(socket string) error {
 // longest is the longest line of an agent, such as one with a picture in it.
 const longest = 64 << 20
 
+// large is a line of which there is only one at a time for each socket, with its request.
+const large = 256 << 10
+
+// Most is what an agent can have at one socket. All of it is in the memory of Outpost, which is one program for all agents, before anything is looked at.
+type Most struct {
+	Line int // how long a line can be
+	Open int // how many connections there are at once, and how many requests in all of them together. What is more waits
+}
+
+var (
+	Tools = Most{Line: longest, Open: 64}
+	Relay = Most{Line: 64 << 10, Open: 8} // each command asks for one thing, on a connection of its own
+)
+
 // Serve answers at a socket until the function that it gives is called, which waits until nothing runs any more. `answer` gets each request, several at a time,
 // and its ctx ends when the agent takes the request back or goes away.
-func Serve(ctx context.Context, socket string, answer func(ctx context.Context, message jsontext.Value) any) (end func(), err error) {
+func Serve(ctx context.Context, socket string, most Most, answer func(ctx context.Context, message jsontext.Value) any) (end func(), err error) {
 	l, err := listen(socket)
 	if err != nil {
 		return nil, err
 	}
 	ctx, over := context.WithCancel(ctx)
+	s := server{most: most, answer: answer, open: make(places, most.Open), large: make(places, 1)}
+	connections := make(places, most.Open)
 	var working sync.WaitGroup
 	working.Go(func() {
-		for {
+		for connections.take(ctx) == nil {
 			c, err := l.Accept()
 			if err != nil {
 				return
 			}
-			working.Go(func() { serve(ctx, c, answer) })
+			working.Go(func() {
+				defer connections.leave()
+				s.serve(ctx, c)
+			})
 		}
 	})
 	return func() {
@@ -82,7 +101,49 @@ func Serve(ctx context.Context, socket string, answer func(ctx context.Context, 
 	}, nil
 }
 
-func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontext.Value) any) {
+// places are as many as it can hold. Who takes one has to leave it.
+type places chan struct{}
+
+func (p places) take(ctx context.Context) error {
+	select {
+	case p <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (p places) leave() { <-p }
+
+type server struct {
+	most        Most
+	answer      func(context.Context, jsontext.Value) any
+	open, large places
+}
+
+// line reads the next one. `leave` has to be called once the line isn't needed any more, also when it couldn't be read.
+func (s server) line(ctx context.Context, r *bufio.Reader) (line []byte, leave func(), err error) {
+	has := false
+	line, err = read(r, func(size int) error {
+		if size > s.most.Line {
+			return errTooLong
+		}
+		if size > large && !has {
+			if err := s.large.take(ctx); err != nil {
+				return err
+			}
+			has = true
+		}
+		return nil
+	})
+	return line, func() {
+		if has {
+			s.large.leave()
+		}
+	}, err
+}
+
+func (s server) serve(ctx context.Context, c net.Conn) {
 	ctx, over := context.WithCancel(ctx)
 	defer context.AfterFunc(ctx, func() { c.Close() })()
 	var working sync.WaitGroup
@@ -92,8 +153,9 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 	open := map[string]context.CancelFunc{}
 	r := bufio.NewReaderSize(c, 1<<16)
 	for {
-		line, err := Line(r)
+		line, leave, err := s.line(ctx, r)
 		if err != nil {
+			leave()
 			return
 		}
 		var m struct {
@@ -107,6 +169,7 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 			} `json:"params"`
 		}
 		if line, err = loose.Unmarshal(line, &m); err != nil || m.Method == "" {
+			leave()
 			continue
 		}
 		if len(m.ID) == 0 {
@@ -117,7 +180,12 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 				}
 				mu.Unlock()
 			}
+			leave()
 			continue
+		}
+		if s.open.take(ctx) != nil {
+			leave()
+			return
 		}
 		one, stop := context.WithCancel(ctx)
 		id := string(m.ID)
@@ -125,6 +193,8 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 		open[id] = stop
 		mu.Unlock()
 		working.Go(func() {
+			defer s.open.leave()
+			defer leave()
 			if token := m.Params.Meta.Progress; len(token) > 0 && token.Kind() != 'n' {
 				working.Go(func() {
 					progress(one, token, func(line []byte) {
@@ -136,7 +206,7 @@ func serve(ctx context.Context, c net.Conn, answer func(context.Context, jsontex
 					})
 				})
 			}
-			data, err := loose.Marshal(answer(one, line))
+			data, err := loose.Marshal(s.answer(one, line))
 			mu.Lock()
 			defer mu.Unlock()
 			// Stop progress before a waiting writer can send another notification.
@@ -168,20 +238,32 @@ func progress(ctx context.Context, token jsontext.Value, write func([]byte)) {
 	}
 }
 
+var errTooLong = errors.New("a line is too long")
+
 // Line reads one line, and fails when that is too long.
 func Line(r *bufio.Reader) ([]byte, error) {
+	return read(r, func(size int) error {
+		if size > longest {
+			return errTooLong
+		}
+		return nil
+	})
+}
+
+// read reads one line, and asks with each part of it whether it can have that size.
+func read(r *bufio.Reader, can func(size int) error) ([]byte, error) {
 	var line []byte
 	for {
 		part, err := r.ReadSlice('\n')
+		if err := can(len(line) + len(part)); err != nil {
+			return nil, err
+		}
 		line = append(line, part...)
 		if err == nil {
 			return line, nil
 		}
 		if !errors.Is(err, bufio.ErrBufferFull) {
 			return nil, err
-		}
-		if len(line) > longest {
-			return nil, errors.New("a line is too long")
 		}
 	}
 }

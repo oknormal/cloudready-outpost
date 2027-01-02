@@ -411,7 +411,7 @@ func (s *Session) start(ctx context.Context, work string, argv []string, with ke
 		}
 		socket := filepath.Join(own, name)
 		os.Remove(socket) // from before a crash, where the folder stays
-		close, err := bridge.Serve(ctx, socket, serve)
+		close, err := bridge.Serve(ctx, socket, bridge.Tools, serve)
 		if err != nil {
 			return nil, nil, fmt.Errorf("the tools of the agent can't be offered: %w", err)
 		}
