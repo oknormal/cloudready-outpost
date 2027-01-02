@@ -46,6 +46,9 @@ func (r *Remotes) copied(ctx context.Context, f *repository) (string, error) {
 		init := []string{"init", "--quiet", "--bare", "--template=", "--object-format=" + f.format}
 		if tables {
 			init = append(init, "--ref-format=reftable")
+		} else {
+			// What is usual for new ones can be another format. git before 2.45 knows only files, and doesn't know --ref-format
+			init = append([]string{"-c", "init.defaultRefFormat=files", "-c", "init.defaultRefStorageFormat=files"}, init...)
 		}
 		if _, err := r.git(ctx, "", append(init, to)...); err != nil {
 			os.RemoveAll(to)

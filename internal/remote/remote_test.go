@@ -479,6 +479,16 @@ func TestPackedRepository(t *testing.T) {
 	}
 }
 
+// The person can have another format for new repositories than this one has, and some day git itself.
+func TestAnotherFormatForNewRepositories(t *testing.T) {
+	r := set(t, nil)
+	hub.Git(t, r.folder, "config", "--global", "init.defaultRefFormat", "reftable")
+	hub.Git(t, r.folder, "config", "--global", "init.defaultRefStorageFormat", "reftable")
+	if _, err := r.push("feature", false); err != nil || r.hub.Has() != "feature:third main:first" {
+		t.Error(err, r.hub.Has()) // says nothing with git before 2.45
+	}
+}
+
 func TestTheFirstBranchOfARemote(t *testing.T) {
 	r := set(t, nil)
 	hub.Git(t, r.hub.Folder+"/shop.git", "symbolic-ref", "HEAD", "refs/heads/trunk") // which isn't there yet
