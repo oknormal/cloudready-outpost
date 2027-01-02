@@ -390,7 +390,7 @@ func (u *Updater) step(ctx context.Context) {
 		u.install(ctx, now, may)
 	}
 	if !u.ended {
-		u.ask(ctx, now, may, said)
+		u.ask(ctx, now, said)
 		u.Host.Show(u.state(now))
 	}
 	if byHand {
@@ -661,7 +661,7 @@ func (u *Updater) state(now time.Time) State {
 }
 
 // ask puts what is due to the person: what they pressed first, then whether it may update itself, and after some days whether to update now.
-func (u *Updater) ask(ctx context.Context, now time.Time, may, said bool) {
+func (u *Updater) ask(ctx context.Context, now time.Time, said bool) {
 	r := &u.record
 	if u.asking {
 		return
