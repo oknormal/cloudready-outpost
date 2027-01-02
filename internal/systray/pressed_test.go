@@ -33,35 +33,40 @@ func TestSetOnPressed(t *testing.T) {
 	if err != nil {
 		t.Skip("dbus-daemon isn't installed, and this test needs a bus of its own")
 	}
-	command := exec.Command(program, "--session", "--nofork", "--print-address", "--address=unix:path="+filepath.Join(t.TempDir(), "bus"))
-	out, err := command.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := command.Start(); err != nil {
-		t.Skipf("dbus-daemon doesn't start here: %v", err)
-	}
-	defer func() { command.Process.Kill(); command.Wait() }()
-	address, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil {
-		t.Skipf("dbus-daemon doesn't start here: %v", err)
-	}
-	t.Setenv("DBUS_SESSION_BUS_ADDRESS", strings.TrimSpace(address))
-	c, err := dbus.ConnectSessionBus()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
 	const watcher, item = "org.kde.StatusNotifierWatcher", "org.kde.StatusNotifierItem"
 	came := make(icons, 100)
-	if err := c.Export(came, "/StatusNotifierWatcher", watcher); err != nil {
-		t.Fatal(err)
+	address := "unix:path=" + filepath.Join(t.TempDir(), "bus")
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", address)
+	var c *dbus.Conn
+	bus := func() (end func()) { // with a tray
+		command := exec.Command(program, "--session", "--nofork", "--print-address", "--address="+address)
+		out, err := command.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := command.Start(); err != nil {
+			t.Skipf("dbus-daemon doesn't start here: %v", err)
+		}
+		end = sync.OnceFunc(func() { command.Process.Kill(); command.Wait() })
+		t.Cleanup(end)
+		if _, err := bufio.NewReader(out).ReadString('\n'); err != nil {
+			t.Skipf("dbus-daemon doesn't start here: %v", err)
+		}
+		if c, err = dbus.ConnectSessionBus(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		if err := c.Export(came, "/StatusNotifierWatcher", watcher); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.RequestName(watcher, dbus.NameFlagDoNotQueue); err != nil {
+			t.Fatal(err)
+		}
+		return end
 	}
-	if _, err := c.RequestName(watcher, dbus.NameFlagDoNotQueue); err != nil {
-		t.Fatal(err)
-	}
+	end := bus()
 
-	iconWasThere = true
+	iconWasThere, noBus = true, 50*time.Millisecond
 	ready, gone := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(gone)
@@ -147,6 +152,16 @@ func TestSetOnPressed(t *testing.T) {
 		<-came
 	}
 	next(menuItemPath, menuPath, true)
+
+	// The bus is started anew
+	end()
+	time.Sleep(200 * time.Millisecond) // it tried while there was none
+	bus()
+	next(menuItemPath, menuPath, true)
+	time.Sleep(200 * time.Millisecond)
+	if len(came) > 0 {
+		t.Error("the icon is there twice")
+	}
 	Quit()
 	select {
 	case <-gone:

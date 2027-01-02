@@ -15,6 +15,7 @@ import (
 	"log"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/introspect"
@@ -372,7 +373,8 @@ func stayRegistered(conn *dbus.Conn, path dbus.ObjectPath) {
 		select {
 		case sig := <-sc:
 			if sig == nil {
-				return // We get a nil signal when closing the window.
+				comesBack(conn) // We get a nil signal when closing the window.
+				return
 			} else if len(sig.Body) < 3 {
 				return // malformed signal?
 			}
@@ -382,6 +384,33 @@ func stayRegistered(conn *dbus.Conn, path dbus.ObjectPath) {
 				register(conn, path)
 			}
 		case <-quitChan:
+			return
+		}
+	}
+}
+
+// noBus is how long it waits before it connects again.
+var noBus = 10 * time.Second
+
+// comesBack connects again when the session bus ended, which can be started anew at the same address. setPressed connects by itself: then there is another
+// connection already, or none when the bus was away just then.
+func comesBack(conn *dbus.Conn) {
+	for wait := noBus; ; wait = min(2*wait, 60*noBus) {
+		select {
+		case <-quitChan:
+			return
+		case <-time.After(wait):
+		}
+		connecting.Lock()
+		instance.lock.Lock()
+		now := instance.conn
+		instance.lock.Unlock()
+		if now == nil || now == conn {
+			opened(false) // its menu went with it
+			connect()
+		}
+		connecting.Unlock()
+		if now != nil && now != conn {
 			return
 		}
 	}

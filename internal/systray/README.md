@@ -11,7 +11,7 @@ What was changed:
 | `systray_unix.go` | The path on D-Bus is below `/org/ayatana/NotificationItem/`. Otherwise a left click does nothing on Cinnamon |
 | | The colours of half transparent pixels |
 | | The icon isn't changed while it is being sent |
-| | A desktop that goes away doesn't end the program |
+| | A desktop that goes away doesn't end the program, and the icon comes back when D-Bus does |
 | | It listens for a tray before it looks for one, so that none is missed that comes at that moment |
 | | `SetOnPressed`: a click passes on its place instead of opening the menu. The icon then has the path `/StatusNotifierItem` and no menu, because Cinnamon doesn't pass on a click below the other path |
 | | `SetOnActivated` is that for GNOME, where the icon keeps its menu and a double click is passed on. The icon comes anew then, because the extension of GNOME only tries once whether an icon takes a double click |
