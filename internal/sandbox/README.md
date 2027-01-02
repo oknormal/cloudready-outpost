@@ -47,7 +47,7 @@ On Linux, single files in the folder of a project, such as `.mcp.json` and the `
 
 ## A login for one command
 
-`Config.Open` and `Config.Once` are for what the person opened before the agent started. `Box.Lend` opens a login later, for one command, and nothing else of the agent gets it. The agent gets a text to run in place of the command, which counts once and for one minute. Where the command would start, a new sandbox is made instead:
+`Config.Open` and `Config.Once` are for what the person opened before the agent started. On Linux, `Box.Once` works as `Box.Lend` does, so that the agent itself can't read the login either. Only the folder is another one: the command starts where the agent starts it, such as after a `cd`, and that has to be in the folder of the agent. `Box.Lend` opens a login later, for one command, and nothing else of the agent gets it. The agent gets a text to run in place of the command, which counts once and for one minute. Where the command would start, a new sandbox is made instead:
 
 | | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -75,7 +75,7 @@ With `Config.Docker`, commands on Linux have a `docker` of their own. The socket
 - A small server is between the commands and the daemon. It refuses a push by a command that wasn't recognized as a deploy, whatever the client is called. A container with all rights can pass it, and so can any program that speaks to a registry by itself. Without a login, neither gets far.
 - A login from `docker login` ends with the command that it is in. It is never in a container or an image.
 - Images are saved for the next agent of the product in one file. Commands of the agent can change that file, so a command with a login trusts what the agent built, as it trusts the code in the folder.
-- A command of `Box.Lend` has a daemon of its own, with the images that were saved last. It saves none.
+- A command of `Box.Lend` or `Box.Once` has a daemon of its own, with the images that were saved last. It saves none.
 
 ## Graphics card
 

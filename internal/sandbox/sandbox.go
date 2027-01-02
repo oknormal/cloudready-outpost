@@ -102,9 +102,9 @@ const BrowserPort = 48125
 // Docker is what commands need for the command `docker`. See the package docker.
 type Docker struct {
 	Programs string      // The folder with its programs, for reading. It can be empty: they are fetched when a command needs them
-	Images   string      // The folder that keeps the images, for writing. Commands of Box.Lend can only read it
+	Images   string      // The folder that keeps the images, for writing. Commands of Box.Lend and Box.Once can only read it
 	Fetch    Way         `json:"-"` // Answers a command that needs the programs
-	Push     docker.Push // Whether images can be pushed. A command of Box.Lend was allowed to, because the person was asked about it
+	Push     docker.Push // Whether images can be pushed. A command of Box.Lend or Box.Once was allowed to, because the person was asked about it
 }
 
 // Extra is something that is closed otherwise.
@@ -127,7 +127,8 @@ type Box interface {
 	// Self is this program, as the agent can start it.
 	Self() string
 	// Once is for one command that the person allowed, and gives the text that the agent has to run in its place.
-	// Exactly that command then runs once with Config.Once open, whatever the agent does with the text.
+	// Exactly that command then runs once with Config.Once open, whatever the agent does with the text. On Linux, that is within a minute, in the
+	// folder where the agent starts it, and in a sandbox of its own, as after Lend.
 	Once(command string) (string, error)
 	// Lend is for one command that the person allowed to read a login, and gives the text that the agent has to run in its place, within a minute.
 	// Exactly that command then runs once, in that folder, in a sandbox of its own that has these files and folders for reading. Neither the agent nor

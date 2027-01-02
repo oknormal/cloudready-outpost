@@ -17,9 +17,9 @@ import (
 	"time"
 )
 
-// A command of Box.Lend gets a login that nothing else of the agent may have. So nothing of it is in the boxes of the agent, or in a file that the
-// agent could reach: what was allowed is only known here, in Outpost. In the box of the agent there is a socket. Where the command would
-// start, the name of it goes there, with the output of the command. Outpost then makes a new sandbox, with the login and without anything of the
+// A command of Box.Lend gets a login that nothing else of the agent may have, and so does one of Box.Once on Linux. So nothing of it is in the
+// boxes of the agent, or in a file that the agent could reach: what was allowed is only known here, in Outpost. In the box of the agent there
+// is a socket. Where the command would start, the name of it goes there, with the folder and the output of the command. Outpost then makes a new sandbox, with the login and without anything of the
 // agent, runs the command in there, and ends all that is left in it. Its home folder and /tmp are new, and gone afterwards.
 
 type lender struct {
@@ -78,20 +78,21 @@ type ended struct {
 func (l *lender) answer(c *net.UnixConn) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(10 * time.Second))
-	name, control := make([]byte, 32), make([]byte, 64)
-	n, length, _, _, err := c.ReadMsgUnix(name, control)
+	said, control := make([]byte, 32+4096), make([]byte, 64) // with the longest path that Linux has
+	n, length, _, _, err := c.ReadMsgUnix(said, control)
 	files := received(control[:max(length, 0)])
 	defer func() {
 		for _, f := range files {
 			f.Close()
 		}
 	}()
-	if err != nil || n != len(name) || len(files) != 2 {
+	if err != nil || n < 32 || len(files) != 2 {
 		return
 	}
+	name, folder := string(said[:32]), string(said[32:n])
 	l.mu.Lock()
-	g, ok := l.lent[string(name)]
-	delete(l.lent, string(name))
+	g, ok := l.lent[name]
+	delete(l.lent, name)
 	if l.ctx.Err() != nil {
 		l.mu.Unlock()
 		return
@@ -110,7 +111,7 @@ func (l *lender) answer(c *net.UnixConn) {
 	if !ok || time.Now().After(g.Until) {
 		err = errors.New("this command was allowed once, and has run, or it came too late")
 	} else {
-		e.Code, err = l.run(ctx, string(name), g, files)
+		e.Code, err = l.run(ctx, name, g.in(folder), files)
 	}
 	if err != nil {
 		e.Error = err.Error()
@@ -118,6 +119,17 @@ func (l *lender) answer(c *net.UnixConn) {
 	data, _ := json.Marshal(e)
 	c.SetDeadline(time.Now().Add(10 * time.Second))
 	c.Write(data)
+}
+
+// in is for a command that runs where the agent starts it, such as after a cd. That has to be in the folder of the agent, which apart checks.
+func (g lent) in(folder string) lent {
+	if g.Folder == "" {
+		g.Folder = folder
+		if p, err := filepath.EvalSymlinks(folder); err == nil {
+			g.Folder = p
+		}
+	}
+	return g
 }
 
 // run gives the exit code of the command, once nothing of it is left.
@@ -175,6 +187,7 @@ func (b *box) apart(name string, g lent) (*box, error) {
 		c.Way, c.Own = b.way, b.way
 	}
 	c.Closed = slices.Concat(c.Closed, b.config.Agent, b.config.AgentRead, []string{b.Dir})
+	c.Open = Extra{b.opens.Read, slices.Concat(b.opens.Write, g.Write), slices.Concat(b.opens.Env, g.Env)}
 	if !copies {
 		c.Open.Read = slices.Concat(c.Open.Read, g.Read)
 	}
@@ -280,13 +293,13 @@ func (b *box) bring(read []string) error {
 }
 
 // lend is the other side, where the agent starts the command.
-func (in *inside) lend(name string) error {
+func (in *inside) lend(name, folder string) error {
 	address := &net.UnixAddr{Name: in.Lend, Net: "unix"}
 	c, err := net.DialUnix("unix", nil, address)
 	if err != nil {
 		return errors.New("a command in here can't get a login")
 	}
-	if _, _, err := c.WriteMsgUnix([]byte(name), syscall.UnixRights(1, 2), nil); err != nil {
+	if _, _, err := c.WriteMsgUnix([]byte(name+folder), syscall.UnixRights(1, 2), nil); err != nil {
 		return err
 	}
 	e := ended{}

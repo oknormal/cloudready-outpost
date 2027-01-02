@@ -250,14 +250,10 @@ func runInside(mode string, args []string) error {
 	return errors.New("unknown")
 }
 
-func (in *inside) enter(p payload, once bool) error {
-	profile := in.Profile
-	if once {
-		profile = in.ProfOnce
-	}
+func (in *inside) enter(p payload) error {
 	home, tmp := filepath.Join(in.Dir, "home"), filepath.Join(in.Dir, "tmp")
 	env := append(p.Env, "HOME="+home, "TMPDIR="+tmp+"/")
-	return syscall.Exec(sandboxExec, slices.Concat([]string{sandboxExec, "-f", profile, "--"}, p.Argv), env)
+	return syscall.Exec(sandboxExec, slices.Concat([]string{sandboxExec, "-f", in.Profile, "--"}, p.Argv), env)
 }
 
 func Problems(context.Context) []Problem {

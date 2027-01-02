@@ -45,8 +45,8 @@ const dns = "169.254.1.1" // pasta answers here, and asks the computer
 //	          sandbox-hold         keeps it open
 //	        the agent
 //	          bash, sh, git …      are this program for the agent: it enters the inner box, and starts the real one there.
-//	                               After Box.Once, it makes a box for this command alone. After Box.Lend, Outpost makes
-//	                               all of this once more for the command. See lend.go
+//	                               After Box.Once and Box.Lend, Outpost makes all of this once more for the command.
+//	                               See lend.go
 //
 // So it doesn't depend on the agent that commands are in the inner box, as long as it starts them with a shell. A variable such as
 // CLAUDE_CODE_SHELL_PREFIX isn't enough: the settings of a project can switch it off, and a command can write those. git is there
@@ -209,7 +209,6 @@ func (b *box) build() (err error) {
 	}
 	shared = append(shared, bind(kind, b.Mounts.Shared...)...)
 	shared = append(append(shared, extra("--ro-bind", c.Open.Read...)...), extra("--bind", c.Open.Write...)...)
-	once := append(extra("--ro-bind", c.Once.Read...), extra("--bind", c.Once.Write...)...)
 
 	standing, back := stand(c.Helper)
 	ways := []mount{}
@@ -289,24 +288,9 @@ func (b *box) build() (err error) {
 	}
 	outer := slices.Concat(system, devices, []mount{{"--tmpfs", "", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, bind("--bind", b.Dir),
 		bind("--ro-bind", b.Dir+"/box.gob"), []mount{{"--ro-bind", b.Dir + "/box.gob", boxFile}},
-		shared, once, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), hidden, standing, ways)
+		shared, bind("--bind", c.Agent...), bind("--ro-bind", c.AgentRead...), hidden, standing, ways)
 	// The inner box is made in the outer one, where this program is elsewhere
 	inner := slices.Concat(system, []mount{{"--ro-bind", self, self}, {"--ro-bind", self, b.inside.Prefix}, {"--bind", b.Dir + "/home", b.Home}, {"--bind", b.Dir + "/tmp", "/tmp"}}, shared, back)
-	// So that an agent can't put a link where a login goes later, there is something empty for all other commands
-	empty := []mount{}
-	for _, m := range once {
-		from := filepath.Join(b.Dir, "empty")
-		if info, err := os.Stat(m.from); err == nil && info.IsDir() {
-			from += "-folder"
-			err = os.MkdirAll(from, 0o500)
-		} else {
-			err = os.WriteFile(from, nil, 0o600)
-		}
-		if err != nil {
-			return err
-		}
-		empty = append(empty, mount{"--ro-bind", from, m.to})
-	}
 	own := []string{"--unshare-user", "--uid", strconv.Itoa(os.Getuid()), "--gid", strconv.Itoa(os.Getgid()), "--unshare-pid", "--unshare-ipc", "--unshare-uts",
 		"--die-with-parent", "--new-session", "--proc", "/proc"}
 	b.Outer = append(slices.Clone(own), "--dev", "/dev")
@@ -315,17 +299,10 @@ func (b *box) build() (err error) {
 	if c.Own != nil {
 		b.Outer = append(b.Outer, "--unshare-net")
 	}
-	closed := slices.Clone(own)
 	if b.Net {
-		closed = append(closed, "--unshare-net")
+		own = append(own, "--unshare-net")
 	}
-	if c.Way == nil { // Otherwise it goes into the network that the filter is in. See enter
-		own = closed
-	}
-	if b.Inner, err = b.arrange(closed, append(slices.Clone(inner), empty...)); err != nil {
-		return err
-	}
-	if b.inside.Once, err = b.arrange(own, append(inner, once...)); err != nil {
+	if b.Inner, err = b.arrange(own, inner); err != nil {
 		return err
 	}
 	if b.Outer, err = b.arrange(b.Outer, outer); err != nil {
@@ -340,7 +317,7 @@ func (b *box) build() (err error) {
 	run := fmt.Sprintf("/run/user/%d", os.Getuid())
 	b.Closed = append(b.Closed, run, "/run/dbus", "/run/systemd/private", "/run/systemd/journal", "/run/docker.sock", "/run/podman", "/run/WSL", "/tmp/.X11-unix", "/mnt", "/media", "/root")
 	opened := []string{}
-	for _, m := range append(shared, once...) {
+	for _, m := range shared {
 		opened = append(opened, m.to)
 	}
 	b.Closed = slices.DeleteFunc(b.Closed, func(p string) bool {
@@ -1124,7 +1101,7 @@ func insideHold() error {
 	return nil
 }
 
-func (in *inside) enter(p payload, once bool) error {
+func (in *inside) enter(p payload) error {
 	data, err := encode(p)
 	if err != nil {
 		return err
@@ -1143,16 +1120,9 @@ func (in *inside) enter(p payload, once bool) error {
 	}
 	then := []string{self, "sandbox-enter", strconv.Itoa(fd)}
 	os.Args = nil
-	own := slices.Concat([]string{in.Bwrap}, in.Once, []string{"--"}, then)
-	if once && !in.Way {
-		return syscall.Exec(in.Bwrap, own, clean)
-	}
 	pid, err := os.ReadFile(filepath.Join(in.Dir, "holder"))
 	if err != nil {
 		return err
-	}
-	if once {
-		return syscall.Exec(in.Nsenter, slices.Concat([]string{in.Nsenter, "--target", string(pid), "--user", "--net", "--preserve-credentials", "--"}, own), clean)
 	}
 	args := []string{in.Nsenter, "--target", string(pid), "--user", "--mount", "--pid", "--ipc", "--uts", "--preserve-credentials"}
 	if in.Net {

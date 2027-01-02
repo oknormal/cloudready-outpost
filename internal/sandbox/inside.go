@@ -124,20 +124,19 @@ func runCommand(file, program string, args []string) error {
 		return err
 	}
 	if m := loginToken.FindStringSubmatch(strings.Join(args, " ")); m != nil {
-		return in.lend(m[1])
+		return in.lend(m[1], p.Cwd)
 	}
 	p.Env = in.marked(in.forCommands(os.Environ(), set...), p.Argv)
-	m := token.FindStringSubmatch(strings.Join(args, " "))
-	if m == nil {
-		return in.enter(p, false)
+	if m := token.FindStringSubmatch(strings.Join(args, " ")); m != nil && in.ProfOnce != "" { // On Linux, such a command goes to lend
+		g, err := in.granted(m[1])
+		if err != nil {
+			return err
+		}
+		p.Program, p.Argv = "", []string{"/bin/bash", "-c", g.Command}
+		p.Env = in.marked(append(p.Env, g.Env...), p.Argv)
+		in.Profile = in.ProfOnce
 	}
-	g, err := in.granted(m[1])
-	if err != nil {
-		return err
-	}
-	p.Program, p.Argv = "", []string{"/bin/bash", "-c", g.Command}
-	p.Env = in.marked(append(p.Env, g.Env...), p.Argv)
-	return in.enter(p, true)
+	return in.enter(p)
 }
 
 // marked says for the Docker of a command whether it deploys. Every command of an agent was looked at in the same way before it could start, so the

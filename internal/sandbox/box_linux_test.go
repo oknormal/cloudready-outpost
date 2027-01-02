@@ -609,7 +609,10 @@ func TestOnlyOnce(t *testing.T) {
 	a := start(t, c)
 	try := "cat ~/.aws/credentials ~/.config/gh/hosts.yml && echo $DEPLOY_KEY"
 	a.fails(try)
-	a.fails("mv ~/.aws ~/x || rm -rf ~/.config || ln -sfn /tmp ~/.aws/x")
+	if got, ok := a.do("agent", "cat|"+home+"/.aws/credentials"); ok {
+		t.Error("the agent itself read it, and nobody was asked:", got)
+	}
+	a.works("ln -s /tmp ~/.aws") // in the way of the login
 	text, err := a.box.Once(try)
 	if err != nil {
 		t.Fatal(err)
@@ -631,6 +634,27 @@ func TestOnlyOnce(t *testing.T) {
 	text, _ = a.box.Once("sleep 7654 & echo $HOME")
 	a.works(text)
 	a.fails("pgrep -f 7654")
+	// The agent can't allow one by itself
+	name, forged := strings.Repeat("ab", 16), "cat ~/.aws/credentials"
+	a.do("agent", "python3|-c|import sys; open(sys.argv[1], 'w').write(sys.argv[2])|"+filepath.Join(c.Dir, "once", name)+`|{"Command":"`+forged+`"}`)
+	for _, kind := range []string{"once", "login"} {
+		if got, ok := a.run(": outpost-" + kind + "-" + name + "\n" + forged); ok || strings.Contains(got, "SECRET") {
+			t.Error("a command that nobody allowed:", got)
+		}
+	}
+	// It runs where the agent starts it
+	write(t, c.Folder+"/infra/stack", "STACK")
+	from := func(folder, text string) (string, bool) {
+		return a.do("agent", "python3|-c|import os, sys; os.chdir(sys.argv[1]); os.execvp('bash', ['bash', '-c', sys.argv[2]])|"+folder+"|"+text)
+	}
+	text, _ = a.box.Once("cat ~/.aws/credentials stack; exit 3")
+	if got, ok := from("infra", text); ok || got != "SECRETSTACK" {
+		t.Error("in another folder:", got)
+	}
+	text, _ = a.box.Once("cat ~/.aws/credentials")
+	if got, ok := from("/tmp", text); ok || strings.Contains(got, "SECRET") {
+		t.Error("outside of the folder of the agent:", got)
+	}
 
 	c.Dir, c.Open, c.Once = home+"/.local/state/cloudready-outpost/open", c.Once, Extra{}
 	if got := start(t, c).works(try); got != "SECRETSECRETk3y" {
@@ -1078,6 +1102,10 @@ func TestLinkedLogins(t *testing.T) {
 			t.Error(p, got)
 		}
 	}
+	text, _ := a.box.Once("cat ~/.npmrc ~/.fly/fly/token ~/.aws/credentials")
+	if got := a.works(text); got != "SECRETSECRETSECRET" {
+		t.Error("together with what is open to all commands:", got)
+	}
 	a.works("echo new > ~/.fly/fly/token")
 	if data, _ := os.ReadFile(home + "/dot/config/fly/token"); string(data) != "new\n" {
 		t.Errorf("%q", data)
@@ -1086,7 +1114,7 @@ func TestLinkedLogins(t *testing.T) {
 		a.fails(command)
 	}
 	const login = "cat ~/.aws/credentials ~/dot/aws/credentials"
-	text, _ := a.box.Once(login)
+	text, _ = a.box.Once(login)
 	if got := a.works(text); got != "SECRETSECRET" {
 		t.Error(got)
 	}

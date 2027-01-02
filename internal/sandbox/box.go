@@ -30,7 +30,7 @@ type inside struct {
 	Way, Own           bool     // There is a filter for commands, and for the agent itself
 	Proxy              []string // NAME=value, for commands only, in place of what the agent has
 	EnvOnly, EnvPass   []string // Names that commands never get, and names that they get although they look like a login
-	Outer, Inner, Once []string // Linux: arguments for bwrap, for the agent, its commands, and a command of Box.Once
+	Outer, Inner       []string // Linux: arguments for bwrap, for the agent and its commands
 	Profile, ProfOnce  string   // macOS: files with the profile for sandbox-exec
 	Closed             []string // Checked at each start
 	Settings           []string // Of Outpost. Checked for the agent too
@@ -56,6 +56,8 @@ type box struct {
 	unknown error                  // Why it isn't known what has to be protected
 	fixed   map[string]os.FileInfo // Linux: what somebody outside could replace, and what it was. For Appeared
 	links   map[string][]string    // Where else something open is, because of links to it in the home folder
+	opens   Extra                  // Config.Open by the names that it came with. In config, links are followed
+	once    Extra                  // The same for Config.Once
 	started []*exec.Cmd
 	ways    []net.Listener
 	way     Way             // Config.Way, for the boxes of Lend too
@@ -118,6 +120,7 @@ func newBox(c Config) (b *box, err error) {
 		return nil, err
 	}
 	// Links are followed here, once, so that what is checked is what is opened
+	opens, once := c.Open, c.Once
 	lists := []*[]string{{c.Folder, c.Start}, &c.Agent, &c.AgentRead, &c.Open.Read, &c.Open.Write, &c.Once.Read, &c.Once.Write, {c.Dir}, {c.Helper}}
 	links := map[string][]string{}
 	for i, list := range lists {
@@ -204,7 +207,7 @@ func newBox(c Config) (b *box, err error) {
 			return nil, err
 		}
 	}
-	b = &box{config: c, links: links, inside: inside{Dir: c.Dir, Home: home, Prefix: filepath.Join(c.Dir, prefixName), Folder: c.Folder, Start: c.Start, Net: c.Internet != Allow, Way: c.Way != nil, Own: c.Own != nil, ReadOnly: c.ReadOnly}}
+	b = &box{config: c, links: links, opens: opens, once: once, inside: inside{Dir: c.Dir, Home: home, Prefix: filepath.Join(c.Dir, prefixName), Folder: c.Folder, Start: c.Start, Net: c.Internet != Allow, Way: c.Way != nil, Own: c.Own != nil, ReadOnly: c.ReadOnly}}
 	// Dir can be in that folder. Then the agent sees that there is a folder, with only Dir in it
 	b.Settings = []string{store.File(), store.Socket(), store.Log(), store.Starts(), filepath.Join(place, "credential")}
 	b.Settings = append(b.Settings, siblings(place, []string{c.Dir})...)
@@ -312,6 +315,9 @@ func newName() string {
 
 func (b *box) Once(command string) (string, error) {
 	name := newName()
+	if runtime.GOOS == "linux" { // The agent itself is in a box too, and nothing of this may be in there. So it goes the way of Lend
+		return ": outpost-login-" + name + "\n" + command, b.keep(name, lent{Command: command, Read: b.once.Read, Write: b.once.Write, Env: b.once.Env, Until: time.Now().Add(lentFor)})
+	}
 	data, err := json.Marshal(grant{command, b.config.Once.Env})
 	if err != nil {
 		return "", err
@@ -326,9 +332,9 @@ var loginToken = regexp.MustCompile(`outpost-login-([0-9a-f]{32})`)
 const lentFor = time.Minute
 
 type lent struct {
-	Command, Folder string
-	Read            []string
-	Until           time.Time
+	Command, Folder  string // Without a folder, it is the one where the agent starts the command
+	Read, Write, Env []string
+	Until            time.Time
 }
 
 func (b *box) Lend(command, folder string, read []string) (string, error) {
@@ -359,7 +365,7 @@ func (b *box) Lend(command, folder string, read []string) (string, error) {
 		}
 	}
 	name := newName()
-	return ": outpost-login-" + name + "\n" + command, b.keep(name, lent{command, at, slices.Clone(read), time.Now().Add(lentFor)})
+	return ": outpost-login-" + name + "\n" + command, b.keep(name, lent{Command: command, Folder: at, Read: slices.Clone(read), Until: time.Now().Add(lentFor)})
 }
 
 func (b *box) Close() error {

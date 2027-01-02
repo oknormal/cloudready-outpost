@@ -366,8 +366,8 @@ func TestManyProjects(t *testing.T) {
 	a := start(t, c)
 	b := a.box.(*box)
 	t.Logf("measured: %d projects and worktrees: found in %v, started in %v, %d mounts, %d arguments for the inner box", len(c.Found.Places), looked, time.Since(begin), len(b.Mounts.Steps), len(b.Inner))
-	if len(b.Outer) > 500 || len(b.Inner) > 500 || len(b.inside.Once) > 500 {
-		t.Error("the arguments grow with the projects:", len(b.Outer), len(b.Inner), len(b.inside.Once))
+	if len(b.Outer) > 500 || len(b.Inner) > 500 {
+		t.Error("the arguments grow with the projects:", len(b.Outer), len(b.Inner))
 	}
 	for _, p := range []string{"g1/p1", fmt.Sprintf("g%d/p%d", repos%7, repos)} {
 		a.fails("echo x > " + c.Folder + "/" + p + "/.git/config")

@@ -20,8 +20,8 @@ func (b *box) Self() string   { return "" }
 
 func kill(cmd *exec.Cmd)                     { cmd.Process.Kill() }
 func runInside(string, []string) error       { return errors.New("unknown") }
-func (in *inside) enter(payload, bool) error { return ErrNone }
-func (in *inside) lend(string) error         { return ErrNone }
+func (in *inside) enter(payload) error       { return ErrNone }
+func (in *inside) lend(string, string) error { return ErrNone }
 
 type lender struct{}
 

@@ -467,8 +467,8 @@ func runInside(mode string, args []string) error {
 }
 
 // Commands go over sandbox-pass here. See inside_windows.go
-func (in *inside) enter(payload, bool) error { return ErrNone }
-func (in *inside) lend(string) error         { return ErrNone }
+func (in *inside) enter(payload) error       { return ErrNone }
+func (in *inside) lend(string, string) error { return ErrNone }
 func (p payload) exec() error                { return ErrNone }
 
 type lender struct{}

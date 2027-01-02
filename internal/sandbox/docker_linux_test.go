@@ -232,12 +232,11 @@ func TestDockerPushes(t *testing.T) {
 	there(`"built","x"`)
 
 	// After a yes, also with a login of this computer, in a sandbox of its own
-	text, err := a.box.Once(login + " && docker push " + at + "/x")
+	text, err := a.box.Once("docker pull -q " + alpine + "\n" + registry + "\n" + login + " && docker tag " + alpine + " " + at + "/lent && docker push " + at + "/lent && curl -sS -u AWS:pass http://" + at + "/v2/_catalog | grep lent")
 	if err != nil {
 		t.Fatal(err)
 	}
 	a.works(text)
-	a.works(lend(t, a, "docker pull -q "+alpine+"\n"+registry+"\n"+login+" && docker tag "+alpine+" "+at+"/lent && docker push "+at+"/lent && curl -sS -u AWS:pass http://"+at+"/v2/_catalog | grep lent", c.Folder))
 	// The login for Docker itself, which the person has in a file
 	home, _ := os.UserHomeDir()
 	write(t, home+"/.docker/config.json", `{"auths":{"`+at+`":{"auth":"QVdTOnBhc3M="}}}`)
