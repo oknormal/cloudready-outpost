@@ -439,7 +439,7 @@ func TestNotConnectedOrOffline(t *testing.T) {
 		}
 		w.Press(true, "")
 		w.pass(time.Minute)
-		if len(w.told) != 1 || !strings.Contains(w.told[0], "couldn’t reach github.com") {
+		if len(w.told) != 1 || !strings.Contains(w.told[0], "couldn’t reach GitHub") {
 			t.Errorf("told %v", w.told)
 		}
 	})

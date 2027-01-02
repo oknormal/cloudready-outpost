@@ -368,7 +368,7 @@ func (u *Updater) step(ctx context.Context) {
 	if !now.Before(r.Next) || (u.now || u.wants) && now.Sub(r.Looked) > u.Times.Fresh {
 		if !u.look(ctx, now, false) && (u.now || u.wants) {
 			u.now, u.wants = false, false
-			u.Host.Tell("Outpost wasn’t updated", "It couldn’t reach github.com. Try again later.")
+			u.Host.Tell("Outpost wasn’t updated", "It couldn’t reach GitHub. Try again later.")
 		}
 	}
 	if ctx.Err() != nil {
