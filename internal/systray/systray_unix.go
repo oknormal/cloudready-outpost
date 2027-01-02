@@ -241,8 +241,14 @@ func nativeLoop() int {
 
 func nativeEnd() {
 	runSystrayExit()
-	if instance.conn != nil { // it is nil when nativeStart failed
-		instance.conn.Close()
+	connecting.Lock()
+	instance.lock.Lock()
+	conn := instance.conn
+	instance.conn, instance.props, instance.menuProps = nil, nil, nil
+	instance.lock.Unlock()
+	connecting.Unlock()
+	if conn != nil { // it is nil when nativeStart failed
+		conn.Close()
 	}
 }
 
@@ -402,12 +408,21 @@ func comesBack(conn *dbus.Conn) {
 		case <-time.After(wait):
 		}
 		connecting.Lock()
+		select {
+		case <-quitChan:
+			connecting.Unlock()
+			return
+		default:
+		}
 		instance.lock.Lock()
 		now := instance.conn
 		instance.lock.Unlock()
 		if now == nil || now == conn {
 			opened(false) // its menu went with it
 			connect()
+			instance.lock.Lock()
+			now = instance.conn
+			instance.lock.Unlock()
 		}
 		connecting.Unlock()
 		if now != nil && now != conn {

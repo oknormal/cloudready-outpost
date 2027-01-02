@@ -66,7 +66,7 @@ func TestSetOnPressed(t *testing.T) {
 	}
 	end := bus()
 
-	iconWasThere, noBus = true, 50*time.Millisecond
+	iconWasThere, noBus = true, 250*time.Millisecond
 	ready, gone := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(gone)
@@ -155,17 +155,69 @@ func TestSetOnPressed(t *testing.T) {
 
 	// The bus is started anew
 	end()
-	time.Sleep(200 * time.Millisecond) // it tried while there was none
+	time.Sleep(400 * time.Millisecond) // it tried while there was none
 	bus()
 	next(menuItemPath, menuPath, true)
 	time.Sleep(200 * time.Millisecond)
 	if len(came) > 0 {
 		t.Error("the icon is there twice")
 	}
+
+	// comesBack returns right after connecting instead of sleeping another backoff interval.
+	instance.lock.Lock()
+	live := instance.conn
+	instance.lock.Unlock()
+	back := make(chan struct{})
+	go func() {
+		defer close(back)
+		comesBack(live)
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		instance.lock.Lock()
+		now := instance.conn
+		instance.lock.Unlock()
+		if now != live {
+			live = now
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("comesBack never reconnected")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	next(menuItemPath, menuPath, true)
+	select {
+	case <-back:
+	case <-time.After(100 * time.Millisecond):
+		t.Error("comesBack slept again after connecting")
+	}
+
+	// Closing quitChan while comesBack waits for connecting must not reconnect.
+	connecting.Lock()
+	back = make(chan struct{})
+	go func() {
+		defer close(back)
+		comesBack(live)
+	}()
+	time.Sleep(300 * time.Millisecond)
 	Quit()
+	connecting.Unlock()
+	select {
+	case <-back:
+	case <-time.After(5 * time.Second):
+		t.Fatal("comesBack didn't return after quit")
+	}
 	select {
 	case <-gone:
 	case <-time.After(10 * time.Second):
 		t.Fatal("it didn't quit")
+	}
+	time.Sleep(100 * time.Millisecond)
+	instance.lock.Lock()
+	left := instance.conn
+	instance.lock.Unlock()
+	if left != nil || len(came) > 0 {
+		t.Errorf("comesBack reconnected after quit: conn=%t came=%d", left != nil, len(came))
 	}
 }
