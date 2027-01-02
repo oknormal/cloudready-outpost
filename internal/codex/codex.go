@@ -49,25 +49,25 @@ func Speaks(s *acp.Session) acp.Way {
 type way struct {
 	*acp.Session
 
-	mu         sync.Mutex
-	turns      map[string]string   // those that run, by their threads: Codex has agents of its own
-	changes    map[string][]string // the files of each change that it is about to make, by its id
-	begun      string              // the turn of the last Prompt, once it is known
-	stopped    bool                // before it was
-	known      chan struct{}       // closed once begun is, or once that turn couldn't begin
-	over       chan turn
-	text       string   // what it wrote last
-	aside      []string // what it wrote for the person while it went on
-	limits     limits   // as it said last
+	mu            sync.Mutex
+	turns         map[string]string   // those that run, by their threads: Codex has agents of its own
+	changes       map[string][]string // the files of each change that it is about to make, by its id
+	begun         string              // the turn of the last Prompt, once it is known
+	stopped       bool                // before it was
+	known         chan struct{}       // closed once begun is, or once that turn couldn't begin
+	over          chan turn
+	text          string   // what it wrote last
+	aside         []string // what it wrote for the person while it went on
+	limits        limits   // as it said last
 	selection     *protocol.RoleChoice
 	fallback      bool
 	defaultEffort bool
 	catalog       []agents.ModelInfo
-	run        string
-	generation int64
-	models     []string
-	freshUsage bool
-	usage      *runUsage
+	run           string
+	generation    int64
+	models        []string
+	freshUsage    bool
+	usage         *runUsage
 }
 
 // off are what this session doesn't need, or must not have. The settings of the person stay as they are: it is only said for this thread.
