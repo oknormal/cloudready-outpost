@@ -699,6 +699,9 @@ func TestShownIsWhereItGoes(t *testing.T) {
 		"https://x:y@github.com/@evil.example/a.git": "https://github.com/@evil.example/a.git", "https://github.com%2Fsam@evil.example/shop.git": "https://evil.example/shop.git",
 		"https://evil.example#@github.com/sam/shop.git": "", "https://evil.example?@github.com/sam/shop.git": "", "https://evil.example?x=@github.com/sam/shop.git": "",
 		"https://evil.example:443#@github.com/sam/shop.git": "", "ssh://evil.example#@github.com/sam/shop.git": "", `https://github.com\@evil.example/a.git`: "", "http://127.0.0.1:8080/api/status?x=": "",
+		"ssh://git%40evil.example%2Fx@github.com/sam/shop.git": "", "ssh://git%40%5Bevil.example%5D@github.com/sam/shop.git": "", "ssh://evil.example%2Fx@github.com/sam/shop.git": "",
+		"ssh://github.com/x@[evil.example]/sam/shop.git": "", "ssh://github.com/x%40%5Bevil.example%5D/shop.git": "", "github.com:x@[evil.example]:shop.git": "",
+		"ssh://sam%40corp.example@dev.example/x": "ssh://dev.example/x", "ssh://git@[::1]:22/a/b.git": "ssh://[::1]:22/a/b.git",
 	} {
 		if is := away(address); is != (want != "") || is && shown(address) != want {
 			t.Errorf("%s: %t, shown as %s", address, is, shown(address))

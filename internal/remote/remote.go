@@ -295,9 +295,20 @@ func away(address string) bool {
 			return false
 		}
 		u, err := url.Parse(address)
-		return err == nil && u.Hostname() != "" && !strings.HasPrefix(u.Hostname(), "-") && slices.Contains([]string{"https", "http", "ssh"}, u.Scheme)
+		if err != nil || u.Hostname() == "" || strings.HasPrefix(u.Hostname(), "-") || !slices.Contains([]string{"https", "http", "ssh"}, u.Scheme) {
+			return false
+		}
+		return u.Scheme != "ssh" || sameForSSH(address, u.Host)
 	}
-	return hostForm.MatchString(address) // such as git@github.com:sam/shop.git. "C:\shop" has only one letter
+	return hostForm.MatchString(address) && !strings.ContainsAny(address, "[]") // such as git@github.com:sam/shop.git. "C:\shop" has only one letter
+}
+
+// sameForSSH says that git finds this server in an address with ssh too. It decodes all of it first, and a server in [ ] counts wherever it is.
+func sameForSSH(address, host string) bool {
+	_, rest, _ := strings.Cut(address, "://")
+	rest, err := url.PathUnescape(rest)
+	front, _, _ := strings.Cut(rest, "/")
+	return err == nil && front[strings.LastIndex(front, "@")+1:] == host && strings.Count(rest, "[") == strings.Count(host, "[")
 }
 
 // shown is an address without the login in it, or a text with addresses.
