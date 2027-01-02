@@ -85,7 +85,7 @@ func (s *session) help(ctx context.Context, lines <-chan message, ended chan err
 				if m.Subtype == "init" {
 					begun.Stop()
 					if err := gone(s.written); err != nil {
-						s.Host.Log("The file with its instructions is still there: %v", err)
+						s.Host.Log("A file with its instructions is still there: %v", err)
 					}
 					var has []string
 					if json.Unmarshal(m.Tools, &has) == nil && slices.Contains(has, "PowerShell") && !slices.Contains(has, "Bash") {

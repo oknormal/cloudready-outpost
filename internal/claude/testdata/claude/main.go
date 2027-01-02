@@ -98,7 +98,7 @@ func main() {
 		if i > 0 && args[i-1] == "--resume" {
 			session = a
 		}
-		if i > 0 && slices.Contains([]string{"--settings", "--mcp-config", "--append-system-prompt-file"}, args[i-1]) {
+		if i > 0 && slices.Contains([]string{"--settings", "--mcp-config", "--append-system-prompt-file", "--append-subagent-system-prompt-file"}, args[i-1]) {
 			data, _ := os.ReadFile(a)
 			files[args[i-1]] = string(data)
 		}

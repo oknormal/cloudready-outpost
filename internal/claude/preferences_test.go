@@ -11,7 +11,7 @@ import (
 
 func TestChatStartupPreferencesApplyToClaudeArgumentsWithoutBlocking(t *testing.T) {
 	// Unconfigured chat startup defaults to medium effort.
-	defaultArgs, err := arguments(agents.Job{Kind: settings.Kind{ID: protocol.ClaudeCode}}, t.TempDir(), "", "", true)
+	defaultArgs, err := arguments(agents.Job{Kind: settings.Kind{ID: protocol.ClaudeCode}}, t.TempDir(), "", "", "", true)
 	if err != nil {
 		t.Fatalf("default chat startup failed: %v", err)
 	}
@@ -30,7 +30,7 @@ func TestChatStartupPreferencesApplyToClaudeArgumentsWithoutBlocking(t *testing.
 			},
 		},
 	}
-	args, err := arguments(agents.Job{Kind: settings.Kind{ID: protocol.ClaudeCode}, Policy: p}, t.TempDir(), "", "", true)
+	args, err := arguments(agents.Job{Kind: settings.Kind{ID: protocol.ClaudeCode}, Policy: p}, t.TempDir(), "", "", "", true)
 	if err != nil {
 		t.Fatalf("chat startup failed closed: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestChatStartupPreferencesApplyToClaudeArgumentsWithoutBlocking(t *testing.
 		t.Fatalf("expected chat startup --effort high, got %v", args)
 	}
 	// Helpers do not inherit chat startup model/effort overrides.
-	helperArgs, err := arguments(agents.Job{Kind: settings.Kind{ID: protocol.ClaudeCode}, Policy: p, Helps: "Codex"}, t.TempDir(), "", "", false)
+	helperArgs, err := arguments(agents.Job{Kind: settings.Kind{ID: protocol.ClaudeCode}, Policy: p, Helps: "Codex"}, t.TempDir(), "", "", "", false)
 	if err != nil {
 		t.Fatalf("helper failed closed: %v", err)
 	}

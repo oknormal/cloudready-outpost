@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/keep"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/repositories"
@@ -59,7 +60,7 @@ func TestThePromptChangesNothingElse(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
 	args := func() (string, string) {
 		dir := t.TempDir()
-		all, err := arguments(job, dir, "", "", false)
+		all, err := arguments(job, dir, "", "", "", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,13 +119,24 @@ func TestInstructionsAboutWebPages(t *testing.T) {
 func TestToldIsWhatAnAgentGets(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {
 		r := computer(t, boxed)
+		cloud := fake.NewChat(t) // Outpost holds the chat, as it does for each Claude Code of today
+		cloud.EnableTurns()
+		r.runner.Version, r.host.base, r.job.Address = "test", cloud.URL, cloud.Address("FIRSTKEY")
+		r.write(".claude/version", "2.1.358 (Claude Code)")
 		r.job.Settings.Prompt = "This computer has an RTX 4090.\nUse it."
 		told, err := r.runner.Told(context.Background(), r.job)
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.start()
-		gets := r.starts()[0].Files["--append-system-prompt-file"]
+		cloud.Say("First prompt")
+		r.eventually("it starts", func() bool { return len(r.starts()) > 0 })
+		files := r.starts()[0].Files
+		gets := files["--append-system-prompt-file"]
+		// So do the agents that it starts itself
+		if its := files["--append-subagent-system-prompt-file"]; !strings.Contains(its, "Another agent started you") || !strings.Contains(its, "> This computer has an RTX 4090.\n> Use it.\n\n# Instructions of the project") {
+			t.Error("its own agents are told:", its)
+		}
 		if boxed && runtime.GOOS != "darwin" && strings.Contains(told, "OUTPOST_PORTS") != strings.Contains(gets, "OUTPOST_PORTS") {
 			t.Error("only one of them has ports")
 		}
@@ -139,6 +151,14 @@ func TestToldIsWhatAnAgentGets(t *testing.T) {
 		if strings.Contains(r.logged(), "RTX") {
 			t.Error("it is in the log")
 		}
+	})
+}
+
+func TestThePromptOfThePersonIsKeptInNoFile(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r := computer(t, boxed)
+		r.job.Settings.Prompt = "This computer has an RTX 4090.\nUse it."
+		r.start()
 		// Claude Code has read it, so it is in no file of Outpost any more. All of the text, because the sandbox of Windows has Outpost itself in there,
 		// which knows the names of graphics cards.
 		written := func(text string) (all []string) {

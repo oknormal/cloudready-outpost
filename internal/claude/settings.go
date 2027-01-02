@@ -170,8 +170,12 @@ func servers(address string) map[string]any {
 	}
 }
 
-// arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key.
-func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string, error) {
+// The files with the instructions of the agent, and with those of the agents that it starts itself. They go once Claude Code has read them.
+const forAgent, forItsAgents = "instructions.md", "its-agents.md"
+
+// arguments writes the files that Claude Code starts with into dir, which commands can't open, and gives its arguments. None of them has the key. `its` is the
+// text for the agents that it starts itself.
+func arguments(job agents.Job, dir, text, its, resume string, managed bool) ([]string, error) {
 	has, effort, model, more := servers(job.Address), legacyChatEffort, "", map[string]any(thinking)
 	if managed {
 		has["cloudready"] = map[string]any{"type": "sdk", "name": "cloudready", "alwaysLoad": true}
@@ -206,15 +210,17 @@ func arguments(job agents.Job, dir, text, resume string, managed bool) ([]string
 			return nil, err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "instructions.md"), []byte(text), 0o600); err != nil {
-		return nil, err
+	for name, text := range map[string]string{forAgent: text, forItsAgents: its} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			return nil, err
+		}
 	}
 	args := []string{"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--permission-mode", "manual", "--permission-prompt-tool", "stdio",
 		// Not those of the person, which can allow more, and not those of the project, which a command could write
 		"--setting-sources=", "--settings", filepath.Join(dir, "settings.json"),
 		"--strict-mcp-config", "--mcp-config", filepath.Join(dir, "mcp.json"),
-		"--append-system-prompt-file", filepath.Join(dir, "instructions.md"),
+		"--append-system-prompt-file", filepath.Join(dir, forAgent), "--append-subagent-system-prompt-file", filepath.Join(dir, forItsAgents),
 		"--tools", tools(job), "--allowedTools", "mcp__cloudready", "--effort", effort, "--agents", string(agents)}
 	if model != "" {
 		args = append(args, "--model", model)

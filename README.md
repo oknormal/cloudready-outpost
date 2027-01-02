@@ -420,7 +420,7 @@ This is what every agent is told first, before the messages of its chat. It has 
 
 **Outpost's part** is written from your settings: the folder, what an agent may do, and how it asks for more. You can read all of it, as an agent of yours gets it, and not edit it. Agents of others are told their own permissions in the same place.
 
-The instructions of a project, such as `CLAUDE.md`, stay as they are and come after both.
+The instructions of a project, such as `CLAUDE.md`, stay as they are and come after both. Agents that Claude Code starts itself, such as for a part of its work, are told all of this too.
 
 ## A browser for agents
 

@@ -144,9 +144,17 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 	}
 }
 
-// gone deletes a file. On Windows that doesn't work while something has it open, such as a program that looks for viruses. When it stays open, the file is
+// gone deletes files. On Windows that doesn't work while something has one open, such as a program that looks for viruses. When it stays open, the file is
 // emptied, which works then.
-func gone(file string) (err error) {
+func gone(files []string) error {
+	var all []error
+	for _, file := range files {
+		all = append(all, goes(file))
+	}
+	return errors.Join(all...)
+}
+
+func goes(file string) (err error) {
 	for range 50 {
 		if err = os.Remove(file); err == nil || errors.Is(err, fs.ErrNotExist) {
 			return nil
@@ -200,14 +208,16 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 	text, bare := keep.WithPrompt(s.Job, outposts(s.Job)), s.Job
 	bare.Settings.Prompt, bare.Browser.Instructions = "", "" // it has them from its start, and writes down what it is told
 	s.about = outposts(bare)
+	its := keep.WithPrompt(s.Job, keep.ForItsAgents(s.Job, s.Found, s.Project.Now(), s.Box, s.Page != nil))
 	if of := s.OfProject(s.Project.Now()); of != "" {
 		text += "\n" + of + "\n"
+		its += "\n" + of + "\n"
 	}
-	args, err := arguments(s.Job, own, text, s.resume, s.managed != nil)
+	args, err := arguments(s.Job, own, text, its, s.resume, s.managed != nil)
 	if err != nil {
 		return nil, err
 	}
-	s.written = filepath.Join(own, "instructions.md")
+	s.written = []string{filepath.Join(own, forAgent), filepath.Join(own, forItsAgents)}
 	argv := append(append([]string{s.program}, args...), s.runner.More...)
 	env := []string{
 		"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", // the memory is shared with the person's own sessions

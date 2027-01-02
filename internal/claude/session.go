@@ -36,8 +36,8 @@ type session struct {
 	about     string
 	asks      string // what another agent asks, and what it answered: see help.go
 	answers   string
-	written   string // the file with its instructions, which goes once Claude Code has read it
-	id        string // of the session, to go on with it after a crash
+	written   []string // the files with its instructions, which go once Claude Code has read them
+	id        string   // of the session, to go on with it after a crash
 
 	inR, outW *os.File
 	in        *os.File
@@ -564,8 +564,8 @@ func (s *session) follow(ctx context.Context, lines <-chan message, ended chan e
 					if s.managed != nil {
 						s.managed.model = m.Model
 					}
-					if err := gone(s.written); err != nil { // it has the starting prompt in it, which Outpost doesn't store
-						s.Host.Log("The file with its instructions is still there: %v", err)
+					if err := gone(s.written); err != nil { // it has the starting prompt in it, which is kept on no disk
+						s.Host.Log("A file with its instructions is still there: %v", err)
 					}
 					if s.id != m.Session { // told again with each turn
 						s.id = m.Session
