@@ -138,7 +138,7 @@ func (r *Remotes) deployHolder(ctx context.Context, f *repository, address strin
 	if err != nil || oid == "" {
 		return nil, err
 	}
-	repo, err := r.ownFor(ctx, f)
+	repo, err := r.apartFor(ctx, f)
 	if err != nil {
 		return nil, err
 	}
@@ -181,10 +181,11 @@ func readDeployHolder(oid, committedAt, message string) *DeployHolder {
 }
 
 func (r *Remotes) recordDeploy(ctx context.Context, f *repository, address, oid string) error {
-	repo, err := r.ownFor(ctx, f)
+	repo, err := r.apartFor(ctx, f)
 	if err != nil {
 		return err
 	}
+	r.take(ctx, repo, f, "+refs/remotes/origin/main:refs/agent/had") // so that not all of it comes from the remote. Without it, all does
 	const local = "refs/agent/deploy-main"
 	if err := r.fetchDeployRef(ctx, repo, address, mainRef, local); err != nil {
 		return err
@@ -219,7 +220,7 @@ func (r *Remotes) changeDeployTurn(ctx context.Context, f *repository, address, 
 		}
 	}
 
-	repo, err := r.ownFor(ctx, f)
+	repo, err := r.apartFor(ctx, f)
 	if err != nil {
 		return err
 	}

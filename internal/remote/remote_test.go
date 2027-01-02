@@ -244,8 +244,8 @@ func TestMissingFile(t *testing.T) {
 		t.Error(err)
 	}
 	r.repositories[0].odd = false
-	if _, err := r.push("feature", false); err == nil {
-		t.Error("it was pushed with a missing file")
+	if _, err := r.push("feature", false); err != nil { // the remote has this file
+		t.Error(err)
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("a program of the folder ran outside of the sandbox")

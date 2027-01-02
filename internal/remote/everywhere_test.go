@@ -229,6 +229,10 @@ func TestAPartOfARepository(t *testing.T) {
 	if _, err := r.pushFrom(home+"/part", "part"); err == nil || !strings.Contains(err.Error(), "git clone --shared") {
 		t.Error(err)
 	}
+	r.shell(home+"/part", "git switch -q part && git commit -q --allow-empty -m more")
+	if _, err := r.pushFrom(home+"/part", "part"); err == nil || !strings.Contains(err.Error(), "git clone --shared") {
+		t.Error("with a commit of its own:", err)
+	}
 	// What it says to do works
 	r.shell(home+"/part", "git repack -q -a -d && rm .git/objects/info/alternates")
 	if _, err := r.pushFrom(home+"/part", "part"); err != nil {

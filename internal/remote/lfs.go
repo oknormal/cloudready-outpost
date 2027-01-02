@@ -78,7 +78,7 @@ func (r *Remotes) pointers(ctx context.Context, f *repository, name, commit stri
 	for _, id := range there {
 		has += "^" + id + "\n"
 	}
-	list, err := r.git(reads(ctx, has), r.path(f), "rev-list", "--objects", "--ignore-missing", "--stdin", commit, "--not", "--glob=refs/seen/*")
+	list, err := r.git(reads(ctx, has), r.path(f), "rev-list", "--objects", "--ignore-missing", "--missing=allow-any", "--stdin", commit, "--not", "--glob=refs/seen/*")
 	if err != nil {
 		return nil, err
 	}

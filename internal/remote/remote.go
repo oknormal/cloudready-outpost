@@ -63,7 +63,9 @@ type repository struct {
 	odd bool
 	// elsewhere says that it has another server for files of Git LFS.
 	elsewhere bool
-	remotes   map[string]addresses
+	// partial says that it was cloned without some files (git clone --filter), which its remote has. Known once there is a copy.
+	partial bool
+	remotes map[string]addresses
 	// Where it is, which one that is, and how it names objects.
 	git    string
 	is     os.FileInfo
@@ -503,9 +505,9 @@ func (r *Remotes) Push(ctx context.Context, path, name, branch string, replace b
 		if err := r.sendLarge(ctx, f, to, files); err != nil {
 			return Done{}, err
 		}
-		said, err := r.out(ctx, r.path(f), "https:http:ssh", append(push, "--", to, commit+":refs/heads/"+branch)...)
+		said, err := r.out(lacks(ctx, f, to), r.path(f), "https:http:ssh", append(push, "--", to, commit+":refs/heads/"+branch)...)
 		if err != nil {
-			return Done{}, err
+			return Done{}, whole(f, err)
 		}
 		with := ""
 		if len(files) > 0 {
@@ -636,12 +638,17 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		return Done{}, err
 	}
 	ctx = r.inside(ctx, f, a.fetch)
-	if _, err := r.reach(ctx, a.fetch, fetching(f), func(at string) error {
-		_, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", at,
+	to, err := r.reach(ctx, a.fetch, fetching(f), func(at string) error {
+		ctx, from := lacks(ctx, f, at), at
+		if f.partial {
+			from = lacking
+		}
+		_, err := r.out(ctx, repository, "https:http:ssh", "fetch", "--quiet", "--prune", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", from,
 			"+refs/heads/*:refs/remote/heads/*", "+refs/tags/*:refs/remote/tags/*")
 		return err
-	}); err != nil {
-		return Done{}, err
+	})
+	if err != nil {
+		return Done{}, whole(f, err)
 	}
 	list, err := r.git(ctx, repository, "for-each-ref", "--format=%(objectname) %(refname)", "refs/remote", "refs/folder")
 	if err != nil {
@@ -726,13 +733,17 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	bundle := r.path(f) + ".bundle"
 	os.Remove(bundle)
 	// With --objects, because a tag with a message is an object of its own, which can be on a commit that is there already
-	news, err := r.git(ctx, repository, "rev-list", "--objects", "--max-count=1", "--glob=refs/remote/*", "--not", "--glob=refs/folder/*")
+	news, err := r.git(ctx, repository, "rev-list", "--objects", "--missing=allow-any", "--max-count=1", "--glob=refs/remote/*", "--not", "--glob=refs/folder/*")
 	if err != nil {
-		return Done{}, err
+		return Done{}, whole(f, err)
 	}
 	if strings.TrimSpace(news) != "" {
-		if _, err := r.git(ctx, repository, "bundle", "create", "--quiet", bundle, "--glob=refs/remote/*", "--not", "--glob=refs/folder/*"); err != nil {
-			return Done{}, err
+		create := []string{"bundle", "create", "--quiet", bundle, "--glob=refs/remote/*", "--not", "--glob=refs/folder/*"}
+		if f.partial { // it can't have what is only written as a difference to an older file
+			create = append([]string{"-c", "pack.window=0", "-c", "pack.depth=0"}, create...)
+		}
+		if _, err := r.git(lacks(ctx, f, to), repository, create...); err != nil {
+			return Done{}, whole(f, err)
 		}
 		done.Files["bundle"] = bundle
 		done.Then = "git bundle unbundle {}/bundle > /dev/null && " + done.Then
@@ -970,14 +981,34 @@ func (r *Remotes) path(f *repository) string {
 	return filepath.Join(r.own, fmt.Sprintf("repository-%d", f.number))
 }
 
-// ownFor is the own repository for one of the folder. It stays until the agent ends, so that the next push is quick.
+// ownFor is the own repository for one of the folder. It stays until the agent ends, so that the next push is quick. What is in the copy counts as its own, so
+// that the history isn't written once more.
+//
+// Files of the copy can be the same ones as in the folder, where an agent can change them, and git doesn't notice each time that they don't fit to their names.
+// The server does. So a push is safe with them, and what is decided here by what a commit says needs apartFor.
 func (r *Remotes) ownFor(ctx context.Context, f *repository) (string, error) {
 	path := r.path(f)
+	return path, r.make(ctx, f, path, "../../"+filepath.Base(r.copyOf(f))+"/objects\n")
+}
+
+// apartFor is another one, which has only what git looked at when it came in.
+func (r *Remotes) apartFor(ctx context.Context, f *repository) (string, error) {
+	path := r.path(f) + "-apart"
+	return path, r.make(ctx, f, path, "")
+}
+
+func (r *Remotes) make(ctx context.Context, f *repository, path, alternates string) error {
 	if _, err := os.Stat(path); err == nil {
-		return path, nil
+		return nil
 	}
 	_, err := r.git(ctx, "", "init", "--quiet", "--bare", "--template=", "--object-format="+f.format, path)
-	return path, err
+	if err == nil && alternates != "" {
+		err = os.WriteFile(filepath.Join(path, "objects", "info", "alternates"), []byte(alternates), 0o600)
+	}
+	if err != nil {
+		os.RemoveAll(path)
+	}
+	return err
 }
 
 // take gets commits from the folder, through a copy of its repository.
@@ -990,14 +1021,27 @@ func (r *Remotes) take(ctx context.Context, repository string, f *repository, re
 	if err != nil {
 		return "", err
 	}
-	said, err := r.out(ctx, repository, "file", append(append(args, "--", from), refs...)...)
-	if err != nil {
-		if _, is := os.Lstat(filepath.Join(f.git, "objects", "info", "alternates")); is == nil {
-			err = fmt.Errorf("%w. This repository has only a part of its commits, and the rest is in another one, such as after git clone --shared. Outpost only takes what is "+
-				"really in it. `git repack -a -d` and then deleting .git/objects/info/alternates gives it all of them", err)
-		}
+	// Where the history of a shallow clone ends comes with the objects, and none are sent when they are there already
+	ends, err := os.ReadFile(filepath.Join(from, "shallow"))
+	if err == nil {
+		err = os.WriteFile(filepath.Join(repository, "shallow"), ends, 0o600)
+	} else if err = os.Remove(filepath.Join(repository, "shallow")); errors.Is(err, os.ErrNotExist) {
+		err = nil
 	}
-	return said, err
+	if err != nil {
+		return "", err
+	}
+	said, err := r.out(ctx, repository, "file", append(append(args, "--", from), refs...)...)
+	return said, whole(f, err)
+}
+
+// whole adds to an error what it can come from, when a repository has only a part of its commits.
+func whole(f *repository, err error) error {
+	if _, is := os.Lstat(filepath.Join(f.git, "objects", "info", "alternates")); err == nil || is != nil {
+		return err
+	}
+	return fmt.Errorf("%w. This repository has only a part of its commits, and the rest is in another one, such as after git clone --shared. Outpost only takes what is "+
+		"really in it. `git repack -a -d` and then deleting .git/objects/info/alternates gives it all of them", err)
 }
 
 func (r *Remotes) git(ctx context.Context, repository string, args ...string) (string, error) {
@@ -1030,7 +1074,11 @@ func (r *Remotes) both(ctx context.Context, repository, protocols string, args .
 		safe = append(safe, "--git-dir="+repository)
 	}
 	// An agent can choose the server, so no program asks the person for a password, or gives theirs. Without GIT_ASKPASS, git goes by core.askPass and SSH_ASKPASS
-	env := []string{"GIT_ALLOW_PROTOCOL=" + protocols, "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GCM_INTERACTIVE=never", "GIT_CEILING_DIRECTORIES=" + r.own}
+	lazy := "1"
+	if ctx.Value(lazily{}) != nil {
+		protocols, lazy = "https:http:ssh", "0"
+	}
+	env := []string{"GIT_ALLOW_PROTOCOL=" + protocols, "GIT_NO_LAZY_FETCH=" + lazy, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "GCM_INTERACTIVE=never", "GIT_CEILING_DIRECTORIES=" + r.own}
 	if strings.Contains(protocols, "http") {
 		env = append(env, forRemotes(ctx)...)
 	}

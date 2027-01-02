@@ -19,13 +19,17 @@ import (
 
 var (
 	loose = regexp.MustCompile(`^objects/[0-9a-f]{2}/[0-9a-f]{38}([0-9a-f]{24})?$`)
-	pack  = regexp.MustCompile(`^objects/pack/pack-[0-9a-f]+\.(pack|idx|rev)$`)
+	pack  = regexp.MustCompile(`^objects/pack/pack-[0-9a-f]+\.(pack|idx|rev|promisor)$`)
 )
 
 var errOther = errors.New("another repository is in this place now")
 
 // largestRef is the most that a file for one branch or tag can have. It has 41 or 65 characters, or the name of another one.
 const largestRef = 4 << 10
+
+func (r *Remotes) copyOf(f *repository) string {
+	return filepath.Join(r.own, "copy-"+filepath.Base(r.path(f)))
+}
 
 // copied makes the copy, or brings it up to date, and says where it is. The lock has to be held.
 func (r *Remotes) copied(ctx context.Context, f *repository) (string, error) {
@@ -34,7 +38,7 @@ func (r *Remotes) copied(ctx context.Context, f *repository) (string, error) {
 		return "", err
 	}
 	defer from.Close()
-	to := filepath.Join(r.own, "copy-"+filepath.Base(r.path(f)))
+	to := r.copyOf(f)
 	tables := false
 	if info, err := from.Lstat("reftable"); err == nil && info.IsDir() {
 		tables = true
@@ -96,6 +100,7 @@ func (r *Remotes) copied(ctx context.Context, f *repository) (string, error) {
 			case top == "reftable":
 				return take(from, name, at, 1<<30)
 			case loose.MatchString(name), pack.MatchString(name):
+				f.partial = f.partial || strings.HasSuffix(name, ".promisor")
 				if _, err := os.Lstat(at); err == nil {
 					return nil // an object never changes
 				}

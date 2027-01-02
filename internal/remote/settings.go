@@ -28,6 +28,27 @@ func same(ctx, as context.Context) context.Context {
 	return context.WithValue(ctx, settingsOf{}, as.Value(settingsOf{}))
 }
 
+// lacking is what the remote is called for a clone that was made without some files.
+const lacking = "there"
+
+type lazily struct{}
+
+// lacks gives a context in which git gets what such a clone doesn't have from its remote, when it needs that: files that a change is written against, and old
+// ones that come back. Only this address is asked, whatever the settings of the clone say. For other clones it changes nothing.
+func lacks(ctx context.Context, f *repository, address string) context.Context {
+	if !f.partial {
+		return ctx
+	}
+	all, _ := ctx.Value(settingsOf{}).([]setting)
+	remote := "remote." + lacking + "."
+	all = append(slices.Clip(all), setting{remote + "url", address}, setting{remote + "promisor", "true"},
+		// All that is new comes at once. With any filter at all, git knows that what is missing after that is no mistake
+		setting{remote + "partialCloneFilter", "blob:limit=1g"},
+		// Otherwise a push sends the whole history when others pushed since, and gets all files of it first
+		setting{"push.negotiate", "true"})
+	return context.WithValue(context.WithValue(ctx, settingsOf{}, all), lazily{}, true)
+}
+
 // forRemotes are the settings of a context, as git takes them from its environment. The command line would end the name of one at the first =.
 func forRemotes(ctx context.Context) []string {
 	all, _ := ctx.Value(settingsOf{}).([]setting)
