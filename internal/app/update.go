@@ -156,7 +156,9 @@ func (a App) update(ctx context.Context, arguments []string) error {
 		} else if !yes {
 			return errors.New("cancelled, so nothing was changed")
 		}
-		if _, err := a.Store.Change(func(s *settings.Settings) error { return s.SetUpdates(itself) }); err != nil {
+		if _, err := a.Store.Change(func(s *settings.Settings) error {
+			return s.Make([]settings.Wanted{{Setting: settings.TheUpdates, Value: itself}}, sandboxOf)
+		}); err != nil {
 			return err
 		}
 		a.journal().Write("Changed the settings: --updates %s", itself)

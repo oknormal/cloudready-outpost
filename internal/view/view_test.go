@@ -220,6 +220,11 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+// set is what Control.Set does to the settings after a press.
+func set(s *settings.Settings, id, value string) error {
+	return s.Make(wanted(id, value), func(s settings.Settings) protocol.Sandbox { return s.Sandbox })
+}
+
 func TestEverySettingCanBeSet(t *testing.T) {
 	s := state()
 	s.Graphics = true
@@ -232,7 +237,7 @@ func TestEverySettingCanBeSet(t *testing.T) {
 			seen++
 			for _, value := range one.Values {
 				now := s.Settings
-				if err := change(&now, one.ID, value.Value); err != nil {
+				if err := set(&now, one.ID, value.Value); err != nil {
 					t.Errorf("%s %s: %v", one.ID, value.Value, err)
 				}
 				after := s
@@ -262,7 +267,7 @@ func TestEverySettingCanBeSet(t *testing.T) {
 	if seen != len(settings.Choices)+1 {
 		t.Errorf("%d settings", seen)
 	}
-	if change(&s.Settings, "server", "x") == nil {
+	if set(&s.Settings, "server", "x") == nil {
 		t.Error("something else can be set")
 	}
 }
@@ -281,35 +286,35 @@ func TestTheBrowserOfAgents(t *testing.T) {
 		}
 		return all
 	}
-	set := func(id, value string) error {
+	press := func(id, value string) error {
 		a := window.Action{Do: window.Set, ID: id, Value: value}
 		if err := Of(s).Window().Allows(a); err != nil {
 			return err
 		}
-		return changeBrowser(&s.Settings, s.Sandbox, a.ID, a.Value)
+		return set(&s.Settings, a.ID, a.Value)
 	}
 	const only = "Only works with the sandbox off. It is on now."
 	if is := held(); !slices.Equal(is, []string{"", "There is no screen.", only}) {
 		t.Errorf("%q", is)
 	}
-	if set("preferred-browser", "other") == nil || set("other-browser", "Firefox") == nil || s.Settings.Browser.Other != "" {
+	if press("preferred-browser", "other") == nil || press("other-browser", "Firefox") == nil || s.Settings.Browser.Other != "" {
 		t.Error("Other was chosen with the sandbox on")
 	}
-	if err := set("preferred-browser", "debugger"); err != nil {
+	if err := press("preferred-browser", "debugger"); err != nil {
 		t.Error(err)
 	}
 	s.Sandbox, s.Settings.Sandbox = protocol.SandboxOff, protocol.SandboxOff
-	if err := set("other-browser", "Firefox"); err != nil || s.Settings.Browser.Preferred != settings.Other || held()[2] != "" {
+	if err := press("other-browser", "Firefox"); err != nil || s.Settings.Browser.Preferred != settings.Other || held()[2] != "" {
 		t.Errorf("%+v %v", s.Settings.Browser, err)
 	}
-	if err := set("agent-browser", "allow"); err != nil {
+	if err := press("agent-browser", "allow"); err != nil {
 		t.Error(err)
 	}
 	s.Sandbox, s.Settings.Sandbox = protocol.SandboxOn, protocol.SandboxOn // turned on later
 	if v := Of(s).Settings.Browser; !v.Closed || held()[2] != only+" "+BrowserClosed {
 		t.Errorf("%+v", v)
 	}
-	if err := set("preferred-browser", "headless"); err != nil || Of(s).Settings.Browser.Closed {
+	if err := press("preferred-browser", "headless"); err != nil || Of(s).Settings.Browser.Closed {
 		t.Error(err)
 	}
 }

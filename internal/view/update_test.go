@@ -60,7 +60,7 @@ func TestUpdates(t *testing.T) {
 	}
 	s.Update = update.State{Kind: update.Current}
 	for _, value := range []string{settings.On, settings.Off} {
-		if err := change(&s.Settings, theUpdates, value); err != nil || Of(s).Settings.Update.Itself.Value != value {
+		if err := set(&s.Settings, settings.TheUpdates, value); err != nil || Of(s).Settings.Update.Itself.Value != value {
 			t.Errorf("%s: %v", value, err)
 		}
 	}

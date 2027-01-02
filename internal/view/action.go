@@ -214,16 +214,7 @@ func (h Hands) do(a Action) error {
 	case FinishMove:
 		c.AskUndoMove("")
 	case Set:
-		value := a.Value
-		if a.ID == theOther {
-			value = "changed" // the text doesn't go in the log
-		}
-		return c.Change("--"+a.ID+" "+value+", "+h.Where, func(s *settings.Settings) error {
-			if a.ID == theOther || a.ID == settings.PreferredBrowser {
-				return changeBrowser(s, now.Sandbox, a.ID, a.Value)
-			}
-			return change(s, a.ID, a.Value)
-		})
+		return c.Set(h.Where, wanted(a.ID, a.Value)...)
 	case SetFor, AsOthers:
 		people := now.People()
 		i := slices.IndexFunc(people, func(p protocol.Person) bool { return p.ID == a.Who })

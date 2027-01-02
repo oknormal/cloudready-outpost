@@ -87,7 +87,7 @@ func (a App) users() error {
 }
 
 // permissionsOf shows or changes what the agents of one other person may.
-func (a App) permissionsOf(named string, changes []change, asOthers, restart bool) error {
+func (a App) permissionsOf(named string, changes []settings.Wanted, asOthers, restart bool) error {
 	s, running, err := a.known()
 	if err != nil {
 		return err
@@ -107,13 +107,13 @@ func (a App) permissionsOf(named string, changes []change, asOthers, restart boo
 				s.LikeOthers(who.ID)
 			}
 			for _, one := range changes {
-				if flag, others := strings.CutPrefix(one.flag, "others-"); others {
+				if flag, others := strings.CutPrefix(one.Setting, "others-"); others {
 					return errors.New("with --user, it is called --" + flag)
 				}
-				if err := s.SetFor(who, one.flag, one.value); err != nil {
+				if err := s.SetFor(who, one.Setting, one.Value); err != nil {
 					return err
 				}
-				said = append(said, "--"+one.flag+" "+one.value)
+				said = append(said, one.String())
 			}
 			return a.counts(*s, nil)
 		}); err != nil {

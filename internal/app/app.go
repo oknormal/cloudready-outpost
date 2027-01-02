@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -26,6 +25,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/background"
 	desk "github.com/oknormal/cloudready-outpost/internal/computer"
 	"github.com/oknormal/cloudready-outpost/internal/control"
+	"github.com/oknormal/cloudready-outpost/internal/filter"
 	"github.com/oknormal/cloudready-outpost/internal/journal"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/local"
@@ -186,54 +186,36 @@ func (a App) flags(name string, arguments []string, define func(*flag.FlagSet)) 
 	return set, nil
 }
 
-// change is what one flag changes.
-type change struct {
-	flag, value string
-	do          func(*settings.Settings) error
-}
-
 // choices adds the flags for the permissions and the sandbox. They only change what they are given for. When they are for one person, other values can be
 // right, which SetFor knows.
-func (a App) choices(set *flag.FlagSet, into *[]change, person bool) {
+func (a App) choices(set *flag.FlagSet, into *[]settings.Wanted, person bool) {
 	for _, c := range settings.Choices {
 		set.Func(c.Flag, fmt.Sprintf("%s: %s", c.Label, c.Words()), func(value string) error {
-			*into = append(*into, change{c.Flag, value, func(s *settings.Settings) error { return c.Set(s, value) }})
 			if person {
+				*into = append(*into, settings.Wanted{Setting: c.Flag, Value: value})
 				return nil
 			}
-			if err := c.Set(&settings.Settings{}, value); err != nil || c.Flag != settings.GraphicsCard || value != string(protocol.Allow) {
+			if err := want(into, c.Flag)(value); err != nil || c.Flag != settings.GraphicsCard || value != string(protocol.Allow) {
 				return err
 			}
 			return a.canOpenCard()
 		})
 	}
 	if !person {
-		set.Func("other-browser", "How agents start your own browser and connect to it, for --preferred-browser other", func(text string) error {
-			*into = append(*into, change{"other-browser", text, func(s *settings.Settings) error { return s.SetOtherBrowser(text) }})
-			return new(settings.Settings).SetOtherBrowser(text)
-		})
+		set.Func(settings.OtherBrowser, "How agents start your own browser and connect to it, for --preferred-browser other", want(into, settings.OtherBrowser))
 	}
-	set.Func("agent-limit", fmt.Sprintf("How many agents can run at a time, yours and those of others: 1 to %d", protocol.MaxAgentLimit), func(value string) error {
-		limit, err := strconv.Atoi(value)
-		if err != nil || limit < 1 || limit > protocol.MaxAgentLimit {
-			return fmt.Errorf("it has to be a number from 1 to %d", protocol.MaxAgentLimit)
-		}
-		*into = append(*into, change{"agent-limit", value, func(s *settings.Settings) error { s.AgentLimit = limit; return nil }})
-		return nil
-	})
-	set.Func("sandbox", "Keep agents in the folder of Outpost: on, off", func(value string) error {
-		*into = append(*into, change{"sandbox", value, func(s *settings.Settings) error { return s.SetSandbox(value) }})
-		return new(settings.Settings).SetSandbox(value)
-	})
+	set.Func(settings.TheLimit, fmt.Sprintf("How many agents can run at a time, yours and those of others: 1 to %d", protocol.MaxAgentLimit), want(into, settings.TheLimit))
+	set.Func(settings.TheSandbox, "Keep agents in the folder of Outpost: on, off", want(into, settings.TheSandbox))
 }
 
-func each(s *settings.Settings, changes []change) error {
-	for _, one := range changes {
-		if err := one.do(s); err != nil {
-			return err
-		}
+// want is a flag that changes a setting. It refuses a value that the setting can't have before anything else is done.
+func want(into *[]settings.Wanted, setting string) func(string) error {
+	return func(value string) error {
+		one := settings.Wanted{Setting: setting, Value: value}
+		*into = append(*into, one)
+		// The browser of the person fits without a sandbox, and all flags together say whether there is one
+		return new(settings.Defaults()).Make([]settings.Wanted{one}, func(settings.Settings) protocol.Sandbox { return protocol.SandboxOff })
 	}
-	return nil
 }
 
 // canOpenCard says why the graphics card can't be opened to agents here, if it can't.
@@ -279,7 +261,7 @@ func (a App) choose(ctx context.Context, q ask.Question) (ask.Answer, error) {
 // ---- install
 
 func (a App) install(ctx context.Context, arguments []string) error {
-	var changes []change
+	var changes []settings.Wanted
 	var key, server string
 	wanted := a.Folder
 	given, err := a.flags("install", arguments, func(set *flag.FlagSet) {
@@ -292,10 +274,7 @@ func (a App) install(ctx context.Context, arguments []string) error {
 		})
 		set.StringVar(&key, "key", "", "The key from CloudReady. It works once and for a short time")
 		set.StringVar(&server, "server", settings.Server, "The address of CloudReady, for one of your own")
-		set.Func("updates", "Whether Outpost updates itself while no agent works: on, off. Without it, you are asked", func(value string) error {
-			changes = append(changes, change{"updates", value, func(s *settings.Settings) error { return s.SetUpdates(value) }})
-			return new(settings.Settings).SetUpdates(value)
-		})
+		set.Func(settings.TheUpdates, "Whether Outpost updates itself while no agent works: on, off. Without it, you are asked", want(&changes, settings.TheUpdates))
 		a.choices(set, &changes, false)
 	})
 	if err != nil {
@@ -332,10 +311,7 @@ func (a App) install(ctx context.Context, arguments []string) error {
 	client := link.NewClient(server, "", a.Version)
 	fresh := settings.Defaults() // what isn't in the command gets its default
 	// An agent can have run this, with something else than what the person chose
-	if err := each(&fresh, changes); err != nil {
-		return err
-	}
-	if err := fresh.BrowserFits(settings.Defaults(), sandboxOf(fresh)); err != nil {
+	if err := fresh.Make(changes, sandboxOf); err != nil {
 		return err
 	}
 	fresh.Logins, fresh.Prompt = before.Logins, before.Prompt // they are of the computer, not of an account
@@ -628,7 +604,7 @@ func (a App) sayEarlier(s control.State) bool {
 // ---- permissions
 
 func (a App) permissions(ctx context.Context, arguments []string) error {
-	var changes []change
+	var changes []settings.Wanted
 	var restart, users, asOthers *bool
 	var user string
 	person := slices.ContainsFunc(arguments, func(one string) bool {
@@ -670,19 +646,14 @@ func (a App) permissions(ctx context.Context, arguments []string) error {
 	}
 	before := now
 	if now, err = a.Store.Change(func(s *settings.Settings) error {
-		wrong := each(s, changes)
-		if wrong == nil {
-			wrong = s.BrowserFits(before, sandboxOf(*s))
-		}
+		wrong := s.Make(changes, sandboxOf)
 		return a.counts(*s, wrong)
 	}); err != nil {
 		return err
 	}
 	said := make([]string, len(changes))
 	for i, one := range changes {
-		if said[i] = "--" + one.flag; one.flag != "other-browser" { // the text doesn't go in the log
-			said[i] += " " + one.value
-		}
+		said[i] = one.String()
 	}
 	a.journal().Write("Changed the permissions: %s", strings.Join(said, " "))
 	a.show(now)
@@ -757,14 +728,11 @@ func (a App) limit(_ context.Context, arguments []string) error {
 		return err
 	}
 	if wanted != nil {
-		limit, err := strconv.Atoi(*wanted)
-		if err != nil {
-			return fmt.Errorf("%q isn't a number. The agent limit can be from 1 to %d", *wanted, protocol.MaxAgentLimit)
-		}
-		if now, err = a.Store.Change(func(s *settings.Settings) error { return s.SetAgentLimit(limit) }); err != nil {
+		one := []settings.Wanted{{Setting: settings.TheLimit, Value: *wanted}}
+		if now, err = a.Store.Change(func(s *settings.Settings) error { return s.Make(one, sandboxOf) }); err != nil {
 			return err
 		}
-		a.journal().Write("Changed the agent limit to %d", limit)
+		a.journal().Write("Changed the agent limit to %d", now.AgentLimit)
 	}
 	fmt.Fprintf(a.Out, "Agent limit: %d\n", now.AgentLimit)
 	if wanted == nil {
@@ -829,23 +797,18 @@ func (a App) memoryLine(s settings.Settings) string {
 // ---- websites
 
 func (a App) websites(_ context.Context, arguments []string) error {
-	var changes []change
-	var said []string
-	add := func(what string, do func(*settings.Settings, string) (string, error)) func(string) error {
+	var changes []settings.Wanted
+	wants := func(setting string) func(string) error {
 		return func(text string) error {
-			changes = append(changes, change{do: func(s *settings.Settings) error {
-				entry, err := do(s, text)
-				said = append(said, what+" "+entry)
-				return err
-			}})
+			changes = append(changes, settings.Wanted{Setting: setting, Value: text})
 			return nil
 		}
 	}
 	var refused bool
 	if _, err := a.flags("websites", arguments, func(set *flag.FlagSet) {
 		set.BoolVar(&refused, "refused", false, "Show the websites that agents couldn't open")
-		set.Func("add", "A website that agents may reach, such as example.com, or *.example.com for all below it", add("Added", (*settings.Settings).AddWebsite))
-		set.Func("remove", "A website that they may not reach any more", add("Removed", (*settings.Settings).RemoveWebsite))
+		set.Func("add", "A website that agents may reach, such as example.com, or *.example.com for all below it", wants(settings.AddsWebsite))
+		set.Func("remove", "A website that they may not reach any more", wants(settings.RemovesWebsite))
 	}); err != nil {
 		return err
 	}
@@ -857,10 +820,12 @@ func (a App) websites(_ context.Context, arguments []string) error {
 		return err
 	}
 	if len(changes) > 0 {
-		if now, err = a.Store.Change(func(s *settings.Settings) error { return each(s, changes) }); err != nil {
+		if now, err = a.Store.Change(func(s *settings.Settings) error { return s.Make(changes, sandboxOf) }); err != nil {
 			return err
 		}
-		for _, line := range said {
+		for _, one := range changes {
+			entry, _ := filter.Entry(one.Value)
+			line := map[string]string{settings.AddsWebsite: "Added ", settings.RemovesWebsite: "Removed "}[one.Setting] + entry
 			a.journal().Write("%s, for the websites that agents may reach", line)
 			fmt.Fprintf(a.Out, "%s. This counts at once, also for agents that run.\n", line)
 		}

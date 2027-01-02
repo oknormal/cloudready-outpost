@@ -726,6 +726,15 @@ func (c *Control) Change(what string, change func(*settings.Settings) error) err
 	return nil
 }
 
+// Set is Change for what has a name.
+func (c *Control) Set(where string, all ...settings.Wanted) error {
+	said := ""
+	for _, one := range all {
+		said += one.String() + ", "
+	}
+	return c.Change(said+where, func(s *settings.Settings) error { return s.Make(all, c.sandbox) })
+}
+
 // OpenPage shows the page of an agent, also when the person closed it before.
 func (c *Control) OpenPage(start string) {
 	c.mu.Lock()

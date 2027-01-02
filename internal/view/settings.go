@@ -129,11 +129,6 @@ type Folder struct {
 // Value is one that a setting can have.
 type Value struct{ Value, Word string }
 
-const (
-	theSandbox = "sandbox"
-	theUpdates = "updates"
-)
-
 func settingsOf(s control.State) Settings {
 	v := Settings{
 		Limit: s.Settings.AgentLimit, MostAgents: protocol.MaxAgentLimit,
@@ -292,7 +287,7 @@ func restart(agents []control.Agent) *Restart {
 }
 
 func sandbox(s control.State) Setting {
-	one := Setting{ID: theSandbox, Label: "Sandbox", Value: string(s.Sandbox), Word: "On", Values: []Value{{string(protocol.SandboxOn), "On"}, {string(protocol.SandboxOff), "Off"}}}
+	one := Setting{ID: settings.TheSandbox, Label: "Sandbox", Value: string(s.Sandbox), Word: "On", Values: []Value{{string(protocol.SandboxOn), "On"}, {string(protocol.SandboxOff), "Off"}}}
 	switch s.Sandbox {
 	case protocol.SandboxOff:
 		one.Word = "Off"
@@ -319,7 +314,7 @@ func updateOf(s control.State) *Update {
 	}
 
 	if is.Kind != update.Cannot {
-		u.Itself = &Setting{ID: theUpdates, Label: "Update by itself", Value: cmp.Or(s.Settings.Updates, settings.Off), Word: "Off", Values: []Value{{settings.On, "On"}, {settings.Off, "Off"}}}
+		u.Itself = &Setting{ID: settings.TheUpdates, Label: "Update by itself", Value: cmp.Or(s.Settings.Updates, settings.Off), Word: "Off", Values: []Value{{settings.On, "On"}, {settings.Off, "Off"}}}
 		if u.Itself.Value == settings.On {
 			u.Itself.Word = "On"
 		}
@@ -397,18 +392,11 @@ func changeFor(s *settings.Settings, who protocol.Person, id, value string) erro
 	return s.SetFor(who, id, value)
 }
 
-// change makes the change of a Set.
-func change(s *settings.Settings, id, value string) error {
-	switch id {
-	case theSandbox:
-		return s.SetSandbox(value)
-	case theUpdates:
-		return s.SetUpdates(value)
+// wanted is the change of a Set. The text about the other browser chooses that too.
+func wanted(id, value string) []settings.Wanted {
+	all := []settings.Wanted{{Setting: id, Value: value}}
+	if id == settings.OtherBrowser {
+		all = append(all, settings.Wanted{Setting: settings.PreferredBrowser, Value: string(settings.Other)})
 	}
-	for _, c := range settings.Choices {
-		if c.Flag == id {
-			return c.Set(s, value)
-		}
-	}
-	return errUnknown
+	return all
 }

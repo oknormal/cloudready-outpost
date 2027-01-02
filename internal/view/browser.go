@@ -6,9 +6,6 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
-// theOther is the ID of a Set with the text about the other browser, which chooses that too.
-const theOther = "other-browser"
-
 // Browser is the browser that agents use themselves.
 type Browser struct {
 	// Use is whether they may, and Preferred which one.
@@ -61,18 +58,4 @@ func browserOf(s control.State) (v Browser) {
 		own,
 	}
 	return v
-}
-
-// change makes a change of the browser, and refuses one that doesn't work with this sandbox.
-func changeBrowser(s *settings.Settings, sandbox protocol.Sandbox, id, value string) error {
-	before := *s
-	if id == theOther {
-		if err := s.SetOtherBrowser(value); err != nil {
-			return err
-		}
-		s.Browser.Preferred = settings.Other
-	} else if err := change(s, id, value); err != nil {
-		return err
-	}
-	return s.BrowserFits(before, sandbox)
 }
