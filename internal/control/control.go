@@ -1,4 +1,20 @@
 // Package control decides. It takes what CloudReady asks for, looks up the folder and the permissions on this computer, and keeps track of the agents.
+//
+//	control.go       what a Control has, how it starts and ends, and what the person does to agents
+//	state.go         what people see of it
+//	connection.go    what CloudReady is told when a connection opens, and what becomes of each message. product_link.go is the same for one product
+//	agent.go         one agent. life.go has its way from the start to the end
+//	host.go          what a running agent asks for. answers.go has what becomes of the answers, asks.go the same question on the desktop
+//	help.go          an agent that does something for another one
+//	preferences.go   its model and effort, and how they change while it runs. catalog.go has which there are
+//	kinds.go         which agents are installed, and what each can do now. trial.go tests one
+//	people.go        what somebody else may do here
+//	folder.go        where a product has its folder. projects.go has where its agents start, moves.go moves what is there
+//	connect.go       which products this computer is connected to, with pairing.go, products.go, migration.go and login.go
+//	memory.go        what is kept for the next start. restart.go starts agents again
+//
+// All fields of a Control and of its agents are under the one lock, Control.mu. Exported functions can be called without it. Most of the others want it held,
+// but not all: look whether a function takes it before you call one.
 package control
 
 import (
