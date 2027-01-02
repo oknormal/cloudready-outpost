@@ -2,10 +2,12 @@ package control_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/ask"
@@ -188,6 +190,23 @@ func TestAProfileThatWasLeft(t *testing.T) {
 	if _, err := os.Stat(stays); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestWhatTestsLeftBehindGoesAtTheStart(t *testing.T) {
+	temporary := t.TempDir()
+	t.Setenv("TMPDIR", temporary)
+	t.Setenv("TMP", temporary)
+	for name, ago := range map[string]time.Duration{"outpost-test-1": 2 * time.Hour, "outpost-models-1": 2 * time.Hour, "outpost-test-2": time.Minute, "outpost-1": 2 * time.Hour} {
+		path := filepath.Join(temporary, name)
+		if err := errors.Join(os.MkdirAll(filepath.Join(path, ".git"), 0o700), os.Chtimes(path, time.Time{}, time.Now().Add(-ago))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(t, nil)
+	fake.Eventually(t, "only what nobody can need", func() bool {
+		left, _ := filepath.Glob(filepath.Join(temporary, "outpost-*"))
+		return len(left) == 2 && filepath.Base(left[0]) == "outpost-1" && filepath.Base(left[1]) == "outpost-test-2"
+	})
 }
 
 // signedIn puts something into the profile of a product, as Chrome does, and gives the file.
