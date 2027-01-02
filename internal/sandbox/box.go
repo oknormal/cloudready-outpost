@@ -210,13 +210,7 @@ func newBox(c Config) (b *box, err error) {
 	b.Settings = append(b.Settings, siblings(place, []string{c.Dir})...)
 	b.Closed = append(slices.Clone(b.Settings), place)
 	b.env = environment(home)
-	// Otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
-	count := "GIT_CONFIG_COUNT=1"
-	if c.Gate != nil { // a folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
-		count = "GIT_CONFIG_COUNT=3"
-		b.env = append(b.env, "GIT_CONFIG_KEY_1=safe.bareRepository", "GIT_CONFIG_VALUE_1=explicit", "GIT_CONFIG_KEY_2=core.fsmonitor", "GIT_CONFIG_VALUE_2=false")
-	}
-	b.env = append(b.env, count, "GIT_CONFIG_KEY_0=branch.autoSetupMerge", "GIT_CONFIG_VALUE_0=false")
+	b.env = append(b.env, ofGitHere()...)
 	b.env = append(append(b.env, c.Env...), c.Open.Env...)
 	b.EnvPass = names(slices.Concat(c.Env, c.Open.Env))
 	b.EnvOnly = names(c.AgentEnv)
@@ -431,6 +425,20 @@ func answers(port int) error {
 		return fmt.Errorf("the filter for websites doesn't answer: %w", err)
 	}
 	return nil
+}
+
+// ofGitHere are settings of git that count in the sandbox, and before those of the person and of a repository.
+func ofGitHere() (env []string) {
+	set := []string{
+		"branch.autoSetupMerge=false", // otherwise "git worktree add" and "git switch" want to write to the configuration, and complain
+		// A folder that an agent made can look like a repository, with settings that start something, and git would take it without being told
+		"safe.bareRepository=explicit", "core.fsmonitor=false",
+	}
+	for i, s := range set {
+		name, value, _ := strings.Cut(s, "=")
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, name), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, value))
+	}
+	return append(env, fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(set)))
 }
 
 // The names of variables that are passed on without asking. None of them has a login in it.

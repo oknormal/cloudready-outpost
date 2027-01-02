@@ -244,6 +244,23 @@ func TestWhatRunsLaterStaysAsItIs(t *testing.T) {
 	}
 }
 
+// What an agent wrote with its tool for files can name a program, and git status alone would start it.
+func TestGitStartsNothingByItself(t *testing.T) {
+	_, c := computer(t)
+	a := start(t, c)
+	ran := c.Folder + "/ran"
+	setting := "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = tree\n\tfsmonitor = touch " + ran + ";false\n"
+	for p, text := range map[string]string{"HEAD": "ref: refs/heads/main\n", "config": setting, "objects/x": "", "refs/x": "", "tree/x": "", "template/config": "[core]\n\tfsmonitor = touch " + ran + ";false\n"} {
+		write(t, c.Folder+"/looks/"+p, text)
+	}
+	a.run("cd looks && git status")
+	a.works("git init -q --template=looks/template own && cd own && git status")
+	a.works("git --git-dir=looks status")
+	if exists(ran) {
+		t.Error("git started what a file names")
+	}
+}
+
 func TestWorktreesAndSubmodulesStayAsTheyAre(t *testing.T) {
 	home, c := computer(t)
 	shop := c.Folder
