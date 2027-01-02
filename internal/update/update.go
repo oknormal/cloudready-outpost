@@ -591,12 +591,15 @@ func (u *Updater) has(ctx context.Context, g got) {
 		u.save()
 		return
 	}
-	why := "couldn’t be downloaded"
-	if errors.Is(g.err, ErrRefused) {
-		why = "didn’t pass the check that it comes from CloudReady"
+	why := "couldn’t be downloaded, so it wasn’t installed."
+	switch {
+	case errors.Is(g.err, ErrRefused):
+		why = "didn’t pass the check that it comes from CloudReady, so it wasn’t installed."
+	case errors.Is(g.err, ErrUnchecked):
+		why = "couldn’t be checked, so it wasn’t installed. That needs github.com and sigstore.dev."
 	}
 	u.Host.Log("Version %s isn't installed: %v", g.version, g.err)
-	r.Failed = failed(r.Failed, g.version, "Version "+g.version+" "+why+", so it wasn’t installed.", false, now)
+	r.Failed = failed(r.Failed, g.version, "Version "+g.version+" "+why, false, now)
 	u.save()
 	if u.now && u.agreed == g.version { // and not one that it was fetching by itself
 		u.now = false

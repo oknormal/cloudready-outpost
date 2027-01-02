@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // release is a fake of the releases on GitHub, with the files of version 0.7.0.
@@ -137,6 +138,44 @@ func TestAttested(t *testing.T) {
 	f.Close()
 	if err := attestedByGh(t.Context(), folder, file, bundle, "v0.5.1"); !errors.Is(err, ErrRefused) {
 		t.Errorf("a changed program: %v", err)
+	}
+}
+
+// What gh says is from 2.108.0.
+func TestWhatGhSays(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the gh of this test is a script")
+	}
+	for name, one := range map[string]struct {
+		does string
+		want error
+	}{
+		"right":               {"exit 0", nil},
+		"another file":        {`echo; echo 'Error: verifying with issuer "sigstore.dev"'; exit 1`, ErrRefused},
+		"another tag":         {"echo; echo 'Error: expected SourceRepositoryRef to be refs/tags/v0.5.0, got refs/tags/v0.5.1'; exit 1", ErrRefused},
+		"no way to sigstore":  {"echo 'error creating Sigstore verifier: no valid Sigstore verifiers could be initialized' >&2; exit 1", ErrUnchecked},
+		"the system ended it": {"kill -9 $$", ErrUnchecked},
+		"it takes too long":   {"exec sleep 60", ErrUnchecked},
+	} {
+		t.Run(name, func(t *testing.T) {
+			own := t.TempDir()
+			gh := filepath.Join(own, "gh")
+			if err := os.WriteFile(gh, []byte("#!/bin/sh\n"+one.does+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			ctx := t.Context()
+			if strings.Contains(one.does, "sleep") {
+				var done context.CancelFunc
+				ctx, done = context.WithTimeout(ctx, 200*time.Millisecond)
+				defer done()
+			}
+			if err := verify(ctx, gh, own, "file", "bundle", "v0.5.0"); !errors.Is(err, one.want) || errors.Is(err, ErrRefused) && one.want != ErrRefused {
+				t.Error(err)
+			}
+		})
+	}
+	if err := verify(t.Context(), filepath.Join(t.TempDir(), "gh"), t.TempDir(), "file", "bundle", "v0.5.0"); !errors.Is(err, ErrUnchecked) {
+		t.Error(err)
 	}
 }
 

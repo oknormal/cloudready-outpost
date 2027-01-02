@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -34,7 +35,7 @@ const (
 // is always this one: its checksums are here, so what comes with an Outpost whose attestation was right is what checks the next one. gh brings the
 // certificates that it starts to trust from with it, and gets the present ones from Sigstore and GitHub, signed with those. A login isn't needed.
 //
-// To take a newer one, copy the lines from gh_<version>_checksums.txt of its release.
+// To take a newer one, copy the lines from gh_<version>_checksums.txt of its release, and look whether it still says noCertificates.
 const ghVersion = "2.108.0"
 
 var ghSums = map[string]string{
@@ -45,6 +46,9 @@ var ghSums = map[string]string{
 	"gh_2.108.0_windows_amd64.zip":  "fbf16c540c4c167fd0b55da15e52cd62ee47a36bdb54e3092583699eff301ef7",
 	"gh_2.108.0_windows_arm64.zip":  "b5c83ab9c836e89ebbe779902495565903b9eddf98688c7bf4af8898693c087e",
 }
+
+// noCertificates is what this gh says when it couldn't get those, such as without a way to sigstore.dev. It ends as it does for a wrong file then.
+const noCertificates = "error creating Sigstore verifier"
 
 const (
 	largestProgram = 200 << 20
@@ -60,8 +64,11 @@ type Release struct {
 	Attested func(ctx context.Context, folder, file, bundle, tag string) error
 }
 
-// ErrRefused says that a file isn't what it should be. Anything else is that it couldn't be found out.
-var ErrRefused = errors.New("a check failed")
+// ErrRefused says that a file isn't what it should be. Anything else is that it couldn't be found out: with ErrUnchecked it was downloaded.
+var (
+	ErrRefused   = errors.New("a check failed")
+	ErrUnchecked = errors.New("it can't be checked")
+)
 
 // Get has the programs of a version in a folder, which is new and which only this uses, and gives their checksums by the names that they have there. All of
 // them were checked. When one isn't right, or that can't be found out, there is an error and none of them may be used.
@@ -229,7 +236,7 @@ func attestedByGh(ctx context.Context, folder, file, bundle, tag string) error {
 	}
 	if _, err := os.Stat(program); err != nil {
 		if err := getGh(ctx, own, program); err != nil {
-			return fmt.Errorf("it can't be checked: %w", err)
+			return fmt.Errorf("%w: %w", ErrUnchecked, err)
 		}
 	}
 	report(ctx, Progress{Phase: "checking", File: filepath.Base(file)})
@@ -256,7 +263,11 @@ func verify(ctx context.Context, program, own, file, bundle, tag string) error {
 	}
 	said, err := command.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%w: %w. %s", ErrRefused, err, shortened(said))
+		what := ErrRefused
+		if ended := (*exec.ExitError)(nil); ctx.Err() != nil || !errors.As(err, &ended) || ended.ExitCode() < 0 || bytes.Contains(said, []byte(noCertificates)) {
+			what = ErrUnchecked
+		}
+		return fmt.Errorf("%w: %w. %s", what, err, shortened(said))
 	}
 	return nil
 }

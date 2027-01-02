@@ -279,6 +279,17 @@ func TestPressAsksFirst(t *testing.T) {
 	})
 }
 
+// Only what was compared and is wrong reads as if somebody had changed it.
+func TestItCannotBeChecked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := start(t, &host{may: "on"}, func(w *world) { w.get = func() error { return fmt.Errorf("the attestation: %w: no network", ErrUnchecked) } })
+		w.pass(time.Hour)
+		if w.restarted != 0 || w.shown.Kind != Failed || w.shown.Why != "Version 0.7.0 couldn’t be checked, so it wasn’t installed. That needs github.com and sigstore.dev." {
+			t.Errorf("restarted %d times, %+v", w.restarted, w.shown)
+		}
+	})
+}
+
 func TestFailedCheck(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := start(t, &host{may: "on"}, func(w *world) { w.get = func() error { return ErrRefused } })
