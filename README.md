@@ -95,6 +95,7 @@ You choose under Outposts in the settings of a product whether others in it can 
 - **You see whose agents are there**, and can stop them. You don't see what their chats are about. But whoever runs a computer could read what agents did on it.
 - **They get no window on your desktop**, and can't take over agents in your terminals.
 - **The [agent limit](#the-settings)** counts yours and theirs together.
+- **All agents share the memory, the processor and the processes of your computer**, without a limit for one of them. A command that takes too much slows down everything, or has the system end programs.
 
 ## The window
 
