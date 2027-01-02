@@ -92,7 +92,7 @@ func TestCodex(t *testing.T) {
 		}
 		c := with.Config
 		if with.Policy != "untrusted" || with.Reviewer != "user" || !strings.Contains(with.Instructions, "TANGERINE") ||
-			!strings.Contains(with.Instructions, "Never ask for permission yourself") || strings.Contains(with.Instructions, "the way you always do") || c.Notify == nil || len(c.Notify) > 0 {
+			!strings.Contains(with.Instructions, "never ask for permission yourself") || strings.Contains(with.Instructions, "have it ask") || c.Notify == nil || len(c.Notify) > 0 {
 			t.Error(string(data))
 		}
 		for _, name := range []string{"unified_exec_tty", "apps", "hooks", "tried_out"} {

@@ -1067,7 +1067,7 @@ func TestInstructionsAboutLogins(t *testing.T) {
 		if docker.Supported() {
 			pushes = "`docker push`"
 		}
-		if has := strings.Contains(got, "connect_aws") && strings.Contains(got, pushes) && strings.Contains(got, "Never ask the person to run a command"); has != (c.is != protocol.Never) || strings.Contains(got, "outpost logins") {
+		if has := strings.Contains(got, "connect_aws") && strings.Contains(got, pushes) && strings.Contains(got, "never ask for a key, and don't have the person run a command"); has != (c.is != protocol.Never) || strings.Contains(got, "outpost logins") {
 			t.Errorf("%s: %s", c.is, got)
 		}
 	}
@@ -1551,13 +1551,16 @@ func TestTheToolsAreListed(t *testing.T) {
 func TestInstructionsForAnAgentOfSomeoneElse(t *testing.T) {
 	job := agents.Job{By: "Nora Lindqvist", Folder: t.TempDir(), Settings: settings.Defaults().For(""), Logins: []string{"/home/sam/.aws"}, Sandbox: protocol.SandboxOn}
 	got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
-	for _, want := range []string{"belongs to someone else", "show screenshots of it in the chat", "Push to main, master or the default branch, and merge pull requests: who runs this computer is asked",
-		"Deploy or publish: who runs this computer is asked", "Who runs this computer chose this"} {
+	if held := keep.InstructionsWithTurns(job, repositories.Found{}, job.Folder, noPorts{}, false, true); !strings.Contains(held, "on a computer that is shared with this product. Who runs it may be someone else than the person of the chat.") || strings.Contains(held, "on the person's computer") {
+		t.Error(held)
+	}
+	for _, want := range []string{"on a computer that is shared with this product. Who runs it may be someone else than the person of the chat.", "show screenshots in the chat",
+		"Who runs this computer is asked each time: push to main, master or the default branch, and merge pull requests; deploy or publish.", "Who runs this computer chose this"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q isn't in it: %s", want, got)
 		}
 	}
-	for _, no := range []string{"OUTPOST_PORTS", "They open it as", "on the person's computer", "Nora", "outpost logins", ".aws"} {
+	for _, no := range []string{"OUTPOST_PORTS", "open it themselves", "on the person's computer", "Nora", "outpost logins", ".aws"} {
 		if strings.Contains(got, no) {
 			t.Errorf("%q is in it: %s", no, got)
 		}
@@ -1565,15 +1568,15 @@ func TestInstructionsForAnAgentOfSomeoneElse(t *testing.T) {
 	job.Settings.OthersPushMain, job.Settings.OthersDeploy = protocol.AskThem, protocol.NeverMay
 	job.Settings = job.Settings.For("")
 	got = keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
-	if !strings.Contains(got, "merge pull requests: the person is asked each time, in the chat") || !strings.Contains(got, "Deploy or publish: no") {
+	if !strings.Contains(got, "The person is asked each time, in the chat: push to main, master or the default branch, and merge pull requests.") || !strings.Contains(got, "- No: deploy or publish.\n") {
 		t.Error(got)
 	}
 }
 
 func TestInstructionsInANewFolder(t *testing.T) {
 	job := agents.Job{Folder: t.TempDir(), Settings: settings.Defaults(), Sandbox: protocol.SandboxOn}
-	const empty = "Nothing is in your folder yet"
-	if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); !strings.Contains(got, empty) || !strings.Contains(got, "the person can clone it there themselves") {
+	const empty = "The folder is empty."
+	if got := keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false); !strings.Contains(got, empty) || !strings.Contains(got, "the person can clone it there") {
 		t.Error(got)
 	}
 	job.By = "Nora Lindqvist"

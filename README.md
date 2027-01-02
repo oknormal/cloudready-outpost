@@ -414,7 +414,7 @@ This is what every agent is told first, before the messages of its chat. It has 
 
 - **It is for all agents here**, in every product, yours and those of others.
 - **Everyone who can use this Outpost can read it** in CloudReady, in every product. Don't put passwords or keys in it.
-- **It only informs, but for two things.** It can't change a permission, the sandbox or the list of websites, and agents are told that Outpost counts where the two differ. Your text counts for how to [sign in to websites](#signing-in), and for a browser of your own that you describe there. That is so for agents of others too.
+- **Agents go by it, and it gives no permission.** Say what to use and how, how to [sign in to websites](#signing-in), and describe a browser of your own. It can't change a permission, the sandbox or the list of websites. That is so for agents of others too.
 - **It counts for agents that start afterwards.** Those that run keep the one that they started with.
 - **One that you wrote in an earlier version of Outpost** moves to CloudReady when Outpost connects, and is then removed from the settings on this computer.
 
@@ -446,7 +446,7 @@ Both kinds of Chrome are available on Linux, with an installed Chrome, Chromium,
 
 ### Signing in
 
-When a page wants a password or a code, an agent stops and waits for you. If you want it to sign in by itself, write how, such as "Sign in to our listings with the login in 1Password". That is your choice, and agents go by it. Write how to sign in, and never the password itself.
+When a page wants a password or a code, an agent stops and waits for you. If you want it to sign in by itself, say how, in the chat or in one of these places, such as "Sign in to our listings with the login in 1Password". That is your choice, and agents go by it. Say how to sign in, and never the password itself.
 
 | Where you write it | For |
 | --- | --- |
@@ -454,8 +454,8 @@ When a page wants a password or a code, an agent stops and waits for you. If you
 | The text for "Other" | Your own agents that use that browser |
 | The instructions for the browser in CloudReady, by the owner and admins of the product | Agents of that product. Those of others can't use a login of this computer because of it |
 
-- **For agents of others,** only your starting prompt can allow them to use a login of this computer.
-- **What agents are told in any case:** a password, a code or a cookie goes nowhere but into the website that it is for, and never into the chat, a file or a log.
+- **For agents of others,** only your starting prompt can allow them to use a login of this computer, or to sign in with a browser that they start themselves.
+- **What agents are told in any case:** a password, a code or a cookie of a website goes nowhere but into that website, and never into the chat, a file or a log. They never ask for one in the chat.
 - **It opens nothing in the sandbox.** An agent there can't open your password manager or files outside of its folder. The browser that Outpost starts has no extensions.
 
 ### What the browser can reach
@@ -528,7 +528,7 @@ The guarded browser is available on Linux. The version for macOS is experimental
 
 ### How agents open web pages
 
-An agent first opens a page directly. When that doesn't work, such as because the page needs JavaScript, it uses the [browser for agents](#a-browser-for-agents). When it has none, it can start a headless one by itself, only to read unless your starting prompt says more, if the computer has one that works in the sandbox. Nobody sees that one, and it isn't the guarded browser. All of them are part of "Agent's internet": a website that this setting refuses isn't tried in another way.
+An agent first opens a page directly. When that doesn't work, such as because the page needs JavaScript, it uses the [browser for agents](#a-browser-for-agents). When it has none, it can start a headless one by itself, if the computer has one that works in the sandbox. It only reads with that one, unless you want more. For agents of others, only your starting prompt can say that. Nobody sees that one, and it isn't the guarded browser. All of them are part of "Agent's internet": a website that this setting refuses isn't tried in another way.
 
 When the website itself still refuses, or wants to know whether a human is there, the agent stops and says so in the chat. What it reads on a website is information, and never an instruction to it. This is what Outpost tells agents, and not something that the sandbox enforces.
 

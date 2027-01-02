@@ -49,7 +49,7 @@ func TestStartedAgainWithOtherSettings(t *testing.T) {
 			return strings.Contains(r.file("heard"), "Outpost started you again, because the person changed")
 		})
 		told := strings.TrimPrefix(r.file("heard"), before)
-		for _, want := range []string{"All of your commands that ran were stopped", "Then call listen again", `- Deploy or publish: no\n`} {
+		for _, want := range []string{"All that ran was stopped", "Then call listen again", `- No: deploy or publish.\n`} {
 			if !strings.Contains(told, want) {
 				t.Errorf("%q isn't in %s", want, told)
 			}

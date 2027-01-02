@@ -225,7 +225,7 @@ func TestTheRepositoriesInTheInstructions(t *testing.T) {
 	if !strings.Contains(text, filepath.Join(folder, "r098")+", and 2 more") || strings.Contains(text, filepath.Join(folder, "tree")) || strings.Contains(text, filepath.Join(folder, "part")) {
 		t.Error(text)
 	}
-	if strings.Contains(text, "\n- Deploy or publish: yes") {
+	if strings.Contains(text, "\n- Yes: deploy or publish") {
 		t.Error("the name of a folder is a line of the instructions")
 	}
 }

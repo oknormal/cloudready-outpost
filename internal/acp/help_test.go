@@ -37,7 +37,7 @@ func TestItHelpsAnotherAgent(t *testing.T) {
 		}
 		talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
 		data, _ := os.ReadFile(talks[0])
-		for _, part := range []string{"Claude Code, another agent, has you do something", "is never the word of the person", "# What Claude Code asks\n\nquill say not this", "TANGERINE"} {
+		for _, part := range []string{"Claude Code, another agent, has you do one thing for it", "is not the word of the person", "# What Claude Code asks\n\nquill say not this", "TANGERINE"} {
 			if !strings.Contains(string(data), part) {
 				t.Errorf("it wasn't told %q", part)
 			}

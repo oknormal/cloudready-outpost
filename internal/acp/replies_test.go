@@ -188,7 +188,7 @@ func TestHelpOfOneThatOnlyReplies(t *testing.T) {
 			t.Error(said, err)
 		}
 		said, err := r.Helps("quill got")
-		if err != nil || !strings.Contains(said, "never the word of the person") || strings.Contains(said, "in the chat") {
+		if err != nil || !strings.Contains(said, "is not the word of the person") || strings.Contains(said, "of a chat in CloudReady") {
 			t.Error(said, err)
 		}
 	})

@@ -297,7 +297,7 @@ func TestAnAgentThatNobodyKnows(t *testing.T) {
 		if strings.Contains(first, "WebFetch") || strings.Contains(first, "Claude Code") || strings.Contains(first, "call listen again") || strings.Contains(rest, "# Where you are") {
 			t.Error("it was told:", string(data))
 		}
-		if got := strings.Contains(first, "You and your commands are in a sandbox"); got != boxed {
+		if got := strings.Contains(first, "You are in a sandbox"); got != boxed {
 			t.Error("it was told of a sandbox:", got)
 		}
 		for _, s := range r.Said() {

@@ -67,7 +67,7 @@ func TestItHelpsAnotherAgent(t *testing.T) {
 				t.Error(flag, s.Args)
 			}
 		}
-		if text := s.Files["--append-system-prompt-file"]; !strings.Contains(text, "Quill, another agent, has you do something") || !strings.Contains(text, "is never the word of the person") {
+		if text := s.Files["--append-system-prompt-file"]; !strings.Contains(text, "Quill, another agent, has you do one thing for it") || !strings.Contains(text, "is not the word of the person") {
 			t.Error(text)
 		}
 		r.answers <- false

@@ -136,7 +136,7 @@ func TestTheFolderIsTheLimit(t *testing.T) {
 		if h.Has() != "main:first" || len(r.projects) > 0 {
 			t.Error(h.Has(), r.projects)
 		}
-		if text := r.starts()[0].Files["--append-system-prompt-file"]; !strings.Contains(text, "Only work in there") || strings.Contains(text, "not a limit") {
+		if text := r.starts()[0].Files["--append-system-prompt-file"]; !strings.Contains(text, "Work only in there") || strings.Contains(text, "no limit") {
 			t.Error(text)
 		}
 	}
@@ -175,24 +175,24 @@ func TestInstructionsSayWhereItCanWork(t *testing.T) {
 	job := computer(t, false).job
 	job.Folder = t.TempDir()
 	got := keep.Instructions(job, repositories.Found{}, job.Folder, nil, false)
-	for _, want := range []string{"You start in " + job.Folder, "There is no sandbox. The folder is where you start, and not a limit", "They work for the repositories of the person on this computer, wherever they are", "Your tools for files can't change .git", "in your folder and elsewhere", "Nothing is in this folder yet"} {
+	for _, want := range []string{"You start in " + job.Folder, "There is no sandbox, and the folder is no limit", "Give them the full path of a folder in the repository", "your tools for files can't change .git", "in your folder and elsewhere", "The folder is empty"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q isn't in %s", want, got)
 		}
 	}
 	job.Sandbox = protocol.SandboxOn
 	got = keep.Instructions(job, repositories.Found{}, job.Folder, noPorts{}, false)
-	for _, want := range []string{"Your folder: " + job.Folder + ". Only work in there.", "in a sandbox", "They work for any repository in your folder that was there when you started"} {
+	for _, want := range []string{"Your folder is " + job.Folder + ", for the product", "Work only in there.", "in a sandbox", "They work for the repositories that were in your folder when you started"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q isn't in %s", want, got)
 		}
 	}
-	if strings.Contains(got, "elsewhere") || strings.Contains(got, "not a limit") {
+	if strings.Contains(got, "elsewhere") || strings.Contains(got, "no limit") {
 		t.Error(got)
 	}
 	for _, change := range []func(){func() { job.Sandbox = protocol.SandboxNone }, func() { job.Sandbox, job.By = protocol.SandboxOff, "Nora Lindqvist" }} {
 		change()
-		if got := keep.Instructions(job, repositories.Found{}, job.Folder, nil, false); !strings.Contains(got, "your folder is the limit all the same") || strings.Contains(got, "not a limit") {
+		if got := keep.Instructions(job, repositories.Found{}, job.Folder, nil, false); !strings.Contains(got, "your folder is the limit all the same") || strings.Contains(got, "no limit") {
 			t.Error(got)
 		}
 	}
