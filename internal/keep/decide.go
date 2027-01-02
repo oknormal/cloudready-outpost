@@ -155,6 +155,9 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 		return No("Only the person changes Outpost and its settings. Say in the chat what they would have to change.")
 	}
 	is := a.required(f, names != nil)
+	if is[protocol.AskedEdit] == protocol.Never {
+		return No("Who runs this computer doesn't let you change files any more, and your sandbox was made before that. Until you are restarted, you can only run commands that read. Say in the chat what you couldn't do.")
+	}
 	order := []protocol.Asked{protocol.AskedDeploy, protocol.AskedCommands, protocol.AskedCommit}
 	for _, of := range order {
 		if now, needed := is[of]; needed && now != protocol.Allow && now != protocol.Ask {
@@ -221,11 +224,20 @@ func (a *Agent) required(f commands.Found, logins bool) map[protocol.Asked]proto
 	if f.Deploy || logins {
 		is[protocol.AskedDeploy] = p.Deploy
 	}
+	if (f.Other || f.Commit || f.Work || f.Deploy || logins) && a.filesTaken() {
+		is[protocol.AskedEdit] = p.Edit
+	}
 	return is
 }
 
 // noHooks says that Git starts no hooks for this agent. They are programs that it can write, so a commit could run anything.
 func (a *Agent) noHooks() bool { return a.Job.Settings.Permissions.Commands != protocol.Allow }
+
+// filesTaken says that the agent may not change files any more, and that its sandbox doesn't hold that: it was made when the agent started, with the folder for
+// writing.
+func (a *Agent) filesTaken() bool {
+	return a.Box != nil && a.Host.May().Permissions.Edit == protocol.Never && a.Job.Settings.Permissions.Edit != protocol.Never
+}
 
 // File says whether the agent may open a file with a tool of its own, or with `change` write it.
 func (a *Agent) File(ctx context.Context, path string, change bool) Verdict {

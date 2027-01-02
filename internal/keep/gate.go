@@ -133,7 +133,7 @@ func (a *Agent) gate(ctx context.Context, is sandbox.Command) Verdict {
 	a.UsesPowerShell(shell == PowerShell)
 	text, ok := commands.Started(is.Argv)
 	if !ok {
-		if may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow {
+		if may.Commands == protocol.Allow && may.Commit == protocol.Allow && may.Deploy == protocol.Allow && !a.filesTaken() {
 			return Verdict{Allow: true}
 		}
 		return No("Each command has to be looked at, so it has to come with the shell, such as bash -c \"ls\". This shell would read it from its input, where nobody sees it.")

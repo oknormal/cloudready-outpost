@@ -147,6 +147,19 @@ func TestAChangeOfTheRunnerCountsForEveryone(t *testing.T) {
 	}
 }
 
+// Files that were taken away from someone else count for the tools of the agent at once. Its sandbox is as it was, so it is offered to restart it.
+func TestFilesTakenAwayFromSomeoneElse(t *testing.T) {
+	r, hers, _ := two(t, func(*settings.Settings) {})
+	r.earlier("")
+	r.lets(fake.Nora, "edit", "never")
+	if s := hers.Host.May(); s.Permissions.Edit != protocol.Never {
+		t.Errorf("Nora may %+v", s.Permissions)
+	}
+	r.earlier("start_1")
+	r.lets(fake.Nora, "edit", "allow")
+	r.earlier("")
+}
+
 func withdrawn(r *trial, request string) bool {
 	return slices.ContainsFunc(r.server.Got(), func(m protocol.FromComputer) bool {
 		return m == protocol.FromComputer(protocol.Withdraw{Request: request})

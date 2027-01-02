@@ -675,6 +675,10 @@ func (c *Control) earlier(one *agent) bool {
 	if a.Permissions.Deploy != protocol.Never && a.ChatLogins != b.ChatLogins {
 		return true
 	}
+	// It may not change files any more, but its sandbox was made when it still could
+	if a.Permissions.Edit == protocol.Never && one.settings.Permissions.Edit != protocol.Never {
+		return true
+	}
 	hasBrowser, itsWords := c.browses(one, a)
 	if would, words := c.browses(one, b); would != hasBrowser || words != itsWords {
 		return true

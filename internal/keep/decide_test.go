@@ -61,6 +61,50 @@ func put(t *testing.T, path, text string) {
 	}
 }
 
+// The sandbox of an agent is as it was at its start, so a command could still change files.
+func TestFilesTakenAway(t *testing.T) {
+	p := &person{may: settings.Defaults()}
+	a := decides(t, p)
+	a.Job.By = "Nora Lindqvist"
+	changing := []string{"echo changed > README.md", "rm -f AGENTS.md", "npm test", "git commit -am x", "git add .", "npm publish"}
+	for _, command := range changing {
+		if v := a.Command(t.Context(), Bash, command, false); !v.Allow {
+			t.Errorf("%s before: %+v", command, v)
+		}
+	}
+	p.may.Permissions.Edit, p.asked = protocol.Never, nil
+	for _, command := range changing {
+		if v := a.Command(t.Context(), Bash, command, false); v.Allow || !strings.Contains(v.Why, "restarted") {
+			t.Errorf("%s: %+v", command, v)
+		}
+	}
+	for _, command := range []string{"ls", "cat README.md | head -5", "git status", "git log --oneline -5"} {
+		if v := a.Command(t.Context(), Bash, command, false); !v.Allow {
+			t.Errorf("%s: %+v", command, v)
+		}
+	}
+	if v := a.gate(t.Context(), sandbox.Command{Argv: []string{"bash"}}); v.Allow {
+		t.Error("a shell that reads its commands from somewhere")
+	}
+	if len(p.asked) > 0 {
+		t.Error("asked about", p.asked)
+	}
+
+	// While somebody is asked
+	p.may.Permissions.Edit, p.may.Permissions.Commands = protocol.Allow, protocol.Ask
+	p.before = func() { p.may.Permissions.Edit = protocol.Never }
+	if v := a.Command(t.Context(), Bash, "npm test", false); v.Allow || !strings.Contains(v.Why, "restarted") || len(p.asked) != 1 {
+		t.Errorf("%+v, asked about %v", v, p.asked)
+	}
+
+	// The sandbox of one that started without them holds that, and its commands go on
+	p = &person{may: settings.Defaults()}
+	p.may.Permissions.Edit = protocol.Never
+	if v := decides(t, p).Command(t.Context(), Bash, "npm test", false); !v.Allow {
+		t.Errorf("without files from the start: %+v", v)
+	}
+}
+
 // Whether hooks of Git run was settled at the start of an agent.
 func TestCommandsTakenAway(t *testing.T) {
 	p := &person{may: settings.Defaults()}
