@@ -13,6 +13,7 @@
 package claude
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -47,7 +48,11 @@ type Runner struct {
 	Pauses []time.Duration
 	// Grace is how long something unknown has to last before the person is told, and Again how long until a usage limit is tried again.
 	Grace, Again time.Duration
+	// Steady is how long after a crash the next one counts as the first again, when it did something for the person meanwhile.
+	Steady time.Duration
 }
+
+const steady = 10 * time.Minute
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
 	defer r.Uses()()
@@ -96,6 +101,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 				}
 			}
 		}
+		began := time.Now()
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -119,7 +125,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 		}
 		if restarted && s.id == "" { // that is no crash
 			host.Log("It can't go on with its session, so it starts anew: %v", err)
-		} else if again {
+		} else if again && !(s.managed != nil && s.managed.did && time.Since(began) >= cmp.Or(r.Steady, steady)) { // what ended it can be what it continues with each time
 			return &agents.Failure{Reason: protocol.Crashed, Err: err}
 		} else {
 			again = true

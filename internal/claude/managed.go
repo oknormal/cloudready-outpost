@@ -34,6 +34,8 @@ type managedChat struct {
 	spoke   bool
 	stopped bool
 	prefix  string
+	asked   bool // it had a message of the person since it was started, and not only what Outpost tells it then
+	did     bool // a turn after that came to its end
 }
 
 type incoming struct {
@@ -139,6 +141,7 @@ func (s *session) commandStarted(ctx context.Context, id string) bool {
 	if delivery != nil {
 		c.room = delivery.Chat
 	}
+	c.asked = c.asked || delivery != nil
 	c.refresh = nil // The runtime has accepted the delivery.
 	if c.turn == nil {
 		c.turn = c.turns.New(delivery)
@@ -174,6 +177,7 @@ func (s *session) managedResult(ctx context.Context, m message, kept bool) bool 
 	case kept || m.IsError:
 		state = "failed"
 	}
+	c.did = c.did || c.asked && state == "completed"
 	if state == "completed" && !c.spoke && !c.stopped {
 		var said string
 		if json.Unmarshal(m.Result, &said) == nil && strings.TrimSpace(said) != "" {

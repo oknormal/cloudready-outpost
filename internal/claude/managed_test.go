@@ -2,12 +2,14 @@ package claude
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
 )
 
@@ -79,6 +81,34 @@ func TestManagedClaudeAfterAFailedTurn(t *testing.T) {
 	r.ended(map[string]any{"result": "All done"})
 	wait("All done")
 	r.wantNeeds("+turn-failed -turn-failed")
+}
+
+// An agent lives for as long as its chat, so a crash days ago says nothing about this one.
+func TestManagedClaudeCrashesNowAndThen(t *testing.T) {
+	r, cloud, wait := managed(t, func(r *try) { r.runner.Steady = time.Millisecond })
+	lives := func(n int) {
+		t.Helper()
+		r.eventually(fmt.Sprint("life ", n), func() bool {
+			return len(r.starts()) == n && strings.Count(r.file("heard"), "You were started again") == n-1
+		})
+	}
+	for n := 1; n < 4; n++ {
+		cloud.Say(fmt.Sprint("Do ", n))
+		wait(fmt.Sprintf(`"state":"started","delivery":"delivery-%d"`, n))
+		r.ended(map[string]any{"result": fmt.Sprint("Done ", n)})
+		wait(fmt.Sprint("Done ", n))
+		r.begin(map[string]any{"exit": 3})
+		lives(n + 1)
+		r.ended(map[string]any{"result": "Nothing to continue"})
+		r.reads(false)
+	}
+	r.begin(map[string]any{"exit": 3}) // the person asked for nothing since
+	if err := r.ends(); reason(t, err) != protocol.Crashed {
+		t.Error(err)
+	}
+	if len(r.starts()) != 4 {
+		t.Error(len(r.starts()))
+	}
 }
 
 // Programs in JavaScript cut a text between the two halves of an emoji, and write the half that is left.
