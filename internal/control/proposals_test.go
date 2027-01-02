@@ -311,7 +311,7 @@ func TestWhatCanBeProposed(t *testing.T) {
 		for _, c := range []struct{ setting, value, lines, means string }{
 			{"websites-add", "https://registry.npmjs.org/x", "Websites that agents may reach: add registry.npmjs.org", "send to it what they can open. It counts for all agents on this computer, also those of others. "},
 			{"websites-remove", "example.com", "Websites that agents may reach: take off example.com", "It counts for all agents on this computer, also those of others. "},
-			{"internet", "allow", "Agent’s internet: Only these websites → Allow", "Agents can do more after this. "},
+			{"internet", "allow", "Agent’s internet: Only these websites → Allow", "Agents can do more after this. It counts for all agents on this computer, also those of others. "},
 			{"deploy", "allow", "Deploy or publish: Ask → Allow", "Agents can do more after this. It counts for all your agents on this computer. "}, // the others are asked about as before
 			{"edit", "ask", "Read and edit files in the folder: Allow → Ask", "It counts for all agents on this computer, also those of others. "},
 			{"browser-internet", "never", "Browser, public internet: Ask → Never", "It counts for all your agents on this computer. "},
