@@ -3,6 +3,7 @@ package desktop
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -417,6 +418,34 @@ func TestAChangeThatCanNotBeSaved(t *testing.T) {
 		f.turns(window.Apart, false)
 		if got := f.settings().Wrong; got != "" {
 			t.Error("it is there when the settings open again:", got)
+		}
+
+		// SetMemory and KeepFolders (arriving as window.Answer for "folders") report save errors too.
+		store := settings.Store{Folder: filepath.Join(t.TempDir(), "settings")}
+		if _, err := store.Change(func(s *settings.Settings) error { s.Server = "https://example.com"; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		c, err := control.New(control.Config{Version: "0.4.0", Computer: "desk", System: protocol.Linux, Store: store, Journal: journal.Open(store.Log()), Runner: &fake.Runner{}, Desktop: fake.NewPerson(), Times: fake.Quick})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.hands.Control = c
+		if err := os.Remove(store.File()); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(store.File(), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		p.comes(window.Open{Settings: true})
+		p.act(window.Apart, window.Action{Do: window.SetMemory, Value: "4"})
+		if got := f.settings().Wrong; !strings.HasPrefix(got, "That couldn’t be saved: ") {
+			t.Errorf("SetMemory goes back without a word: %q", got)
+		}
+		f.turns(window.Apart, false)
+		p.comes(window.Open{Settings: true})
+		p.act(window.Apart, window.Action{Do: window.Answer, ID: "folders", Value: view.No})
+		if got := f.settings().Wrong; !strings.HasPrefix(got, "That couldn’t be saved: ") {
+			t.Errorf("KeepFolders goes back without a word: %q", got)
 		}
 	})
 }

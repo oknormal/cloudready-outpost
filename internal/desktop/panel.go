@@ -300,7 +300,8 @@ func (p *panel) act(in window.Which, a window.Action) {
 		}()
 		return
 	}
-	err := p.hands.Do(state.Pressed(a)) // a failure is in the log
+	pressed := state.Pressed(a)
+	err := p.hands.Do(pressed) // a failure is in the log
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if a.Do == window.LookAgain { // nobody pressed that
@@ -316,7 +317,7 @@ func (p *panel) act(in window.Which, a window.Action) {
 			p.folderWrong = why
 		case a.Do == window.AddAgent, a.Do == window.TurnOn, a.Do == window.TestAgent:
 			p.unfit = why
-		case slices.Contains([]window.Do{window.Set, window.SetFor, window.AsOthers, window.Limit, window.AddSite, window.TurnOff, window.RemoveAgent, window.MakeDefault}, a.Do):
+		case slices.Contains([]view.Do{view.Set, view.SetFor, view.AsOthers, view.Limit, view.Memory, view.AddSite, view.KeepFolders, view.TurnOff, view.RemoveAgent, view.MakeDefault}, pressed.Do):
 			p.unsaved = "That couldn’t be saved: " + err.Error() + "."
 		}
 	}
