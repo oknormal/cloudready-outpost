@@ -29,9 +29,6 @@ func (w *way) selectChatStartup(ctx context.Context) error {
 	if w.Job.Policy == nil {
 		return nil
 	}
-	if w.generation == 0 {
-		w.generation = 1
-	}
 	if w.Job.Role == "" {
 		w.Job.Role = protocol.ChatRole
 	}
@@ -114,17 +111,8 @@ func (w *way) report(state, detail, model string, effort *string) bool {
 	if w.Job.Report == nil {
 		return true
 	}
-	if w.generation == 0 {
-		w.generation = 1
-	}
-	role := w.Job.Role
-	if role == "" {
-		role = protocol.ChatRole
-	}
-	m := protocol.Runtime{Start: w.Job.Start, Run: w.run, Provider: w.Job.Kind.ID, Role: role, Revision: 0, Generation: w.generation, State: state, Detail: detail, Model: model, Request: w.Job.Request, Models: w.models}
-	if w.Job.Policy != nil {
-		m.Revision = w.Job.Policy.Revision
-	}
+	m := w.Job.Runtime(w.run, w.generation, state)
+	m.Detail, m.Model, m.Models = detail, model, w.models
 	if effort != nil {
 		if (protocol.RoleChoice{Effort: *effort}).CheckOverride() == nil {
 			m.Effort = *effort

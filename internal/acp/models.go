@@ -189,37 +189,13 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 			if s.Job.NewRun != nil {
 				run, gen = s.Job.NewRun()
 			}
-			if gen < 1 {
-				gen = 1
-			}
 			if run != "" {
 				s.SetRun(run)
-				var rev int64
-				if s.Job.Policy != nil {
-					rev = s.Job.Policy.Revision
-				}
-				var modelIDs []string
-				for _, m := range inv.Models {
-					if len(modelIDs) >= 64 {
-						break
-					}
-					modelIDs = append(modelIDs, m.ID)
-				}
-				s.Job.Report(protocol.Runtime{
-					Start:           s.Job.Start,
-					Run:             run,
-					Provider:        s.Job.Kind.ID,
-					Role:            role,
-					Revision:        rev,
-					Generation:      gen,
-					Model:           observedModel,
-					Effort:          observedEffort,
-					RequestedModel:  wantModel,
-					RequestedEffort: wantEffort,
-					State:           "verified",
-					Request:         s.Job.Request,
-					Models:          modelIDs,
-				})
+				m := s.Job.Runtime(run, gen, "verified")
+				m.RequestedModel, m.RequestedEffort = wantModel, wantEffort
+				m.Model, m.Effort = observedModel, observedEffort
+				m.Models = agents.ModelIDs(inv.Models)
+				s.Job.Report(m)
 			}
 		}
 	}
