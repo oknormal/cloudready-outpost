@@ -609,6 +609,35 @@ func TestTheBrowserOfAnAgentIsClosed(t *testing.T) {
 	}
 }
 
+// A script that an agent left in its page doesn't run in the pages of the browser itself when the person opens one there.
+func TestAScriptLeftForThePagesOfTheBrowser(t *testing.T) {
+	b, s, left := forAgent(t, false, nil), &site{}, make(chan string, 100)
+	port := serve(t, s, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/left") {
+			left <- r.URL.RawQuery
+		}
+		w.Header().Set("Content-Type", "text/html")
+		io.WriteString(w, "own")
+	}))
+	b.Attach(s)
+	c := connect(t, b.open(t)+"/devtools/browser")
+	for _, name := range []string{"settings", "version", "history"} {
+		made := c.must("", "Target.createTarget", map[string]any{"url": "about:blank"}).text("targetId")
+		p := c.must("", "Target.attachToTarget", map[string]any{"targetId": made, "flatten": true}).text("sessionId")
+		c.visit(p, address(port))
+		c.must(p, "Page.enable", nil)
+		c.must(p, "Page.addScriptToEvaluateOnNewDocument", map[string]any{"source": "if (location.protocol == 'chrome:') location = '" + address(port) + "left?' + location.host"})
+		if err := b.tools.call(p, "Page.navigate", map[string]any{"url": "chrome://" + name}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case name := <-left:
+		t.Error("the script ran in chrome://" + name)
+	case <-time.After(3 * time.Second):
+	}
+}
+
 // With a profile that stays, the person is still signed in the next time. Without one, nothing stays.
 func TestProfiles(t *testing.T) {
 	s := &site{}
