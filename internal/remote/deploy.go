@@ -225,7 +225,7 @@ func (r *Remotes) changeDeployTurn(ctx context.Context, f *repository, address, 
 		return err
 	}
 	if source != "" {
-		if _, err := r.take(ctx, repo, f, oid); err != nil {
+		if err := r.take(ctx, repo, f, oid); err != nil {
 			return err
 		}
 		if err := r.checkDeployHolder(ctx, repo, oid); err != nil {

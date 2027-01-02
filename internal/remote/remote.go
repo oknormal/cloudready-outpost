@@ -532,7 +532,7 @@ func (r *Remotes) at(ctx context.Context, f *repository, ref string) (string, er
 	if err != nil {
 		return "", err
 	}
-	if _, err := r.take(ctx, repository, f, "+"+ref+":refs/agent/at"); err != nil {
+	if err := r.take(ctx, repository, f, "+"+ref+":refs/agent/at"); err != nil {
 		return "", err
 	}
 	commit, err := r.git(ctx, repository, "rev-parse", "--verify", "refs/agent/at")
@@ -634,7 +634,7 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		return Done{}, err
 	}
 	// First what is in the folder, so that only the rest has to be given
-	if _, err := r.take(ctx, repository, f, "--prune", "+refs/*:refs/folder/*"); err != nil {
+	if err := r.take(ctx, repository, f, "--prune", "+refs/*:refs/folder/*"); err != nil {
 		return Done{}, err
 	}
 	ctx = r.inside(ctx, f, a.fetch)
@@ -1038,14 +1038,14 @@ func (r *Remotes) make(ctx context.Context, f *repository, path, alternates stri
 }
 
 // take gets commits from the folder, through a copy of its repository.
-func (r *Remotes) take(ctx context.Context, repository string, f *repository, refs ...string) (string, error) {
+func (r *Remotes) take(ctx context.Context, repository string, f *repository, refs ...string) error {
 	args := []string{"fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--update-shallow"}
 	if refs[0] == "--prune" {
 		args, refs = append(args, "--prune"), refs[1:]
 	}
 	from, err := r.copied(ctx, f)
 	if err != nil {
-		return "", err
+		return err
 	}
 	// Where the history of a shallow clone ends comes with the objects, and none are sent when they are there already
 	ends, err := os.ReadFile(filepath.Join(from, "shallow"))
@@ -1055,10 +1055,10 @@ func (r *Remotes) take(ctx context.Context, repository string, f *repository, re
 		err = nil
 	}
 	if err != nil {
-		return "", err
+		return err
 	}
-	said, err := r.out(ctx, repository, "file", append(append(args, "--", from), refs...)...)
-	return said, whole(f, err)
+	_, err = r.out(ctx, repository, "file", append(append(args, "--", from), refs...)...)
+	return whole(f, err)
 }
 
 // whole adds to an error what it can come from, when a repository has only a part of its commits.

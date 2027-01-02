@@ -71,7 +71,7 @@ func (r *Remotes) large(ctx context.Context, f *repository, name, commit string,
 // pointers are the files of Git LFS that are in commits which the remote doesn't have.
 func (r *Remotes) pointers(ctx context.Context, f *repository, name, commit string, there map[string]string) (files []string, err error) {
 	// What the folder knows of the remote counts too: somebody can have added to a branch since, and that commit isn't here
-	if _, err := r.take(ctx, r.path(f), f, "--prune", "+refs/remotes/"+name+"/*:refs/seen/*"); err != nil {
+	if err := r.take(ctx, r.path(f), f, "--prune", "+refs/remotes/"+name+"/*:refs/seen/*"); err != nil {
 		return nil, err
 	}
 	has := ""
