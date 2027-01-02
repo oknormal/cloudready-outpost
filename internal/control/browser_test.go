@@ -408,6 +408,20 @@ func disconnected(t *testing.T, store settings.Store, server string, product pro
 	}
 }
 
+func TestDontConnectAProductThatHadAKeyOfItsOwn(t *testing.T) {
+	r := &trial{}
+	r.set(t, nil)
+	r.server.Connected(1)
+	disconnected(t, r.store, r.server.URL, protocol.Product{ID: blog.ID, Name: blog.Name}, r.folder)
+	r.again(2)
+	r.server.Has(protocol.ForProduct{ID: fake.Product.ID, Name: fake.Product.Name, Others: protocol.Nobody}, blog)
+	r.again(3)
+	fake.Eventually(t, "the account offers it", func() bool { return len(r.Look().Open) == 1 })
+	if err := r.DisconnectProduct(blog.ID); err != nil || len(r.Look().Open) > 0 {
+		t.Errorf("it is still offered: %v", err)
+	}
+}
+
 // A product can have had a key of its own, and be one of the account now. What the account has is known after the start.
 func TestTheProfileOfAProductOfTheAccountStays(t *testing.T) {
 	r := &trial{}

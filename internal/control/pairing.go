@@ -556,10 +556,10 @@ func (c *Control) DisconnectProduct(id string) error {
 	if c.ending || id == "" {
 		return errAnswered
 	}
-	p := c.productLinks[id]
-	if p == nil || p.upgrade != nil {
+	if c.legacyProduct(id) {
 		return c.leave(id)
 	}
+	p := c.productLinks[id]
 	if !p.current() || p.record.Disconnecting {
 		return errAnswered
 	}
