@@ -7,12 +7,15 @@ package known
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
@@ -198,7 +201,25 @@ func Program(name string) (string, error) {
 			name = found
 		}
 	}
+	// nvm has the programs of each version of Node in a folder of its own, which goes with that version
+	if folder := filepath.Dir(name); strings.Contains(filepath.ToSlash(folder), "/"+ofNvm+"/") {
+		if _, err := os.Stat(name); errors.Is(err, fs.ErrNotExist) {
+			name = cmp.Or(where(filepath.Base(name)), name)
+		}
+	}
 	return settings.Program(name, "")
+}
+
+const ofNvm = ".nvm/versions/node"
+
+// numbers are those of a version, such as v22.20.0 in the path of a program.
+func numbers(path string) (all []int) {
+	version, _, _ := strings.Cut(path[strings.LastIndex(path, ofNvm)+len(ofNvm)+1:], "/")
+	for part := range strings.SplitSeq(strings.TrimPrefix(version, "v"), ".") {
+		n, _ := strconv.Atoi(part)
+		all = append(all, n)
+	}
+	return all
 }
 
 // where prefers the command name on PATH, and otherwise gives its full path. A service can have a shorter PATH than a terminal, so it also looks where installers put theirs.
@@ -218,8 +239,8 @@ func where(name string) string {
 		places[i] = filepath.Join(home, places[i])
 	}
 	places = append(places, "/usr/local/bin", "/opt/homebrew/bin", "/snap/bin", "/home/linuxbrew/.linuxbrew/bin")
-	nodes, _ := filepath.Glob(filepath.Join(home, ".nvm/versions/node/*/bin"))
-	slices.Reverse(nodes)
+	nodes, _ := filepath.Glob(filepath.Join(home, ofNvm, "*/bin"))
+	slices.SortFunc(nodes, func(a, b string) int { return slices.Compare(numbers(b), numbers(a)) }) // the newest first
 	for _, folder := range append(places, nodes...) {
 		path := filepath.Join(folder, name)
 		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {

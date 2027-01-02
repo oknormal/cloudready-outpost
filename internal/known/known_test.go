@@ -243,3 +243,31 @@ func TestProgramPrefersPATHAndPreservesExplicitPaths(t *testing.T) {
 		t.Fatal("missing explicit path silently used PATH")
 	}
 }
+
+func TestProgramsOfNvm(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("nvm is another program there")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", t.TempDir())
+	of := func(version string) string { return filepath.Join(home, ".nvm/versions/node", version, "bin/opencode") }
+	for _, version := range []string{"v8.17.0", "v9.0.0", "v22.9.0", "v22.20.0"} {
+		os.MkdirAll(filepath.Dir(of(version)), 0o700)
+		if err := os.WriteFile(of(version), []byte("#!/bin/sh\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found := Find(nil)
+	if len(found) != 1 || found[0].Command[0] != of("v22.20.0") {
+		t.Fatal(found)
+	}
+	// This path is saved, and a Node that the person removes takes it along
+	os.RemoveAll(filepath.Dir(filepath.Dir(of("v22.20.0"))))
+	if got, err := Program(found[0].Command[0]); err != nil || got != of("v22.9.0") {
+		t.Error(got, err)
+	}
+	if got, err := Program(filepath.Join(home, "other/opencode")); err == nil {
+		t.Error("only nvm does that", got)
+	}
+}
