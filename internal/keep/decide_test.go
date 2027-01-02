@@ -221,4 +221,11 @@ func TestProtected(t *testing.T) {
 			t.Errorf("bare %s: %v", path, got)
 		}
 	}
+	// A .git directory created inside a bare repository's hooks is not a worktree boundary.
+	if err := os.MkdirAll(filepath.Join(folder, "gd", "hooks", ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if !Protected(filepath.Join(folder, "gd", "hooks", "pre-commit")) {
+		t.Error("gd/hooks/pre-commit stopped being protected after mkdir gd/hooks/.git")
+	}
 }

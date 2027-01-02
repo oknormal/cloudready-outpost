@@ -342,8 +342,9 @@ func inRepository(path string) bool {
 		if there("HEAD") && there("objects") && there("refs") {
 			return true
 		}
-		// A worktree inside a bare repository has a .git of its own, so the bare one above it doesn't hold its files
-		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+		// A worktree inside a bare repository has a .git file of its own, so the bare one above it doesn't hold its files.
+		// A .git directory (such as from git init inside hooks/) isn't a worktree boundary.
+		if info, err := os.Lstat(filepath.Join(dir, ".git")); err == nil && info.Mode().IsRegular() {
 			return false
 		}
 		if dir == filepath.Dir(dir) {
