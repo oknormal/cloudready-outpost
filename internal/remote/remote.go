@@ -1053,7 +1053,7 @@ func (r *Remotes) run(ctx context.Context, program string, args []string, env ..
 
 // Environment is that of the person, without what an agent or git around Outpost left in it.
 func Environment() []string {
-	return slices.DeleteFunc(os.Environ(), func(e string) bool {
+	environment := slices.DeleteFunc(os.Environ(), func(e string) bool {
 		name, _, _ := strings.Cut(e, "=")
 		if slices.Contains([]string{"GIT_SSH", "GIT_SSH_COMMAND", "GIT_ASKPASS"}, name) {
 			return false
@@ -1062,6 +1062,10 @@ func Environment() []string {
 			return strings.HasPrefix(name, p)
 		})
 	})
+	if at := ofSession(); at != "" {
+		environment = append(slices.DeleteFunc(environment, func(e string) bool { return strings.HasPrefix(e, "SSH_AUTH_SOCK=") }), "SSH_AUTH_SOCK="+at)
+	}
+	return environment
 }
 
 func find(program string) string {
