@@ -2,6 +2,7 @@ package acp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -337,5 +338,42 @@ func TestTheGateShowsWhatACommandNames(t *testing.T) {
 			t.Error(line, said, asked)
 			os.Remove(r.folder + "/ran")
 		}
+	}
+}
+
+// unwanted has no key any more that CloudReady takes, such as when the plan has no room for one more agent.
+type unwanted struct{ *try }
+
+func (u unwanted) NewKey(context.Context) (string, error) { return u.URL + "/mcp/UNKNOWN", nil }
+
+func TestNoTurnWithoutAMessage(t *testing.T) {
+	r := computer(t, false)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	over := make(chan error, 1)
+	go func() { over <- r.runner.Run(ctx, r.job, unwanted{r}) }()
+	r.Say("quill say HELLO")
+	r.answers("HELLO")
+	fake.Eventually(t, "it listens", func() bool { return !r.busy() })
+	r.Forget()
+	var failure *agents.Failure
+	select {
+	case err := <-over:
+		if !errors.As(err, &failure) || failure.Reason != protocol.Crashed {
+			t.Error(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("it is still there")
+		stop()
+		<-over
+	}
+	talks, _ := filepath.Glob(r.home + "/.quill/sessions/*")
+	for _, talk := range talks {
+		if data, _ := os.ReadFile(talk); strings.Count(string(data), "==== turn") != 1 {
+			t.Errorf("it worked on nothing:\n%.2000s", data)
+		}
+	}
+	if len(talks) != 1 {
+		t.Error(talks)
 	}
 }

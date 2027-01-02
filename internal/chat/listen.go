@@ -7,6 +7,9 @@ import (
 	"errors"
 	"math/rand/v2"
 	"time"
+
+	"github.com/oknormal/cloudready-outpost/internal/agents"
+	"github.com/oknormal/cloudready-outpost/internal/protocol"
 )
 
 // Heard is what came of listening, with the blocks of MCP that it is made of: texts, and pictures that the person sent.
@@ -102,14 +105,13 @@ func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
 		if time.Since(begun) > steady {
 			quick = 0
 		}
-		var wrong *Error
 		pause := time.Duration(0)
 		switch {
 		case err == nil && is == over:
 			pause = closed
 			c.host.Log("The chat is closed for the agent: %s", heard.text())
-		case errors.Is(err, errRefused), err != nil && !errors.Is(err, errAway) && !errors.As(err, &wrong) && quick >= len(c.pauses):
-			return Heard{}, err
+		case errors.Is(err, errRefused): // a start with another key would only be refused too
+			return Heard{}, &agents.Failure{Reason: protocol.Crashed, Err: err}
 		case err != nil:
 			c.host.Log("Listening in the chat ended: %v", err)
 			fallthrough

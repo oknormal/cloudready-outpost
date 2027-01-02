@@ -506,8 +506,9 @@ func (s *Session) live(ctx context.Context) error {
 			s.Host.Working(false)
 			listening, over := s.until(ctx)
 			heard, err := s.chat.Listen(listening, s.currentRuntime())
+			timed := listening.Err() != nil // what a limit stopped is tried again now, and nothing was heard
 			over()
-			if err != nil && (ctx.Err() != nil || listening.Err() == nil) {
+			if err != nil && (ctx.Err() != nil || !timed) {
 				return err
 			}
 			if s.Page != nil {

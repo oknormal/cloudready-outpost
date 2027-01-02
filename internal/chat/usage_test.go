@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"context"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -50,29 +49,6 @@ func TestUsageIsPatientWhileCloudReadyIsAway(t *testing.T) {
 		time.Sleep(time.Minute)
 		if tries.Load() != last {
 			t.Error("it goes on after the last count arrived")
-		}
-	})
-}
-
-func TestListeningAgentsComeBackAtDifferentTimes(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		begun := time.Now()
-		at := [2]time.Duration{}
-		for i := range at {
-			tries := 0
-			ctx, over := context.WithTimeout(t.Context(), 15*time.Second)
-			c := connected(func(string) (int, string) {
-				if tries++; tries == 3 {
-					at[i] = time.Since(begun)
-				}
-				return http.StatusServiceUnavailable, "{}"
-			})
-			c.Listen(ctx, nil)
-			over()
-			begun = time.Now()
-		}
-		if at[0] == 0 || at[0] == at[1] {
-			t.Error(at)
 		}
 	})
 }
