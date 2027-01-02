@@ -383,51 +383,6 @@ func (c *Control) busy(product string, folders []string, to string) error {
 	return &moves.InTheWay{Reasons: append(reasons, "Stop what is there, or try again when it is done.")}
 }
 
-// still waits until no projects are moved, and looks again where the agent works then. With `enters`, no project moves away from it after that.
-func (c *Control) still(a *agent, enters bool) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for c.moving != nil {
-		over := c.moving
-		c.mu.Unlock()
-		select {
-		case <-a.ctx.Done():
-		case <-over:
-		}
-		c.mu.Lock()
-		if err := a.ctx.Err(); err != nil {
-			return err
-		}
-		if err := c.placed(a); err != nil {
-			return err
-		}
-	}
-	a.inside = a.inside || enters
-	return nil
-}
-
-// placed gives an agent its folder as it is now.
-func (c *Control) placed(a *agent) error {
-	c.suits()
-	folder, only, failure := c.place(a.scope, a.product, a.by)
-	if failure != nil {
-		return failure
-	}
-	kind, failure := c.kindFor(a.kind.ID, a.by, a.whose)
-	if failure != nil {
-		return failure
-	}
-	a.kind = kind
-	if a.session == "" { // one that is started again stays where it works, see work
-		a.project = folder
-		if a.takes != nil {
-			a.project = takesOverIn(folder, a.takes.Folder)
-		}
-	}
-	a.folder, a.only, a.settings = folder, only, c.settingsFor(a.scope, a.by, a.whose)
-	return nil
-}
-
 // moved are the moves that can be undone.
 func (c *Control) moved() []Moved {
 	list := []Moved{}

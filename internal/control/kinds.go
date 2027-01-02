@@ -247,11 +247,6 @@ func (c *Control) kindWith(id, by string, s settings.Settings) (settings.Kind, *
 	return *k, agents.Keeps(*k, s, c.sandbox(s), by)
 }
 
-// told is what CloudReady hears about an agent while it is here.
-func (a *agent) told() protocol.AgentState {
-	return protocol.AgentState{Start: a.start, State: a.state, Agent: a.kind.ID}
-}
-
 // holds says why an agent of someone else can't go on, when something was taken away from them. What it can change is settled at the start for all that Outpost has
 // no code for.
 func (c *Control) holds(a *agent) error {
