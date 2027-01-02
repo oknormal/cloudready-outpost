@@ -385,6 +385,8 @@ An older version, one that you compiled and one whose program your user can't wr
 
 `outpost uninstall` disconnects the computer and removes the settings, the images of agents, the autostart and the entry among your apps. Then delete the program, and on Linux also `outpost-window` beside it.
 
+Run it while Outpost runs: only then can CloudReady be told about the products that were connected with a code. It names those that are left, and you press **Disconnect** at this computer there, under Outposts in the settings of the product.
+
 ### Queued messages in ACP agents
 
 **Queued** means the agent answered a follow-up delivered with a CloudReady tool result during the same turn. If it makes no more CloudReady calls, the message waits for the next turn. No permission change is needed.

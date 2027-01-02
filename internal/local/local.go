@@ -27,7 +27,7 @@ const (
 	Restart = "restart"
 	Decide  = "decide"
 	Answer  = "answer"
-	// Connect and Leave are the answers to one of State.Open.
+	// Connect and Leave are the answers to one of State.Open. Leave also disconnects a product that is connected, in either way.
 	Connect = "connect"
 	Leave   = "leave"
 	// PlanMove, Move, UndoMove and FinishMove move projects. Only a person in a terminal is ever asked about that.
@@ -162,7 +162,7 @@ func serve(line net.Conn, r Running) {
 	case Connect:
 		said.Failed = failed(c.Connect(asked.Agreed))
 	case Leave:
-		said.Failed = failed(c.Leave(asked.About))
+		said.Failed = failed(c.DisconnectProduct(asked.About))
 	case PlanMove, Move, UndoMove, FinishMove:
 		line.SetDeadline(time.Now().Add(moving))
 		var err error

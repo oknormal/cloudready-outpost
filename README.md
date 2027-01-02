@@ -564,8 +564,8 @@ With "Only these websites", everything that isn't on your list is refused. Add w
 | `outpost logins` | Show or change the logins that agents can use to deploy |
 | `outpost start`, `stop` | Start or stop Outpost |
 | `outpost open` | Open the window of Outpost |
-| `outpost login`, `logout` | Log in or out of CloudReady. The permissions are kept, and the folders are suggested again. Logging out deletes what CloudReady keeps about this computer, such as its prompt and who can use it |
-| `outpost uninstall` | Disconnect, and remove settings, images of agents and autostart |
+| `outpost login`, `logout` | Log in or out of CloudReady. The permissions are kept, and the folders are suggested again. Logging out deletes what CloudReady keeps about this computer, such as its prompt and who can use it. Products that were connected with a code are disconnected too, after a question |
+| `outpost uninstall` | Disconnect from every product, and remove settings, images of agents and autostart. It names the products that CloudReady couldn't be told about |
 
 Run `outpost help` for all commands and options.
 

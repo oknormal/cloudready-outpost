@@ -132,7 +132,7 @@ func commands() []command {
 		{"start", "Start Outpost in the background", App.start},
 		{"stop", "Stop Outpost and its agents. It stays connected to your account", App.stop},
 		{"login", "Log this computer in again, in your browser", App.login},
-		{"logout", "Stop the agents and log this computer out. The folder and the permissions stay", App.logout},
+		{"logout", "Stop the agents and log this computer out, also of products that were connected with a code. The folders and the permissions stay", App.logout},
 		{"uninstall", "Disconnect this computer, and delete the settings and the log", App.uninstall},
 		{"run", "Run Outpost in this terminal", App.run},
 		{"version", "Show the version", func(a App, _ context.Context, _ []string) error { fmt.Fprintln(a.Out, a.Version); return nil }},
@@ -1439,11 +1439,17 @@ func (a App) uninstall(ctx context.Context, arguments []string) error {
 	if _, err := a.flags("uninstall", arguments, nil); err != nil {
 		return err
 	}
+	if err := a.halfMoved(); err != nil { // before anything ends that would have to be connected again
+		return err
+	}
+	products, unreadable := a.connected()
+	untold := a.disconnect(ctx, products)
+	names := a.called(untold)
 	if _, err := a.end(ctx); err != nil {
 		return err
 	}
-	if half, err := (moves.Journal{File: a.Store.Moves()}).Unfinished(); err == nil && half != nil { // only that file knows how to bring it together
-		return errors.New("some projects were only partly moved. Run \"outpost start\" and then \"outpost folders\" to finish that first")
+	if err := a.halfMoved(); err != nil {
+		return err
 	}
 	if err := a.Service.Remove(); err != nil {
 		return err
@@ -1469,6 +1475,20 @@ func (a App) uninstall(ctx context.Context, arguments []string) error {
 	if !ended {
 		fmt.Fprintln(a.Out, "CloudReady couldn't be told. Press \"Disconnect\" at this computer in your account settings too.")
 	}
+	if unreadable != nil {
+		names = "each product that it was connected to"
+	}
+	if names != "" {
+		fmt.Fprintf(a.Out, "CloudReady couldn't be told that this computer is disconnected. %s\n", byHand(names))
+	}
 	fmt.Fprintf(a.Out, "The last thing that is left is the program itself: %s\n", a.Program)
+	return nil
+}
+
+// halfMoved says when projects were only partly moved. Only the file about that, which goes with Outpost, knows how to bring them together.
+func (a App) halfMoved() error {
+	if half, err := (moves.Journal{File: a.Store.Moves()}).Unfinished(); err == nil && half != nil {
+		return errors.New("some projects were only partly moved. Run \"outpost start\" and then \"outpost folders\" to finish that first")
+	}
 	return nil
 }

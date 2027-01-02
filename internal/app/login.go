@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
+	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/link"
 	"github.com/oknormal/cloudready-outpost/internal/local"
 	"github.com/oknormal/cloudready-outpost/internal/login"
@@ -62,10 +64,28 @@ func (a App) logout(ctx context.Context, arguments []string) error {
 	if _, err := a.flags("logout", arguments, nil); err != nil {
 		return err
 	}
-	if credential, err := a.Store.Credential(); err == nil && credential == "" {
+	products, err := a.connected()
+	if err != nil {
+		return err
+	}
+	credential, err := a.Store.Credential()
+	if err == nil && credential == "" && len(products) == 0 {
 		fmt.Fprintln(a.Out, "This computer isn't logged in.")
 		return nil
 	}
+	if err != nil || credential != "" {
+		if err := a.logoutAccount(ctx); err != nil {
+			return err
+		}
+	}
+	if len(products) == 0 {
+		return nil
+	}
+	return a.logoutProducts(ctx, products)
+}
+
+// logoutAccount ends the login of an account, and with it the connection that products without a key of their own share.
+func (a App) logoutAccount(ctx context.Context) error {
 	running := false
 	err := a.here().Out(ctx, func() {
 		_, err := local.Ask(a.Store.Socket(), local.Reload, "", false)
@@ -87,11 +107,18 @@ func (a App) logout(ctx context.Context, arguments []string) error {
 	return nil
 }
 
-// quiet waits until Outpost, which runs, is logged out and has no agents any more.
+// quiet waits until Outpost, which runs, is logged out and has no agents of that login any more.
 func (a App) quiet(ctx context.Context) bool {
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && ctx.Err() == nil; time.Sleep(time.Second / 20) {
 		said, err := local.Ask(a.Store.Socket(), local.Look, "", false)
-		if errors.Is(err, local.ErrNotRunning) || err == nil && said.State.Link.State == link.LoggedOut && len(said.State.Agents) == 0 {
+		if errors.Is(err, local.ErrNotRunning) {
+			return true
+		}
+		if err != nil || said.State.Legacy || slices.ContainsFunc(said.State.Agents, func(one control.Agent) bool { return one.Legacy }) {
+			continue
+		}
+		// With products that have a key of their own, Link is that of one of those
+		if said.State.Link.State == link.LoggedOut || said.State.ProductAccess != nil {
 			return true
 		}
 	}

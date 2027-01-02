@@ -532,13 +532,15 @@ type Agent struct {
 	Start string `json:"start"`
 	// By is the name of the person whose agent it is, and empty for one of the person who runs this computer. Chat and Name are empty then: what someone
 	// else talks about is nobody's business here.
-	By      string         `json:"by"`
-	Chat    string         `json:"chat"`
-	Name    string         `json:"name"`    // of the chat. Empty while nothing was said in it
-	Product string         `json:"product"` // its name
-	Folder  string         `json:"folder"`
-	State   protocol.State `json:"state"`
-	Since   time.Time      `json:"since"`
+	By      string `json:"by"`
+	Chat    string `json:"chat"`
+	Name    string `json:"name"`    // of the chat. Empty while nothing was said in it
+	Product string `json:"product"` // its name
+	// Legacy says that it came over the login of the account, and not over a connection of its product alone.
+	Legacy bool           `json:"legacy"`
+	Folder string         `json:"folder"`
+	State  protocol.State `json:"state"`
+	Since  time.Time      `json:"since"`
 	// Kind is which agent it is, for people, such as "Claude Code".
 	Kind string `json:"kind"`
 	// Working says that a running one does something, and doesn't only listen.
@@ -621,7 +623,7 @@ func (c *Control) Look() State {
 			yours[i].Product = product
 		}
 		one := Agent{
-			Start: a.localID(), By: a.by, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Folder: settings.Show(a.project), State: a.state, Since: a.since,
+			Start: a.localID(), By: a.by, Chat: a.chat, Name: a.name, Kind: a.kind.Name, Product: product, Legacy: a.scope == nil, Folder: settings.Show(a.project), State: a.state, Since: a.since,
 			Asks: a.asksPerson(), Yours: yours, Needs: a.most(), Permissions: c.may(a).Permissions, Working: a.working && a.state == protocol.Running, Page: a.page != nil,
 			Restarting: a.due, Takes: a.takes != nil, Helpers: []string{}, Waits: a.memory.waits, Ended: a.lately(),
 		}
