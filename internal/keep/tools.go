@@ -55,7 +55,7 @@ var Tools = []tool{
 		[]string{}, map[string]property{}),
 	describe("pull_request", "Creates a pull request on GitHub for a branch that was pushed.",
 		[]string{"branch", "title", "body"}, map[string]property{
-			"branch": {Type: "string", Description: "Name of the branch."},
+			"branch": {Type: "string", Description: "Name of the branch. For one in a fork, owner:branch, and remote is the one that it should go into, such as upstream."},
 			"base":   {Type: "string", Description: "Name of the branch that it should go into. Leave it out for the default one."},
 			"title":  {Type: "string", Description: "Title."},
 			"body":   {Type: "string", Description: "Description, in Markdown."},

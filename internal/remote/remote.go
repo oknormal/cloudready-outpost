@@ -761,8 +761,10 @@ func (r *Remotes) PullRequest(ctx context.Context, path, name, branch, base, tit
 	if err != nil {
 		return nil, err
 	}
-	if !branchFits(branch) || base != "" && !branchFits(base) {
-		return nil, errors.New("give the name of the branch, and of the one that it should go into")
+	// In a fork, it is owner:branch
+	from, of, fork := strings.Cut(branch, ":")
+	if fork && (!nameForm.MatchString(from) || !branchFits(of)) || !fork && !branchFits(branch) || base != "" && !branchFits(base) {
+		return nil, errors.New("give the name of the branch, or owner:branch when it is in a fork, and of the one that it should go into")
 	}
 	if strings.TrimSpace(title) == "" {
 		return nil, errors.New("it needs a title")

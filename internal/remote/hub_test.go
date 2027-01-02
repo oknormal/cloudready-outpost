@@ -46,3 +46,21 @@ func TestWhichServerIsGitHub(t *testing.T) {
 		}
 	}
 }
+
+// From a fork: the branch is in me/shop, and the pull request goes into sam/shop.
+func TestPullRequestFromAFork(t *testing.T) {
+	r := set(t, func(r *try) { hub.Git(t, r.folder, "remote", "add", "upstream", "git@github.com:sam/shop.git") })
+	program(t, `{}`)
+	a, err := r.PullRequest(t.Context(), "", "upstream", "me:feature", "main", "t", "b", false)
+	if err != nil || !strings.HasPrefix(a.Exact, "gh pr create --repo github.com/sam/shop --head me:feature ") {
+		t.Fatal(a, err)
+	}
+	for _, head := range []string{"me:", ":feature", "-x:feature", "me:-f", "a b:c", "me:you:feature"} {
+		if a, err := r.PullRequest(t.Context(), "", "upstream", head, "main", "t", "b", false); err == nil {
+			t.Errorf("%q: %s", head, a.Exact)
+		}
+	}
+	if _, err := r.Push(t.Context(), "", "origin", "me:feature", false); err == nil {
+		t.Error("it was pushed")
+	}
+}
