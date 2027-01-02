@@ -601,6 +601,9 @@ func (q *quill) tested(text string) string {
 		}
 		return "quill access-edit " + m[1] + " " + m[2]
 	} else if m := reply.FindStringSubmatch(text); m != nil {
+		if has("--limited") {
+			return "quill limit " + os.Args[0]
+		}
 		if has("--list-only") {
 			return "quill tools cloudready"
 		}

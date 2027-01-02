@@ -376,6 +376,9 @@ func (t *tester) turn(ctx context.Context, s *Session, text string) (string, err
 	s.reading.Unlock()
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	if no := (*Wrong)(nil); errors.As(err, &no) && s.why(err) == err && (no.Limit || limit.MatchString(no.Error())) {
+		err = &agents.Failure{Reason: protocol.Limit, Err: err} // nothing is wrong with the agent, so a start waits for the end of that
+	}
 	return strings.TrimSpace(strings.Join(append(t.told, said), "\n")), s.why(err)
 }
 

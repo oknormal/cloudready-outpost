@@ -238,9 +238,13 @@ func TestTheTestSaysWhyNot(t *testing.T) {
 		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &unfit) || unfit.Terminal || !strings.Contains(strings.ToLower(unfit.Said), says) {
 			t.Error(err)
 		}
+		var failure *agents.Failure
+		r.job.Kind.Command = []string{quill, "acp", "--limited"}
+		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &failure) || failure.Reason != protocol.Limit {
+			t.Error(err)
+		}
 		os.Remove(r.home + "/.quill/login")
 		r.job.Kind.Command = []string{quill, "acp"}
-		var failure *agents.Failure
 		if _, err := r.runner.Test(t.Context(), r.job, func(string) {}); !errors.As(err, &failure) || failure.Reason != protocol.NotLoggedIn {
 			t.Error(err)
 		}
