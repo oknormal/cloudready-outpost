@@ -3,6 +3,7 @@ package keep
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,7 +56,7 @@ func loginsFor(command string) (names []string, rest, why string) {
 		}
 	}
 	if len(names) > protocol.MaxLogins {
-		return nil, "", "These are too many logins for one command."
+		return nil, "", fmt.Sprintf("These are too many logins for one command. At most %d go together, so split it.", protocol.MaxLogins)
 	}
 	return names, rest, ""
 }
@@ -101,11 +102,11 @@ func (a *Agent) withLogins(ctx context.Context, alone bool, names []string, comm
 	said, err := a.Host.AskLogins(ctx, names, command, folder, reasons...)
 	switch {
 	case errors.Is(err, agents.ErrLoginsClosed):
-		return No("On this computer, an answer in the chat doesn't open logins, so nobody was asked. %s", insteadOf(names[0]))
+		return No("On this computer, an answer in the chat doesn't open logins, so nobody was asked. %s", insteadOf(a.Job, names[0]))
 	case errors.Is(err, agents.ErrNotAllowed):
 		return a.NotAllowed("open a login for a command")
 	case errors.Is(err, agents.ErrCantAsk):
-		return No("This CloudReady is too old to ask for a login, so nobody was asked. %s", insteadOf(names[0]))
+		return No("This CloudReady is too old to ask for a login, so nobody was asked. %s", insteadOf(a.Job, names[0]))
 	}
 	v := heard(who, said, err)
 	if !v.Allow {
@@ -127,7 +128,7 @@ func (a *Agent) withLogins(ctx context.Context, alone bool, names []string, comm
 	text, err := a.Box.Lend(command, folder, read)
 	if err != nil {
 		a.Host.Log("The login for %s couldn't be opened for a command: %v", called, err)
-		return No("The login for this couldn't be opened.")
+		return No("The login for this couldn't be opened, so it didn't run. Why is in the log of Outpost on the computer. Say so.")
 	}
 	a.Host.Log("Opened the login for %s for this command only, in %s: %s", called, settings.Show(folder), command)
 	return Verdict{Allow: true, Run: text}
@@ -144,17 +145,19 @@ func (a *Agent) cantOpen(err error) (v Verdict, ok bool) {
 	}
 	var none *missing
 	if errors.As(err, &none) {
-		return No("This computer has no login for %s, so nobody was asked. %s", none.name, insteadOf(none.name)), false
+		return No("This computer has no login for %s, so nobody was asked. %s", none.name, insteadOf(a.Job, none.name)), false
 	}
 	a.Host.Log("A login that a command asked for stays closed: %v", err)
-	return No("This login can't be opened here. Why is in the log of Outpost on the computer. Say so in the chat."), false
+	return No("This login can't be opened here. Why is in the log of Outpost on the computer. Say so."), false
 }
 
 // insteadOf is what the agent does without the login.
-func insteadOf(name string) string {
-	const never = "Never ask for a key, and never ask them to run a command."
-	if name == "AWS" {
-		return "Offer in the chat that GitHub deploys instead, with ask and one option \"Set that up\": it needs one press on a page of AWS, and no login on the computer. Then use connect_aws of cloudready. " + never
+func insteadOf(job agents.Job, name string) string {
+	switch {
+	case job.Helps != "":
+		return "Say so in your answer, and that GitHub can deploy instead of this computer."
+	case name == "AWS":
+		return "Offer in the chat that GitHub deploys instead, with ask and one option \"Set that up\": it needs one press on a page of AWS, and no login on the computer. Then use connect_aws of cloudready. Don't have the person run a command for it, and never ask for a key."
 	}
-	return "Say so in the chat, and that GitHub can deploy instead of this computer. " + never
+	return "Say so in the chat, and that GitHub can deploy instead of this computer. Never ask for a key."
 }

@@ -1626,7 +1626,7 @@ func TestPermissionsAreTakenAway(t *testing.T) {
 	}
 	r.change(func(s *settings.Settings) { s.Permissions.Edit, s.Permissions.Commands = protocol.Never, protocol.Ask })
 	for _, tool := range []string{"Edit", "Read"} {
-		if got := r.may(tool, edit); !strings.Contains(got, "doesn't allow this to agents of others") {
+		if got := r.may(tool, edit); !strings.Contains(got, "doesn't allow this to agents of this product") {
 			t.Errorf("%s: %s", tool, got)
 		}
 	}
@@ -1687,7 +1687,7 @@ func TestWhoSaidNo(t *testing.T) {
 	r.job.By, r.job.Settings = "Nora Lindqvist", settings.Defaults().For("")
 	r.job.Settings.Permissions.Deploy = protocol.Never
 	r.start()
-	if got := r.may("Bash", map[string]any{"command": "npm run deploy"}); !strings.Contains(got, "doesn't allow this to agents of others") {
+	if got := r.may("Bash", map[string]any{"command": "npm run deploy"}); !strings.Contains(got, "doesn't allow this to agents of this product") {
 		t.Error(got)
 	}
 }

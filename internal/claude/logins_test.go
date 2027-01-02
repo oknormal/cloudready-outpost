@@ -155,7 +155,7 @@ func TestLoginsByTheSettings(t *testing.T) {
 		"of others and never": {func(j *agents.Job) {
 			j.By, j.Settings.OthersDeploy = "Nora Lindqvist", protocol.NeverMay
 			j.Settings = j.Settings.For("")
-		}, "doesn't allow this to agents of others"},
+		}, "doesn't allow this to agents of this product"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := computer(t, true)

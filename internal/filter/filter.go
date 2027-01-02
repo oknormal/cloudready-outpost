@@ -86,7 +86,7 @@ func (r Refusal) String() string {
 func (r Refusal) ForAgent() string {
 	text := "Outpost refused a connection: " + r.String() + "."
 	if r.Why == NotListed {
-		text += " Only the person can add it, on their computer: outpost websites --add " + r.Name
+		text += " Who runs this computer can add it with `outpost websites --add " + r.Name + "`."
 	}
 	return text
 }

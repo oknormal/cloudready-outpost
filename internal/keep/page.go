@@ -97,7 +97,7 @@ func (p *Page) Heard(content jsontext.Value) {
 
 func (a *Agent) wantedPage(input jsontext.Value) (port int, err error) {
 	if a.Page == nil {
-		return 0, errors.New("there is no tool \"" + ShowPage + "\"")
+		return 0, errors.New("there is no window for pages here")
 	}
 	var w struct {
 		Port *int `json:"port"`

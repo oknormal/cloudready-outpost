@@ -46,7 +46,7 @@ func describe(name, about string, required []string, properties map[string]prope
 }
 
 var Tools = []tool{
-	describe("push", "Pushes one branch with the login of the person. The only way to push here. Hooks before a push don't run. Then run the command that it gives, so that git knows about it.",
+	describe("push", "Pushes one branch with the login of the person. Use this and not `git push`. It runs no hooks. Then run the command that it gives, so that git knows about it.",
 		[]string{"branch"}, map[string]property{
 			"branch":  {Type: "string", Description: "Name of the branch, here and on the remote."},
 			"replace": {Type: "boolean", Description: "Replace the branch on the remote, such as after a rebase. Only works when you have fetched what is there."},
@@ -87,7 +87,7 @@ type wanted struct {
 func (a *Agent) check(ctx context.Context, name string, input jsontext.Value) (w wanted, does *remote.Action, err error) {
 	if len(input) > 0 {
 		if err := json.Unmarshal(input, &w, json.RejectUnknownMembers(true)); err != nil {
-			return w, nil, errors.New("something in this call isn't known, or has another form")
+			return w, nil, errors.New("this call has a field that the tool doesn't have, or a value of another type. Look at its schema, and call it again")
 		}
 	}
 	if w.Remote == "" {
@@ -197,7 +197,7 @@ func (a *Agent) use(ctx context.Context, name string, input jsontext.Value) (str
 		}
 		a.mu.Unlock()
 		if set := a.Host.May().Of(does.Permission); does.Permission != "" && (set == protocol.Never || i < 0 && set != protocol.Allow) {
-			return "", errors.New("this wasn't allowed. If the branch has changed since it was asked about, call it again")
+			return "", errors.New("this wasn't allowed: there is no yes for this call any more, and nothing was done. If the branch has changed since it was asked about, call it again. When that fails too, say so")
 		}
 		if does.Exact != "" {
 			a.Host.Log("Running for the agent: %s", does.Exact)

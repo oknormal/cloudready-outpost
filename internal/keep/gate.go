@@ -63,7 +63,7 @@ func usual() Shell {
 // for exactly this command there, so that nobody is asked twice. `set` are the variables that it sets for it and that count, as NAME=value.
 func (a *Agent) Asked(ctx context.Context, command, folder string, set ...string) Verdict {
 	if folder = a.at(folder); folder == "" {
-		return No("This is outside of your folder, %s.", a.Job.Folder)
+		return No("This is outside of your folder, %s. When the work needs it, say so.", a.Job.Folder)
 	}
 	v := a.command(ctx, usual(), command, folder, false, false, set...)
 	if v.Allow && v.asked && a.Box != nil {

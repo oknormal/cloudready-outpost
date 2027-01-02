@@ -155,7 +155,7 @@ func (in Inside) pushes(asked string) error {
 	if in.Push == AskedFirst {
 		return refuse("nobody was asked about this push, because it wasn't written in the command itself. Run it as a command such as `docker push registry/name:tag`, with that name and not from a script. The question comes before it starts then.")
 	}
-	return refuse("deploying and publishing isn't allowed on this computer, so nothing can be pushed. Don't look for another way. Say in the chat what you couldn't do.")
+	return refuse("deploying and publishing isn't allowed on this computer, so nothing can be pushed. Don't get around it. Say what you couldn't do, and go on with the rest.")
 }
 
 // pushingBuild lets a build push until that is closed.

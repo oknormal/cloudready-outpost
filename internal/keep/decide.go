@@ -32,8 +32,8 @@ type Verdict struct {
 func No(format string, values ...any) Verdict { return Verdict{Why: fmt.Sprintf(format, values...)} }
 
 const (
-	never  = "The person doesn't allow this on their computer (%s). Don't look for another way. Say in the chat what you couldn't do."
-	never2 = "Who runs this computer doesn't allow this to agents of others (%s). Don't look for another way. Say in the chat what you couldn't do."
+	never  = "The person doesn't allow this on their computer (%s), and can change that in Outpost. Don't get around it. Say what you couldn't do, and go on with the rest."
+	never2 = "Who runs this computer doesn't allow this to agents of this product (%s). Don't get around it. Say what you couldn't do, and go on with the rest."
 )
 
 // NotAllowed is the answer when a permission says Never.
@@ -78,9 +78,9 @@ func heard(who string, said agents.Answer, err error) Verdict {
 	case errors.Is(err, agents.ErrTooLong):
 		return No("%s has to allow this, and it is too long to show them. Put it in a file in your folder, and run that.", who)
 	case err != nil:
-		return No("%s couldn't be asked.", who)
+		return No("%s couldn't be asked, so it didn't run. Go on with the rest, and try this once more later.", who)
 	case !said.Allow:
-		return No("%s said no. Don't look for another way.", who)
+		return No("%s said no. Don't do it in another way. Go on without it, or ask what you should do instead.", who)
 	}
 	return Verdict{Allow: true, Logins: said.Logins}
 }
@@ -192,7 +192,7 @@ func (a *Agent) command(ctx context.Context, shell Shell, command, folder string
 		once, err := a.Box.Once(command)
 		if err != nil {
 			a.Host.Log("The login couldn't be opened for a command: %v", err)
-			return No("The login for this couldn't be opened.")
+			return No("The login for this couldn't be opened, so it didn't run. Why is in the log of Outpost on the computer. Say so.")
 		}
 		return Verdict{Allow: true, Run: once, asked: true}
 	}
@@ -256,7 +256,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 		return "", yes
 	}
 	if repositories.In(path, Resolved(a.Keeper.Store.Folder)) {
-		return "", No("The settings of Outpost are closed for agents.")
+		return "", No("The settings of Outpost are closed for agents. When one is in your way, say which.")
 	}
 	held := a.Box != nil && slices.ContainsFunc(a.Box.Held(), func(p string) bool { return strings.EqualFold(p, path) })
 	if change && (held || Protected(path, a.Job.Protect...)) {
@@ -279,7 +279,7 @@ func (a *Agent) file(path string, change bool) (ask string, v Verdict) {
 		}
 		return settings.Show(path), yes
 	}
-	return "", No("This is outside of your folder, %s.", a.Job.Folder)
+	return "", No("This is outside of your folder, %s. When the work needs it, say so.", a.Job.Folder)
 }
 
 // protected says whether a file is one that runs something outside of the sandbox, in whichever project. Upper and lower case don't count, because they
