@@ -40,7 +40,7 @@ func (b *box) planned() (m mounts, err error) {
 		for _, name := range gitNames {
 			f.Keep = append(f.Keep, slashed(f.Path, filepath.Join(git, name)))
 		}
-		for _, name := range treeNames { // Also in those that somebody makes while the agent runs. Its own it can change
+		for _, name := range append([]string{"modules"}, treeNames...) { // Also in those that somebody makes while the agent runs. Its own it can change
 			f.Keep = append(f.Keep, slashed(f.Path, filepath.Join(git, "worktrees", "*", name)))
 		}
 		for _, name := range quick {
@@ -50,8 +50,12 @@ func (b *box) planned() (m mounts, err error) {
 		}
 	}
 	for _, s := range b.inGitNow() {
+		f := &m.Fences[slices.IndexFunc(m.Fences, func(f fence.Folder) bool { return within(s.dir, f.Path) })]
 		for _, name := range s.names {
 			b.closed(filepath.Join(s.dir, name))
+			if s.dir != s.base { // A worktree. With submodules it has names of its own in the fence, which count in place of those of "*"
+				f.Keep = append(f.Keep, slashed(f.Path, filepath.Join(s.dir, name)))
+			}
 		}
 	}
 	b.fixed = map[string]os.FileInfo{}

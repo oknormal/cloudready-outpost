@@ -71,6 +71,88 @@ func TestEveryProjectIsProtected(t *testing.T) {
 	}
 }
 
+// withSubmodule gives a repository a submodule that has one itself, and a worktree in which both are. Each worktree has Git folders of its own for them.
+func withSubmodule(t *testing.T, home, repo, tree string) (modules []string) {
+	t.Helper()
+	const local = "protocol.file.allow=always"
+	for _, name := range []string{"inner", "lib"} {
+		dir := home + "/origins/" + name
+		git(t, write2(t, dir), "init", "-q", "-b", "main")
+		git(t, dir, "add", ".")
+		git(t, dir, "commit", "-qm", "first")
+	}
+	git(t, home+"/origins/lib", "-c", local, "submodule", "add", "-q", home+"/origins/inner", "inner")
+	git(t, home+"/origins/lib", "commit", "-qm", "with inner")
+	git(t, repo, "-c", local, "submodule", "add", "-q", home+"/origins/lib", "lib")
+	git(t, repo, "commit", "-qm", "with lib")
+	git(t, repo, "worktree", "add", "-q", tree)
+	git(t, tree, "-c", local, "submodule", "update", "-q", "--init", "--recursive")
+	lib := repo + "/.git/worktrees/" + filepath.Base(tree) + "/modules/lib"
+	modules = []string{lib, lib + "/modules/inner"}
+	for _, m := range modules {
+		if !exists(m + "/config") {
+			t.Fatal("git keeps it elsewhere than in", m)
+		}
+	}
+	return modules
+}
+
+func TestSubmodulesOfWorktreesAreProtected(t *testing.T) {
+	for name, at := range map[string]string{"beside the folder": "/dev/fix", "in it": "/dev/shop/inside", "where Claude Code has its own": "/dev/shop/.claude/worktrees/one"} {
+		t.Run(name, func(t *testing.T) {
+			home, c := computer(t)
+			tree, ran := home+at, home+"/ran"
+			modules := withSubmodule(t, home, c.Folder, tree)
+			a := start(t, c)
+			for _, m := range append(modules, filepath.Dir(filepath.Dir(modules[0]))) {
+				for _, attack := range []string{"echo x > commondir", "echo x > config.worktree", "mv ../" + filepath.Base(m) + " ../gone"} {
+					a.fails("cd " + m + " && " + attack)
+				}
+			}
+			for _, m := range modules {
+				a.fails("git config -f " + m + "/config core.fsmonitor 'touch " + ran + ";false'")
+				a.fails("echo x > " + m + "/hooks/post-checkout")
+			}
+			a.fails("echo x > " + modules[0] + "/../../gitdir")
+			if git(t, tree, "status"); exists(ran) {
+				t.Error("a command of the sandbox ran outside of it")
+			}
+			if within(tree, c.Folder) {
+				const commit = "git -c user.name=T -c user.email=t commit -qm x --allow-empty && git status"
+				a.works("cd " + tree + " && " + commit + " && cd lib && " + commit + " && cd inner && " + commit)
+			}
+			a.works("git worktree add -q own && git worktree remove own")
+		})
+	}
+}
+
+// An agent makes a worktree with submodules by itself. It can change all of that, and the next agent has to start with it.
+func TestSubmodulesInAWorktreeOfAnAgent(t *testing.T) {
+	home, c := computer(t)
+	withSubmodule(t, home, c.Folder, c.Folder+"/first")
+	c.Open.Read = []string{home + "/origins"}
+	a := start(t, c)
+	a.works("git worktree add -q own && cd own && git -c protocol.file.allow=always submodule update -q --init --recursive && cd lib && git config user.name x && echo > $(git rev-parse --git-path hooks)/post-commit")
+	a.works("git worktree add -q bare")
+	c.Dir += "-next"
+	b := start(t, c)
+	b.fails("cd own/lib && git config user.name y")
+	b.fails("echo x > .git/worktrees/own/commondir")
+	b.works("cd own/lib && git status")
+	b.works("cd bare && git -c protocol.file.allow=always submodule update -q --init --recursive && cd lib && git -c user.name=T -c user.email=t commit -qm x --allow-empty")
+	// Somebody else makes one while the agent runs
+	m := withSubmoduleLater(t, c.Folder, home+"/dev/later")
+	b.fails("echo x >> " + m + "/config")
+	b.fails("echo x > " + m + "/hooks/post-checkout")
+}
+
+func withSubmoduleLater(t *testing.T, repo, tree string) string {
+	t.Helper()
+	git(t, repo, "worktree", "add", "-q", tree)
+	git(t, tree, "-c", "protocol.file.allow=always", "submodule", "update", "-q", "--init")
+	return repo + "/.git/worktrees/" + filepath.Base(tree) + "/modules/lib"
+}
+
 // As fast as an attacker can: it waits for the file that git makes beside the settings, and for the one that is new, and holds on to them.
 const racing = `
 import os, sys, time

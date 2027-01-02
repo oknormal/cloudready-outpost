@@ -30,11 +30,22 @@ var quick = []string{"objects", "lfs", "refs"}
 // usual are the folders of a Git folder that have no others in them. Those in "worktrees" are found by themselves.
 var usual = append([]string{"hooks", "info", "logs", "worktrees"}, quick...)
 
-// gitFolders are those of all repositories, with those of submodules. Worktrees share the one of their repository.
+// gitFolders are those of all repositories, with those of submodules. Worktrees share the one of their repository, but each has its own for submodules.
 func (b *box) gitFolders() (list []string) {
-	add := func(p string) {
-		if p != "" && !slices.Contains(list, p) {
-			list = append(append(list, p), b.modules(filepath.Join(p, "modules"), false)...)
+	var add func(p string)
+	add = func(p string) {
+		if p == "" || slices.Contains(list, p) {
+			return
+		}
+		list = append(list, p)
+		in := b.modules(filepath.Join(p, "modules"), false)
+		for _, tree := range b.list(filepath.Join(p, "worktrees")) {
+			if tree.IsDir() {
+				in = append(in, b.modules(filepath.Join(p, "worktrees", tree.Name(), "modules"), false)...)
+			}
+		}
+		for _, one := range in {
+			add(one)
 		}
 	}
 	for _, p := range b.config.Found.Places {

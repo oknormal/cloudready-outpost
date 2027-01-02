@@ -30,7 +30,7 @@ Git and Claude Code run programs that the files of a project name. An agent that
 
 | Where | What |
 | --- | --- |
-| Each repository, also bare ones and submodules | `.git/config`, `.git/config.worktree`, `.git/hooks`, `.git/commondir` |
+| Each repository, also bare ones and submodules, and the submodules of each worktree | `.git/config`, `.git/config.worktree`, `.git/hooks`, `.git/commondir` |
 | Each worktree | Its `.git` file, and `commondir`, `gitdir` and `config.worktree` in the repository |
 | The folder itself, and each project | The files of `Config.Protect`, such as `.mcp.json` and `.claude/settings.json` |
 
@@ -115,7 +115,7 @@ The agent and its commands are in two separate environments. The agent finds thi
 - Code in the folder isn't sandboxed when it is run outside of the agent. This includes tests, build scripts, and hooks that are part of the code, such as with `core.hooksPath`, or settings that `include.path` takes from it.
 - A command can prepare a rebase in `.git` that runs programs when somebody continues it with `git rebase --continue`.
 - Repositories and worktrees that the agent makes are its own, and it can change their settings. Git runs what is in them, also for whoever uses it there later. When such a repository is inside another one and is added to it as a submodule, `git status` in the outer one is enough.
-- Repositories that somebody else makes or clones into the folder while an agent runs aren't protected from that agent. They are from the next one on. The same goes for a `.git` or `.claude` that somebody deletes and makes again, such as by switching branches. `Box.Appeared` lists what is in it. On Linux, this doesn't include worktrees of a repository that was there: their files in the repository are protected, but the `.git` file of the worktree isn't.
+- Repositories that somebody else makes or clones into the folder while an agent runs aren't protected from that agent. They are from the next one on. The same goes for a `.git` or `.claude` that somebody deletes and makes again, such as by switching branches. `Box.Appeared` lists what is in it. On Linux, this doesn't include worktrees of a repository that was there: their files in the repository are protected, but the `.git` file of the worktree isn't. The Git folders of their submodules are read-only as a whole, so the agent can't commit in those before its next start.
 - When a protected file is a link, what it leads to can be changed if it is in the folder. In the folder of a project, such as for `.mcp.json` or `.git`, the link itself can be replaced on Linux. `Box.Appeared` lists such files, whether they were changed or not.
 - On Linux, some programs outside of the sandbox write a new version of a protected file under another name and then rename it, such as `sed -i`. An agent that opens or links the file before that can still write to it afterwards. The names that Git uses are closed.
 - On Linux, the sandbox has only one user. So a container can write into a mounted folder as root, which makes files that are yours, and not as another user. Volumes of Docker have all users.
