@@ -329,6 +329,22 @@ func TestWorktreesAndSubmodulesStayAsTheyAre(t *testing.T) {
 }
 
 // Such as /home/ada, which leads to /data/home/ada.
+func TestStoreOfPnpm(t *testing.T) {
+	home, c := computer(t)
+	t.Setenv("PNPM_HOME", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	write(t, home+"/.config/pnpm/rc", "//registry.npmjs.org/:_authToken=SECRET")
+	a := start(t, c)
+	store := home + "/.local/share/pnpm/store"
+	if got := a.works("cat ~/.config/pnpm/rc ~/.config/pnpm/config.yaml"); got != "store-dir="+store+"\nstoreDir: \""+store+"\"" {
+		t.Error(got)
+	}
+	a.works("mkdir -p " + store + "/v10")
+	if got, _ := a.run("command -v pnpm > /dev/null || exit 0; echo '{}' > package.json; pnpm store path"); got != "" && !strings.HasPrefix(got, store+"/v") {
+		t.Error("pnpm takes", got)
+	}
+}
+
 func TestAnotherVersionOfAProgram(t *testing.T) {
 	home, c := computer(t)
 	uv, browsers := home+"/.local/share/uv/python/", home+"/.cache/ms-playwright/"

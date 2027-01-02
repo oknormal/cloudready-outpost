@@ -176,6 +176,10 @@ func (b *box) build() (err error) {
 		}
 		system = append(system, mount{"--ro-bind", filepath.Join(b.Dir, "resolv.conf"), to})
 	}
+	opened, err := b.forPnpm() // And what is mounted in the home folder. The check at the start takes all else there for something of the person
+	if err != nil {
+		return err
+	}
 	devices := []mount{}
 	if c.Graphics {
 		opened, both := graphics()
@@ -330,7 +334,6 @@ func (b *box) build() (err error) {
 	}
 	run := fmt.Sprintf("/run/user/%d", os.Getuid())
 	b.Closed = append(b.Closed, run, "/run/dbus", "/run/systemd/private", "/run/systemd/journal", "/run/docker.sock", "/run/podman", "/run/WSL", "/tmp/.X11-unix", "/mnt", "/media", "/root")
-	opened := []string{}
 	for _, m := range shared {
 		opened = append(opened, m.to)
 	}
@@ -338,6 +341,35 @@ func (b *box) build() (err error) {
 		return slices.ContainsFunc(opened, func(o string) bool { return within(o, p) })
 	})
 	return b.finish(opened)
+}
+
+// forPnpm tells pnpm in the home folder of commands where its store is, and gives the files for that. A project remembers the one that it was installed from, and
+// pnpm refuses to go on with another one. By itself it takes another one here, because it can't link files from one mount to the next. When it is told, it copies them.
+func (b *box) forPnpm() (files []string, err error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	data := cmp.Or(os.Getenv("PNPM_HOME"), filepath.Join(cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share")), "pnpm"))
+	if !within(data, home) { // It isn't writable here
+		return nil, nil
+	}
+	store := filepath.Join(data, "store")
+	quoted, err := json.Marshal(store)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Join(b.Dir, "home/.config/pnpm"), 0o700); err != nil {
+		return nil, err
+	}
+	// The first is for pnpm up to version 10, and the second since 11
+	for name, text := range map[string]string{".config/pnpm/rc": "store-dir=" + store, ".config/pnpm/config.yaml": "storeDir: " + string(quoted)} {
+		if err := os.WriteFile(filepath.Join(b.Dir, "home", name), []byte(text+"\n"), 0o600); err != nil {
+			return nil, err
+		}
+		files = append(files, filepath.Join(b.Home, name))
+	}
+	return files, nil
 }
 
 // versions are what is in a folder where a project gets another version of a program when it needs one: another Python of uv, or another browser of
