@@ -194,10 +194,8 @@ func (l *Link) once(above context.Context, woke <-chan struct{}) (time.Duration,
 	defer quiet.Stop()
 	drain(l.renew) // the Hello that comes now has it already
 	// The newest one each time, because CloudReady can be updated between two connections
-	version := protocol.Naming
-	if strings.HasPrefix(l.client.credential, "gc_") {
-		version = protocol.AccountPolicy
-	} else if strings.HasPrefix(l.client.credential, "gcp_") {
+	version := protocol.AccountPolicy
+	if strings.HasPrefix(l.client.credential, "gcp_") {
 		version = protocol.ProductOnly
 		if l.client.legacyProduct {
 			version = protocol.Catalogs
@@ -334,7 +332,7 @@ func (l *Link) greeted(answer *http.Response, version int) error {
 				return olderError(candidate)
 			}
 		}
-		for older := min(version-1, protocol.Naming); (version == protocol.Naming || version == protocol.AccountPolicy) && older >= protocol.Oldest; older-- {
+		for older := protocol.Naming; version == protocol.AccountPolicy && older >= protocol.Oldest; older-- {
 			if slices.Contains(speaks.Speaks, older) {
 				return olderError(older)
 			}
