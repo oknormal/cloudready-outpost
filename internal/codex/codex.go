@@ -286,6 +286,14 @@ func (w *way) config(ctx context.Context) (map[string]any, error) {
 	if !keep.Internet(w.Job) {
 		config["web_search"] = "disabled"
 	}
+	if of := w.OfGit(); len(of) > 0 { // it has them, but the person's own settings can keep some of its variables from commands
+		set := map[string]any{}
+		for _, one := range of {
+			name, value, _ := strings.Cut(one, "=")
+			set[name] = value
+		}
+		config["shell_environment_policy"] = map[string]any{"set": set}
+	}
 	return config, nil
 }
 

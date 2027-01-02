@@ -191,7 +191,7 @@ func (a *Agent) Start(argv, env []string, with Streams) (*exec.Cmd, error) {
 	} else {
 		cmd = exec.Command(argv[0], argv[1:]...)
 		cmd.Dir = a.Job.Project
-		cmd.Env = remote.Environment()
+		cmd.Env = append(remote.Environment(), a.OfGit()...)
 	}
 	cmd.Env = append(append(cmd.Env, env...), a.deployEnv...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = with.In, with.Out, with.Err
@@ -226,6 +226,14 @@ func (a *Agent) Start(argv, env []string, with Streams) (*exec.Cmd, error) {
 		}
 	}
 	return cmd, nil
+}
+
+// OfGit are variables with settings of git for an agent without the sandbox. The sandbox has its own.
+func (a *Agent) OfGit() []string {
+	if a.Box != nil || !a.noHooks() {
+		return nil
+	}
+	return []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.hooksPath", "GIT_CONFIG_VALUE_0=" + os.DevNull}
 }
 
 // scriptForShell says whether a shell runs this program. On Linux, a shell in the sandbox is where the commands are, and has nothing of the agent.
@@ -309,7 +317,7 @@ func (a *Agent) makeBox(dir string, p Program) (sandbox.Box, error) {
 	c := sandbox.Config{
 		Dir: dir, Folder: a.Job.Folder, Start: a.Job.Project, Found: a.Found, Internet: sandbox.Never, Ports: ports, Protect: slices.Concat(Protect, a.Job.Protect), Helper: self,
 		Programs: append(append(sandbox.Programs(), p.Path), p.More...), Agent: there(p.Files...), AgentRead: there(p.ReadOnly...), AgentHidden: there(p.Hidden...),
-		Graphics: a.Job.Settings.Graphics == protocol.Allow,
+		Graphics: a.Job.Settings.Graphics == protocol.Allow, NoHooks: a.noHooks(),
 	}
 	if a.Remotes != nil {
 		if runtime.GOOS == "linux" {

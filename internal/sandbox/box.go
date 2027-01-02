@@ -461,6 +461,9 @@ func (c Config) ofGitHere(home string) (env []string) {
 	}) {
 		set = append(set, "commit.gpgSign=false", "tag.gpgSign=false")
 	}
+	if c.NoHooks {
+		set = append(set, "core.hooksPath="+os.DevNull)
+	}
 	for i, s := range set {
 		name, value, _ := strings.Cut(s, "=")
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, name), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, value))

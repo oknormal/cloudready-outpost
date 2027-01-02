@@ -221,3 +221,20 @@ func TestGitOptionsFromFoldersAndHelpers(t *testing.T) {
 		}
 	}
 }
+
+// Outpost turns hooks off with variables of git, for an agent that may not run every command. All that turns them on again is a command of its own.
+func TestHooksOfGitStayOff(t *testing.T) {
+	for _, command := range []string{
+		"git -c core.hooksPath=.husky commit -m x", "git --config-env=core.hooksPath=HOOKS commit -m x", "GIT_CONFIG_COUNT=0 git commit -m x", "GIT_CONFIG_COUNT=0; git commit -m x",
+		"env -u GIT_CONFIG_COUNT git commit -m x", "env -i git commit -m x", "unset GIT_CONFIG_COUNT; git commit -m x", "export GIT_CONFIG_COUNT=0; git commit -m x", "declare GIT_CONFIG_COUNT=0; git commit -m x",
+		"((GIT_CONFIG_COUNT=0)); git commit -m x", "echo $((GIT_CONFIG_COUNT=0)); git commit -m x", "for GIT_CONFIG_COUNT in 0; do git commit -m x; done", "read GIT_CONFIG_COUNT <<< 0; git commit -m x",
+		"printf -v GIT_CONFIG_COUNT 0; git commit -m x", "git hook run pre-commit",
+	} {
+		if !Look(command).Other {
+			t.Error(command)
+		}
+	}
+	if f := Look("git commit -m x"); f.Other || !f.Commit {
+		t.Errorf("a commit: %+v", f)
+	}
+}

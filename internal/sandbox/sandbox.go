@@ -74,6 +74,8 @@ type Config struct {
 	Careful bool
 	// ReadOnly has the folder, and Git folders outside of it, only for reading, on Linux and Windows
 	ReadOnly bool
+	// NoHooks keeps Git from starting the hooks of a project: for an agent that may not run every command, because it can write what they start
+	NoHooks bool
 
 	Agent       []string // Only for the agent and never for its commands: its login and settings. It can write there
 	AgentRead   []string // The same, for reading only, such as the file with the key of its chat

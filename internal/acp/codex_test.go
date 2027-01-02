@@ -84,6 +84,7 @@ func TestCodex(t *testing.T) {
 					Trust string `json:"trust_level"`
 				}
 				Notify []string
+				Shell  struct{ Set map[string]string } `json:"shell_environment_policy"`
 			}
 		}
 		data, _ := os.ReadFile(r.Home() + "/.codex/thread-start.json")
@@ -115,6 +116,9 @@ func TestCodex(t *testing.T) {
 		}
 		if mine, _ := os.ReadFile(r.Home() + "/.codex/config.toml"); string(mine) != "of the person" {
 			t.Error("its settings changed")
+		}
+		if (c.Shell.Set["GIT_CONFIG_KEY_0"] == "core.hooksPath") == boxed { // the sandbox has it by itself
+			t.Error("hooks of Git:", c.Shell)
 		}
 		if boxed {
 			// Its login is for itself, and what leads out of the sandbox isn't there

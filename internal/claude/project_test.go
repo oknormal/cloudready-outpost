@@ -94,6 +94,35 @@ func TestAnotherProject(t *testing.T) {
 	})
 }
 
+// A hook is a program that the agent can write, so a commit would run it without a question.
+func TestHooksOfAProject(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		for _, commands := range []protocol.Permission{protocol.Allow, protocol.Ask, protocol.Never} {
+			t.Run(string(commands), func(t *testing.T) {
+				r := computer(t, boxed)
+				r.job.Settings.Permissions.Commands = commands
+				hub.Git(t, r.folder, "init", "-q")
+				for name, value := range map[string]string{"core.hooksPath": ".husky", "user.name": "Sam", "user.email": "sam@example.com"} {
+					hub.Git(t, r.folder, "config", name, value)
+				}
+				r.write("dev/shop/.husky/pre-commit", "#!/bin/sh\necho ran > hooked\n")
+				os.Chmod(r.folder+"/.husky/pre-commit", 0o755)
+				r.start()
+				commit := "git commit -qm x --allow-empty"
+				if may := r.may("Bash", map[string]any{"command": commit}); may != "yes" || len(r.questions()) > 0 {
+					t.Fatal(may, r.questions())
+				}
+				if got := r.run(commit); strings.Contains(got, "FAILED") {
+					t.Error(got)
+				}
+				if _, err := os.Stat(r.folder + "/hooked"); (err == nil) != (commands == protocol.Allow) {
+					t.Error("the hook ran:", err == nil)
+				}
+			})
+		}
+	})
+}
+
 // The answer is for the repository that the person was asked about, also when another one has the same address.
 func TestAnAnswerIsForOneRepository(t *testing.T) {
 	r, _ := projects(t, false)

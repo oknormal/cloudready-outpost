@@ -148,6 +148,9 @@ func around(say func(string, ...any), job agents.Job, found repositories.Found, 
 			showing(say, job, box, page)
 		}
 	}
+	if p.Commands != protocol.Allow && p.Commit != protocol.Never {
+		say("- Git hooks don't run in your commits. Say so when a commit needed their checks.")
+	}
 	switch {
 	case p.PullRequest == protocol.Never && p.PushMain == protocol.Never:
 		say("- When `git fetch` wants a login, use the tool fetch of %s.", Own)

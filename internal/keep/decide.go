@@ -209,7 +209,10 @@ func (a *Agent) required(f commands.Found, logins bool) map[protocol.Asked]proto
 	if f.Commit {
 		is[protocol.AskedCommit] = p.Commit
 	}
-	if f.Work && p.Commit != protocol.Allow { // is a part of making commits, and changes files otherwise
+	if f.Work && p.Commit != protocol.Allow || f.Files && p.Edit != protocol.Allow { // is a part of making commits, and changes files otherwise
+		is[protocol.AskedCommands] = p.Commands
+	}
+	if (f.Commit || f.Work) && !a.noHooks() { // these start programs of the project. It only matters when commands were taken away since the start
 		is[protocol.AskedCommands] = p.Commands
 	}
 	if f.Read && (a.Box == nil || p.Edit != protocol.Allow) { // without the sandbox, it could read everything
@@ -220,6 +223,9 @@ func (a *Agent) required(f commands.Found, logins bool) map[protocol.Asked]proto
 	}
 	return is
 }
+
+// noHooks says that Git starts no hooks for this agent. They are programs that it can write, so a commit could run anything.
+func (a *Agent) noHooks() bool { return a.Job.Settings.Permissions.Commands != protocol.Allow }
 
 // File says whether the agent may open a file with a tool of its own, or with `change` write it.
 func (a *Agent) File(ctx context.Context, path string, change bool) Verdict {
