@@ -165,25 +165,25 @@ type Session struct {
 	place  *keep.Place
 	files  []string // from the home folder
 
-	pid       int    // of the agent, or of what is around it
-	program   string // what it is, without what starts that
-	talk      *talk
-	way       Way
-	tools     *chat.Tools
-	sockets   map[string]string // by the names of the servers
-	resumable bool
-	pictures  bool          // it takes them
-	fresh     bool          // it hasn't heard yet where it is
-	knows     bool          // the way tells it that when it begins
-	heardPerson bool        // the running turn came from a message of the person
-	did         bool        // a turn after a message of the person came to its end in this life
-	runtime   *chat.Runtime // reported for this session before its first listen
-	turns     *chat.Turns
-	native    *nativeTurn   // protected by reading
-	steering  chan struct{} // protected by reading
-	resets    time.Time     // when its limit is over, as the person was told
-	failed    func()        // takes back that a turn failed
-	limited   func()        // takes back that it is at its limit
+	pid         int    // of the agent, or of what is around it
+	program     string // what it is, without what starts that
+	talk        *talk
+	way         Way
+	tools       *chat.Tools
+	sockets     map[string]string // by the names of the servers
+	resumable   bool
+	pictures    bool          // it takes them
+	fresh       bool          // it hasn't heard yet where it is
+	knows       bool          // the way tells it that when it begins
+	heardPerson bool          // the running turn came from a message of the person
+	did         bool          // a turn after a message of the person came to its end in this life
+	runtime     *chat.Runtime // reported for this session before its first listen
+	turns       *chat.Turns
+	native      *nativeTurn   // protected by reading
+	steering    chan struct{} // protected by reading
+	resets      time.Time     // when its limit is over, as the person was told
+	failed      func()        // takes back that a turn failed
+	limited     func()        // takes back that it is at its limit
 
 	reading sync.Mutex
 	runID   string                     // active run id for CloudReady tool calls
