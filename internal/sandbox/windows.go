@@ -350,6 +350,7 @@ func gitRoot(p string) string {
 
 // installed lists the programs in PATH that are outside of the home folder and of Windows itself. Windows opens only some of them.
 func installed(not []string) (found []string) {
+	home, _ := os.UserHomeDir()
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		dir, err := filepath.EvalSymlinks(dir)
 		if err != nil || !filepath.IsAbs(dir) || within(dir, os.Getenv("SystemRoot")) {
@@ -358,7 +359,7 @@ func installed(not []string) (found []string) {
 		if root := gitRoot(filepath.Join(dir, "x")); root != "" {
 			dir = root
 		} else {
-			dir = installation(dir)
+			dir = installation(dir, home)
 		}
 		if filepath.Dir(dir) == dir || slices.Contains(found, dir) || slices.ContainsFunc(not, func(n string) bool { return within(n, dir) || within(dir, n) }) {
 			continue
