@@ -352,6 +352,28 @@ func TestRealWindow(t *testing.T) {
 		}
 		time.Sleep(200 * time.Millisecond) // it would end just after it opened
 	}
+	// What leads to a page of the settings turns to it, also when they are open
+	w.Close(window.Apart)
+	if err := w.Open(window.Open{Settings: true}); err != nil {
+		t.Fatal(err)
+	}
+	looks := func() (n int) {
+		for _, a := range saw.acts {
+			if a.Do == window.LookAgain {
+				n++
+			}
+		}
+		return n
+	}
+	saw.mu.Lock()
+	before := looks()
+	saw.mu.Unlock()
+	if err := w.Open(window.Open{Page: "agents"}); err != nil {
+		t.Fatal(err)
+	}
+	if !saw.saw(func() bool { return looks() == before+1 }) {
+		t.Error("the settings stay on the page that they had")
+	}
 	w.End()
 	saw.acts = slices.DeleteFunc(saw.acts, func(a window.Action) bool { return a.Do == window.LookAgain }) // the page about agents does that when it opens
 	if len(saw.acts)+len(saw.lost)+len(saw.logs) > 0 {

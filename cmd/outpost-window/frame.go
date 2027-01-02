@@ -143,7 +143,7 @@ func (f *frame) opens(o *window.Open) {
 		if f.shown {
 			f.front()
 		}
-		if f.ready && (was == nil || o.Limit) { // otherwise it stays as it is
+		if f.ready && (was == nil || o.Limit || o.Page != "") { // otherwise it stays as it is
 			f.run("open", o)
 		}
 	case o.Toggle && (f.shown || time.Since(f.closed) < again):
