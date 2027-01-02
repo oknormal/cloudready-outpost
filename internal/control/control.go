@@ -1584,7 +1584,7 @@ func (c *Control) approved(a *agent) error {
 	c.mu.Unlock()
 	asking, answered := context.WithCancel(a.ctx)
 	defer answered() // takes the question away when it was answered in another place
-	show := c.once
+	show := func(ctx context.Context, q ask.Question, answered func(yes bool)) { c.once(ctx, q, answered) }
 	if a.by != "" {
 		show = c.onScreen
 	}
