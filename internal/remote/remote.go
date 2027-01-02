@@ -1126,7 +1126,7 @@ func (r *Remotes) run(ctx context.Context, program string, args []string, env ..
 func Environment() []string {
 	environment := slices.DeleteFunc(os.Environ(), func(e string) bool {
 		name, _, _ := strings.Cut(e, "=")
-		if slices.Contains([]string{"GIT_SSH", "GIT_SSH_COMMAND", "GIT_ASKPASS"}, name) {
+		if slices.Contains([]string{"GIT_SSH", "GIT_SSH_COMMAND"}, name) {
 			return false
 		}
 		return slices.ContainsFunc([]string{"GIT_", "CLAUDE", "ANTHROPIC", "AI_AGENT", "MCP_", "OUTPOST_", "BASH_ENV"}, func(p string) bool {
