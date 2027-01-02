@@ -969,10 +969,10 @@ func TestTheLogHasNoTextOfAPullRequest(t *testing.T) {
 			t.Errorf("the log contains %q: %s", secret, log)
 		}
 	}
-	if strings.Count(log, "Fix") != len(commands) {
+	if strings.Count(log, "Fix") != len(commands)-1 { // gh issue comment has no --title Fix
 		t.Errorf("the log lost titles: %s", log)
 	}
-	if !strings.Contains(log, `Fix -b bug`) {
+	if !strings.Contains(log, `Fix -b bug`) || !strings.Contains(log, `Small bug`) {
 		t.Errorf("the log cut inside a quoted title: %s", log)
 	}
 }
