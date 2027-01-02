@@ -9,6 +9,7 @@ import (
 
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/ask"
+	"github.com/oknormal/cloudready-outpost/internal/control"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -186,5 +187,173 @@ func TestAProfileThatWasLeft(t *testing.T) {
 	}
 	if _, err := os.Stat(stays); err != nil {
 		t.Error(err)
+	}
+}
+
+// signedIn puts something into the profile of a product, as Chrome does, and gives the file.
+func signedIn(t *testing.T, store settings.Store, product string) string {
+	t.Helper()
+	file := filepath.Join(store.BrowserOf(product), "Default", "Cookies")
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("signed in"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+func isThere(path string) bool { _, err := os.Stat(path); return err == nil }
+
+func TestTheProfileGoesWithTheKeyOfItsProduct(t *testing.T) {
+	for where, disconnect := range map[string]func(*control.Control, *scopedTestProduct) error{
+		"disconnected in Outpost": func(c *control.Control, p *scopedTestProduct) error { return c.DisconnectProduct(p.product.ID) },
+		"disconnected in CloudReady": func(_ *control.Control, p *scopedTestProduct) error {
+			p.revokeOnce.Do(func() { close(p.revoked) })
+			return nil
+		},
+	} {
+		t.Run(where, func(t *testing.T) {
+			folderA, folderB := pairTestFolder(t), pairTestFolder(t)
+			a, b := mockProduct("shop", "Shop", "AB3CD-EF5GH"), mockProduct("ledger", "Ledger", "JK6MN-PQ7RS")
+			ready := make(chan settings.Store, 1)
+			server := mockScopedServer(t, ready, a, b)
+			c, store, runner, _ := pairingControl(t, settings.Store{}, server.URL, folderA, nil, folderB)
+			ready <- store
+			reviewPairing(t, c, a.code, folderA)
+			reviewPairing(t, c, b.code, folderB)
+			stays, goes := signedIn(t, store, a.product.ID), signedIn(t, store, b.product.ID)
+			began, end := make(chan struct{}), make(chan struct{})
+			runner.Before(func(ctx context.Context, _ agents.Job) error { // it has the browser open until it ends, which takes a while
+				close(began)
+				<-ctx.Done()
+				<-end
+				return ctx.Err()
+			})
+			c.SetProductAccess(b.product.ID, true)
+			scopedHello(t, b)
+			sendScoped(t, b, scopedStart(b, "start_ledger"))
+			<-began
+			if err := disconnect(c, b); err != nil {
+				t.Fatal(err)
+			}
+			fake.Eventually(t, "the key is gone", func() bool { return storedBinding(t, store, b.product.ID).Credential == "" })
+			fake.Never(t, "the profile goes while an agent has it open", func() bool { return !isThere(goes) })
+			close(end)
+			fake.Eventually(t, "nothing of the profile is left", func() bool { left, _ := os.ReadDir(store.Browser()); return len(left) == 1 })
+			if !isThere(stays) {
+				t.Error("that of the other product is gone too")
+			}
+			if now, err := store.Load(); err != nil || now.Product(b.product.ID) != nil || now.Before(b.product.ID) != folderB {
+				t.Errorf("its folder isn't suggested when it comes back: %+v %v", now.Products, err)
+			}
+		})
+	}
+}
+
+// Versions up to 0.15.2 left the profile of a product with a key of its own, and the product in the settings.
+func TestTheProfilesOfDisconnectedProductsGoAtTheStart(t *testing.T) {
+	store := settings.Store{Folder: filepath.Join(t.TempDir(), "outpost")}
+	folder := pairTestFolder(t)
+	a := mockProduct("shop", "Shop", "AB3CD-EF5GH")
+	ready := make(chan settings.Store, 1)
+	server := mockScopedServer(t, ready, a)
+	ready <- store
+	gone, switching := protocol.Product{ID: "ledger", Name: "Ledger"}, protocol.Product{ID: "blog", Name: "Blog"}
+	disconnected(t, store, server.URL, gone, folder)
+	list := func(s *settings.Settings) {
+		s.Products = nil
+		for _, p := range []protocol.Product{gone, switching, {ID: "old", Name: "Old"}} {
+			s.Products = append(s.Products, settings.Product{ID: p.ID, Name: p.Name, Folder: folder, Others: protocol.No})
+		}
+	}
+	if _, err := store.Change(func(s *settings.Settings) error { list(s); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.LogIn(credential); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.StageProductMigration(server.URL, credential, folder, protocol.MigrationProduct{ID: switching.ID, Name: switching.Name, Computer: "computer_blog"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.LogOut(); err != nil {
+		t.Fatal(err)
+	}
+	left, old, stays := signedIn(t, store, gone.ID), signedIn(t, store, "old"), signedIn(t, store, switching.ID)
+	pairingControl(t, store, server.URL, folder, list)
+	fake.Eventually(t, "those of disconnected products are gone", func() bool { return !isThere(left) && !isThere(old) })
+	if !isThere(stays) {
+		t.Error("the profile of a product whose key is being switched is gone")
+	}
+}
+
+// Without the keys, nobody knows which products are connected.
+func TestNoProfileGoesWhileTheKeysCannotBeRead(t *testing.T) {
+	r := &trial{}
+	r.set(t, sam)
+	r.server.Connected(1)
+	file := signedIn(t, r.store, fake.Product.ID)
+	if err := os.WriteFile(filepath.Join(r.store.Folder, "product-credentials"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.again(2)
+	r.LogOut(func(string) error { return nil })
+	r.out()
+	r.quit()
+	r.run()
+	fake.Never(t, "it is gone", func() bool { return !isThere(file) })
+}
+
+// disconnected is a product as it is after its key was given back.
+func disconnected(t *testing.T, store settings.Store, server string, product protocol.Product, folder string) {
+	t.Helper()
+	unlock, err := store.LockProductConnections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, _, err := store.StageProductConnection(server, "JK6MN-PQ7RS", product, folder, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, err := store.PromoteProductConnection(pending, protocol.PairedAs{Product: product, Computer: "computer_" + product.ID})
+	unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, retired, err := store.RejectProductKey(binding.ProductConnection, false); err != nil || !retired {
+		t.Fatal("not retired", err)
+	}
+}
+
+// A product can have had a key of its own, and be one of the account now. What the account has is known after the start.
+func TestTheProfileOfAProductOfTheAccountStays(t *testing.T) {
+	r := &trial{}
+	r.set(t, nil)
+	r.server.Connected(1)
+	disconnected(t, r.store, r.server.URL, protocol.Product{ID: fake.Product.ID, Name: fake.Product.Name}, r.folder)
+	disconnected(t, r.store, r.server.URL, protocol.Product{ID: blog.ID, Name: blog.Name}, r.folder)
+	if _, err := r.store.Change(func(s *settings.Settings) error {
+		s.Products = append(s.Products, settings.Product{ID: blog.ID, Name: blog.Name, Folder: r.folder, Others: protocol.No})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stays, goes := signedIn(t, r.store, fake.Product.ID), signedIn(t, r.store, blog.ID)
+	r.again(2)
+	fake.Eventually(t, "that of the other one is gone", func() bool { return !isThere(goes) })
+	if !isThere(stays) {
+		t.Error("it is gone")
+	}
+}
+
+func TestTheProfilesGoWithTheAccount(t *testing.T) {
+	r := set(t, sam)
+	r.server.Connected(1)
+	file := signedIn(t, r.store, fake.Product.ID)
+	r.LogOut(func(string) error { return nil })
+	r.out()
+	fake.Eventually(t, "it is gone", func() bool { return !isThere(file) })
+	if r.product(fake.Product.ID).ID == "" {
+		t.Error("its folder is forgotten")
 	}
 }

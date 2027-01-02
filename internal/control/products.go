@@ -55,7 +55,7 @@ func (c *Control) has(all []protocol.ForProduct) {
 			return false // a missing legacy row can also mean the candidate has been promoted
 		}
 		p := c.productLinks[id]
-		return (p == nil || p.upgrade != nil && !p.handingOff()) && !slices.ContainsFunc(all, func(one protocol.ForProduct) bool { return one.ID == id })
+		return c.productBroken == nil && (p == nil || p.record.Credential == "" || p.upgrade != nil && !p.handingOff()) && !c.claiming(id) && !slices.ContainsFunc(all, func(one protocol.ForProduct) bool { return one.ID == id })
 	}
 	maps.DeleteFunc(c.closed, func(id string, _ bool) bool { return gone(id) })
 	now.Leaving = slices.DeleteFunc(slices.Clone(now.Leaving), gone)
@@ -102,6 +102,11 @@ func (c *Control) activeProduct(id string) bool {
 func (c *Control) legacyProduct(id string) bool {
 	p := c.productLinks[id]
 	return p == nil || p.upgrade != nil || p.record.Credential == "" && slices.ContainsFunc(c.wanted, func(one protocol.ForProduct) bool { return one.ID == id })
+}
+
+// accountMayHave says whether a product can be one of the account that this computer is logged in to. Until CloudReady named those, each one can.
+func (c *Control) accountMayHave(id string) bool {
+	return c.wanted == nil || slices.ContainsFunc(c.wanted, func(one protocol.ForProduct) bool { return one.ID == id })
 }
 
 func (c *Control) legacyFolder() string {

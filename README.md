@@ -414,7 +414,7 @@ Both kinds of Chrome are available on Linux, with an installed Chrome, Chromium,
 
 - **An agent opens it when it needs it,** with a tool of Outpost, and connects with the Chrome DevTools Protocol, such as with Playwright, Puppeteer or a script. The address has a secret in it and counts until the browser is closed. Web pages can't connect to it.
 - **One agent of a product has it at a time.** Another one is told who has it. It is closed when the agent gives it back or ends, when nothing was connected to it for 30 minutes, and when you close the window. A window stays for 12 hours without a connection, because the agent disconnects while it waits for you to sign in. After 30 minutes of that, another agent of the product gets it when it asks. The first one is told so, and opens it again when it is free.
-- **You sign in yourself,** in the window, unless you write [how agents do it](#signing-in). You stay signed in for the later agents of the same product, until the product is disconnected from this computer.
+- **You sign in yourself,** in the window, unless you write [how agents do it](#signing-in). You stay signed in for the later agents of the same product, until the product is disconnected from this computer, or this computer is logged out.
 - **Agents of others** never get the window or its profile. With Chrome Debugger, they get one without a window and with an empty profile. With Other, they get none from Outpost.
 - **A change counts for agents that start afterwards.** Those that run keep what they have until you [restart them](#after-a-change). What you take away from agents of others counts at once.
 
@@ -574,7 +574,7 @@ Run `outpost help` for all commands and options.
 | macOS | `~/Library/Application Support/cloudready-outpost` |
 | Windows | `%LocalAppData%\cloudready-outpost` |
 
-The folder contains the settings, the credential for CloudReady and a local log. After an update, the settings of an earlier form are kept beside them: `settings-2.json` from Outpost 0.3, and `settings-3.json` from 0.4 and 0.5. Projects that you moved are listed in `moves.json`, so that you can undo it. `browser` has a profile for each product whose agents used Chrome Debugger. It is deleted when the product is disconnected. `update.json` has what Outpost knows about a newer version. While an update is prepared, its files are in a folder `.outpost-<version>` beside the program. Only your user account can read the credential. On Windows it is also encrypted.
+The folder contains the settings, the credential for CloudReady and a local log. After an update, the settings of an earlier form are kept beside them: `settings-2.json` from Outpost 0.3, and `settings-3.json` from 0.4 and 0.5. Projects that you moved are listed in `moves.json`, so that you can undo it. `browser` has a profile for each product whose agents used Chrome Debugger. It is deleted when the product is disconnected, or when this computer is logged out. `update.json` has what Outpost knows about a newer version. While an update is prepared, its files are in a folder `.outpost-<version>` beside the program. Only your user account can read the credential. On Windows it is also encrypted.
 
 On Linux, `~/.cache/cloudready-outpost` has the [Docker](#docker) of the agents and their images. You can delete it while no agent runs.
 

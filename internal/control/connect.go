@@ -215,6 +215,7 @@ func (c *Control) settleLegacyDisconnects() {
 	if !slices.ContainsFunc(c.settings.Leaving, finished) {
 		return
 	}
+	var over []string
 	now, err := c.config.Store.Change(func(s *settings.Settings) error {
 		s.Leaving = slices.DeleteFunc(s.Leaving, func(id string) bool {
 			if !finished(id) {
@@ -222,6 +223,7 @@ func (c *Control) settleLegacyDisconnects() {
 			}
 			if s.Product(id) != nil {
 				s.Forget(id)
+				over = append(over, id)
 			}
 			return true
 		})
@@ -232,15 +234,46 @@ func (c *Control) settleLegacyDisconnects() {
 		return
 	}
 	c.settings = now
+	go c.forgetBrowsers(over, slices.Clone(c.live))
 }
 
-// sweep deletes the profiles of products that this computer isn't connected to any more. One can be left when Outpost ended right after a product was disconnected.
+// reaches says whether CloudReady can still start agents for a product here: with its key, with one that is claimed or switched to now, or through the login of
+// an account, which can have each product that is in the settings. While the keys can't be read, each product can have one.
+func (c *Control) reaches(id string) bool {
+	p := c.productLinks[id]
+	return c.productBroken != nil || p != nil && p.record.Credential != "" && (p.upgrade == nil || !p.upgrade.failed) || c.claiming(id) || c.legacy && c.settings.Product(id) != nil
+}
+
+// claiming says that a key for a product is being fetched. The product can be in the settings by then, and the key not.
+func (c *Control) claiming(id string) bool { return c.pairing.busy && c.pairing.product.ID == id }
+
+// sweep deletes the profiles of products that this computer isn't connected to any more. One can be left when Outpost ended right after a product was
+// disconnected, and versions up to 0.15.2 left that of each product with a key of its own, and the product in the settings.
 func (c *Control) sweep() {
 	found, _ := os.ReadDir(c.config.Store.Browser()) // mostly there is none
-	c.mu.Lock()
+	if len(found) == 0 {
+		return
+	}
+	keys, broken := c.config.Store.ProductBindings()
+	switching, unread := c.config.Store.ProductMigrations()
+	if broken != nil || unread != nil {
+		return // each of them can be of a product that is connected
+	}
 	stay := map[string]bool{}
-	for _, p := range c.settings.Products {
-		stay[filepath.Base(c.config.Store.BrowserOf(p.ID))] = true
+	stays := func(product string) { stay[filepath.Base(c.config.Store.BrowserOf(product))] = true }
+	for _, one := range keys {
+		if one.Credential != "" {
+			stays(one.Product.ID)
+		}
+	}
+	for _, one := range switching {
+		stays(one.Product.ID)
+	}
+	c.mu.Lock()
+	if c.legacy { // Which products the account has is only known once it is connected. See has for those that it hasn't
+		for _, p := range c.settings.Products {
+			stays(p.ID)
+		}
 	}
 	c.mu.Unlock()
 	for _, one := range found {
@@ -285,15 +318,35 @@ func (c *Control) forget(products []string, locally bool) error {
 		return err
 	}
 	c.settings = now
-	go func() { // where the person signed in for its agents, which have it open until they end
-		for _, a := range live {
+	go c.forgetBrowsers(products, live)
+	return nil
+}
+
+// forgetUnreached deletes where the person signed in for products that nothing connects any more, such as after the account was logged out. Their folders stay
+// in the settings, for the next login.
+func (c *Control) forgetUnreached() {
+	if credential, err := c.config.Store.Credential(); err != nil || credential != "" {
+		return // somebody logged in again meanwhile
+	}
+	var over []string
+	for _, p := range c.settings.Products {
+		if !c.reaches(p.ID) {
+			over = append(over, p.ID)
+		}
+	}
+	go c.forgetBrowsers(over, slices.Clone(c.live))
+}
+
+// forgetBrowsers deletes where the person signed in for the agents of these products. Those that are `live` can have it open until they end.
+func (c *Control) forgetBrowsers(products []string, live []*agent) {
+	for _, a := range live {
+		if slices.Contains(products, a.product.ID) {
 			<-a.gone
 		}
-		for _, id := range products {
-			c.forgetBrowser(id)
-		}
-	}()
-	return nil
+	}
+	for _, id := range products {
+		c.forgetBrowser(id)
+	}
 }
 
 // forgetBrowser deletes the profile of a product, unless that was connected again meanwhile: another agent can have it open then. It is put aside first, so
@@ -302,7 +355,7 @@ func (c *Control) forgetBrowser(product string) {
 	profile := c.config.Store.BrowserOf(product)
 	aside := profile + "-" + rand.Text()
 	c.mu.Lock()
-	if c.settings.Product(product) != nil || slices.ContainsFunc(c.live, func(a *agent) bool { return a.product.ID == product }) {
+	if c.reaches(product) || slices.ContainsFunc(c.live, func(a *agent) bool { return a.product.ID == product }) {
 		c.mu.Unlock()
 		return
 	}

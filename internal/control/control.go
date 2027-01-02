@@ -357,6 +357,7 @@ func (c *Control) loggedOut(credential string) bool {
 	c.lost = slices.DeleteFunc(c.lost, func(one Lost) bool { return !strings.HasPrefix(one.Start, "scope:") })
 	c.nothingOpen()
 	c.settleLegacyDisconnects()
+	c.forgetUnreached()
 	c.tell()
 	return true
 }

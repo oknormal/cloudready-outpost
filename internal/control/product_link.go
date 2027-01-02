@@ -145,6 +145,7 @@ func (t *productTransport) run(ctx context.Context) {
 		if t.current() {
 			if p.upgrade != nil {
 				p.abortMigration(errors.New("CloudReady refused the upgrade candidate. Retry this product’s upgrade while the account connection is online."))
+				c.forgetUnreached()
 			} else {
 				t.retire(t.staged == nil)
 			}
@@ -174,6 +175,12 @@ func (t *productTransport) retire(recoverRotation bool) {
 		p.status, p.wanted = link.Status{State: link.LoggedOut}, nil
 		p.record.Approved, p.record.Operator = false, ""
 		c.stopConnectionAgents(p)
+		if retired {
+			c.log("%s isn't connected to this computer any more", t.record.Product.Name)
+		}
+		if retired && !(c.legacy && c.accountMayHave(p.id())) {
+			c.forget([]string{p.id()}, false) // says itself in the log what went wrong, and then the next start deletes the browser
+		}
 		if err != nil {
 			p.accessError = "CloudReady rejected the key, but Outpost could not clear it from this computer."
 			c.log("The credential for %s couldn't be deleted: %v", t.record.Product.Name, err)
