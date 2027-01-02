@@ -52,7 +52,7 @@ func TestDelayedApprovalReadsPolicySavedWhileWaiting(t *testing.T) {
 				}
 				return false
 			})
-			if p := <-read; p == nil || p.Revision != saved.Revision || p.Roles.Chat.Model.ID != "new-model" || change == "block" && !p.Blocked("original-model") {
+			if p := <-read; p == nil || p.Revision != saved.Revision || p.Roles.Chat.Model.ID != "new-model" || change == "block" && len(p.Blocks) != 1 {
 				t.Fatalf("provider missed the latest save: %+v", p)
 			}
 			r.runner.Agent(t, 1)

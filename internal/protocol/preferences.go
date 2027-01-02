@@ -30,6 +30,8 @@ type RoleChoices struct {
 	Planning  RoleChoice `json:"planning"`
 	Execution RoleChoice `json:"execution"`
 }
+
+// ModelBlock is only read and checked: CloudReady always sends the list, and it keeps no agent from starting.
 type ModelBlock struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
@@ -152,34 +154,6 @@ func (p *Policy) HasChoice(provider string, role Role) bool {
 	return p.Schema == 0 || p.Legacy || v.Model != nil || v.Effort != ""
 }
 
-var closedForeignModel = regexp.MustCompile(`(?i)^gpt-[0-9]+(?:[._-][0-9]+)?(?:$|[-._:+])`)
-
-// ApplicableBlocks excludes only a known foreign model family for the closed
-// Claude adapter. Unknown IDs, namespaces and legacy policies remain global.
-// Keep the original policy on the job: a managed helper may use another adapter.
-func (p *Policy) ApplicableBlocks(provider string) []ModelBlock {
-	if p == nil {
-		return nil
-	}
-	if provider != "claude-code" || p.Schema != 2 || p.Legacy {
-		return p.Blocks
-	}
-	all := []ModelBlock{}
-	for _, b := range p.Blocks {
-		if !closedForeignModel.MatchString(b.ID) {
-			all = append(all, b)
-		}
-	}
-	return all
-}
-
-func (p *Policy) Required(provider string, role Role) bool {
-	// Native delegation must also be constrained on ancestors of a managed role.
-	// HasChoice stays local so the ancestor keeps its own model and effort.
-	return p != nil && (len(p.ApplicableBlocks(provider)) > 0 || p.HasChoice(provider, role) ||
-		role == ChatRole && p.HasChoice(provider, PlanningRole) ||
-		(role == ChatRole || role == PlanningRole) && p.HasChoice(provider, ExecutionRole))
-}
 func (p *Policy) Choice(provider string, role Role) RoleChoice {
 	c := p.Roles.Chat
 	switch role {
@@ -200,36 +174,6 @@ func (p *Policy) Choice(provider string, role Role) RoleChoice {
 		}
 	}
 	return c
-}
-
-var gptFamily = regexp.MustCompile(`^(gpt-[0-9]+)[_-]([0-9]+)($|[-._:+])`)
-
-// Blocked compares canonical IDs and namespace-free IDs. Family suffixes require a boundary.
-func (p *Policy) Blocked(candidate string) bool {
-	candidate = strings.ToLower(candidate)
-	short := candidate
-	if at := strings.LastIndexByte(short, '/'); at >= 0 {
-		short = short[at+1:]
-	}
-	for _, b := range p.Blocks {
-		id := strings.ToLower(b.ID)
-		if at := strings.LastIndexByte(id, '/'); at >= 0 {
-			id = id[at+1:]
-		}
-		for _, v := range []string{candidate, short} {
-			if b.Kind == "family" {
-				id = gptFamily.ReplaceAllString(id, "${1}.${2}${3}")
-				v = gptFamily.ReplaceAllString(v, "${1}.${2}${3}")
-			}
-			if v == id {
-				return true
-			}
-			if b.Kind == "family" && strings.HasPrefix(v, id) && len(v) > len(id) && strings.ContainsRune("-._:+/", rune(v[len(id)])) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 type Runtime struct {

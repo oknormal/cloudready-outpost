@@ -52,19 +52,6 @@ func TestPolicyStrictNestedObjects(t *testing.T) {
 		}
 	}
 }
-func TestFamilyBoundaries(t *testing.T) {
-	p := &Policy{Blocks: []ModelBlock{{Kind: "family", ID: "model-2"}}}
-	for _, v := range []string{"model-2", "model-2-small", "provider/model-2-small"} {
-		if !p.Blocked(v) {
-			t.Fatal("not blocked", v)
-		}
-	}
-	for _, v := range []string{"model-20", "model-2other", "other-model-2"} {
-		if p.Blocked(v) {
-			t.Fatal("wrongly blocked", v)
-		}
-	}
-}
 
 func TestPreferredBrowserDoesNotGrantAccessOrLeakIntoLegacy(t *testing.T) {
 	var all []jsontext.Value
@@ -104,18 +91,6 @@ func TestPreferredBrowserDoesNotGrantAccessOrLeakIntoLegacy(t *testing.T) {
 	}
 	if _, err := ReadFromComputer(old, ProductScoped); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestNamespacedBlocksMatchCanonicalIDs(t *testing.T) {
-	for _, kind := range []string{"exact", "family"} {
-		p := &Policy{Blocks: []ModelBlock{{Kind: kind, ID: "provider/model-2"}}}
-		if !p.Blocked("model-2") || !p.Blocked("another/model-2") {
-			t.Fatal("namespaced rule escaped")
-		}
-		if p.Blocked("model-20") {
-			t.Fatal("family boundary collapsed")
-		}
 	}
 }
 
@@ -258,47 +233,14 @@ func TestModernPolicyRequiresNegotiation(t *testing.T) {
 	}
 }
 
-func TestFamilySpellingBoundaries(t *testing.T) {
-	p := &Policy{Blocks: []ModelBlock{{Kind: "family", ID: "gpt-10.2"}}}
-	if !p.Blocked("org/GPT-10-2-fast") || !p.Blocked("gpt-10_2") || p.Blocked("org/gpt-10.20") {
-		t.Fatal("wrong version boundary")
-	}
-}
-
-func TestDelegatingRolesConstrainOnlyTheirOwnAgent(t *testing.T) {
+func TestAChoiceIsOnlyForItsOwnAgentAndRole(t *testing.T) {
 	roles := []Role{ChatRole, PlanningRole, ExecutionRole}
-	for i, managed := range roles {
-		p := &Policy{Schema: 2, Providers: map[string]map[Role]RoleChoice{"codex": {managed: {Effort: "high"}}}}
-		for j, role := range roles {
-			if p.Required("codex", role) != (j <= i) || p.HasChoice("codex", role) != (j == i) || p.Required("other", role) {
-				t.Errorf("managed %s, run %s", managed, role)
+	for _, chosen := range roles {
+		p := &Policy{Schema: 2, Providers: map[string]map[Role]RoleChoice{"codex": {chosen: {Effort: "high"}}}}
+		for _, role := range roles {
+			if p.HasChoice("codex", role) != (role == chosen) || p.HasChoice("other", role) {
+				t.Errorf("chosen for %s, asked for %s", chosen, role)
 			}
-		}
-	}
-}
-
-func TestForeignBlocksOnlyExemptTheClosedModernAdapter(t *testing.T) {
-	for _, role := range []Role{ChatRole, PlanningRole, ExecutionRole} {
-		p := &Policy{Schema: 2, Blocks: []ModelBlock{{Kind: "family", ID: "gpt-6.2"}}, Providers: map[string]map[Role]RoleChoice{"codex": {ExecutionRole: {Effort: "high"}}}}
-		if p.Required("claude-code", role) || !p.Required("codex", role) || !p.Required("custom", role) {
-			t.Fatal("wrong adapter scope", role)
-		}
-		if !p.Blocked("gpt-6.2-fast") || !p.Blocked("org/gpt-6_2") {
-			t.Fatal("block lost its enforcement")
-		}
-		p.Legacy = true
-		if !p.Required("claude-code", role) {
-			t.Fatal("legacy block was dropped")
-		}
-		p.Legacy, p.Schema = false, 0
-		if !p.Required("claude-code", role) {
-			t.Fatal("legacy policy was dropped")
-		}
-	}
-	for _, id := range []string{"unknown", "org/gpt-6.2", "claude-opus", "gpt-6unknown"} {
-		p := &Policy{Schema: 2, Blocks: []ModelBlock{{Kind: "family", ID: id}}}
-		if !p.Required("claude-code", ChatRole) {
-			t.Fatal("ambiguous block ignored", id)
 		}
 	}
 }
