@@ -12,6 +12,7 @@
 package acp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -40,6 +41,8 @@ type Runner struct {
 	Patience time.Duration
 	// Again is how often a usage limit is tried.
 	Again time.Duration
+	// Steady is how long after a crash the next one counts as the first again, when it finished a turn for the person meanwhile.
+	Steady time.Duration
 	// Speaks is another way to talk to an agent. Without it, that is the Agent Client Protocol.
 	Speaks func(*Session) Way
 	// Each says that nothing of the agent lives between two turns: its Way starts the program for each of them, with Session.Once.
@@ -57,6 +60,8 @@ func Look(kind settings.Kind) error {
 	}
 	return nil
 }
+
+const steady = 10 * time.Minute
 
 func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err error) {
 	defer r.Uses(job.Product.ID)()
@@ -80,6 +85,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 				usage.Invalidate()
 			}
 		}
+		began := time.Now()
 		err := s.run(ctx, place.Work)
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -97,7 +103,7 @@ func (r *Runner) Run(ctx context.Context, job agents.Job, host agents.Host) (err
 			its.turn, its.left = nil, nil
 			continue
 		}
-		if again {
+		if again && !(s.did && time.Since(began) >= cmp.Or(r.Steady, steady)) { // what ended it can be what it continues with each time
 			return &agents.Failure{Reason: protocol.Crashed, Err: err}
 		}
 		host.Log("%s ended by itself, so it is started once more: %v", job.Kind.Name, err)

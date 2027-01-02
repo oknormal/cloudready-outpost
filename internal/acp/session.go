@@ -175,6 +175,8 @@ type Session struct {
 	pictures  bool          // it takes them
 	fresh     bool          // it hasn't heard yet where it is
 	knows     bool          // the way tells it that when it begins
+	heardPerson bool        // the running turn came from a message of the person
+	did         bool        // a turn after a message of the person came to its end in this life
 	runtime   *chat.Runtime // reported for this session before its first listen
 	turns     *chat.Turns
 	native    *nativeTurn   // protected by reading
@@ -528,6 +530,7 @@ func (s *Session) live(ctx context.Context) error {
 	}
 	s.Host.Left(false)
 	next := s.first()
+	person := false
 	s.next = time.Time{} // one that was started again tries what is left at once
 	for {
 		var delivery *chat.Delivery
@@ -535,6 +538,7 @@ func (s *Session) live(ctx context.Context) error {
 			next, delivery = s.refresh.Blocks, s.refresh.Delivery
 			s.refresh = nil
 			s.turn = next
+			person = true
 		}
 		if len(next) == 0 && len(s.left) == 0 {
 			next = s.waits()
@@ -566,6 +570,7 @@ func (s *Session) live(ctx context.Context) error {
 				}
 			}
 			s.turn = next
+			person = len(next) > 0
 			if len(s.left) > 0 { // a new message is a try too
 				s.left = slices.Concat(s.left, s.waits(), next)
 				next = append([]chat.Block{chat.Text("A usage limit stopped you at what is below. Look at how far you got with it, and continue.")}, s.left...)
@@ -583,6 +588,7 @@ func (s *Session) live(ctx context.Context) error {
 		s.Host.Working(true)
 		s.chat.Say(ctx) // without a listen before this turn, the last answer can still wait
 		fresh := s.fresh
+		s.heardPerson = person
 		switch err := s.takeDelivery(ctx, next, delivery); {
 		case errors.Is(err, errLimit):
 			s.fresh = fresh
@@ -600,7 +606,7 @@ func (s *Session) live(ctx context.Context) error {
 		default:
 			s.left = nil
 		}
-		next, s.turn = nil, nil
+		next, s.turn, person = nil, nil, false
 	}
 }
 
@@ -835,6 +841,9 @@ func (s *Session) takeDelivery(ctx context.Context, blocks []chat.Block, deliver
 				state = "completed"
 			}
 			err := s.ended(ctx, e.why, e.err, stopped)
+			if e.err == nil && !stopped && e.why != "cancelled" && err == nil {
+				s.did = s.did || s.heardPerson
+			}
 			if e.err != nil && (err == nil || errors.Is(err, errLimit)) {
 				s.TurnStarted(ctx) // given back, what the agent refused would come again at once, for as long as it does
 			}

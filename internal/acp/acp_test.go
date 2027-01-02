@@ -466,6 +466,35 @@ func TestItEndsByItself(t *testing.T) {
 	}
 }
 
+func TestItCrashesNowAndThen(t *testing.T) {
+	r := computer(t, false)
+	r.runner.Steady = time.Millisecond
+	r.start()
+	for n := 1; n < 4; n++ {
+		word := fmt.Sprintf("DONE-%d-", n)
+		r.Say("quill say " + word)
+		r.answers(word)
+		fake.Eventually(t, "turn finished", func() bool { return !r.busy() })
+		r.Say("quill crash")
+		fake.Eventually(t, fmt.Sprintf("life %d", n+1), func() bool {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return len(r.sessions) == n+1
+		})
+		fake.Eventually(t, "recovery finished", func() bool { return !r.busy() })
+	}
+	r.Say("quill crash") // nothing from the person succeeded since the last crash
+	var failure *agents.Failure
+	if err := r.ends(); !errors.As(err, &failure) || failure.Reason != protocol.Crashed {
+		t.Error(err)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.sessions) != 4 {
+		t.Errorf("got %d sessions, want 4", len(r.sessions))
+	}
+}
+
 func TestATurnFails(t *testing.T) {
 	r := computer(t, false)
 	r.start()
