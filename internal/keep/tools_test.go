@@ -16,7 +16,7 @@ import (
 )
 
 // withRemote is an agent whose folder has a repository with the branch "feature", and another one with the same remote, in "second".
-func withRemote(t *testing.T) (*Agent, *person, *hub.Hub) {
+func withRemote(t *testing.T) (*Agent, *owner, *hub.Hub) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the server for this test needs a POSIX system")
@@ -85,7 +85,8 @@ func TestOneYesForOnePush(t *testing.T) {
 	refused("nobody was asked", `{"branch":"feature"}`)
 
 	allowed(t, a, "push", `{"branch":"feature"}`)
-	if asked := p.heard(); len(asked) != 1 || !strings.Contains(asked[0], "git push "+there.Address+" feature in "+a.Job.Folder) {
+	commit := strings.TrimSpace(hub.Git(t, a.Job.Folder, "rev-parse", "--short=12", "HEAD"))
+	if asked := p.heard(); len(asked) != 1 || !strings.Contains(asked[0], "git push "+there.Address+" "+commit+":feature in "+a.Job.Folder) {
 		t.Fatal(asked)
 	}
 	second := `{"branch":"feature","folder":"` + a.Job.Folder + `/second"}`

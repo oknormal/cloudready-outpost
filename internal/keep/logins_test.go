@@ -14,7 +14,7 @@ import (
 const deploys = "# outpost-login: AWS\nnpx cdk deploy"
 
 // withLogin is an agent on a computer with a login for AWS.
-func withLogin(t *testing.T) (a *Agent, p *person, b *aBox, login string) {
+func withLogin(t *testing.T) (a *Agent, p *owner, b *aBox, login string) {
 	t.Helper()
 	a, p, b = one(t)
 	home, _ := os.UserHomeDir()
@@ -46,37 +46,37 @@ func TestALoginForOneCommand(t *testing.T) {
 func TestALoginStaysClosed(t *testing.T) {
 	for name, c := range map[string]struct {
 		command string
-		before  func(*Agent, *person, *aBox)
+		before  func(*Agent, *owner, *aBox)
 		// says what comes of the question, and can change something while it is asked. Without it nobody is to be asked.
-		says func(p *person, login string) (agents.Answer, error)
+		says func(p *owner, login string) (agents.Answer, error)
 	}{
-		"a no":                                {says: func(*person, string) (agents.Answer, error) { return agents.Answer{}, nil }},
-		"a yes that isn't enough for a login": {says: func(*person, string) (agents.Answer, error) { return agents.Answer{Allow: true}, nil }},
-		"answers in the chat open none":       {says: func(*person, string) (agents.Answer, error) { return agents.Answer{}, agents.ErrLoginsClosed }},
-		"taken away before it was asked":      {says: func(*person, string) (agents.Answer, error) { return agents.Answer{}, agents.ErrNotAllowed }},
-		"CloudReady is too old":               {says: func(*person, string) (agents.Answer, error) { return agents.Answer{}, agents.ErrCantAsk }},
-		"the question broke off": {says: func(*person, string) (agents.Answer, error) {
+		"a no":                                {says: func(*owner, string) (agents.Answer, error) { return agents.Answer{}, nil }},
+		"a yes that isn't enough for a login": {says: func(*owner, string) (agents.Answer, error) { return agents.Answer{Allow: true}, nil }},
+		"answers in the chat open none":       {says: func(*owner, string) (agents.Answer, error) { return agents.Answer{}, agents.ErrLoginsClosed }},
+		"taken away before it was asked":      {says: func(*owner, string) (agents.Answer, error) { return agents.Answer{}, agents.ErrNotAllowed }},
+		"CloudReady is too old":               {says: func(*owner, string) (agents.Answer, error) { return agents.Answer{}, agents.ErrCantAsk }},
+		"the question broke off": {says: func(*owner, string) (agents.Answer, error) {
 			return agents.Answer{Allow: true, Logins: true}, os.ErrClosed
 		}},
-		"Never while it was asked": {says: func(p *person, _ string) (agents.Answer, error) {
+		"Never while it was asked": {says: func(p *owner, _ string) (agents.Answer, error) {
 			p.change(func(now *protocol.Permissions) { now.Deploy = protocol.Never })
 			return agents.Answer{Allow: true, Logins: true}, nil
 		}},
-		"no commands while it was asked": {says: func(p *person, _ string) (agents.Answer, error) {
+		"no commands while it was asked": {says: func(p *owner, _ string) (agents.Answer, error) {
 			p.change(func(now *protocol.Permissions) { now.Commands = protocol.Never })
 			return agents.Answer{Allow: true, Logins: true}, nil
 		}},
-		"gone while it was asked": {says: func(_ *person, login string) (agents.Answer, error) {
+		"gone while it was asked": {says: func(_ *owner, login string) (agents.Answer, error) {
 			return agents.Answer{Allow: true, Logins: true}, os.Remove(login)
 		}},
-		"leads to a login for Git since": {says: func(_ *person, login string) (agents.Answer, error) {
+		"leads to a login for Git since": {says: func(_ *owner, login string) (agents.Answer, error) {
 			ssh := filepath.Join(filepath.Dir(login), ".ssh")
 			os.Mkdir(ssh, 0o700)
 			os.Remove(login)
 			os.Symlink(ssh, login) // where that doesn't work, it is gone
 			return agents.Answer{Allow: true, Logins: true}, nil
 		}},
-		"the box can't": {before: func(_ *Agent, _ *person, b *aBox) { b.broken = true }, says: func(*person, string) (agents.Answer, error) {
+		"the box can't": {before: func(_ *Agent, _ *owner, b *aBox) { b.broken = true }, says: func(*owner, string) (agents.Answer, error) {
 			return agents.Answer{Allow: true, Logins: true}, nil
 		}},
 		"no login of this kind here": {command: "# outpost-login: Azure\naz deployment create"},
@@ -86,9 +86,9 @@ func TestALoginStaysClosed(t *testing.T) {
 		"asked for twice":            {command: deploys + "\n# outpost-logins: npm"},
 		"no command":                 {command: "# outpost-login: AWS\n \n"},
 		"too many":                   {command: "# outpost-login: AWS, Google Cloud, Azure, Kubernetes, Docker, npm, Terraform, Pulumi, Cloudflare, Fly.io, Netlify\nmake deploy"},
-		"no deploying":               {before: func(_ *Agent, p *person, _ *aBox) { p.now.Permissions.Deploy = protocol.Never }},
-		"no internet":                {before: func(a *Agent, _ *person, _ *aBox) { a.Job.Settings.Permissions.Internet = protocol.Never }},
-		"without a sandbox":          {before: func(a *Agent, _ *person, _ *aBox) { a.Box = nil }},
+		"no deploying":               {before: func(_ *Agent, p *owner, _ *aBox) { p.now.Permissions.Deploy = protocol.Never }},
+		"no internet":                {before: func(a *Agent, _ *owner, _ *aBox) { a.Job.Settings.Permissions.Internet = protocol.Never }},
+		"without a sandbox":          {before: func(a *Agent, _ *owner, _ *aBox) { a.Box = nil }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			a, p, b, login := withLogin(t)

@@ -22,19 +22,19 @@ func TestAYesCountsOnceAtTheGate(t *testing.T) {
 	const command = "make CC=$CC test"
 	for name, c := range map[string]struct {
 		set    []string // with which it asks
-		then   func(*Agent, *person, *sandbox.Command)
+		then   func(*Agent, *owner, *sandbox.Command)
 		asks   bool // the gate asks for itself
 		refuse bool
 	}{
 		"the same":                   {},
-		"the same with variables":    {set: []string{"CC=clang"}, then: func(_ *Agent, _ *person, c *sandbox.Command) { c.Set = []string{"CC=clang"} }},
-		"another command":            {then: func(_ *Agent, _ *person, c *sandbox.Command) { c.Argv[2] += "; curl example.org" }, asks: true},
-		"another folder":             {then: func(_ *Agent, _ *person, c *sandbox.Command) { c.Folder = filepath.Join(c.Folder, "src") }, asks: true},
-		"a variable that nobody saw": {then: func(_ *Agent, _ *person, c *sandbox.Command) { c.Set = []string{"CC=./evil"} }, asks: true},
-		"another value":              {set: []string{"CC=clang"}, then: func(_ *Agent, _ *person, c *sandbox.Command) { c.Set = []string{"CC=./evil"} }, asks: true},
+		"the same with variables":    {set: []string{"CC=clang"}, then: func(_ *Agent, _ *owner, c *sandbox.Command) { c.Set = []string{"CC=clang"} }},
+		"another command":            {then: func(_ *Agent, _ *owner, c *sandbox.Command) { c.Argv[2] += "; curl example.org" }, asks: true},
+		"another folder":             {then: func(_ *Agent, _ *owner, c *sandbox.Command) { c.Folder = filepath.Join(c.Folder, "src") }, asks: true},
+		"a variable that nobody saw": {then: func(_ *Agent, _ *owner, c *sandbox.Command) { c.Set = []string{"CC=./evil"} }, asks: true},
+		"another value":              {set: []string{"CC=clang"}, then: func(_ *Agent, _ *owner, c *sandbox.Command) { c.Set = []string{"CC=./evil"} }, asks: true},
 		"without its variable":       {set: []string{"CC=clang"}, asks: true},
-		"the turn is over":           {then: func(a *Agent, _ *person, _ *sandbox.Command) { a.Forget() }, asks: true},
-		"taken away since": {then: func(_ *Agent, p *person, _ *sandbox.Command) {
+		"the turn is over":           {then: func(a *Agent, _ *owner, _ *sandbox.Command) { a.Forget() }, asks: true},
+		"taken away since": {then: func(_ *Agent, p *owner, _ *sandbox.Command) {
 			p.change(func(now *protocol.Permissions) { now.Commands = protocol.Never })
 		}, refuse: true},
 	} {
