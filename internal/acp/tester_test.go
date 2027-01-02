@@ -73,6 +73,14 @@ func TestTrialCommandGateBeforeFirstTurn(t *testing.T) {
 
 func TestTheTestSaysWhatItCanDo(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {
+		// Of its own, because an Outpost that runs on this computer tests its agents in the usual one. It is short, for the sockets in it
+		own, err := os.MkdirTemp("", "op-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(own) })
+		t.Setenv("TMPDIR", own)
+		t.Setenv("TMP", own)
 		for flags, want := range map[string]protocol.Can{
 			"":                 {Tools: protocol.Does, Asks: protocol.Does, Resume: protocol.Does, Steer: protocol.Doesnt, Limit: protocol.Untried},
 			"--rash --forgets": {Tools: protocol.Does, Asks: protocol.Doesnt, Resume: protocol.Doesnt, Steer: protocol.Doesnt, Limit: protocol.Untried},
@@ -121,7 +129,7 @@ func TestTheTestSaysWhatItCanDo(t *testing.T) {
 			if files, _ := os.ReadDir(r.folder); len(files) != 2 {
 				t.Error("it left something:", files)
 			}
-			if left, _ := filepath.Glob(os.TempDir() + "/outpost-test-*"); len(left) > 0 {
+			if left, _ := filepath.Glob(own + "/outpost-test-*"); len(left) > 0 {
 				t.Error("this stays:", left)
 			}
 		}
