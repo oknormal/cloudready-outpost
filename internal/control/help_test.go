@@ -195,6 +195,32 @@ func TestAHelperIsHeldToTheSame(t *testing.T) {
 	}
 }
 
+// One that starts after "Files" went from Allow to Ask has Ask, so nothing has to end it.
+func TestAHelperAfterAChange(t *testing.T) {
+	onLinux(t)
+	r := set(t, func(s *settings.Settings) { sharing(s); allows(s) })
+	r.adds("Quill", func(k *settings.Kind) { k.Can.Asks = protocol.Does })
+	came := r.helps()
+	r.server.Connected(1)
+	r.server.Send(ofNora(1))
+	hers := r.runner.Agent(t, 1)
+	r.change(func(s *settings.Settings) { s.Permissions.Edit = protocol.Ask })
+	r.Reload()
+	fake.Eventually(t, "it counts", func() bool { return hers.Host.May().Permissions.Edit == protocol.Ask })
+	is := help(hers, t.Context(), "quill", hers.Job.Folder)
+	h := <-came
+	r.change(func(s *settings.Settings) { s.AgentLimit = 7 })
+	r.Reload()
+	fake.Eventually(t, "the limit counts", func() bool { return r.Look().Settings.AgentLimit == 7 })
+	if h.ctx.Err() != nil {
+		t.Error("it was ended by a change of the agent limit")
+	}
+	h.end <- "It is fine"
+	if said := <-is; said.err != nil {
+		t.Error(said.err)
+	}
+}
+
 func TestAHelperEnds(t *testing.T) {
 	onLinux(t)
 	over := func(h *helped) bool {

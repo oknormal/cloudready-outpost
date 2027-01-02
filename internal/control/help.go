@@ -21,8 +21,9 @@ import (
 
 // helper is one that is at work.
 type helper struct {
-	kind settings.Kind
-	stop context.CancelFunc
+	kind     settings.Kind
+	settings settings.Settings
+	stop     context.CancelFunc
 }
 
 // count is how many agents run here, with those that help.
@@ -84,12 +85,12 @@ func (h host) Help(ctx context.Context, id, prompt, folder string) (string, erro
 		c.mu.Unlock()
 		return "", sorry(kind.Name, id, cant)
 	}
-	one := &helper{kind: kind, stop: stop}
+	one := &helper{kind: kind, settings: c.may(h.a), stop: stop}
 	h.a.helpers = append(h.a.helpers, one)
 	c.log("%s has %s do something, in %s", h.a.called(), kind.Name, settings.Show(folder))
 	c.tell()
 	// As the one that asks, with what counts for that right now
-	as := &agent{kind: kind, by: h.a.by, whose: h.a.whose, settings: c.may(h.a)}
+	as := &agent{kind: kind, by: h.a.by, whose: h.a.whose, settings: one.settings}
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()

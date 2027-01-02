@@ -287,7 +287,7 @@ func (c *Control) stopOthers() {
 			continue
 		}
 		for _, one := range a.helpers {
-			if err := c.holdsAs(a, one.kind); err != nil {
+			if err := c.holdsAs(a, one.kind, one.settings); err != nil {
 				c.log("Stopping what %s does for %s: %v", one.kind.Name, a.who(), err)
 				one.stop()
 			}

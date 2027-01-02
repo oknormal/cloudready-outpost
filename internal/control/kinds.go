@@ -224,16 +224,17 @@ func (c *Control) holds(a *agent) error {
 	if a.state == protocol.Waiting { // it is looked at again when it is approved
 		return nil
 	}
-	return c.holdsAs(a, a.kind)
+	return c.holdsAs(a, a.kind, a.settings)
 }
 
-func (c *Control) holdsAs(a *agent, kind settings.Kind) error {
+// holdsAs is holds for one that started with these settings.
+func (c *Control) holdsAs(a *agent, kind settings.Kind, from settings.Settings) error {
 	k := settings.KindOf(c.kinds, kind.ID)
 	if k == nil || !k.On {
 		return fmt.Errorf("%s isn't turned on here any more", kind.Name)
 	}
 	may := c.may(a)
-	if kind.Way != settings.WayOwn && may.Permissions.Edit != a.settings.Permissions.Edit {
+	if kind.Way != settings.WayOwn && may.Permissions.Edit != from.Permissions.Edit {
 		return fmt.Errorf("%s keeps what it could change at its start", kind.Name)
 	}
 	if failure := agents.Keeps(kind, may, c.sandbox(may), a.by); failure != nil {
