@@ -177,6 +177,25 @@ func TestLinksInTheTemporaryFolder(t *testing.T) {
 			}
 		}
 	}
+	// A link in the project pointing to a link that exists only in a.Shared (not host /tmp) must not collapse past "..".
+	if err := os.Symlink(filepath.Join(home, ".quill"), filepath.Join(a.Shared, "q_check_final")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/tmp/q_check_final", filepath.Join(a.Job.Folder, "link_to_tmp_q")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{
+		"link_to_tmp_q/../quill/login",
+		a.Job.Folder + "/link_to_tmp_q/../quill/login",
+		"link_to_tmp_q/sub/../../quill/login",
+		"link_to_tmp_q/../.quill/login",
+	} {
+		for _, change := range []bool{false, true} {
+			if v := a.File(t.Context(), path, change); v.Allow || !strings.Contains(v.Why, "link in /tmp") {
+				t.Errorf("%s, change %v: %+v", path, change, v)
+			}
+		}
+	}
 	direct := filepath.Join(a.Job.Folder, "direct")
 	if err := os.Symlink(filepath.Join(home, ".quill"), direct); err != nil {
 		t.Fatal(err)

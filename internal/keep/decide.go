@@ -317,20 +317,58 @@ func (a *Agent) linked(path string) bool {
 	if runtime.GOOS != "linux" || a.Box == nil || a.Shared == "" {
 		return false
 	}
-	at := "/"
-	for part := range strings.SplitSeq(path, "/") {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(a.Project.Now(), path)
+	}
+	cur := "/"
+	pending := strings.Split(path, "/")
+	hops := 0
+	for len(pending) > 0 {
+		part := pending[0]
+		pending = pending[1:]
 		if part == "" || part == "." {
 			continue
 		}
-		if part != ".." {
-			check := filepath.Join(Resolved(at), part)
-			if rest, err := filepath.Rel("/tmp", check); err == nil && filepath.IsLocal(rest) {
-				if info, err := os.Lstat(filepath.Join(a.Shared, rest)); err == nil && info.Mode()&os.ModeSymlink != 0 {
-					return true
-				}
-			}
+		if part == ".." {
+			cur = filepath.Dir(cur)
+			continue
 		}
-		at = filepath.Join(at, part)
+		next := filepath.Join(cur, part)
+		rest, err := filepath.Rel("/tmp", next)
+		inTmp := err == nil && filepath.IsLocal(rest) && rest != "."
+		var info os.FileInfo
+		disk := next
+		if inTmp {
+			disk = filepath.Join(a.Shared, rest)
+			info, err = os.Lstat(disk)
+			if errors.Is(err, os.ErrNotExist) {
+				// Fall back to the host path when it doesn't exist in a.Shared (such as a test folder under /tmp).
+				disk = next
+				info, err = os.Lstat(disk)
+				inTmp = false
+			}
+		} else {
+			info, err = os.Lstat(disk)
+		}
+		if err == nil && info.Mode()&os.ModeSymlink != 0 {
+			if inTmp {
+				return true
+			}
+			hops++
+			if hops > 40 {
+				return true
+			}
+			target, err := os.Readlink(disk)
+			if err != nil {
+				return true
+			}
+			if filepath.IsAbs(target) {
+				cur = "/"
+			}
+			pending = append(strings.Split(target, "/"), pending...)
+			continue
+		}
+		cur = next
 	}
 	return false
 }
