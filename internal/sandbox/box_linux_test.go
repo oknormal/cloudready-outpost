@@ -173,8 +173,12 @@ func TestCommandsOnlySeeTheProduct(t *testing.T) {
 	if data, _ := os.ReadFile(c.Folder + "/made"); string(data) != "new\n" {
 		t.Error("the file isn't in the folder")
 	}
-	if got := a.works("ls -A ~ ~/dev"); strings.Contains(strings.ReplaceAll(got, home, ""), ".") || strings.Contains(got, "other") || strings.Contains(got, "Documents") {
+	if got := a.works("ls -A ~ ~/dev"); strings.Contains(strings.ReplaceAll(strings.ReplaceAll(got, home, ""), ".config\n", ""), ".") || strings.Contains(got, "other") || strings.Contains(got, "Documents") {
 		t.Error("the home folder has", got)
+	} else if strings.Contains(got, ".config\n") {
+		if cfg := strings.TrimSpace(a.works("ls -A ~/.config")); cfg != "pnpm" {
+			t.Error("~/.config has", cfg)
+		}
 	}
 	for _, p := range []string{".ssh/id", ".aws/credentials", ".agent/login", ".bash_history", ".config/gh/hosts.yml", "dev/other/code", "Documents/letter", ".local/state"} {
 		a.fails("ls " + home + "/" + p)
