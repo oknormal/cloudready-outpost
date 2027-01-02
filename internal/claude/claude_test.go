@@ -777,7 +777,7 @@ func TestFilesForReading(t *testing.T) {
 		os.MkdirAll(filepath.Join(r.folder, d), 0o700) // the agent can't make them
 	}
 	told, err := r.runner.Keeper.Told(t.Context(), r.job)
-	if err != nil || !strings.Contains(told, "Read and change files in your folder: no. Commands can read them, and write in ") {
+	if err != nil || !strings.Contains(told, "- No: change files in your folder, which you can read. Write in ") {
 		t.Error(told, err)
 	}
 	r.start()

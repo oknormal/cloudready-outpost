@@ -206,7 +206,7 @@ func TestStartsWhereItCan(t *testing.T) {
 			r.folder = r.job.Folder
 			r.eventually("it runs", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.running > 0 })
 			s := r.starts()[0]
-			if s.Cwd != r.job.Folder || !strings.Contains(s.Files["--append-system-prompt-file"], "It isn't known which project") {
+			if s.Cwd != r.job.Folder || !strings.Contains(s.Files["--append-system-prompt-file"], "It isn't known yet which project") {
 				t.Error(s.Cwd, s.Files["--append-system-prompt-file"])
 			}
 		})
