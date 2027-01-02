@@ -462,6 +462,9 @@ func environment(home string) []string {
 	env := []string{"HOME=" + home}
 	for _, name := range []string{"PATH", "USER", "LOGNAME", "SHELL", "LANG", "LANGUAGE", "TERM", "COLORTERM", "TZ"} {
 		if v, ok := os.LookupEnv(name); ok {
+			if name == "PATH" {
+				v = withoutLinks(v)
+			}
 			env = append(env, name+"="+v)
 		}
 	}
@@ -471,6 +474,17 @@ func environment(home string) []string {
 		}
 	}
 	return env
+}
+
+// withoutLinks gives the folders of PATH as Programs opens them: a link to one isn't in the box, such as those of fnm and Nix.
+func withoutLinks(path string) string {
+	dirs := filepath.SplitList(path)
+	for i, dir := range dirs {
+		if to, err := filepath.EvalSymlinks(dir); err == nil && filepath.IsAbs(dir) {
+			dirs[i] = to
+		}
+	}
+	return strings.Join(dirs, string(filepath.ListSeparator))
 }
 
 var secretName = regexp.MustCompile(`(?i)TOKEN|SECRET|PASSW|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|^SSH_AUTH_SOCK$`)

@@ -159,7 +159,7 @@ func (b *box) build() (err error) {
 			system = append(system, bind("--ro-bind", p)...)
 		}
 	}
-	// PATH, scripts and virtual environments have the home folder as it is named, such as /home/ada for /data/home/ada. What is in a folder from above is there already
+	// Scripts and virtual environments have the home folder as it is named, such as /home/ada for /data/home/ada. What is in a folder from above is there already
 	if named, err := os.UserHomeDir(); err == nil && filepath.Clean(named) != b.Home && !slices.ContainsFunc(system, func(m mount) bool { return within(named, m.to) }) {
 		system = append(system, mount{"--symlink", b.Home, filepath.Clean(named)})
 	}

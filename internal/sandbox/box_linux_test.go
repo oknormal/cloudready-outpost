@@ -329,6 +329,23 @@ func TestWorktreesAndSubmodulesStayAsTheyAre(t *testing.T) {
 }
 
 // Such as /home/ada, which leads to /data/home/ada.
+// As fnm and Nix have it, and who keeps ~/bin elsewhere.
+func TestLinksInPath(t *testing.T) {
+	home, c := computer(t)
+	write(t, home+"/.local/share/fnm/node/bin/mytool", "#!/bin/sh\necho it runs")
+	os.Chmod(home+"/.local/share/fnm/node/bin/mytool", 0o755)
+	os.MkdirAll(home+"/.multishells/1", 0o755)
+	if err := os.Symlink(home+"/.local/share/fnm/node/bin", home+"/.multishells/1/bin"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", home+"/.multishells/1/bin:"+home+"/gone:"+os.Getenv("PATH"))
+	c.Programs = Programs()
+	a := start(t, c)
+	if got := a.works("mytool"); got != "it runs" {
+		t.Error(got)
+	}
+}
+
 func TestHomeFolderBehindALink(t *testing.T) {
 	home, c := computer(t)
 	named := filepath.Join(filepath.Dir(home), "named")
@@ -341,7 +358,7 @@ func TestHomeFolderBehindALink(t *testing.T) {
 	t.Setenv("PATH", named+"/.local/bin:"+os.Getenv("PATH"))
 	c.Programs, c.Folder = Programs(), named+"/dev/shop"
 	a := start(t, c)
-	if got := a.works("tool-of-ada"); got != named+"/.local/bin/tool-of-ada" {
+	if got := a.works(named + "/.local/bin/tool-of-ada"); got != named+"/.local/bin/tool-of-ada" {
 		t.Error("a program of the person:", got)
 	}
 	if got := a.works("cat " + named + "/dev/shop/code"); got != "ours" {
