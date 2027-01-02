@@ -220,6 +220,8 @@ func (s *session) start(work string, cmd **exec.Cmd, said *keep.Tail) (end func(
 		"DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", // the memory is shared with the person's own sessions
 		"CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 		"CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1", // it says when it waits for something
+		// The folder of its shell would stay where the command before went, and it doesn't say which one that is: a question would name another than the command runs in
+		"CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1",
 	}
 	if s.Box != nil && runtime.GOOS != "windows" { // There it isn't needed, and would start a second bash in the one of each command
 		env = append(env, "CLAUDE_CODE_SHELL_PREFIX="+s.Box.Prefix())

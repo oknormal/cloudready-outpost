@@ -112,9 +112,10 @@ func (s Shell) look(command string) commands.Found {
 	return commands.Look(command)
 }
 
-// Command says whether the agent may run a command. With `alone`, it can't get a login, because what runs it has another purpose.
+// Command says whether the agent may run a command in the folder that it was started in. With `alone`, it can't get a login, because what runs it has another
+// purpose.
 func (a *Agent) Command(ctx context.Context, shell Shell, command string, alone bool) Verdict {
-	return a.command(ctx, shell, command, "", alone, false)
+	return a.command(ctx, shell, command, a.Job.Project, alone, false)
 }
 
 // command is Command in a folder, when that isn't the one of the project, and with variables that the agent set for it, as NAME=value. Somebody has to see these.

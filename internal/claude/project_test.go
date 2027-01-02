@@ -94,6 +94,27 @@ func TestAnotherProject(t *testing.T) {
 	})
 }
 
+// The tool project doesn't change the folder of the shell, and a cd in an earlier command doesn't either.
+func TestAQuestionNamesTheFolderOfTheCommand(t *testing.T) {
+	both(t, func(t *testing.T, boxed bool) {
+		r, site := projects(t, boxed)
+		r.start()
+		if env := r.starts()[0].Env; !slices.Contains(env, "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1") {
+			t.Error("the shell of Claude Code can stay in another folder")
+		}
+		if text, ok := r.tool("project", map[string]any{"folder": site}); !ok {
+			t.Fatal(text)
+		}
+		r.answers <- true
+		if may := r.may("Bash", map[string]any{"command": "npm publish"}); may != "yes" || !slices.Equal(r.askedIn, []string{r.folder}) {
+			t.Error(may, r.askedIn)
+		}
+		if got := r.run("pwd"); strings.TrimSpace(got) != r.folder && runtime.GOOS != "windows" {
+			t.Error("it runs in", got)
+		}
+	})
+}
+
 // A hook is a program that the agent can write, so a commit would run it without a question.
 func TestHooksOfAProject(t *testing.T) {
 	both(t, func(t *testing.T, boxed bool) {
