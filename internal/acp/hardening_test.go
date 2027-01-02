@@ -18,6 +18,7 @@ import (
 	"github.com/oknormal/cloudready-outpost/internal/agents"
 	"github.com/oknormal/cloudready-outpost/internal/chat"
 	"github.com/oknormal/cloudready-outpost/internal/fake"
+	"github.com/oknormal/cloudready-outpost/internal/fake/hub"
 	"github.com/oknormal/cloudready-outpost/internal/protocol"
 	"github.com/oknormal/cloudready-outpost/internal/sandbox"
 	"github.com/oknormal/cloudready-outpost/internal/settings"
@@ -351,3 +352,90 @@ func TestACPQueueingFallbackNoDuplicatesNoLostFollowup(t *testing.T) {
 
 // Keep unused settings import referenced if needed by tests above.
 var _ = settings.WayACP
+
+type lateAskHost struct {
+	*try
+	asked   chan struct{}
+	release chan struct{}
+	lateYes bool
+	sawDone bool
+	mu      sync.Mutex
+}
+
+func (h *lateAskHost) Ask(ctx context.Context, _ protocol.Asked, _, _ string, _ ...protocol.Why) (agents.Answer, error) {
+	close(h.asked)
+	if h.lateYes {
+		<-h.release
+		return agents.Answer{Allow: true}, nil
+	}
+	select {
+	case <-ctx.Done():
+		h.mu.Lock()
+		h.sawDone = true
+		h.mu.Unlock()
+		return agents.Answer{}, ctx.Err()
+	case <-h.release:
+		return agents.Answer{Allow: true}, nil
+	}
+}
+
+func TestServeWithdrawsPendingTool(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		lateYes bool
+	}{
+		{"withdraw cancels pending ask", false},
+		{"late yes after withdraw is refused", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := computer(t, false)
+			r.job.Settings.Permissions.PushMain = protocol.Ask
+			h := hub.New(t)
+			os.Remove(filepath.Join(r.folder, "README.md"))
+			h.Project(r.folder)
+			host := &lateAskHost{try: r, asked: make(chan struct{}), release: make(chan struct{}), lateYes: tc.lateYes}
+			place, err := r.runner.NewPlace(t.Context(), r.job, host)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer place.End()
+			s := r.runner.newSession(place, nil, &talks{})
+			req := jsontext.Value(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"push","arguments":{"branch":"main"}}}`)
+			done := make(chan any, 1)
+			go func() {
+				done <- s.serve(t.Context(), req)
+			}()
+			select {
+			case <-host.asked:
+			case <-time.After(5 * time.Second):
+				t.Fatal("permission was not asked")
+			}
+			s.withdraw()
+			if tc.lateYes {
+				close(host.release)
+			}
+			var got any
+			select {
+			case got = <-done:
+			case <-time.After(5 * time.Second):
+				close(host.release)
+				t.Fatal("serve did not end after withdraw")
+			}
+			if !tc.lateYes {
+				host.mu.Lock()
+				sawDone := host.sawDone
+				host.mu.Unlock()
+				if !sawDone {
+					t.Error("expected pending Ask context to be canceled by withdraw")
+				}
+			}
+			if h.Has() != "main:first" {
+				t.Errorf("remote changed after withdraw: %s", h.Has())
+			}
+			raw, _ := json.Marshal(got)
+			if !strings.Contains(string(raw), `"isError":true`) {
+				t.Errorf("expected tool error after withdraw, got %s", raw)
+			}
+		})
+	}
+}

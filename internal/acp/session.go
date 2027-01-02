@@ -991,9 +991,17 @@ func (s *Session) serve(ctx context.Context, message jsontext.Value) any {
 		} `json:"params"`
 	}
 	if json.Unmarshal(message, &m) == nil && m.Method == "tools/call" {
-		if v := s.AllowTool(ctx, m.Params.Name, m.Params.Arguments); !v.Allow {
-			s.Host.Log("Refused %s: %s", m.Params.Name, v.Why)
-			return map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": v.Why}}, "isError": true}}
+		ask, over := s.opens(ctx)
+		v := s.AllowTool(ask, m.Params.Name, m.Params.Arguments)
+		stopped := ask.Err() != nil
+		over()
+		if !v.Allow || stopped {
+			why := v.Why
+			if v.Allow { // the turn ended at the same moment as the answer
+				why = "This turn ended before that could run."
+			}
+			s.Host.Log("Refused %s: %s", m.Params.Name, why)
+			return map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{"content": []any{map[string]any{"type": "text", "text": why}}, "isError": true}}
 		}
 	}
 	return s.Serve(ctx, message)
