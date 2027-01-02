@@ -648,7 +648,7 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 			if !branchFits(t) {
 				left = append(left, strconv.Quote(t))
 			} else {
-				updates = append(updates, fmt.Sprintf("update refs/tags/%s %s\n", t, commit))
+				updates = append(updates, fmt.Sprintf("create refs/tags/%s %s\n", t, commit))
 			}
 		}
 	}
@@ -671,12 +671,18 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 	if len(deletes) == 0 {
 		done.Text = fmt.Sprintf("Fetched %s: %d branches and tags are new or different.", name, len(updates)) + more
 	}
-	// What is gone goes first, and by itself: git can't put fix/login in the place of fix in one step
+	// What is gone goes first, and by itself: git can't put fix/login in the place of fix in one step.
+	// The agent runs this without a question and can change the files before, so the command says itself what it takes from them: nothing but branches of this
+	// remote, and tags that aren't there
+	branch := "refs/remotes/" + name + "/"
 	for _, file := range []struct {
-		name       string
-		lines      []string
-		powershell string
-	}{{"gone", deletes, "git update-ref -d $one[1]"}, {"refs", updates, "git update-ref $one[1] $one[2]"}} {
+		name  string
+		lines []string
+		takes [][2]string // how lines start, and what they are for PowerShell
+	}{
+		{"gone", deletes, [][2]string{{"delete " + branch, "git update-ref -d $one[1]"}}},
+		{"refs", updates, [][2]string{{"update " + branch, "git update-ref $one[1] $one[2]"}, {"create refs/tags/", "git update-ref $one[1] $one[2] ('0' * $one[2].Length)"}}},
+	} {
 		if len(file.lines) == 0 {
 			continue
 		}
@@ -689,9 +695,15 @@ func (r *Remotes) Fetch(ctx context.Context, path, name string) (Done, error) {
 		if done.Then != "" {
 			done.Then, done.PowerShell = done.Then+" && ", done.PowerShell+"; "
 		}
-		done.Then += "git update-ref --stdin < {}/" + file.name
-		// PowerShell can't give a file to a program as it is: it puts line ends of Windows on each line, which git takes for a part of the name
-		done.PowerShell += "Get-Content -Encoding UTF8 -LiteralPath {}/" + file.name + " | ForEach-Object { $one = $_ -split ' '; " + file.powershell + " }"
+		done.Then += "grep"
+		// PowerShell can't give lines to a program as they are: it puts line ends of Windows on them, which git takes for a part of the name
+		done.PowerShell += "Get-Content -Encoding UTF8 -LiteralPath {}/" + file.name + " | ForEach-Object { $one = $_ -split ' '; "
+		for _, takes := range file.takes {
+			done.Then += " -e '^" + strings.ReplaceAll(takes[0], ".", "[.]") + "'"
+			done.PowerShell += "if ($_.StartsWith('" + takes[0] + "', 'Ordinal')) { " + takes[1] + " } "
+		}
+		done.Then += " {}/" + file.name + " | git update-ref --stdin"
+		done.PowerShell += "}"
 	}
 	bundle := r.path(f) + ".bundle"
 	os.Remove(bundle)

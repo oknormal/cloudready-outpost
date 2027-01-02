@@ -125,3 +125,31 @@ func TestFetchBranchesWithOtherNames(t *testing.T) {
 		t.Error("a name ran something")
 	}
 }
+
+// The agent runs the command after a fetch without a question, and can write to its files before.
+func TestChangedFilesOfAFetch(t *testing.T) {
+	r := set(t, func(r *try) { hub.Git(t, r.hub.Folder+"/shop.git", "branch", "theirs", "main") })
+	hub.Git(t, r.folder, "tag", "v1", "main")
+	done, err := r.Fetch(t.Context(), "", "origin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := hub.Git(t, r.folder, "for-each-ref", "refs/heads", "refs/tags", "refs/remotes/other")
+	commit := hub.Git(t, r.folder, "rev-parse", "feature")
+	f, err := os.OpenFile(done.Files["refs"], os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"update refs/heads/main", "create refs/heads/made", "update refs/tags/v1", "update refs/remotes/other/x", "create refs/remotes/origin/y", "update \"refs/heads/main\"", "update HEAD"} {
+		f.WriteString(line + " " + commit + "\n")
+	}
+	f.WriteString("delete refs/heads/main\nverify refs/heads/main\n")
+	f.Close()
+	r.then(done)
+	if after := hub.Git(t, r.folder, "for-each-ref", "refs/heads", "refs/tags", "refs/remotes/other"); after != before {
+		t.Error(after)
+	}
+	if has := hub.Git(t, r.folder, "branch", "-r"); !strings.Contains(has, "origin/theirs") || strings.Contains(has, "origin/y") {
+		t.Error(has)
+	}
+}
