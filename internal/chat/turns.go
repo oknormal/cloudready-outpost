@@ -94,7 +94,7 @@ type Turn struct {
 func (t *Turns) New(into *Delivery) *Turn {
 	turn := &Turn{turns: t, id: turnID(), into: into, done: make(chan struct{})}
 	if t.measures && into != nil && into.ID != "" {
-		turn.usage = &Usage{turn: turn, changed: make(chan struct{}, 1)}
+		turn.usage = &Usage{turn: turn, changed: make(chan struct{}, 1), over: make(chan struct{})}
 	}
 	return turn
 }

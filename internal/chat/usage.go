@@ -47,6 +47,7 @@ type Usage struct {
 	confirmed  *Tokens
 	end        time.Time
 	incomplete bool
+	over       chan struct{} // closed with the end of the turn
 }
 
 // Update records usage so far. Nil withdraws a count whose coverage is uncertain.
@@ -88,6 +89,7 @@ func (u *Usage) ended() {
 		u.end = time.Now()
 		u.tokens = u.confirmed
 		u.notify()
+		close(u.over)
 	}
 }
 
@@ -124,13 +126,19 @@ func (u *Usage) notify() {
 	}
 }
 
+// final is how long the last count of a turn is tried, and often is how often then.
+const (
+	final = 20 * time.Second
+	often = 2 * time.Second
+)
+
 // send stays off the runtime's event reader and never gates a reply or outcome.
 // A failed request is retried with the same sequence unless a newer snapshot exists.
 func (u *Usage) send(ctx context.Context) {
 	t := u.turn
 	accepted := 0
 	for range u.changed {
-		for {
+		for try := 0; ; try++ {
 			u.mu.Lock()
 			sequence, tokens, end := u.sequence, u.tokens, u.end
 			u.mu.Unlock()
@@ -141,17 +149,26 @@ func (u *Usage) send(ctx context.Context) {
 				Session: t.turns.session, Turn: t.id, Delivery: t.into.ID, Chat: t.into.Chat,
 				Sequence: sequence, Tokens: tokens, Final: !end.IsZero(), Complete: tokens != nil,
 			}
-			if err := t.turns.recordUsage(ctx, report); err == nil {
+			err := t.turns.recordUsage(ctx, report)
+			if err == nil {
 				if report.Final {
 					return
 				}
 				accepted = sequence
 				break
-			} else if report.Final && time.Since(end) >= 20*time.Second {
-				t.turns.chat.host.Log("CloudReady hasn't confirmed the final token usage: %v", err)
-				return
 			}
-			time.Sleep(2 * time.Second)
+			pause, over := t.turns.chat.pause(try), u.over
+			if report.Final {
+				if time.Since(end) >= final {
+					t.turns.chat.host.Log("CloudReady hasn't confirmed the final token usage: %v", err)
+					return
+				}
+				pause, over = min(pause, often), nil
+			}
+			select {
+			case <-over:
+			case <-time.After(pause):
+			}
 		}
 	}
 }

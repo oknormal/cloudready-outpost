@@ -164,7 +164,7 @@ func (t *Tools) Changed(ctx context.Context) bool {
 			select {
 			case <-probe.Done():
 				return false
-			case <-time.After(t.Chat.pauses[min(attempt, len(t.Chat.pauses)-1)]):
+			case <-time.After(t.Chat.pause(attempt)):
 			}
 		}
 		if err != nil {
@@ -247,7 +247,7 @@ func (t *Tools) ask(ctx context.Context, method string, params any) (jsontext.Va
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(t.Chat.pauses[min(try, len(t.Chat.pauses)-1)]):
+		case <-time.After(t.Chat.pause(try)):
 		}
 	}
 }

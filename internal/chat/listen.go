@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"math/rand/v2"
 	"time"
 )
 
@@ -51,6 +52,11 @@ const (
 
 // The pauses before it tries again, while CloudReady can't be reached or has nothing again and again.
 var pauses = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 30 * time.Second}
+
+// pause is how long it waits after so many tries. It is never quite the same, so that not all agents come back in the same moment.
+func (c *Chat) pause(tries int) time.Duration {
+	return time.Duration(float64(c.pauses[min(tries, len(c.pauses)-1)]) * (0.5 + rand.Float64()))
+}
 
 // steady is how long a listen lasts at least when nothing is wrong with it.
 const steady = 10 * time.Second
@@ -112,7 +118,7 @@ func (c *Chat) Listen(ctx context.Context, runtime *Runtime) (Heard, error) {
 				quick++
 				continue
 			}
-			pause = c.pauses[min(quick, len(c.pauses)-1)]
+			pause = c.pause(quick)
 			quick++
 		}
 		select {
