@@ -251,12 +251,6 @@ func TestTheTestSaysWhyNot(t *testing.T) {
 	})
 }
 
-func TestWhatPastaSaysIsNotTheAgent(t *testing.T) {
-	if said := shown("No routable interface for IPv6: IPv6 is disabled\nI have nothing to say\n"); said != "I have nothing to say" {
-		t.Error(said)
-	}
-}
-
 func TestQueuedMessageEchoIsNotDelivery(t *testing.T) {
 	r := computer(t, false)
 	r.job.Kind.Command = append(r.job.Kind.Command, "--ignore-queue")

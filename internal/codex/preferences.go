@@ -53,7 +53,7 @@ func (w *way) selectChatStartup(ctx context.Context) error {
 	}
 	w.capture(all)
 	for _, m := range all {
-		if len(w.models) < 64 && w.suggestion(m, all) {
+		if len(w.models) < 64 && w.suggestion(m) {
 			w.models = append(w.models, m.Model)
 		}
 	}
@@ -166,7 +166,7 @@ func (w *way) discover(ctx context.Context) {
 	}
 	w.capture(page.Data)
 	for _, m := range page.Data {
-		if len(w.models) < 64 && w.suggestion(m, page.Data) {
+		if len(w.models) < 64 && w.suggestion(m) {
 			w.models = append(w.models, m.Model)
 		}
 	}
@@ -207,7 +207,7 @@ func catalogOf(all []availableModel) []agents.ModelInfo {
 	return catalog
 }
 
-func (w *way) suggestion(m availableModel, _ []availableModel) bool {
+func (w *way) suggestion(m availableModel) bool {
 	if m.Hidden || m.ID != m.Model || (protocol.RoleChoice{Model: &protocol.ModelChoice{ID: m.ID}}).CheckOverride() != nil {
 		return false
 	}

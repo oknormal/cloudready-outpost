@@ -21,14 +21,13 @@ func TestSuggestionsExcludeHiddenInvalidAndAliasesWithoutHardBlocks(t *testing.T
 	hidden.Hidden = true
 	alias := model("alias")
 	alias.Model = "canonical"
-	all := []availableModel{allowed, canonical, hidden, invalid, alias}
 	for _, m := range []availableModel{allowed, canonical} {
-		if !w.suggestion(m, all) {
+		if !w.suggestion(m) {
 			t.Fatal("expected suggestion", m.ID)
 		}
 	}
 	for _, m := range []availableModel{hidden, invalid, alias} {
-		if w.suggestion(m, all) {
+		if w.suggestion(m) {
 			t.Fatal("unsafe suggestion", m.ID)
 		}
 	}

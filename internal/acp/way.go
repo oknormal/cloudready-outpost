@@ -462,7 +462,7 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 				s.Host.Log("%s could not set startup model %q (%v); continuing with default", s.Job.Kind.Name, wantModel, err)
 			} else if len(updated.Options) > 0 {
 				options = updated.Options
-				modelOptID, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
+				_, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
 			} else {
 				observedModel = wantModel
 				models.Current = wantModel
@@ -501,7 +501,7 @@ func (s protocolOf) configureSession(ctx context.Context, options []discoveryOpt
 				}
 			} else if len(updated.Options) > 0 {
 				options = updated.Options
-				modelOptID, observedModel, effortOptID, observedEffort = extractSessionConfig(options, models)
+				_, observedModel, _, observedEffort = extractSessionConfig(options, models)
 			} else {
 				observedEffort = targetEffort
 			}
